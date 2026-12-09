@@ -66,6 +66,18 @@ class Settings(BaseSettings):
 
     default_locale: Literal["ro", "en"] = "ro"
 
+    # File storage for uploaded documents (authorization letters).
+    #   local: files under storage_local_dir (development/test, single node only)
+    #   s3:    any S3-compatible service (SeaweedFS in docker compose, S3 in production)
+    storage_backend: Literal["local", "s3"] = "local"
+    storage_local_dir: str = "var/storage"
+    s3_endpoint_url: str | None = None
+    s3_region: str = "us-east-1"
+    s3_bucket: str = "cyberaudit-documents"
+    s3_access_key: SecretStr | None = None
+    s3_secret_key: SecretStr | None = None
+    upload_max_bytes: int = Field(default=10 * 1024 * 1024, ge=1024, le=100 * 1024 * 1024)
+
     @model_validator(mode="after")
     def _enforce_secure_defaults(self) -> Settings:
         if self.environment in ("staging", "production"):

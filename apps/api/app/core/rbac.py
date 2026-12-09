@@ -35,6 +35,16 @@ class Permission(StrEnum):
     AUDIT_LOG_READ = "audit_log:read"
     DASHBOARD_AUDITOR = "dashboard:auditor"
     DASHBOARD_CLIENT = "dashboard:client"
+    # Sprint 02 — audit management, scope, authorization, asset inventory.
+    AUDIT_READ = "audit:read"
+    AUDIT_MANAGE = "audit:manage"  # create/edit audits, status transitions (provider side)
+    SCOPE_MANAGE = "scope:manage"  # draft and submit scope versions (provider side)
+    SCOPE_APPROVE = "scope:approve"  # approve/reject scope versions (client side only)
+    AUTHORIZATION_MANAGE = "authorization:manage"  # record authorizations (provider side)
+    AUTHORIZATION_APPROVE = "authorization:approve"  # approve authorizations (client side only)
+    ASSET_READ = "asset:read"
+    ASSET_MANAGE = "asset:manage"
+    ASSET_VERIFY = "asset:verify"  # record technical verification (provider side only)
 
 
 ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
@@ -45,9 +55,25 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.MEMBERS_READ,
             Permission.AUDIT_LOG_READ,
             Permission.DASHBOARD_AUDITOR,
+            Permission.AUDIT_READ,
+            Permission.AUDIT_MANAGE,
+            Permission.SCOPE_MANAGE,
+            Permission.AUTHORIZATION_MANAGE,
+            Permission.ASSET_READ,
+            Permission.ASSET_MANAGE,
+            Permission.ASSET_VERIFY,
         }
     ),
-    Role.AUDITOR: frozenset({Permission.ORG_READ, Permission.DASHBOARD_AUDITOR}),
+    Role.AUDITOR: frozenset(
+        {
+            Permission.ORG_READ,
+            Permission.DASHBOARD_AUDITOR,
+            Permission.AUDIT_READ,
+            Permission.ASSET_READ,
+            Permission.ASSET_MANAGE,
+            Permission.ASSET_VERIFY,
+        }
+    ),
     Role.CLIENT_ADMIN: frozenset(
         {
             Permission.ORG_READ,
@@ -55,10 +81,22 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.MEMBERS_MANAGE,
             Permission.AUDIT_LOG_READ,
             Permission.DASHBOARD_CLIENT,
+            Permission.AUDIT_READ,
+            Permission.SCOPE_APPROVE,
+            Permission.AUTHORIZATION_APPROVE,
+            Permission.ASSET_READ,
+            Permission.ASSET_MANAGE,
         }
     ),
-    Role.CLIENT_USER: frozenset({Permission.ORG_READ, Permission.DASHBOARD_CLIENT}),
-    Role.VIEWER: frozenset({Permission.ORG_READ}),
+    Role.CLIENT_USER: frozenset(
+        {
+            Permission.ORG_READ,
+            Permission.DASHBOARD_CLIENT,
+            Permission.AUDIT_READ,
+            Permission.ASSET_READ,
+        }
+    ),
+    Role.VIEWER: frozenset({Permission.ORG_READ, Permission.AUDIT_READ, Permission.ASSET_READ}),
 }
 
 # Roles allowed in each organisation kind (auditor roles only in provider orgs).
@@ -79,3 +117,20 @@ PRIVILEGED_ROLES: frozenset[Role] = frozenset(
 
 def has_permission(role: Role, permission: Permission) -> bool:
     return permission in ROLE_PERMISSIONS.get(role, frozenset())
+
+
+# Permissions that only make sense on one side of an engagement. They are checked
+# against the membership in that side's organisation, so e.g. an org_admin of the
+# *provider* can never approve a scope on behalf of the client, and a client can never
+# mark an asset as technically verified.
+PROVIDER_ONLY_PERMISSIONS: frozenset[Permission] = frozenset(
+    {
+        Permission.AUDIT_MANAGE,
+        Permission.SCOPE_MANAGE,
+        Permission.AUTHORIZATION_MANAGE,
+        Permission.ASSET_VERIFY,
+    }
+)
+CLIENT_ONLY_PERMISSIONS: frozenset[Permission] = frozenset(
+    {Permission.SCOPE_APPROVE, Permission.AUTHORIZATION_APPROVE}
+)

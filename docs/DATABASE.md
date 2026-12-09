@@ -70,6 +70,65 @@ Triggers `audit_events_no_update_delete` (row) and `audit_events_no_truncate`
 archival will be handled by partitioning and controlled export, not by deletes from the
 application role.
 
+## Tables (revision `0002`, Sprint 02)
+
+### `provider_client_links`
+`(provider_organization_id, client_organization_id)` unique, check `provider <> client`.
+Created only by platform administrators. Audits reference it with a composite FK, so an
+audit can exist only between linked organisations.
+
+### `audits`
+| Column | Notes |
+|---|---|
+| reference | `AUD-YYYY-NNNN`, unique per provider |
+| title, description | |
+| provider_organization_id, client_organization_id | composite FK → `provider_client_links` |
+| lead_auditor_id | FK `users` (validated as an active auditor of the provider) |
+| status | `DRAFT … COMPLETED / CANCELLED`; transitions validated in `services/audits.py` |
+| start_date, end_date | check `end_date >= start_date` |
+| status_changed_at, cancellation_reason, created_by_user_id | |
+
+Unique `(id, client_organization_id)` is the target of tenant-bound composite FKs below.
+
+### `audit_scope_versions`
+Versioned scope: `version` unique per audit; `status` ∈ `DRAFT, SUBMITTED, APPROVED,
+REJECTED, SUPERSEDED`. JSONB lists: `systems, infrastructure, locations, networks,
+domains, cloud_services, exclusions, frameworks`; text: `objectives, limitations,
+methodology, change_summary`; `created_by / submitted_by / decided_by` + timestamps,
+`decision_note`. Partial unique indexes guarantee **at most one open** (DRAFT/SUBMITTED)
+and **at most one APPROVED** version per audit.
+
+### `audit_authorizations`
+`version` per audit; `status` ∈ `DRAFT, APPROVED, REVOKED` (expiry is computed from the
+dates); `scope_version_id` (the exact scope version authorised); signatory name/title/
+email; `provider_responsible_user_id`; `issued_on`, `valid_from`, `valid_until` (check
+ordered); `operational_restrictions`, `notes`; approval and revocation actor/time/reason.
+Composite FK `(audit_id, client_organization_id)` → `audits(id, client_organization_id)`.
+
+### `authorization_assets`
+PK `(authorization_id, asset_id)`. Composite FKs to `audit_authorizations(id,
+client_organization_id)` and `assets(id, organization_id)` with the same
+`client_organization_id` column: **the database refuses to authorise another tenant's
+asset.**
+
+### `authorization_documents`
+`version` per authorization, sanitised `filename`, detected `content_type`, `size_bytes`,
+`sha256`, server-generated `storage_key` (object storage), `uploaded_by_user_id`,
+`uploaded_at`. File bytes are never stored in PostgreSQL.
+
+### `assets`
+Client-owned inventory: `organization_id`, optional `audit_id` (composite FK
+`(audit_id, organization_id)` → `audits(id, client_organization_id)`, so an asset can only
+be associated with an audit of its own organisation), `name`, `asset_type`,
+`description`, `ip_address`, `hostname`, `operating_system`, `environment`,
+`criticality`, `owner_name`, `owner_email`, `source` (`client_declared`,
+`auditor_documented`; `technical_discovery` reserved for future scanners),
+`verification_status`, `last_verified_at`, `verified_by_user_id`, `verification_method`.
+Check: `verified` ⇔ `last_verified_at` is set.
+
+`audit_events` gains the expression index `ix_audit_events_audit_id` on
+`(details->>'audit_id')` for the per-audit history.
+
 ## Migration policy
 
 1. Change models → `uv run alembic revision --autogenerate -m "…"` → review the file.

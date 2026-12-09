@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from datetime import timedelta
 from typing import Annotated
 
@@ -19,10 +20,11 @@ from app.api.deps import (
     require_permission,
 )
 from app.core.errors import AppError
-from app.core.rbac import PRIVILEGED_ROLES, ROLES_BY_KIND, Permission, Role
+from app.core.rbac import PRIVILEGED_ROLES, ROLES_BY_KIND, OrganizationKind, Permission, Role
 from app.core.security import hash_password
 from app.db.base import utcnow
-from app.models import AuditEvent, Membership, Organization, User
+from app.models import AuditEvent, Membership, Organization, ProviderClientLink, User
+from app.schemas.audits import ClientLinkCreate, OrgRef
 from app.schemas.organizations import (
     AuditEventOut,
     DashboardSummary,
@@ -41,6 +43,7 @@ OrgRead = Annotated[TenantContext, Depends(require_permission(Permission.ORG_REA
 MembersRead = Annotated[TenantContext, Depends(require_permission(Permission.MEMBERS_READ))]
 MembersManage = Annotated[TenantContext, Depends(require_permission(Permission.MEMBERS_MANAGE))]
 AuditLogRead = Annotated[TenantContext, Depends(require_permission(Permission.AUDIT_LOG_READ))]
+AuditRead = Annotated[TenantContext, Depends(require_permission(Permission.AUDIT_READ))]
 
 
 def tenant_events_filter(org_id: object) -> ColumnElement[bool]:
@@ -233,3 +236,64 @@ def dashboard(tenant: OrgRead, db: DB) -> DashboardSummary:
         security_events_24h=events_24h,
         failed_logins_24h=failed_24h,
     )
+
+
+# ---------------------------------------------------------------------------
+# Provider ↔ client engagement links (Sprint 02)
+# ---------------------------------------------------------------------------
+
+
+@router.get("/{org_id}/clients", response_model=list[OrgRef])
+def list_linked_clients(tenant: AuditRead, db: DB) -> list[Organization]:
+    """Client organisations this provider is engaged by (empty for client orgs)."""
+    return list(
+        db.scalars(
+            select(Organization)
+            .join(
+                ProviderClientLink,
+                ProviderClientLink.client_organization_id == Organization.id,
+            )
+            .where(
+                ProviderClientLink.provider_organization_id == tenant.organization.id,
+                Organization.is_active.is_(True),
+            )
+            .order_by(Organization.name)
+        )
+    )
+
+
+@router.post("/{org_id}/clients", response_model=OrgRef, status_code=status.HTTP_201_CREATED)
+def link_client(
+    org_id: uuid.UUID, body: ClientLinkCreate, auth: PlatformAdmin, db: DB, ctx: Ctx
+) -> Organization:
+    provider = db.get(Organization, org_id)
+    client = db.get(Organization, body.client_organization_id)
+    if provider is None or client is None:
+        raise AppError("resource.not_found", status.HTTP_404_NOT_FOUND)
+    if provider.kind != OrganizationKind.PROVIDER or client.kind != OrganizationKind.CLIENT:
+        raise AppError("organization.link_kinds_invalid", status.HTTP_422_UNPROCESSABLE_CONTENT)
+    db.add(
+        ProviderClientLink(
+            provider_organization_id=provider.id,
+            client_organization_id=client.id,
+            created_by_user_id=auth.user.id,
+        )
+    )
+    try:
+        db.flush()
+    except IntegrityError as exc:
+        db.rollback()
+        raise AppError("resource.conflict", status.HTTP_409_CONFLICT) from exc
+    record_event(
+        db,
+        action="organization.client_link",
+        outcome="success",
+        ctx=ctx,
+        actor_user_id=auth.user.id,
+        actor_email=auth.user.email,
+        organization_id=provider.id,
+        target_type="organization",
+        target_id=client.id,
+    )
+    db.commit()
+    return client

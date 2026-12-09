@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { ClipboardList, ShieldAlert, ShieldCheck } from "lucide-react";
+import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { getSession } from "@/lib/server-api";
 import { workspaceFor } from "@/lib/roles";
@@ -9,7 +9,7 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { EmptyStateCard } from "@/components/dashboard/empty-state";
+import { AuditsCard } from "@/components/dashboard/audits-card";
 import { EventsTable } from "@/components/dashboard/events-table";
 import { KpiGrid } from "@/components/dashboard/kpi-grid";
 import { PageHeader } from "@/components/dashboard/page-header";
@@ -53,7 +53,13 @@ export default async function ClientPortal({ params }: PageProps<"/[locale]/app/
         summary ? <KpiGrid summary={summary} /> : <Alert variant="error">{td("loadError")}</Alert>
       ) : null}
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr] [&>*]:min-w-0">
-        <EmptyStateCard title={t("auditsTitle")} body={t("auditsEmpty")} icon={ClipboardList} />
+        <AuditsCard
+          organizationId={membership.organization_id}
+          locale={locale}
+          title={t("auditsTitle")}
+          emptyBody={t("auditsEmpty")}
+          countLabel={(total) => t("auditsCount", { total })}
+        />
         <Card>
           <CardHeader>
             <CardTitle>{t("accountSecurity")}</CardTitle>

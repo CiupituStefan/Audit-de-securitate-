@@ -55,3 +55,23 @@ export async function apiFetch<T>(
   }
   return data as T;
 }
+
+/** Multipart upload through the same-origin proxy (CSRF header + localised errors). */
+export async function apiUpload<T>(path: string, form: FormData, locale: string): Promise<T> {
+  const headers: Record<string, string> = { "Accept-Language": locale, Accept: "application/json" };
+  const csrf = readCookie("ca_csrf");
+  if (csrf) headers["X-CSRF-Token"] = csrf;
+  let response: Response;
+  try {
+    response = await fetch(`/api/v1${path}`, { method: "POST", headers, body: form, credentials: "same-origin", cache: "no-store" });
+  } catch {
+    throw new ApiError(0, "network", "network");
+  }
+  const data = (await response.json().catch(() => null)) as unknown;
+  if (!response.ok) {
+    const err = (data as ApiErrorBody | null)?.error;
+    const fields = Object.fromEntries((err?.fields ?? []).map((f) => [f.field, f.message]));
+    throw new ApiError(response.status, err?.code ?? "unknown", err?.message ?? response.statusText, fields);
+  }
+  return data as T;
+}

@@ -82,3 +82,96 @@ interactive docs at `/api/v1/docs` (development and staging only).
 `auth.mfa_enroll_confirm`, `auth.mfa_enabled`, `auth.password_change`, `authz.denied`,
 `user.profile_update`, `user.platform_admin_created`, `organization.create`,
 `membership.create`. Outcomes: `success`, `failure`, `denied`.
+
+## Sprint 02 — audit management
+
+### Access model
+
+Audits connect a **provider** organisation (audit firm) with a **client** organisation
+(audited). The link between them is created only by a platform administrator
+(`POST /organizations/{provider_id}/clients`). Access to an audit is resolved on every
+request from the caller's active membership in either party:
+
+- Provider side: `audit:manage`, `scope:manage`, `authorization:manage`, `asset:verify`
+  (by role, see SECURITY.md). These permissions are **never** granted on the client side.
+- Client side: `scope:approve`, `authorization:approve`. Never granted on the provider side.
+- Platform administrators: read-only on audits and inventories.
+- Anyone else: **404** (existence is not confirmed). Denials are recorded as `authz.denied`.
+- **Four-eyes rule:** the user who submitted a scope version or created an authorization
+  cannot approve it.
+
+### Provider ↔ client links
+
+| Method | Path | Permission | Description |
+|---|---|---|---|
+| GET | `/organizations/{provider_id}/clients` | `audit:read` on the provider | Linked client organisations (`[{id, name}]`) |
+| POST | `/organizations/{provider_id}/clients` | platform admin | `{client_organization_id}` → 201. Kinds are validated; duplicates → 409 |
+
+### Audits
+
+| Method | Path | Permission | Description |
+|---|---|---|---|
+| GET | `/audits?q&status&organization_id&lead_auditor_id&page&page_size≤100` | member of either party | Paginated `{items,total,page,page_size}`; `q` searches title, reference and client name |
+| POST | `/audits` | `audit:manage` on the provider | `{provider_organization_id, client_organization_id, title, description?, lead_auditor_id, start_date?, end_date?}` → 201, status `DRAFT`, reference `AUD-YYYY-NNNN`. Client must be linked; lead must be an active auditor of the provider |
+| GET | `/audits/{id}` | either party | `AuditDetail`: audit + `viewer_side`, `permissions`, `allowed_transitions`, `progress`, scope and authorization summary |
+| PATCH | `/audits/{id}` | `audit:manage` | Title, description, lead auditor, dates. Refused (409 `audit.closed`) once COMPLETED/CANCELLED |
+| POST | `/audits/{id}/transitions` | `audit:manage` | `{target, reason?}`. Validated server-side (see below) |
+| GET | `/audits/{id}/history` | either party | Audit-log events for this audit (no IP addresses) |
+| GET | `/audits/{id}/active-testing-eligibility?asset_id` | either party | Result of the authorization gate (`allowed`, `checks[]`, per-asset results, `scanners_available: false`) |
+
+Status machine: `DRAFT → PENDING_APPROVAL → APPROVED → IN_PROGRESS → EVIDENCE_COLLECTION →
+REVIEW → COMPLETED`, with `PENDING_APPROVAL → DRAFT`, `EVIDENCE_COLLECTION → IN_PROGRESS`,
+`REVIEW → EVIDENCE_COLLECTION`, and `CANCELLED` (reason required) from every non-terminal
+status. Preconditions: `PENDING_APPROVAL` needs a scope version; `APPROVED` and
+`IN_PROGRESS` need an approved scope **and** an approved authorization valid today that
+covers that scope version. Errors: `audit.invalid_transition`, `audit.precondition.*`,
+`audit.cancel_reason_required`.
+
+### Scope (versioned)
+
+Prefix `/audits/{id}/scope`.
+
+| Method | Path | Permission | Description |
+|---|---|---|---|
+| GET | `/versions` | either party | All versions, newest first |
+| POST | `/versions` | `scope:manage` | New DRAFT copied from the latest version (one open version at a time) |
+| PATCH | `/versions/{vid}` | `scope:manage` | DRAFT only: objectives, systems, infrastructure, locations, networks (CIDR, ≥ /8 IPv4, ≥ /32 IPv6), domains (`example.ro`, `*.example.ro`), cloud_services, exclusions, limitations, methodology, frameworks, change_summary |
+| POST | `/versions/{vid}/submit` | `scope:manage` | Needs objectives and at least one target |
+| POST | `/versions/{vid}/approve` | `scope:approve` (client) | Not by the submitter; the previously approved version becomes `SUPERSEDED` |
+| POST | `/versions/{vid}/reject` | `scope:approve` (client) | `{note}` required |
+
+### Authorizations
+
+Prefix `/audits/{id}/authorizations`.
+
+| Method | Path | Permission | Description |
+|---|---|---|---|
+| GET | `` | either party | Authorizations with `effective_status` (`DRAFT`, `NOT_YET_VALID`, `ACTIVE`, `EXPIRED`, `REVOKED`), assets and document versions |
+| POST | `` | `authorization:manage` | Needs an approved scope (bound to that version). Signatory, responsible auditor, `issued_on`, `valid_from`, `valid_until`, `asset_ids` (must belong to the client organisation), restrictions, notes |
+| PATCH | `/{aid}` | `authorization:manage` | DRAFT only |
+| POST | `/{aid}/documents` | `authorization:manage` or `authorization:approve` | `multipart/form-data` field `file`; PDF/PNG/JPEG detected by content, ≤ 10 MB, active PDF content rejected. Each upload is a new version (SHA-256 stored) |
+| GET | `/{aid}/documents/{did}/download` | either party | `Content-Disposition: attachment`, `Content-Security-Policy: sandbox`, `nosniff` |
+| POST | `/{aid}/approve` | `authorization:approve` (client) | Not by the creator; needs ≥ 1 document and ≥ 1 asset, scope still approved, not expired |
+| POST | `/{aid}/revoke` | either side's manage/approve | `{reason}` required |
+
+Approved authorizations are immutable; changes require a new authorization.
+
+### Asset inventory
+
+Prefix `/organizations/{client_org_id}/assets` (client organisations only; accessible to
+the client's members and to members of linked providers).
+
+| Method | Path | Permission | Description |
+|---|---|---|---|
+| GET | `?q&asset_type&environment&criticality&verification_status&audit_id&page&page_size≤200` | `asset:read` | Paginated list |
+| GET | `/permissions` | `asset:read` | `{manage, verify}` for the caller (UI hint; writes re-check) |
+| POST | `` | `asset:manage` | `source` is derived from the creator's side (`client_declared` / `auditor_documented`), never from input |
+| GET / PATCH | `/{asset_id}` | `asset:read` / `asset:manage` | Changing IP, hostname or OS resets verification |
+| POST | `/{asset_id}/verification` | `asset:verify` (provider) | `{method}` — records who verified, when and how |
+
+New audit-log actions: `organization.client_link`, `audit.create`, `audit.update`,
+`audit.status_change`, `scope.version_create`, `scope.update`, `scope.submit`,
+`scope.approve`, `scope.reject`, `authorization.create`, `authorization.update`,
+`authorization.document_upload`, `authorization.document_download`,
+`authorization.approve`, `authorization.revoke`, `asset.create`, `asset.update`,
+`asset.verify`. Audit-related events carry `details.audit_id`.

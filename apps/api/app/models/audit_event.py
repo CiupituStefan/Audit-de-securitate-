@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import BigInteger, CheckConstraint, DateTime, Index, String, Uuid, func
+from sqlalchemy import BigInteger, CheckConstraint, DateTime, Index, String, Uuid, func, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -22,6 +22,8 @@ class AuditEvent(Base):
     __table_args__ = (
         Index("ix_audit_events_org_time", "organization_id", "occurred_at"),
         CheckConstraint("outcome IN ('success', 'failure', 'denied')", name="outcome_valid"),
+        # Audit engagement history (Sprint 02) is read by details->>'audit_id'.
+        Index("ix_audit_events_audit_id", text("(details->>'audit_id')")),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)

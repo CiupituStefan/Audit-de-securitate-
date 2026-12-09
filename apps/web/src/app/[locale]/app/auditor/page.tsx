@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { Briefcase } from "lucide-react";
 import { getSession } from "@/lib/server-api";
 import { workspaceFor } from "@/lib/roles";
 import { loadWorkspace } from "@/lib/workspace-data";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { EmptyStateCard } from "@/components/dashboard/empty-state";
+import { AuditsCard } from "@/components/dashboard/audits-card";
 import { EventsTable } from "@/components/dashboard/events-table";
 import { KpiGrid } from "@/components/dashboard/kpi-grid";
 import { ModulesStatus } from "@/components/dashboard/modules-status";
@@ -46,7 +45,13 @@ export default async function AuditorDashboard({ params }: PageProps<"/[locale]/
         }
       />
       {summary ? <KpiGrid summary={summary} /> : <Alert variant="error">{td("loadError")}</Alert>}
-      <EmptyStateCard title={t("engagementsTitle")} body={t("engagementsEmpty")} icon={Briefcase} />
+      <AuditsCard
+        organizationId={membership.organization_id}
+        locale={locale}
+        title={t("engagementsTitle")}
+        emptyBody={t("engagementsEmpty")}
+        countLabel={(total) => t("engagementsCount", { total })}
+      />
       <EventsTable events={events} />
       <ModulesStatus />
     </div>

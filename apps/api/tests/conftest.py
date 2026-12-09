@@ -20,6 +20,11 @@ os.environ["CA_RATE_LIMIT_BACKEND"] = "memory"
 os.environ["CA_COOKIE_SECURE"] = "false"
 os.environ["CA_CELERY_TASK_ALWAYS_EAGER"] = "true"
 os.environ.pop("CA_SMTP_HOST", None)
+# Uploaded documents go to a throw-away directory during tests.
+import tempfile
+
+os.environ["CA_STORAGE_BACKEND"] = "local"
+os.environ["CA_STORAGE_LOCAL_DIR"] = tempfile.mkdtemp(prefix="cyberaudit-test-storage-")
 
 import uuid
 from collections.abc import Callable, Iterator
@@ -178,3 +183,21 @@ def login(client: TestClient) -> Callable[..., LoggedIn]:
         return session
 
     return _login
+
+
+@pytest.fixture
+def session_for(app) -> Callable[..., LoggedIn]:  # type: ignore[no-untyped-def]
+    """Log a user in on a *separate* TestClient (several users in one test)."""
+
+    def _session(user: User, mfa_secret: str | None = None) -> LoggedIn:
+        own = TestClient(app, base_url="http://testserver")
+        r = own.post(f"{API}/auth/login", json={"email": user.email, "password": PASSWORD})
+        assert r.status_code == 200, r.text
+        s = LoggedIn(own, user, r.json())
+        if mfa_secret:
+            r = s.post("/auth/mfa/verify", json={"code": totp_now(mfa_secret)})
+            assert r.status_code == 200, r.text
+            s.body = r.json()
+        return s
+
+    return _session

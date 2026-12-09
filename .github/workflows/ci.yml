@@ -110,6 +110,6 @@ jobs:
       - run: docker build -t cyberaudit-api apps/api
       - name: Smoke-test API image runtime dependencies
         run: |
-          docker run --rm cyberaudit-api python -c "import app.main, app.worker, kombu.transport.redis"
+          docker run --rm cyberaudit-api python -c "import app.main, app.worker, kombu.transport.redis, boto3, python_multipart"
           docker run --rm cyberaudit-api celery -A app.worker.celery_app inspect --help > /dev/null
       - run: docker build -t cyberaudit-web apps/web

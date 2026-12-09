@@ -12,9 +12,9 @@ A module is marked done only when it works against real data and has automated t
 | 3 | Organization management | 🟡 tenants, memberships, RBAC API · ⬜ admin UI, deactivation, member removal | 1 / 2 |
 | 4 | Client portal | 🟡 skeleton with real account/org data, honest empty states | 1 |
 | 5 | Auditor dashboard | 🟡 skeleton with real KPIs and security log | 1 |
-| 6 | Audit project management | ⬜ | 3 |
+| 6 | Audit project management | ✅ audits, status machine, versioned scope with client approval, authorizations with documents, asset inventory, active-testing gate (Sprint 02) · ⬜ team assignment, timeline/milestones | 2–3 |
 | 7 | Intelligent questionnaires | ⬜ | 4 |
-| 8 | Document management | ⬜ (S3-compatible SeaweedFS provisioned in dev) | 4 |
+| 8 | Document management | 🟡 validated uploads + S3 storage for authorization documents · ⬜ general documents, malware scanning, retention | 4 |
 | 9 | Technical audit engine | ⬜ | 6 |
 | 10 | Compliance assessment engine | ⬜ | 5 |
 | 11 | Vulnerability management | ⬜ | 6 |
@@ -32,6 +32,11 @@ A module is marked done only when it works against real data and has automated t
 Monorepo, FastAPI + PostgreSQL + Alembic, Next.js + Tailwind + shadcn-style UI, Docker
 Compose, authentication with MFA, RBAC, tenant isolation, audit log, ro/en i18n, landing
 page, client and auditor dashboard skeletons, CI with pytest / vitest / Playwright.
+
+### Sprint 02 — Audit management, scope authorization, asset inventory ✅ (see docs/sprints/SPRINT_02.md)
+Audits between linked provider/client organisations, validated status machine, versioned
+scope with client approval, authorization records with versioned documents, asset
+inventory (declared vs verified), active-testing gate (no scanners), ro/en UI, tests.
 
 ### Phase 2 — Identity, administration, notifications
 - OIDC login (authorization code + PKCE) per organisation, JIT provisioning, account linking.

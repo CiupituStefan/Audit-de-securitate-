@@ -10,7 +10,7 @@ export const PLATFORM_MODULES: { key: string; status: ModuleStatus; phase: numbe
   { key: "organizations", status: "foundation", phase: 1 },
   { key: "clientPortal", status: "foundation", phase: 1 },
   { key: "auditorDashboard", status: "foundation", phase: 1 },
-  { key: "projects", status: "planned", phase: 3 },
+  { key: "projects", status: "operational", phase: 2 },
   { key: "questionnaires", status: "planned", phase: 4 },
   { key: "documents", status: "planned", phase: 4 },
   { key: "technicalAudit", status: "planned", phase: 6 },

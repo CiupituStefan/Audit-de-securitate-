@@ -4,11 +4,13 @@ Enterprise cybersecurity audit SaaS for private companies, public institutions a
 organisations that need cybersecurity assessments. Interface in **Romanian (default)** and
 **English**.
 
-> **Status: Phase 1 (foundation).** Authentication with MFA, role-based access control,
-> tenant isolation, the append-only security audit log, bilingual UI and the dashboard
-> skeletons work and are tested. **None of the audit engines (technical scanning,
-> compliance, risk, vulnerability management, AI analysis, reporting, digital signature)
-> exist yet.** The UI says so explicitly and shows no simulated results. See
+> **Status: Sprint 02.** Authentication with MFA, role-based access control, tenant
+> isolation, the append-only security audit log, bilingual UI, **audit management
+> (status machine, versioned scope with client approval, authorizations with signed
+> documents, asset inventory and the active-testing authorization gate)** work and are
+> tested. **None of the audit engines (technical scanning, compliance, risk,
+> vulnerability management, AI analysis, reporting, digital signature) exist yet** — no
+> scanner can run. The UI says so explicitly and shows no simulated results. See
 > [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
 ## Repository layout
@@ -107,3 +109,4 @@ because it drops and re-creates the schema.
 - [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) — phases and module status
 - [CHANGELOG.md](CHANGELOG.md)
 - [docs/sprints/SPRINT_01.md](docs/sprints/SPRINT_01.md) — Sprint 01 implementation report
+- [docs/sprints/SPRINT_02.md](docs/sprints/SPRINT_02.md) — Sprint 02 implementation report

@@ -31,6 +31,13 @@ reproduction steps and impact. We aim to acknowledge reports within 3 business d
 | Secrets management | No secrets in source; configuration via environment; `.env` ignored by git; bootstrap passwords read from prompt/env, never CLI args | — | review |
 | Client IP integrity | Edge proxy overwrites `X-Forwarded-For`; web tier not exposed directly; Next.js proxy forwards only the trusted right-most hop (`TRUSTED_PROXY_HOPS`); API trusts forwarding headers only from the web tier | `infra/edge/nginx.conf`, `apps/web/src/lib/client-ip.ts` | ✅ unit + verified on Docker stack |
 | Containers | Non-root users (uid 10001), minimal images, healthchecks; dev ports bound to 127.0.0.1 | `Dockerfile`s, `docker-compose.yml` | built & run |
+| Cross-organisation audits | Audits exist only between provider/client organisations linked by a platform admin (composite FK). Access resolved per request from the caller's membership on either side; unrelated users get 404 | `services/engagement_access.py`, migration `0002` | ✅ |
+| Side separation | Provider-only (`audit:manage`, `scope:manage`, `authorization:manage`, `asset:verify`) and client-only (`scope:approve`, `authorization:approve`) permissions are never granted to the other side, whatever the role | `core/rbac.py`, `services/engagement_access.py` | ✅ |
+| Four-eyes approvals | Nobody approves the scope version they submitted or the authorization they created; users cannot grant themselves roles or approvals | `routes/audit_scope.py`, `routes/audit_authorizations.py` | ✅ |
+| DB-level tenant binding | Composite FKs make it impossible to attach another organisation's asset to an audit or an authorization | migration `0002` | ✅ |
+| Active-testing gate | `require_active_testing_allowed()` — audit IN_PROGRESS/EVIDENCE_COLLECTION, approved scope, approved authorization valid today covering that scope version, asset listed, same organisation, inside declared networks/domains, not excluded. **No scanner exists**; every future scanner must call it | `services/testing_gate.py` | ✅ |
+| Uploads | Type detected from content (PDF/PNG/JPEG magic bytes, must match extension), ≤ 10 MB (`CA_UPLOAD_MAX_BYTES`), PDFs with JavaScript/launch actions/embedded files rejected, sanitised filenames, server-generated storage keys, SHA-256 recorded, downloads as `attachment` with `CSP: sandbox` | `services/uploads.py`, `services/storage.py` | ✅ |
+| Declared vs verified data | Asset `source` derived from the creator's side, never from input; only provider auditors record verification (who/when/how); technical edits reset it | `routes/assets.py` | ✅ |
 | Test safety | Test suite refuses to run against a database not named `*_test` | `tests/conftest.py` | ✅ |
 
 ### Role / permission matrix
@@ -44,6 +51,18 @@ reproduction steps and impact. We aim to acknowledge reports within 3 business d
 | `audit_log:read` | ✅ | ✅ | | ✅ | | |
 | `dashboard:auditor` | ✅ | ✅ | ✅ | | | |
 | `dashboard:client` | ✅ | | | ✅ | ✅ | |
+| `audit:read` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `audit:manage` ᴾ | ✅ | ✅ | | | | |
+| `scope:manage` ᴾ | ✅ | ✅ | | | | |
+| `scope:approve` ᶜ | ✅ | | | ✅ | | |
+| `authorization:manage` ᴾ | ✅ | ✅ | | | | |
+| `authorization:approve` ᶜ | ✅ | | | ✅ | | |
+| `asset:read` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `asset:manage` | ✅ | ✅ | ✅ | ✅ | | |
+| `asset:verify` ᴾ | ✅ | ✅ | ✅ | | | |
+
+ᴾ provider side only · ᶜ client side only (an `org_admin` of a provider can never approve
+a scope or authorization; an `org_admin` of a client can never manage an audit).
 
 Auditor roles are valid only in `provider` organisations; client roles only in `client`
 organisations. Platform administrators can create organisations and access any tenant.
@@ -57,9 +76,12 @@ organisations. Platform administrators can create organisations and access any t
 - Encryption-key rotation (MultiFernet) and KMS integration not implemented.
 - Backup/restore automation, WAF, SIEM export and alerting are infrastructure tasks for
   the deployment phase.
-- Object storage (documents) not implemented: upload scanning, size/type limits and
-  server-side encryption will be part of phase 4.
-- Rate limiting covers authentication endpoints only.
+- Uploaded authorization documents are type/size/content checked but **not malware
+  scanned** (planned with the document module, phase 4); object-storage server-side
+  encryption and retention rules are not configured yet.
+- `scope.networks/domains` and asset identifiers are declared data; the gate compares
+  them syntactically. It does not prove ownership of an IP range or domain.
+- Rate limiting covers authentication endpoints only (not uploads or other writes yet).
 - In the dev Compose stack the API port is published on 127.0.0.1 with
   `FORWARDED_ALLOW_IPS=*`; in staging/production the API must not be publicly reachable
   and `FORWARDED_ALLOW_IPS` must list only the web tier.

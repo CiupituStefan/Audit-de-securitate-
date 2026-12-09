@@ -72,3 +72,238 @@ export interface ApiErrorBody {
     fields?: { field: string; code: string; message: string }[];
   };
 }
+
+// ---------------------------------------------------------------------------
+// Sprint 02 — audit management (apps/api/app/schemas/audits.py, assets.py)
+// ---------------------------------------------------------------------------
+
+export const AUDIT_STATUSES = [
+  "DRAFT",
+  "PENDING_APPROVAL",
+  "APPROVED",
+  "IN_PROGRESS",
+  "EVIDENCE_COLLECTION",
+  "REVIEW",
+  "COMPLETED",
+  "CANCELLED",
+] as const;
+export type AuditStatus = (typeof AUDIT_STATUSES)[number];
+export type ScopeStatus = "DRAFT" | "SUBMITTED" | "APPROVED" | "REJECTED" | "SUPERSEDED";
+export type AuthorizationStatus = "DRAFT" | "APPROVED" | "REVOKED";
+export type AuthorizationEffectiveStatus = "DRAFT" | "NOT_YET_VALID" | "ACTIVE" | "EXPIRED" | "REVOKED";
+
+export const FRAMEWORKS = [
+  "iso_27001",
+  "iso_27002",
+  "nis2",
+  "gdpr",
+  "dora",
+  "pci_dss",
+  "soc2",
+  "nist_csf",
+  "cis_controls",
+  "owasp_asvs",
+] as const;
+export type Framework = (typeof FRAMEWORKS)[number];
+
+export const ASSET_TYPES = [
+  "server",
+  "workstation",
+  "network_device",
+  "web_application",
+  "api",
+  "database",
+  "cloud_service",
+  "domain",
+  "mobile_device",
+  "other",
+] as const;
+export type AssetType = (typeof ASSET_TYPES)[number];
+export const ASSET_ENVIRONMENTS = ["production", "test", "development"] as const;
+export type AssetEnvironment = (typeof ASSET_ENVIRONMENTS)[number];
+export const CRITICALITIES = ["low", "medium", "high", "critical"] as const;
+export type Criticality = (typeof CRITICALITIES)[number];
+export type AssetSource = "client_declared" | "auditor_documented" | "technical_discovery";
+export type VerificationStatus = "unverified" | "verified";
+
+export interface OrgRef {
+  id: string;
+  name: string;
+}
+
+export interface UserRef {
+  id: string;
+  full_name: string;
+  email: string;
+}
+
+export interface Page<T> {
+  items: T[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface Audit {
+  id: string;
+  reference: string;
+  title: string;
+  description: string | null;
+  status: AuditStatus;
+  provider_organization: OrgRef;
+  client_organization: OrgRef;
+  lead_auditor: UserRef;
+  start_date: string | null;
+  end_date: string | null;
+  status_changed_at: string | null;
+  cancellation_reason: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AuditPermissions {
+  manage: boolean;
+  manage_scope: boolean;
+  approve_scope: boolean;
+  manage_authorization: boolean;
+  approve_authorization: boolean;
+  manage_assets: boolean;
+  verify_assets: boolean;
+}
+
+export interface AuditDetail extends Audit {
+  viewer_side: "provider" | "client" | "platform";
+  permissions: AuditPermissions;
+  allowed_transitions: AuditStatus[];
+  progress: AuditStatus[];
+  scope: { approved_version: number | null; open_version: number | null; open_status: ScopeStatus | null };
+  authorization: { total: number; active_until: string | null };
+}
+
+export interface HistoryItem {
+  id: number;
+  occurred_at: string;
+  action: string;
+  outcome: "success" | "failure" | "denied";
+  actor_email: string | null;
+  details: Record<string, unknown>;
+}
+
+export interface GateResult {
+  allowed: boolean;
+  checks: { code: string; passed: boolean }[];
+  scope_version_id: string | null;
+  authorization_id: string | null;
+  assets: { asset_id: string; asset_name: string; allowed: boolean; failed_checks: string[] }[];
+  scanners_available: boolean;
+}
+
+export const SCOPE_LIST_FIELDS = [
+  "systems",
+  "infrastructure",
+  "locations",
+  "networks",
+  "domains",
+  "cloud_services",
+  "exclusions",
+] as const;
+export type ScopeListField = (typeof SCOPE_LIST_FIELDS)[number];
+export const SCOPE_TEXT_FIELDS = ["objectives", "methodology", "limitations"] as const;
+export type ScopeTextField = (typeof SCOPE_TEXT_FIELDS)[number];
+
+export interface ScopeVersion extends Record<ScopeListField, string[]> {
+  id: string;
+  version: number;
+  status: ScopeStatus;
+  objectives: string | null;
+  limitations: string | null;
+  methodology: string | null;
+  frameworks: Framework[];
+  change_summary: string | null;
+  created_by: UserRef | null;
+  submitted_by: UserRef | null;
+  submitted_at: string | null;
+  decided_by: UserRef | null;
+  decided_at: string | null;
+  decision_note: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AssetRef {
+  id: string;
+  name: string;
+  asset_type: AssetType;
+  ip_address: string | null;
+  hostname: string | null;
+}
+
+export interface AuthorizationDocument {
+  id: string;
+  version: number;
+  filename: string;
+  content_type: string;
+  size_bytes: number;
+  sha256: string;
+  uploaded_by: UserRef | null;
+  uploaded_at: string;
+}
+
+export interface Authorization {
+  id: string;
+  version: number;
+  status: AuthorizationStatus;
+  effective_status: AuthorizationEffectiveStatus;
+  scope_version_id: string;
+  scope_version: number;
+  client_signatory_name: string;
+  client_signatory_title: string | null;
+  client_signatory_email: string | null;
+  provider_responsible: UserRef;
+  issued_on: string;
+  valid_from: string;
+  valid_until: string;
+  operational_restrictions: string | null;
+  notes: string | null;
+  assets: AssetRef[];
+  documents: AuthorizationDocument[];
+  created_by: UserRef | null;
+  approved_by: UserRef | null;
+  approved_at: string | null;
+  revoked_by: UserRef | null;
+  revoked_at: string | null;
+  revocation_reason: string | null;
+  created_at: string;
+}
+
+export interface Asset {
+  id: string;
+  organization_id: string;
+  audit_id: string | null;
+  name: string;
+  asset_type: AssetType;
+  description: string | null;
+  ip_address: string | null;
+  hostname: string | null;
+  operating_system: string | null;
+  environment: AssetEnvironment;
+  criticality: Criticality;
+  owner_name: string | null;
+  owner_email: string | null;
+  source: AssetSource;
+  verification_status: VerificationStatus;
+  last_verified_at: string | null;
+  verification_method: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Member {
+  user_id: string;
+  email: string;
+  full_name: string;
+  role: Role;
+  mfa_enabled: boolean;
+  is_active: boolean;
+  joined_at: string;
+}

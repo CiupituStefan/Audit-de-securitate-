@@ -84,7 +84,8 @@ test.describe("authentication", () => {
     await expect(page.getByTestId("kpi-membersWithoutMfa")).toHaveText("0");
     // Security log shows the real MFA event recorded during this test.
     await expect(page.getByRole("cell", { name: "auth.mfa_enabled" })).toBeVisible();
-    await expect(page.getByText("Gestionarea proiectelor de audit nu este încă disponibilă")).toBeVisible();
+    // Sprint 02: audit management exists; with no audits the dashboard shows a real empty state.
+    await expect(page.getByText("Nu există încă audituri. Creați primul audit din pagina „Audituri”.")).toBeVisible();
 
     // Next sign-in requires the TOTP code (a later time-step, replay-protected).
     await page.getByRole("button", { name: "Deconectare" }).click();

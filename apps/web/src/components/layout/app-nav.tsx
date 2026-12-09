@@ -1,22 +1,28 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { LayoutDashboard, Settings, Users } from "lucide-react";
+import { ClipboardList, LayoutDashboard, Server, Settings, Users } from "lucide-react";
 import { Link, usePathname } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
 
 export interface NavItem {
-  href: "/app/auditor" | "/app/client" | "/app/settings";
-  label: "auditorDashboard" | "clientPortal" | "settings";
+  href: "/app/auditor" | "/app/client" | "/app/audits" | "/app/assets" | "/app/settings";
+  label: "auditorDashboard" | "clientPortal" | "audits" | "assets" | "settings";
 }
 
-const ICONS = { auditorDashboard: LayoutDashboard, clientPortal: Users, settings: Settings } as const;
+const ICONS = {
+  auditorDashboard: LayoutDashboard,
+  clientPortal: Users,
+  audits: ClipboardList,
+  assets: Server,
+  settings: Settings,
+} as const;
 
 export function AppNav({ items }: { items: NavItem[] }) {
   const t = useTranslations("Nav");
   const pathname = usePathname();
   return (
-    <nav aria-label={t("dashboard")} className="flex gap-1 md:flex-col">
+    <nav aria-label={t("dashboard")} className="-mx-1 flex gap-1 overflow-x-auto px-1 md:mx-0 md:flex-col md:overflow-visible md:px-0">
       {items.map((item) => {
         const Icon = ICONS[item.label];
         const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -26,7 +32,7 @@ export function AppNav({ items }: { items: NavItem[] }) {
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+              "flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors",
               active ? "bg-white/10 text-white" : "text-ink-muted hover:bg-white/5 hover:text-white",
             )}
           >

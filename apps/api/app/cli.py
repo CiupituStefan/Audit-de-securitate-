@@ -18,7 +18,7 @@ from app.core.config import get_settings
 from app.core.rbac import OrganizationKind, Role
 from app.core.security import hash_password, password_policy_violations
 from app.db.session import get_sessionmaker
-from app.models import Membership, Organization, User
+from app.models import Membership, Organization, ProviderClientLink, User
 from app.services.audit import record_event
 from app.services.users import get_user_by_email, normalize_email
 
@@ -100,6 +100,18 @@ def seed_dev() -> None:
             db.add(user)
             db.flush()
             db.add(Membership(user_id=user.id, organization_id=by_slug[slug].id, role=role))
+        # The demo provider is engaged by the demo client (no audits are seeded: audits,
+        # scopes and authorizations must be created through the application).
+        provider, client = by_slug["cyberaudit-provider"], by_slug["acme-industries"]
+        linked = db.query(ProviderClientLink).filter_by(
+            provider_organization_id=provider.id, client_organization_id=client.id
+        )
+        if linked.one_or_none() is None:
+            db.add(
+                ProviderClientLink(
+                    provider_organization_id=provider.id, client_organization_id=client.id
+                )
+            )
         db.commit()
         print("Development data seeded:")
         for email, _, slug, role in DEV_USERS:

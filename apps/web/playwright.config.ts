@@ -5,10 +5,8 @@ import { defineConfig, devices } from "@playwright/test";
  * `cyberaudit_e2e`) + the production Next.js build. Requires PostgreSQL and `uv`.
  * Override the database with E2E_DATABASE_URL.
  */
-const API_PORT = 8100;
-const WEB_PORT = 3100;
 const DB = process.env.E2E_DATABASE_URL ?? "postgresql+psycopg://cyberaudit:cyberaudit_dev@localhost:5432/cyberaudit_e2e";
-import { E2E_PASSWORD } from "./tests/e2e/constants";
+import { API_PORT, E2E_PASSWORD, PLATFORM_ADMIN_EMAIL, WEB_PORT } from "./tests/e2e/constants";
 
 const apiEnv = {
   CA_ENVIRONMENT: "test",
@@ -35,6 +33,7 @@ export default defineConfig({
     {
       command:
         "uv run alembic downgrade base && uv run alembic upgrade head && uv run python -m app.cli seed-dev && " +
+        `uv run python -m app.cli create-platform-admin --email ${PLATFORM_ADMIN_EMAIL} --name "E2E Platform Admin" && ` +
         `uv run uvicorn app.main:app --port ${API_PORT}`,
       cwd: "../api",
       env: apiEnv,

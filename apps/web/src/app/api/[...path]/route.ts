@@ -12,7 +12,8 @@ import { clientIpFromForwardedFor, trustedHopsFromEnv } from "@/lib/client-ip";
 export const dynamic = "force-dynamic";
 
 const REQUEST_HEADERS = ["accept", "accept-language", "content-type", "cookie", "origin", "user-agent", "x-csrf-token", "x-request-id"];
-const RESPONSE_HEADERS = ["content-type", "retry-after", "x-request-id", "cache-control"];
+// content-disposition / content-security-policy: document downloads (attachment + sandbox).
+const RESPONSE_HEADERS = ["content-type", "retry-after", "x-request-id", "cache-control", "content-disposition", "content-security-policy"];
 
 function upstream(): string {
   return process.env.API_INTERNAL_URL ?? "http://localhost:8000";

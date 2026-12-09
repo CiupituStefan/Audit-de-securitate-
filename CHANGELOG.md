@@ -4,6 +4,32 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] — 2026-12-09 — Sprint 02: audit management, scope authorization, asset inventory
+
+### Added
+- Provider ↔ client organisation links (platform admin only) and audits between them:
+  create, edit, list with search/filters/pagination, details, history, progress.
+- Server-validated status machine (DRAFT … COMPLETED / CANCELLED) with business
+  preconditions (scope, valid authorization) and cancellation reason.
+- Versioned audit scope (objectives, systems, infrastructure, locations, networks,
+  domains, cloud services, exclusions, limitations, methodology, frameworks) with client
+  approval/rejection and four-eyes rule.
+- Authorization records (signatory, responsible auditor, validity window, authorized
+  assets, restrictions) bound to an approved scope version; versioned document uploads
+  (PDF/PNG/JPEG, content-checked, ≤ 10 MB) to local or S3 storage; approval, revocation,
+  computed expiry.
+- Client asset inventory with declared vs verified data and provider-only verification.
+- Active-testing gate (`services/testing_gate.py`) and eligibility endpoint. No scanners.
+- Web: "Auditurile mele", create/edit audit, audit details, scope, authorizations, audit
+  assets, asset inventory; dashboards show real audits; ro/en.
+- Migration `0002`; 24 API tests, 5 unit tests, 6 Playwright workflow tests.
+
+### Changed
+- Auditor dashboard engagement card and client portal audits card read real audits;
+  the e2e assertion for the old "not yet available" text was updated accordingly.
+- `docker-compose.yml`: API/worker use the S3 object storage; nginx body limit 12 MB.
+- Module "Audit project management" marked operational.
+
 ## [0.1.2] — 2026-12-09 — Sprint 01 re-verification
 
 ### Fixed

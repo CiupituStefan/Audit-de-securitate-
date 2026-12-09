@@ -13,6 +13,12 @@ x-api-env: &api-env
   CA_ALLOWED_ORIGINS: ${CA_ALLOWED_ORIGINS:-["http://localhost:3000"]}
   CA_SMTP_HOST: mailpit
   CA_SMTP_PORT: "1025"
+  # Authorization documents are stored in the S3-compatible object storage below.
+  CA_STORAGE_BACKEND: s3
+  CA_S3_ENDPOINT_URL: http://object-storage:8333
+  CA_S3_BUCKET: ${S3_BUCKET:-cyberaudit-documents}
+  CA_S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
+  CA_S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
 
 services:
   postgres:
@@ -40,8 +46,8 @@ services:
       timeout: 3s
       retries: 20
 
-  # S3-compatible object storage (SeaweedFS), provisioned for the document management
-  # module (roadmap phase 4). Not used by the application yet. Anonymous access is
+  # S3-compatible object storage (SeaweedFS). Since Sprint 02 it stores authorization
+  # documents (bucket created by the API on first upload). Anonymous access is
   # rejected; clients must sign requests with S3_ACCESS_KEY / S3_SECRET_KEY.
   object-storage:
     image: chrislusf/seaweedfs:4.57
@@ -74,6 +80,7 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
+      object-storage: { condition: service_started }
 
   worker:
     image: cyberaudit-api:local

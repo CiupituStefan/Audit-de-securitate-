@@ -26,6 +26,9 @@ export default async function AppLayout({ children, params }: LayoutProps<"/[loc
   const items: NavItem[] = [
     ...(workspaces.has("auditor") ? [{ href: "/app/auditor", label: "auditorDashboard" } as const] : []),
     ...(workspaces.has("client") ? [{ href: "/app/client", label: "clientPortal" } as const] : []),
+    // Every organisation member can list the audits they participate in; access is resolved by the API.
+    ...(user.memberships.length > 0 || user.is_platform_admin ? [{ href: "/app/audits", label: "audits" } as const] : []),
+    ...(user.memberships.length > 0 ? [{ href: "/app/assets", label: "assets" } as const] : []),
     { href: "/app/settings", label: "settings" },
   ];
   const membership = user.memberships[0];
