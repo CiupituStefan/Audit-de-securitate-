@@ -52,6 +52,12 @@ class Permission(StrEnum):
     AUDIT_REVIEW = "audit:review"  # independent review / completion (team reviewer only)
     OWNERSHIP_MANAGE = "ownership:manage"  # domain TXT challenges, IP attestations (client)
     OWNERSHIP_CONFIRM = "ownership:confirm"  # confirm IP range attestations (client)
+    # Sprint 04 — hybrid technical audit engine.
+    TECHNICAL_EXECUTE = "technical:execute"  # request authorized checks (provider, team-bound)
+    FINDING_REVIEW = "finding:review"  # confirm / reject scanner findings (provider)
+    TECHNICAL_STOP = "technical:stop"  # emergency stop of technical execution (both sides)
+    AGENT_MANAGE = "agent:manage"  # enrol / revoke local agents (client, own infrastructure)
+    TECHNICAL_CONSENT = "technical:consent"  # approve profiles needing extra consent (client)
 
 
 ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
@@ -70,6 +76,9 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.ASSET_MANAGE,
             Permission.ASSET_VERIFY,
             Permission.TEAM_MANAGE,
+            Permission.TECHNICAL_EXECUTE,
+            Permission.FINDING_REVIEW,
+            Permission.TECHNICAL_STOP,
         }
     ),
     Role.AUDITOR: frozenset(
@@ -96,6 +105,9 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.ASSET_MANAGE,
             Permission.OWNERSHIP_MANAGE,
             Permission.OWNERSHIP_CONFIRM,
+            Permission.AGENT_MANAGE,
+            Permission.TECHNICAL_CONSENT,
+            Permission.TECHNICAL_STOP,
         }
     ),
     Role.CLIENT_USER: frozenset(
@@ -141,6 +153,8 @@ PROVIDER_ONLY_PERMISSIONS: frozenset[Permission] = frozenset(
         Permission.ASSET_VERIFY,
         Permission.TEAM_MANAGE,
         Permission.AUDIT_REVIEW,
+        Permission.TECHNICAL_EXECUTE,
+        Permission.FINDING_REVIEW,
     }
 )
 CLIENT_ONLY_PERMISSIONS: frozenset[Permission] = frozenset(
@@ -149,6 +163,8 @@ CLIENT_ONLY_PERMISSIONS: frozenset[Permission] = frozenset(
         Permission.AUTHORIZATION_APPROVE,
         Permission.OWNERSHIP_MANAGE,
         Permission.OWNERSHIP_CONFIRM,
+        Permission.AGENT_MANAGE,
+        Permission.TECHNICAL_CONSENT,
     }
 )
 
@@ -172,12 +188,18 @@ TEAM_ROLE_PERMISSIONS: dict[TeamRole, frozenset[Permission]] = {
             Permission.SCOPE_MANAGE,
             Permission.AUTHORIZATION_MANAGE,
             Permission.TEAM_MANAGE,
+            Permission.TECHNICAL_EXECUTE,
+            Permission.FINDING_REVIEW,
+            Permission.TECHNICAL_STOP,
         }
     ),
-    TeamRole.AUDITOR: frozenset({Permission.SCOPE_MANAGE}),
+    TeamRole.AUDITOR: frozenset({Permission.SCOPE_MANAGE, Permission.FINDING_REVIEW}),
     TeamRole.COMPLIANCE_SPECIALIST: frozenset({Permission.SCOPE_MANAGE}),
-    # Technical verification of assets comes from the organisation role (asset:verify).
-    TeamRole.TECHNICAL_SPECIALIST: frozenset(),
+    # Technical verification of assets comes from the organisation role (asset:verify);
+    # Sprint 04: the technical specialist runs authorized checks and triages findings.
+    TeamRole.TECHNICAL_SPECIALIST: frozenset(
+        {Permission.TECHNICAL_EXECUTE, Permission.FINDING_REVIEW, Permission.TECHNICAL_STOP}
+    ),
     TeamRole.REVIEWER: frozenset({Permission.AUDIT_REVIEW}),
     TeamRole.OBSERVER: frozenset(),
 }

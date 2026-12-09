@@ -26,8 +26,8 @@ celery_app.conf.update(
     task_acks_late=True,
     worker_prefetch_multiplier=1,
     task_default_queue="default",
-    # Technical-scan tasks will be routed to a dedicated, isolated queue/worker pool.
-    task_routes={"app.worker.scan.*": {"queue": "scans"}},
+    # Technical checks never run inside Celery: they are executed by isolated cloud
+    # scanners / local agents that pull signed tasks over the mTLS agent API.
     # Periodic jobs (run `celery -A app.worker.celery_app beat`).
     beat_schedule={
         "rescan-quarantined-documents": {
@@ -41,6 +41,10 @@ celery_app.conf.update(
         "purge-expired-documents": {
             "task": "app.worker.purge_expired_documents",
             "schedule": crontab(hour=3, minute=41),
+        },
+        "technical-task-maintenance": {
+            "task": "app.worker.technical_maintenance",
+            "schedule": crontab(minute="*"),
         },
     },
 )
@@ -131,3 +135,16 @@ def purge_expired_documents() -> int:
         count = purge(db)
         db.commit()
     return count
+
+
+@celery_app.task(name="app.worker.technical_maintenance")  # type: ignore[untyped-decorator]
+def technical_maintenance() -> dict[str, int]:
+    """Expire overdue technical tasks, recycle lapsed leases, purge request nonces."""
+    from app.db.session import get_sessionmaker
+    from app.services.technical.orchestrator import expire_due, purge_request_nonces
+
+    with get_sessionmaker()() as db:
+        expired = expire_due(db)
+        purged = purge_request_nonces(db)
+        db.commit()
+    return {"tasks": expired, "nonces": purged}

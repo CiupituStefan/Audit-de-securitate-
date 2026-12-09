@@ -9,6 +9,7 @@ from pydantic import ValidationError
 from app.core import crypto, mfa
 from app.core.config import Settings
 from app.core.security import hash_password, password_policy_violations, verify_password
+from app.services.technical.pki import generate_ca
 
 
 def test_password_hash_roundtrip() -> None:
@@ -51,6 +52,9 @@ def test_recovery_codes_format_and_normalisation() -> None:
         assert mfa.normalize_recovery_code(f" {code.lower().replace('-', ' ')} ") == normalized
 
 
+_CA_KEY, _CA_CERT = generate_ca("Test Agent CA", 30)
+
+
 def _prod_settings(**overrides: object) -> Settings:
     base: dict[str, object] = {
         "environment": "production",
@@ -61,6 +65,11 @@ def _prod_settings(**overrides: object) -> Settings:
         # Sprint 03: mandatory in production (document encryption key, https links).
         "storage_encryption_key": base64.urlsafe_b64encode(os.urandom(32)).decode(),
         "app_base_url": "https://app.example.com",
+        # Sprint 04: technical engine key material is mandatory in production.
+        "task_signing_key": base64.urlsafe_b64encode(os.urandom(32)).decode(),
+        "agent_ca_key": _CA_KEY,
+        "agent_ca_certificate": _CA_CERT,
+        "agent_gateway_secret": base64.urlsafe_b64encode(os.urandom(36)).decode(),
     }
     return Settings(**{**base, **overrides})  # type: ignore[arg-type]
 
@@ -86,6 +95,14 @@ def test_production_settings_accept_secure_configuration() -> None:
         {"storage_encryption_key": base64.urlsafe_b64encode(os.urandom(16)).decode()},
         {"av_backend": "disabled"},
         {"app_base_url": "http://app.example.com"},
+        # Sprint 04
+        {"task_signing_key": "dev-insecure-change-me"},
+        {"task_signing_key": "short"},
+        {"agent_ca_key": "dev-insecure-change-me"},
+        {"agent_ca_certificate": ""},
+        {"agent_gateway_secret": "dev-insecure-change-me"},
+        {"agent_gateway_secret": "too-short-secret"},
+        {"technical_test_public_cidrs": ["127.0.0.0/8"]},
     ],
 )
 def test_production_settings_refuse_insecure_values(overrides: dict[str, object]) -> None:

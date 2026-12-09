@@ -41,7 +41,7 @@ from app.core.config import _DEV_PLACEHOLDER, get_settings
 
 logger = logging.getLogger("cyberaudit.storage")
 
-Area = Literal["quarantine", "documents"]
+Area = Literal["quarantine", "documents", "evidence"]
 MAGIC = b"CAE1"
 
 

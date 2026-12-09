@@ -2,6 +2,7 @@
 
     python -m app.cli create-platform-admin --email admin@example.com --name "Admin"
     python -m app.cli seed-dev        # development/test environments only
+    python -m app.cli technical-keys-init --out-dir /secure/dir   # Sprint 04 key material
 
 Passwords are read interactively or from the CA_BOOTSTRAP_PASSWORD environment
 variable; they are never accepted as command-line arguments (shell history leak).
@@ -120,6 +121,41 @@ def seed_dev() -> None:
         db.close()
 
 
+def technical_keys_init(out_dir: str) -> None:
+    """Generate the technical-engine key material into files readable by the owner only.
+
+    Nothing is printed: the operator moves the files into the secret manager.
+    * ``task_signing_key``: Ed25519 seed (base64) -> CA_TASK_SIGNING_KEY
+    * ``agent_ca_key.pem`` / ``agent_ca_cert.pem`` -> CA_AGENT_CA_KEY / CA_AGENT_CA_CERTIFICATE
+      (the certificate is also the ``ssl_client_certificate`` of the agent gateway)
+    * ``agent_gateway_secret`` -> CA_AGENT_GATEWAY_SECRET (also set in the gateway)
+    """
+    import base64
+    import secrets
+    from pathlib import Path
+
+    from app.services.technical.pki import generate_ca
+
+    target = Path(out_dir)
+    target.mkdir(mode=0o700, parents=True, exist_ok=True)
+    ca_key, ca_cert = generate_ca()
+    files = {
+        "task_signing_key": base64.urlsafe_b64encode(secrets.token_bytes(32)).decode(),
+        "agent_ca_key.pem": ca_key,
+        "agent_ca_cert.pem": ca_cert,
+        "agent_gateway_secret": secrets.token_urlsafe(48),
+    }
+    for name, content in files.items():
+        path = target / name
+        if path.exists():
+            print(f"Refusing to overwrite {path}", file=sys.stderr)
+            sys.exit(2)
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as fh:
+            fh.write(content)
+    print(f"Key material written to {target} (mode 0600). Store it in the secret manager.")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -127,11 +163,15 @@ def main(argv: list[str] | None = None) -> None:
     admin.add_argument("--email", required=True)
     admin.add_argument("--name", default="Platform Administrator")
     sub.add_parser("seed-dev")
+    keys = sub.add_parser("technical-keys-init")
+    keys.add_argument("--out-dir", required=True)
     args = parser.parse_args(argv)
     if args.command == "create-platform-admin":
         create_platform_admin(args.email, args.name)
     elif args.command == "seed-dev":
         seed_dev()
+    elif args.command == "technical-keys-init":
+        technical_keys_init(args.out_dir)
 
 
 if __name__ == "__main__":

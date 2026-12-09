@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.api.routes import (
     admin,
+    agent_api,
     assets,
     audit_authorizations,
     audit_scope,
@@ -12,6 +13,7 @@ from app.api.routes import (
     notifications,
     organizations,
     ownership,
+    technical,
     users,
 )
 
@@ -28,3 +30,6 @@ api_router.include_router(audit_team.router)
 api_router.include_router(assets.router)
 api_router.include_router(ownership.router)
 api_router.include_router(notifications.router)
+api_router.include_router(technical.router)
+api_router.include_router(technical.admin_router)
+api_router.include_router(agent_api.router)

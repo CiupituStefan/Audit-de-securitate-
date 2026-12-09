@@ -124,6 +124,36 @@ class Settings(BaseSettings):
     dns_timeout_seconds: float = Field(default=5, gt=0, le=30)
     ip_attestation_validity_days: int = Field(default=365, ge=1, le=3 * 365)
 
+    # Sprint 04 — hybrid technical audit engine.
+    # Global switch (configuration level); the platform emergency stop is the runtime one.
+    technical_engine_enabled: bool = True
+    # Ed25519 private key (urlsafe base64 of the 32-byte seed) used to sign task envelopes.
+    task_signing_key: SecretStr = SecretStr(_DEV_PLACEHOLDER)
+    task_signing_key_id: str = Field(default="t1", pattern=r"^[A-Za-z0-9_-]{1,32}$")
+    # Previous public keys still accepted by executors are distributed with enrolment.
+    # Internal CA issuing agent client certificates (PEM). Secret manager only.
+    agent_ca_key: SecretStr = SecretStr(_DEV_PLACEHOLDER)
+    agent_ca_certificate: str = ""
+    # Shared secret the mTLS agent gateway adds to every forwarded request.
+    agent_gateway_secret: SecretStr = SecretStr(_DEV_PLACEHOLDER)
+    agent_certificate_days: int = Field(default=30, ge=1, le=397)
+    agent_registration_token_minutes: int = Field(default=60, ge=5, le=7 * 24 * 60)
+    agent_heartbeat_seconds: int = Field(default=30, ge=5, le=600)
+    agent_offline_after_seconds: int = Field(default=120, ge=15, le=3600)
+    agent_request_max_skew_seconds: int = Field(default=300, ge=30, le=900)
+    agent_latest_version: str | None = None
+    rate_limit_agent_per_minute: int = Field(default=120, ge=1)
+    task_ttl_minutes: int = Field(default=60, ge=5, le=24 * 60)
+    task_lease_seconds: int = Field(default=180, ge=30, le=3600)
+    technical_max_live_tasks_per_audit: int = Field(default=3, ge=1, le=50)
+    technical_max_tasks_per_audit_per_day: int = Field(default=100, ge=1, le=5000)
+    # Test/development only: networks the cloud scanner may treat as "public" so the
+    # engine can be exercised against isolated local targets. Refused in staging/production.
+    technical_test_public_cidrs: list[str] = []
+    # External scanner integrations, off until validated in the target environment.
+    zap_enabled: bool = False
+    greenbone_enabled: bool = False
+
     @model_validator(mode="after")
     def _enforce_secure_defaults(self) -> Settings:
         if self.environment in ("staging", "production"):
@@ -146,6 +176,21 @@ class Settings(BaseSettings):
                 )
             if self.av_backend == "disabled":
                 raise ValueError("Antivirus scanning cannot be disabled in staging/production")
+            if self.task_signing_key.get_secret_value() == _DEV_PLACEHOLDER or not (
+                _is_32_byte_key(self.task_signing_key.get_secret_value())
+            ):
+                raise ValueError("CA_TASK_SIGNING_KEY must be a urlsafe base64 32-byte seed")
+            if (
+                self.agent_ca_key.get_secret_value() == _DEV_PLACEHOLDER
+                or "PRIVATE KEY" not in self.agent_ca_key.get_secret_value()
+                or "BEGIN CERTIFICATE" not in self.agent_ca_certificate
+            ):
+                raise ValueError("CA_AGENT_CA_KEY / CA_AGENT_CA_CERTIFICATE must be set")
+            gateway = self.agent_gateway_secret.get_secret_value()
+            if gateway == _DEV_PLACEHOLDER or len(gateway) < 32:
+                raise ValueError("CA_AGENT_GATEWAY_SECRET must be at least 32 characters")
+            if self.technical_test_public_cidrs:
+                raise ValueError("CA_TECHNICAL_TEST_PUBLIC_CIDRS is for test environments only")
             if not self.app_base_url.startswith("https://"):
                 raise ValueError("CA_APP_BASE_URL must use https in staging/production")
             if not self.allowed_origins or any(
