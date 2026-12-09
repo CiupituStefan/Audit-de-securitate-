@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import ipaddress
 import json
 import secrets
 import time
@@ -135,21 +136,24 @@ def ready_engagement(
     monkeypatch: Any,
     *,
     public_test_cidr: str | None = "10.0.0.0/24",
+    network: str = "10.0.0.0/24",
+    asset_ip: str = "10.0.0.10",
 ) -> Ready:
     """Audit IN_PROGRESS, scope approved, authorization approved, control proven."""
     if public_test_cidr:
         monkeypatch.setattr(get_settings(), "technical_test_public_cidrs", [public_test_cidr])
     aid = create_audit(eng)["id"]
-    approve_scope(eng, aid)
-    asset = make_asset(eng.client_admin, eng.client)
+    approve_scope(eng, aid, networks=[network])
+    asset = make_asset(eng.client_admin, eng.client, ip_address=asset_ip)
+    other_ip = str(ipaddress.ip_network(network)[20])
     other = make_asset(
-        eng.client_admin, eng.client, name="Unlisted", hostname=None, ip_address="10.0.0.20"
+        eng.client_admin, eng.client, name="Unlisted", hostname=None, ip_address=other_ip
     )
     authorization = approved_authorization(eng, aid, [asset["id"]])
     for target in ("PENDING_APPROVAL", "APPROVED", "IN_PROGRESS"):
         r = transition(eng.lead, aid, target)
         assert r.status_code == 200, r.text
-    prove_asset_control(eng, privileged, monkeypatch, aid, "acme.example", ["10.0.0.0/24"])
+    prove_asset_control(eng, privileged, monkeypatch, aid, "acme.example", [network])
     return Ready(aid, asset, other, authorization)
 
 
