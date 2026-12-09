@@ -46,7 +46,11 @@
     "openMenu": "Open navigation",
     "closeMenu": "Close navigation",
     "audits": "Audits",
-    "assets": "Asset inventory"
+    "assets": "Asset inventory",
+    "ownership": "Asset control",
+    "members": "Members",
+    "notifications": "Notifications",
+    "admin": "Administration"
   },
   "Landing": {
     "eyebrow": "Enterprise cybersecurity audit platform",
@@ -134,7 +138,8 @@
       "network": "The service could not be reached. Check your connection and try again."
     },
     "ssoNotice": "Single sign-on (OIDC) for organizations will be available in a later release.",
-    "securityNotice": "Access is monitored and recorded in the security audit log."
+    "securityNotice": "Access is monitored and recorded in the security audit log.",
+    "forgotPassword": "Forgot your password?"
   },
   "Mfa": {
     "verifyTitle": "Two-step verification",
@@ -332,7 +337,8 @@
       "overview": "Overview",
       "scope": "Scope",
       "authorizations": "Authorizations",
-      "assets": "Assets"
+      "assets": "Assets",
+      "team": "Team"
     },
     "tabsLabel": "Audit sections",
     "back": "All audits",
@@ -367,7 +373,8 @@
     "viewerProvider": "Access: audit firm",
     "viewerClient": "Access: audited organization",
     "viewerPlatform": "Access: platform administrator (read only)",
-    "notFound": "Audit not found."
+    "notFound": "Audit not found.",
+    "reviewerRequired": "Completing the audit requires a reviewer from the audit team, other than the lead auditor (four-eyes rule)."
   },
   "HistoryActions": {
     "audit": {
@@ -412,7 +419,8 @@
       "asset_authorized": "The asset is listed in the authorization",
       "asset_has_identifier": "The asset has an IP address or hostname",
       "asset_in_scope": "The asset's address is within the declared networks or domains",
-      "asset_not_excluded": "The asset is not explicitly excluded"
+      "asset_not_excluded": "The asset is not explicitly excluded",
+      "asset_control_verified": "The client proved control of the asset (verified domain or confirmed IP range)"
     },
     "assetsTitle": "Authorized assets",
     "assetAllowed": "Permitted",
@@ -527,7 +535,9 @@
     "save": "Save authorization",
     "immutable": "An approved authorization cannot be changed. Record a new authorization for any change.",
     "awaitingClient": "Waiting for approval from the client organization.",
-    "sha256": "SHA-256: {hash}"
+    "sha256": "SHA-256: {hash}",
+    "submit": "Submit for approval",
+    "submittedBy": "Submitted by {name}"
   },
   "AssetType": {
     "server": "Server",
@@ -618,5 +628,243 @@
     "partialOrgs": "The organization list could not be loaded completely. Some inventories may be missing.",
     "notFound": "Asset not found.",
     "auditEmpty": "No asset is associated with this audit. Associate assets from the inventory or add a new one."
+  },
+  "Scan": {
+    "pending": "Scan pending",
+    "clean": "Clean",
+    "infected": "Infected",
+    "error": "Scan error",
+    "rescan": "Rescan",
+    "infectedHelp": "The antivirus detected {signature}. The file was deleted and cannot be downloaded.",
+    "pendingHelp": "The file is in quarantine until the antivirus scan finishes. It cannot be downloaded or approved yet.",
+    "errorHelp": "The antivirus scan could not be completed. The file stays blocked; retry the scan.",
+    "scannedBy": "Scanned by {engine} on {when}"
+  },
+  "Team": {
+    "title": "Audit team",
+    "subtitle": "Who works on this audit and what each person may do.",
+    "members": "Members",
+    "rolesHelp": "Rights come from the team role. Auditors outside the team have no access to the engagement.",
+    "roleRights": {
+      "lead_auditor": "Manages the scope, the authorizations and the team. Changed only through the audit's lead auditor field.",
+      "auditor": "Edits the scope and works on the engagement.",
+      "technical_specialist": "Read access to the engagement; contributes technical expertise.",
+      "compliance_specialist": "Edits the scope from a compliance perspective.",
+      "reviewer": "Independently reviews the audit and is the only one who can mark it completed (four-eyes rule).",
+      "observer": "Read-only access."
+    },
+    "role": "Role",
+    "remove": "Remove",
+    "add": "Add a member",
+    "addHelp": "Only active members of the provider organization can be added. You cannot change your own membership.",
+    "noCandidates": "No eligible people left to add.",
+    "person": "Person",
+    "addButton": "Add to team"
+  },
+  "TeamRoles": {
+    "lead_auditor": "Lead auditor",
+    "auditor": "Auditor",
+    "technical_specialist": "Technical specialist",
+    "compliance_specialist": "Compliance specialist",
+    "reviewer": "Reviewer",
+    "observer": "Observer"
+  },
+  "Notifications": {
+    "bell": "Notifications",
+    "bellUnread": "Notifications, {count} unread",
+    "title": "Notifications",
+    "subtitle": "Events from the audits you take part in.",
+    "preferencesLink": "Notification preferences",
+    "loadError": "Notifications could not be loaded.",
+    "unreadCount": "{count, plural, =0 {No unread notifications} one {# unread notification} other {# unread notifications}}",
+    "markAllRead": "Mark all as read",
+    "markRead": "Mark as read",
+    "empty": "You have no notifications.",
+    "open": "Open",
+    "kinds": {
+      "audit_assigned": "Audit assignment",
+      "scope_submitted": "Scope submitted",
+      "scope_approved": "Scope approved",
+      "scope_rejected": "Scope rejected",
+      "authorization_submitted": "Authorization submitted",
+      "authorization_approved": "Authorization approved",
+      "authorization_revoked": "Authorization revoked",
+      "authorization_expiring": "Authorization expiring",
+      "document_infected": "Document rejected by antivirus",
+      "audit_status_changed": "Audit status changed"
+    },
+    "preferences": "Notifications",
+    "event": "Event",
+    "inApp": "In app",
+    "email": "Email",
+    "savePreferences": "Save preferences"
+  },
+  "Recovery": {
+    "email": "Email address",
+    "sendLink": "Send reset link",
+    "sent": "If an active account exists for this address, we sent a link to reset the password. The link expires soon.",
+    "network": "The server could not be reached. Try again.",
+    "newPassword": "New password",
+    "passwordHelp": "At least 12 characters.",
+    "confirmPassword": "Confirm the password",
+    "setPassword": "Set password",
+    "passwordSet": "The password was set. You can sign in now.",
+    "goToLogin": "Go to sign in",
+    "checkingLink": "Checking the link…",
+    "missingToken": "The link is incomplete or invalid. Request a new one.",
+    "mismatch": "The passwords do not match.",
+    "backToLogin": "Back to sign in",
+    "forgot": {
+      "title": "Reset password",
+      "subtitle": "Enter your account email and we will send you a reset link."
+    },
+    "reset": {
+      "title": "Choose a new password",
+      "subtitle": "All your existing sessions will be signed out."
+    },
+    "invitation": {
+      "title": "Accept the invitation",
+      "subtitle": "Set a password to activate your account."
+    }
+  },
+  "Members": {
+    "title": "Members",
+    "subtitle": "People in your organization, their roles and invitations.",
+    "noAccess": "You do not have access to manage members in any organization.",
+    "organization": "Organization",
+    "loadError": "Members could not be loaded.",
+    "count": "{count, plural, one {# member} other {# members}}",
+    "name": "Name",
+    "role": "Role",
+    "status": "Status",
+    "actions": "Actions",
+    "accountDisabled": "Account disabled",
+    "deactivated": "Deactivated",
+    "invitationPending": "Invitation pending",
+    "active": "Active",
+    "deactivate": "Deactivate",
+    "reactivate": "Reactivate",
+    "you": "you",
+    "invite": "Invite a person",
+    "inviteHelp": "The person receives an email link to set a password. You can only grant roles allowed for this organization type, and never more than your own rights.",
+    "invited": "Invitation sent to {email}.",
+    "fullName": "Full name",
+    "email": "Email address",
+    "sendInvite": "Send invitation"
+  },
+  "Admin": {
+    "title": "Platform administration",
+    "subtitle": "Organizations, provider–client links, users and the administrative history.",
+    "loadError": "Data could not be loaded.",
+    "tabs": {
+      "organizations": "Organizations",
+      "links": "Links",
+      "users": "Users",
+      "history": "History"
+    },
+    "organizations": "Organizations",
+    "name": "Name",
+    "kind": "Type",
+    "members": "Members",
+    "activeLinks": "Active links",
+    "status": "Status",
+    "links": "Provider–client links",
+    "noLinks": "No links.",
+    "linkedOn": "Linked on {when}",
+    "revokedOn": "Revoked on {when}: {reason}",
+    "revoked": "Revoked",
+    "users": "Users",
+    "searchUsers": "Search by name or email",
+    "memberships": "Memberships",
+    "platformAdmin": "Platform admin",
+    "you": "you",
+    "history": "Administrative history",
+    "noHistory": "No administrative events.",
+    "when": "When",
+    "action": "Action",
+    "actor": "Actor",
+    "outcome": "Outcome",
+    "active": "Active",
+    "inactive": "Inactive",
+    "deactivate": "Deactivate",
+    "reactivate": "Reactivate",
+    "revokeLink": "Revoke link",
+    "revokeReason": "Reason for revocation",
+    "revokeHelp": "Revoking the link removes the provider's access and revokes the active authorizations between the two organizations. Audits remain read-only.",
+    "confirmRevoke": "Revoke",
+    "newLink": "New link",
+    "newLinkHelp": "Links an audit firm to a client organization.",
+    "provider": "Audit firm",
+    "client": "Client",
+    "createLink": "Create link",
+    "newOrganization": "New organization",
+    "slug": "Identifier (slug)",
+    "slugHelp": "Lowercase letters, digits and hyphens.",
+    "country": "Country (ISO code)",
+    "createOrganization": "Create organization"
+  },
+  "Ownership": {
+    "title": "Proof of asset control",
+    "subtitle": "Prove that the organization controls the domains and IP ranges included in an audit.",
+    "noScanning": "No scanning is performed. Domains are verified only through a DNS TXT record with a unique, temporary token; IP ranges through a signed document confirmed by a second authorized person.",
+    "loadError": "Data could not be loaded.",
+    "noOrg": "You are not a member of any client organization.",
+    "organization": "Organization",
+    "domains": "Domains",
+    "domainsHelp": "Publish the TXT record shown, then run the check. A domain is not verified merely because it exists in DNS.",
+    "domain": "Domain",
+    "domainHelp": "For example example.com. A verified domain also covers its subdomains.",
+    "createChallenge": "Generate token",
+    "noDomains": "No domains yet.",
+    "domainStatus": {
+      "pending": "Awaiting record",
+      "verified": "Verified",
+      "expired": "Expired",
+      "revoked": "Revoked"
+    },
+    "check": "Check now",
+    "revoke": "Revoke",
+    "publishRecord": "Publish this DNS record before {when}:",
+    "recordType": "Type",
+    "recordName": "Name",
+    "recordValue": "Value",
+    "verifiedUntil": "Valid until {when}",
+    "checkHistory": "Check history ({count})",
+    "outcome": {
+      "verified": "Verified",
+      "not_found": "Record not found",
+      "mismatch": "Different value",
+      "error": "DNS error",
+      "expired": "Token expired"
+    },
+    "ipRanges": "IP ranges",
+    "ipRangesHelp": "Upload the signed document as an authorization document, then declare the range. Another authorized person must confirm it.",
+    "noRanges": "No IP ranges yet.",
+    "ipStatus": {
+      "pending": "Awaiting confirmation",
+      "confirmed": "Confirmed",
+      "rejected": "Rejected",
+      "revoked": "Revoked",
+      "expired": "Expired"
+    },
+    "evidence": "Evidence: {file}",
+    "submittedBy": "submitted by {name}",
+    "decidedBy": "decided by {name} on {when}",
+    "validUntil": "valid until {when}",
+    "awaitingSecondApprover": "Awaiting confirmation from another authorized person.",
+    "decisionNote": "Decision note (required for rejection)",
+    "confirm": "Confirm",
+    "reject": "Reject",
+    "needsDocument": "To declare an IP range you first need a signed document uploaded to an authorization and scanned clean by the antivirus.",
+    "newAttestation": "Declare an IP range",
+    "cidr": "Range (CIDR)",
+    "cidrHelp": "For example 203.0.113.0/24.",
+    "document": "Supporting document",
+    "documentHelp": "A clean document from one of this organization's authorizations.",
+    "authorizedPerson": "Authorized person",
+    "authorizedTitle": "Position",
+    "statement": "Statement",
+    "statementHelp": "What the authorized person confirms about control of the range (at least 20 characters).",
+    "submitAttestation": "Submit for confirmation"
   }
 }

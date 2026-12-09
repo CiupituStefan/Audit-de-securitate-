@@ -8,14 +8,40 @@ import { defineConfig, devices } from "@playwright/test";
 const DB = process.env.E2E_DATABASE_URL ?? "postgresql+psycopg://cyberaudit:cyberaudit_dev@localhost:5432/cyberaudit_e2e";
 import { API_PORT, E2E_PASSWORD, PLATFORM_ADMIN_EMAIL, WEB_PORT } from "./tests/e2e/constants";
 
+const CLAMD_HOST = process.env.E2E_CLAMD_HOST ?? "127.0.0.1";
+const CLAMD_PORT = Number(process.env.E2E_CLAMD_PORT ?? 13311);
+const fakeClamd = process.env.E2E_CLAMD_HOST
+  ? []
+  : [
+      {
+        command: `uv run python tests/fake_clamd.py --port ${CLAMD_PORT}`,
+        cwd: "../api",
+        port: CLAMD_PORT,
+        reuseExistingServer: false,
+        timeout: 60_000,
+      },
+    ];
+
 const apiEnv = {
   CA_ENVIRONMENT: "test",
   CA_DATABASE_URL: DB,
   CA_COOKIE_SECURE: "false",
   CA_RATE_LIMIT_BACKEND: "memory",
+  // Every browser in the suite signs in from 127.0.0.1; the default per-IP login budget
+  // (10/min, unchanged for every other environment) is sized for real users, not for a
+  // test run that opens ~15 sessions within a minute. Rate limiting itself stays on and
+  // is covered by the API test-suite.
+  CA_LOGIN_RATE_LIMIT_PER_MINUTE: "60",
   CA_CELERY_TASK_ALWAYS_EAGER: "true",
   CA_ALLOWED_ORIGINS: JSON.stringify([`http://localhost:${WEB_PORT}`, `http://127.0.0.1:${WEB_PORT}`]),
   CA_BOOTSTRAP_PASSWORD: E2E_PASSWORD,
+  CA_APP_BASE_URL: `http://localhost:${WEB_PORT}`,
+  // Sprint 03: every upload is scanned before it can be downloaded or approved.
+  // Inline mode keeps the flow synchronous; the engine is the real ClamAV when
+  // E2E_CLAMD_HOST/E2E_CLAMD_PORT are set, otherwise the EICAR-only test double.
+  CA_AV_SCAN_MODE: "inline",
+  CA_AV_CLAMD_HOST: CLAMD_HOST,
+  CA_AV_CLAMD_PORT: String(CLAMD_PORT),
 };
 
 export default defineConfig({
@@ -30,6 +56,7 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [
+    ...fakeClamd,
     {
       command:
         "uv run alembic downgrade base && uv run alembic upgrade head && uv run python -m app.cli seed-dev && " +

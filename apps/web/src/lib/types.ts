@@ -169,6 +169,8 @@ export interface AuditPermissions {
   approve_authorization: boolean;
   manage_assets: boolean;
   verify_assets: boolean;
+  manage_team: boolean;
+  review: boolean;
 }
 
 export interface AuditDetail extends Audit {
@@ -247,7 +249,13 @@ export interface AuthorizationDocument {
   sha256: string;
   uploaded_by: UserRef | null;
   uploaded_at: string;
+  scan_status: DocumentScanStatus;
+  scanned_at: string | null;
+  scan_engine: string | null;
+  scan_signature: string | null;
 }
+
+export type DocumentScanStatus = "pending" | "clean" | "infected" | "error";
 
 export interface Authorization {
   id: string;
@@ -268,6 +276,8 @@ export interface Authorization {
   assets: AssetRef[];
   documents: AuthorizationDocument[];
   created_by: UserRef | null;
+  submitted_by: UserRef | null;
+  submitted_at: string | null;
   approved_by: UserRef | null;
   approved_at: string | null;
   revoked_by: UserRef | null;
@@ -306,4 +316,143 @@ export interface Member {
   mfa_enabled: boolean;
   is_active: boolean;
   joined_at: string;
+  membership_active: boolean;
+  invitation_pending: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// Sprint 03 — teams, notifications, administration, ownership verification
+// ---------------------------------------------------------------------------
+
+export const TEAM_ROLES = [
+  "lead_auditor",
+  "auditor",
+  "technical_specialist",
+  "compliance_specialist",
+  "reviewer",
+  "observer",
+] as const;
+export type TeamRole = (typeof TEAM_ROLES)[number];
+export const ASSIGNABLE_TEAM_ROLES = TEAM_ROLES.filter((r) => r !== "lead_auditor");
+
+export interface TeamMember {
+  id: string;
+  user: UserRef;
+  role: TeamRole;
+  permissions: string[];
+  added_by: UserRef | null;
+  created_at: string;
+}
+
+export const NOTIFICATION_KINDS = [
+  "audit_assigned",
+  "scope_submitted",
+  "scope_approved",
+  "scope_rejected",
+  "authorization_submitted",
+  "authorization_approved",
+  "authorization_revoked",
+  "authorization_expiring",
+  "document_infected",
+  "audit_status_changed",
+] as const;
+export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
+
+export interface AppNotification {
+  id: string;
+  kind: NotificationKind;
+  text: string;
+  params: Record<string, string>;
+  audit_id: string | null;
+  link: string | null;
+  read_at: string | null;
+  created_at: string;
+}
+
+export interface NotificationPage {
+  items: AppNotification[];
+  unread: number;
+}
+
+export interface NotificationPreference {
+  kind: NotificationKind;
+  in_app: boolean;
+  email: boolean;
+}
+
+export interface AdminOrganization extends Organization {
+  member_count: number;
+  active_link_count: number;
+}
+
+export interface ProviderClientLinkInfo {
+  id: string;
+  provider: OrgRef;
+  client: OrgRef;
+  created_at: string;
+  created_by: UserRef | null;
+  revoked_at: string | null;
+  revoked_by: UserRef | null;
+  revocation_reason: string | null;
+}
+
+export interface AdminUser {
+  id: string;
+  email: string;
+  full_name: string;
+  is_active: boolean;
+  is_platform_admin: boolean;
+  mfa_enabled: boolean;
+  created_at: string;
+  memberships: { organization: OrgRef; role: Role; is_active: boolean }[];
+}
+
+export interface DomainCheck {
+  id: string;
+  checked_at: string;
+  checked_by: UserRef | null;
+  outcome: "verified" | "not_found" | "mismatch" | "error" | "expired";
+  query_name: string;
+  resolver: string | null;
+  evidence: { records?: string[]; error?: string; expected_token?: string };
+}
+
+export interface DomainVerification {
+  id: string;
+  domain: string;
+  status: "pending" | "verified" | "expired" | "revoked";
+  record_name: string;
+  record_value: string;
+  expires_at: string;
+  verified_at: string | null;
+  valid_until: string | null;
+  last_checked_at: string | null;
+  created_by: UserRef | null;
+  created_at: string;
+  checks: DomainCheck[];
+}
+
+export interface IpAttestation {
+  id: string;
+  cidr: string;
+  status: "pending" | "confirmed" | "rejected" | "revoked" | "expired";
+  document_id: string;
+  document_filename: string | null;
+  authorized_person_name: string;
+  authorized_person_title: string | null;
+  statement: string;
+  submitted_by: UserRef | null;
+  decided_by: UserRef | null;
+  decided_at: string | null;
+  decision_note: string | null;
+  valid_until: string | null;
+  created_at: string;
+}
+
+export interface EvidenceDocument {
+  id: string;
+  filename: string;
+  audit_reference: string;
+  authorization_version: number;
+  uploaded_at: string;
 }

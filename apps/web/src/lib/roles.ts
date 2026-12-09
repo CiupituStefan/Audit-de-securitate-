@@ -16,3 +16,12 @@ export function homePathFor(user: User): "/app/auditor" | "/app/client" | "/app/
   if (!m) return "/app/settings";
   return workspaceFor(m) === "auditor" ? "/app/auditor" : "/app/client";
 }
+
+/** Roles with members:read / members:manage (mirrors apps/api/app/core/rbac.py). */
+export const MEMBERS_READ_ROLES: readonly Role[] = ["org_admin", "lead_auditor", "client_admin"];
+export const MEMBERS_MANAGE_ROLES: readonly Role[] = ["org_admin", "client_admin"];
+/** Roles allowed per organisation kind (ROLES_BY_KIND in the API). */
+export const ROLES_BY_KIND: Record<"provider" | "client", readonly Role[]> = {
+  provider: ["org_admin", "lead_auditor", "auditor", "viewer"],
+  client: ["org_admin", "client_admin", "client_user", "viewer"],
+};

@@ -1,0 +1,182 @@
+# Operations guide (Sprint 03)
+
+This guide covers platform administration procedures, antivirus and object-storage
+configuration, retention, and configuration per environment. All settings are
+environment variables (`CA_*`); secrets come from the secret manager, never from files in
+the repository.
+
+## 1. Platform administration procedures
+
+Platform administrators (`users.is_platform_admin`) use **Administration** in the web app
+(`/app/admin`) or the `/api/v1/admin/*` endpoints. Every action is written to the audit
+log and listed under *History*. Create the first administrator with
+`python -m app.cli create-platform-admin --email … --name …` (password from prompt/env).
+
+| Task | How | Safeguards |
+|---|---|---|
+| Create an organisation (audit firm = `provider`, client = `client`) | Administration → Organizations → *New organization* | slug unique; kind is immutable |
+| Deactivate / reactivate an organisation | Organizations → *Deactivate* | members of an inactive organisation lose access to it on the next request |
+| Link an audit firm to a client | Links → *New link* | only `provider` → `client`; re-creating a revoked link reactivates it (logged as `organization.client_link_reactivate`) |
+| Revoke a link | Links → *Revoke link* (reason required) | all active authorizations between the two organisations are revoked; audits stay visible but **read-only** |
+| Deactivate / reactivate a user | Users → *Deactivate* | all sessions revoked immediately; you cannot deactivate yourself; the last active platform administrator cannot be deactivated |
+| Review administrative history | History tab / `GET /admin/audit-events` | append-only log (PostgreSQL triggers block UPDATE/DELETE) |
+
+Organisation administrators (`org_admin`, `client_admin`) manage their own members under
+**Members** (`/app/members`):
+
+* **Invite** a person: an email with a single-use link (`#token=…`, valid
+  `CA_INVITATION_TOKEN_HOURS`, default 72 h) lets them set a password. Only roles allowed
+  for the organisation kind can be granted, and a `client_admin` can never grant
+  `org_admin`.
+* **Change role / deactivate / reactivate membership**: nobody can change their own
+  membership; only an `org_admin` can change or deactivate another `org_admin`; the last
+  active administrator of an organisation cannot be demoted or deactivated.
+* Users recover access with **Forgot password** (`/forgot-password`): the response is
+  always the same (no account enumeration), the link is valid
+  `CA_PASSWORD_RESET_TOKEN_MINUTES` (default 30), single use, and resetting revokes all
+  sessions.
+
+Audit teams are managed by the audit's lead auditor (or an `org_admin` of the firm) in the
+audit's **Team** tab; see the role matrix in `SECURITY.md`.
+
+## 2. Antivirus (ClamAV)
+
+Every uploaded document goes through: **quarantine → scan → clean storage**.
+
+1. The upload is validated (type by content, size, active PDF content), encrypted and
+   stored under `org/<client>/quarantine/…` with `scan_status=pending`.
+2. clamd scans it over TCP (`INSTREAM`). Only an `OK` answer makes it `clean`; the object is
+   then moved to `org/<client>/authorizations/…`.
+3. `FOUND` → `infected`: the object is deleted, the signature, engine version and date are
+   recorded, the uploader and the audit's managers are notified (`document_infected`).
+4. Anything else (clamd down, timeout, size limit, unexpected reply) → `error`: the file
+   stays in quarantine. It is **never** treated as safe. It is retried by the worker
+   every 10 minutes (`rescan-quarantined-documents`) or manually (*Rescan*).
+
+A document can be downloaded, or count as evidence for approving an authorization or an IP
+attestation, only when `scan_status=clean`. Downloads of infected files return 410; of
+pending/error files 409 `document.scan_pending`.
+
+| Variable | Default | Notes |
+|---|---|---|
+| `CA_AV_BACKEND` | `clamd` | `disabled` is refused in staging/production (documents would stay quarantined forever anyway) |
+| `CA_AV_CLAMD_HOST` / `CA_AV_CLAMD_PORT` | `localhost` / `3310` | keep clamd on a private network; it has no authentication |
+| `CA_AV_TIMEOUT_SECONDS` | `60` | |
+| `CA_AV_SCAN_MODE` | `async` | `async`: Celery task after upload (production). `inline`: during the request (tests, e2e) |
+
+clamd's `StreamMaxLength` must be ≥ `CA_UPLOAD_MAX_BYTES` (10 MB default); the
+`clamav/clamav` image default (100 MB) is sufficient. Keep `freshclam` running (included in
+the official image) and alert when the worker logs repeated scan errors.
+
+## 3. Object storage (S3)
+
+### Protections implemented by the application
+
+* **Encryption at rest, application side:** AES-256-GCM with a fresh data key per object,
+  wrapped by `CA_STORAGE_ENCRYPTION_KEY` (envelope encryption). The storage key is bound
+  as associated data, so an object copied under another tenant's prefix does not decrypt.
+  Optional additional server-side encryption: `CA_S3_SERVER_SIDE_ENCRYPTION=AES256|aws:kms`
+  (+ `CA_S3_KMS_KEY_ID`).
+* **Tenant separation:** every key is `org/<organization_id>/<area>/…`, generated by the
+  server (never from file names). The store refuses any access outside the caller's
+  organisation prefix (in addition to the database checks).
+* **Integrity:** the SHA-256 of the plaintext is stored in the database and verified on
+  every read; a mismatch returns 409 `document.unavailable` and is written to the audit log.
+* **No public access:** objects are only served through the API (authenticated,
+  authorised, rate limited, `Content-Disposition: attachment`, `CSP: sandbox`). When the
+  app manages the bucket (dev only) it applies a Public Access Block.
+* **Retention:** see section 4.
+
+### Key rotation
+
+1. Generate a new key: `python -c "import base64,os;print(base64.urlsafe_b64encode(os.urandom(32)).decode())"`.
+2. Set `CA_STORAGE_PREVIOUS_KEYS` to a JSON object with the old key under its id, e.g.
+   `{"k1": "<old key>"}`, set the new key in `CA_STORAGE_ENCRYPTION_KEY` and a new
+   `CA_STORAGE_ENCRYPTION_KEY_ID` (e.g. `k2`). New objects use `k2`; old ones still decrypt.
+3. Keep previous keys until every object written with them has passed its retention.
+
+### Least-privilege IAM policy (AWS S3; adapt for other providers)
+
+The application needs object read/write/delete and the retention headers on **one
+bucket**, nothing else. It must not create buckets (`CA_S3_MANAGE_BUCKET=false`, the
+default) or change bucket policies.
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "CyberauditObjects",
+      "Effect": "Allow",
+      "Action": [
+        "s3:PutObject",
+        "s3:GetObject",
+        "s3:DeleteObject",
+        "s3:PutObjectRetention"
+      ],
+      "Resource": "arn:aws:s3:::cyberaudit-documents/org/*"
+    },
+    {
+      "Sid": "CyberauditHead",
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket"],
+      "Resource": "arn:aws:s3:::cyberaudit-documents",
+      "Condition": {"StringLike": {"s3:prefix": ["org/*"]}}
+    }
+  ]
+}
+```
+
+Create the bucket out of band with: Block Public Access (all four settings), default
+encryption (SSE-KMS recommended), versioning, and — if you enable
+`CA_S3_OBJECT_LOCK=true` — Object Lock enabled at creation. Prefer workload identity
+(IAM role) over static keys; if static keys are used they live only in the secret manager
+(`CA_S3_ACCESS_KEY` / `CA_S3_SECRET_KEY` are `SecretStr` and are never logged).
+
+## 4. Retention policy
+
+| Data | Retention | Mechanism |
+|---|---|---|
+| Authorization documents (clean) | `CA_DOCUMENT_RETENTION_DAYS` (default 3650 days = 10 years) from upload | `retain_until` stored per document; deletion before it is refused by the app; with `CA_S3_OBJECT_LOCK=true` the storage enforces it (COMPLIANCE mode) |
+| After retention | object deleted by the daily `purge-expired-documents` job (03:41); metadata and SHA-256 are kept for the audit trail | logged as `document.purge` |
+| Infected uploads | deleted immediately after detection; the record (signature, engine, date) is kept | |
+| Quarantined files in `error` | kept until a scan succeeds | |
+| Audit log | unlimited (append-only) | export/archival is an infrastructure task |
+| Notifications | unlimited in this release | |
+| Password-reset / invitation tokens | stored hashed, single use, expire after the configured TTL | |
+| DNS challenge tokens | expire after `CA_DNS_VERIFICATION_TOKEN_HOURS` (72 h); a verified domain stays valid `CA_DNS_VERIFICATION_VALIDITY_DAYS` (90 days) | |
+| IP range attestations | valid `CA_IP_ATTESTATION_VALIDITY_DAYS` (365 days) after confirmation | |
+
+Set the retention to your contractual and legal requirements before production; Object
+Lock COMPLIANCE retention cannot be shortened once applied.
+
+## 5. Configuration per environment
+
+| Variable | development | test (pytest / e2e) | staging / production |
+|---|---|---|---|
+| `CA_ENVIRONMENT` | `development` | `test` | `staging` / `production` |
+| `CA_ENCRYPTION_KEY` (Fernet, MFA secrets) | any | any | **required**, valid Fernet key |
+| `CA_STORAGE_ENCRYPTION_KEY` | dev placeholder allowed | dev placeholder / test key | **required**, 32-byte urlsafe base64 |
+| `CA_STORAGE_BACKEND` | `s3` (SeaweedFS in compose) | `local`; S3 tests via `CA_TEST_S3_*` | `s3` |
+| `CA_S3_MANAGE_BUCKET` | `true` (SeaweedFS) | `true` in S3 tests | `false` |
+| `CA_S3_OBJECT_LOCK` / `CA_S3_SERVER_SIDE_ENCRYPTION` | off | off | recommended on |
+| `CA_AV_BACKEND` / `CA_AV_SCAN_MODE` | `clamd` / `async` | `clamd` / `inline` (fake clamd or real via `CA_TEST_CLAMD_*`, `E2E_CLAMD_*`) | `clamd` (disabled refused) / `async` |
+| `CA_APP_BASE_URL` (links in emails) | `http://localhost:3000` | `http://localhost:3100` (e2e) | **https required** |
+| `CA_RATE_LIMIT_BACKEND` | `redis` | `memory` | `redis` |
+| `CA_RATE_LIMIT_WRITE_PER_MINUTE` | 120 | 120 | tune |
+| `CA_RATE_LIMIT_UPLOAD_PER_HOUR` | 60 | 60 | tune |
+| `CA_RATE_LIMIT_DOWNLOAD_PER_MINUTE` | 120 | 120 | tune |
+| `CA_RATE_LIMIT_ADMIN_PER_MINUTE` | 60 | 60 | tune |
+| `CA_RATE_LIMIT_SENSITIVE_PER_MINUTE` | 20 | 20 | tune |
+| `CA_RATE_LIMIT_RECOVERY_PER_HOUR` | 5 | 5 | tune |
+| `CA_LOGIN_RATE_LIMIT_PER_MINUTE` | 10 | 10 (60 in the e2e run only, all browsers share 127.0.0.1) | 10 |
+| `CA_DNS_RESOLVERS` | system resolver | mocked in tests | optional JSON list of resolver IPs |
+| `CA_SMTP_*` | Mailpit | not configured (emails logged as not sent) | real relay with TLS |
+
+Each rate-limit budget is counted per user **and** per client IP (the IP budget is 5× the
+user budget to tolerate shared NAT). Exceeding one returns 429 with `Retry-After` and an
+audit event `rate_limit.exceeded`.
+
+Required processes in production: `api`, `worker` (Celery, queue `default`), `beat`
+(Celery beat: rescans, expiry warnings at 06:17, retention purge at 03:41), `clamav`,
+PostgreSQL, Redis, S3, SMTP relay.

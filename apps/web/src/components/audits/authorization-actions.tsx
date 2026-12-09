@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
-import { Check, Loader2, Upload } from "lucide-react";
+import { Check, Loader2, Send, Upload } from "lucide-react";
 import { useRouter } from "@/i18n/navigation";
 import { ApiError, apiFetch, apiUpload } from "@/lib/api";
 import { Alert } from "@/components/ui/alert";
@@ -17,12 +17,14 @@ export function AuthorizationActions({
   canUpload,
   canApprove,
   canRevoke,
+  canSubmit = false,
 }: {
   auditId: string;
   authorizationId: string;
   canUpload: boolean;
   canApprove: boolean;
   canRevoke: boolean;
+  canSubmit?: boolean;
 }) {
   const t = useTranslations("Authorizations");
   const tc = useTranslations("Common");
@@ -50,7 +52,7 @@ export function AuthorizationActions({
     }
   }
 
-  if (!canUpload && !canApprove && !canRevoke) return null;
+  if (!canUpload && !canApprove && !canRevoke && !canSubmit) return null;
   return (
     <div className="flex flex-col gap-3 border-t pt-4">
       {error ? <Alert variant="error">{error}</Alert> : null}
@@ -83,6 +85,12 @@ export function AuthorizationActions({
         </form>
       ) : null}
       <div className="flex flex-wrap gap-2">
+        {canSubmit ? (
+          <Button onClick={() => run("submit", () => apiFetch(`${base}/submit`, { method: "POST", locale }))} disabled={busy !== null}>
+            {busy === "submit" ? <Loader2 className="animate-spin" aria-hidden /> : <Send aria-hidden />}
+            {t("submit")}
+          </Button>
+        ) : null}
         {canApprove ? (
           <Button onClick={() => run("approve", () => apiFetch(`${base}/approve`, { method: "POST", locale }))} disabled={busy !== null}>
             {busy === "approve" ? <Loader2 className="animate-spin" aria-hidden /> : <Check aria-hidden />}

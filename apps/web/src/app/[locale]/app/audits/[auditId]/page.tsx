@@ -82,12 +82,15 @@ export default async function AuditOverviewPage({ params }: PageProps<"/[locale]
               ) : null}
             </CardContent>
           </Card>
-          {audit.permissions.manage ? (
+          {audit.permissions.manage || audit.permissions.review ? (
             <Card>
               <CardHeader>
                 <CardTitle>{t("transitionsTitle")}</CardTitle>
               </CardHeader>
-              <CardContent>
+              <CardContent className="flex flex-col gap-3">
+                {audit.status === "REVIEW" && !audit.permissions.review ? (
+                  <Alert variant="info">{t("reviewerRequired")}</Alert>
+                ) : null}
                 <TransitionActions auditId={audit.id} allowed={audit.allowed_transitions} />
               </CardContent>
             </Card>

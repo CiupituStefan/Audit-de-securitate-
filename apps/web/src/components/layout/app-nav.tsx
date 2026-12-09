@@ -1,13 +1,22 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { ClipboardList, LayoutDashboard, Server, Settings, Users } from "lucide-react";
+import { Bell, ClipboardList, Fingerprint, LayoutDashboard, Server, Settings, ShieldHalf, UserCog, Users } from "lucide-react";
 import { Link, usePathname } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
 
 export interface NavItem {
-  href: "/app/auditor" | "/app/client" | "/app/audits" | "/app/assets" | "/app/settings";
-  label: "auditorDashboard" | "clientPortal" | "audits" | "assets" | "settings";
+  href:
+    | "/app/auditor"
+    | "/app/client"
+    | "/app/audits"
+    | "/app/assets"
+    | "/app/ownership"
+    | "/app/members"
+    | "/app/notifications"
+    | "/app/admin"
+    | "/app/settings";
+  label: "auditorDashboard" | "clientPortal" | "audits" | "assets" | "ownership" | "members" | "notifications" | "admin" | "settings";
 }
 
 const ICONS = {
@@ -15,6 +24,10 @@ const ICONS = {
   clientPortal: Users,
   audits: ClipboardList,
   assets: Server,
+  ownership: Fingerprint,
+  members: UserCog,
+  notifications: Bell,
+  admin: ShieldHalf,
   settings: Settings,
 } as const;
 

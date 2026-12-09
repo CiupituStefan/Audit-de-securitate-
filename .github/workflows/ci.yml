@@ -26,13 +26,38 @@ jobs:
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U cyberaudit" --health-interval 5s --health-timeout 3s --health-retries 20
+      # Sprint 03: the real ClamAV engine (the tests also cover the EICAR-only test double).
+      clamav:
+        image: clamav/clamav:1.4
+        ports: ["3310:3310"]
+        options: >-
+          --health-cmd "clamdcheck.sh" --health-interval 15s --health-timeout 10s --health-retries 40 --health-start-period 120s
     defaults:
       run:
         working-directory: apps/api
     env:
       CA_TEST_DATABASE_URL: postgresql+psycopg://cyberaudit:cyberaudit_ci@localhost:5432/cyberaudit_test
+      CA_TEST_CLAMD_HOST: 127.0.0.1
+      CA_TEST_CLAMD_PORT: "3310"
+      CA_TEST_S3_ENDPOINT: http://127.0.0.1:8333
     steps:
       - uses: actions/checkout@v4
+      - name: Start SeaweedFS (S3) with per-run throwaway credentials
+        run: |
+          access="ci-$(openssl rand -hex 8)"
+          secret="$(openssl rand -hex 24)"
+          echo "::add-mask::$secret"
+          echo "CA_TEST_S3_ACCESS_KEY=$access" >> "$GITHUB_ENV"
+          echo "CA_TEST_S3_SECRET_KEY=$secret" >> "$GITHUB_ENV"
+          docker run -d --name seaweed -p 8333:8333 \
+            -e AWS_ACCESS_KEY_ID="$access" -e AWS_SECRET_ACCESS_KEY="$secret" \
+            chrislusf/seaweedfs:4.57 server -dir=/data -s3 -s3.port=8333
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8333/ || true)
+            [ "$code" != "000" ] && exit 0
+            sleep 2
+          done
+          docker logs seaweed; exit 1
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
@@ -79,8 +104,15 @@ jobs:
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U cyberaudit" --health-interval 5s --health-timeout 3s --health-retries 20
+      clamav:
+        image: clamav/clamav:1.4
+        ports: ["3310:3310"]
+        options: >-
+          --health-cmd "clamdcheck.sh" --health-interval 15s --health-timeout 10s --health-retries 40 --health-start-period 120s
     env:
       E2E_DATABASE_URL: postgresql+psycopg://cyberaudit:cyberaudit_ci@localhost:5432/cyberaudit_e2e
+      E2E_CLAMD_HOST: 127.0.0.1
+      E2E_CLAMD_PORT: "3310"
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -110,6 +142,6 @@ jobs:
       - run: docker build -t cyberaudit-api apps/api
       - name: Smoke-test API image runtime dependencies
         run: |
-          docker run --rm cyberaudit-api python -c "import app.main, app.worker, kombu.transport.redis, boto3, python_multipart"
+          docker run --rm cyberaudit-api python -c "import app.main, app.worker, kombu.transport.redis, boto3, python_multipart, dns.resolver"
           docker run --rm cyberaudit-api celery -A app.worker.celery_app inspect --help > /dev/null
       - run: docker build -t cyberaudit-web apps/web

@@ -19,6 +19,14 @@ x-api-env: &api-env
   CA_S3_BUCKET: ${S3_BUCKET:-cyberaudit-documents}
   CA_S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
   CA_S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
+  # Sprint 03: documents are encrypted by the application before they reach storage.
+  CA_STORAGE_ENCRYPTION_KEY: ${CA_STORAGE_ENCRYPTION_KEY:?set CA_STORAGE_ENCRYPTION_KEY in .env}
+  # Local SeaweedFS only: the API may create the bucket. Never enable in production.
+  CA_S3_MANAGE_BUCKET: "true"
+  # Sprint 03: every upload is scanned by ClamAV (clamd) before it can be used.
+  CA_AV_CLAMD_HOST: clamav
+  CA_AV_CLAMD_PORT: "3310"
+  CA_APP_BASE_URL: ${CA_APP_BASE_URL:-http://localhost:3000}
 
 services:
   postgres:
@@ -58,6 +66,19 @@ services:
     volumes: [objectdata:/data]
     ports: ["127.0.0.1:8333:8333"]
 
+  # Antivirus engine (Sprint 03). Downloads signatures on first start (a few minutes);
+  # until it is healthy, uploads stay in quarantine with scan status "pending"/"error"
+  # and the worker retries them — they are never treated as clean.
+  clamav:
+    image: clamav/clamav:1.4
+    volumes: [clamavdb:/var/lib/clamav]
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 20
+      start_period: 300s
+
   # Captures outgoing email in development (UI on :8025). Never used in production.
   mailpit:
     image: axllent/mailpit:latest
@@ -92,6 +113,19 @@ services:
       timeout: 10s
       retries: 3
       start_period: 20s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      clamav: { condition: service_started }
+
+  # Periodic jobs: rescans of quarantined documents, authorization expiry warnings,
+  # purge of documents past their retention period.
+  beat:
+    image: cyberaudit-api:local
+    command: ["celery", "-A", "app.worker.celery_app", "beat", "--loglevel=INFO", "-s", "/tmp/celerybeat-schedule"]
+    environment: *api-env
+    healthcheck:
+      disable: true
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
@@ -130,3 +164,4 @@ volumes:
   pgdata:
   redisdata:
   objectdata:
+  clamavdb:

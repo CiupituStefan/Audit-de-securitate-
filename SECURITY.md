@@ -8,7 +8,7 @@ Security controls are part of the definition of done for every feature.
 Do not open a public issue. Contact the maintainers privately with a description,
 reproduction steps and impact. We aim to acknowledge reports within 3 business days.
 
-## Implemented controls (Phase 1)
+## Implemented controls (Phase 1 – Sprint 03)
 
 | Area | Control | Where | Tested |
 |---|---|---|---|
@@ -38,9 +38,21 @@ reproduction steps and impact. We aim to acknowledge reports within 3 business d
 | Active-testing gate | `require_active_testing_allowed()` — audit IN_PROGRESS/EVIDENCE_COLLECTION, approved scope, approved authorization valid today covering that scope version, asset listed, same organisation, inside declared networks/domains, not excluded. **No scanner exists**; every future scanner must call it | `services/testing_gate.py` | ✅ |
 | Uploads | Type detected from content (PDF/PNG/JPEG magic bytes, must match extension), ≤ 10 MB (`CA_UPLOAD_MAX_BYTES`), PDFs with JavaScript/launch actions/embedded files rejected, sanitised filenames, server-generated storage keys, SHA-256 recorded, downloads as `attachment` with `CSP: sandbox` | `services/uploads.py`, `services/storage.py` | ✅ |
 | Declared vs verified data | Asset `source` derived from the creator's side, never from input; only provider auditors record verification (who/when/how); technical edits reset it | `routes/assets.py` | ✅ |
+| **Antivirus (S03)** | Upload → encrypted quarantine → ClamAV (clamd INSTREAM). Only an `OK` verdict makes a file `clean`; infected files are deleted (signature/engine/date kept); any scan error keeps the file quarantined and retried. Download, authorization approval and IP attestation require `clean` | `services/antivirus.py`, `services/documents.py` | ✅ fake + real ClamAV |
+| **Storage encryption (S03)** | AES-256-GCM envelope encryption per object with `CA_STORAGE_ENCRYPTION_KEY` (rotation via key ids), storage key bound as AAD; optional SSE-S3/KMS | `services/storage.py` | ✅ |
+| **Storage tenant separation (S03)** | Keys `org/<org_id>/…` generated server-side; any access outside the caller's prefix refused | `services/storage.py` | ✅ incl. SeaweedFS |
+| **Integrity (S03)** | SHA-256 verified on every read; mismatch → 409 + audit event | `services/storage.py`, `routes/audit_authorizations.py` | ✅ |
+| **Retention (S03)** | Per-document `retain_until`; early deletion refused; optional S3 Object Lock (COMPLIANCE); daily purge after retention | `services/lifecycle.py` | ✅ |
+| **Rate limiting (S03)** | Separate budgets per user and per IP for write, upload, download, admin, sensitive and recovery operations; 429 + `Retry-After` + audit event | `api/ratelimit.py` | ✅ |
+| **Account recovery & invitations (S03)** | Single-use hashed tokens in the URL fragment, short TTL, identical answer whether or not the account exists, sessions revoked on reset | `services/account_tokens.py`, `routes/auth.py` | ✅ |
+| **No self-privilege (S03)** | Nobody changes their own membership, team role or active state; only `org_admin` can modify another `org_admin`; last admin / last platform admin protected; grants limited to roles allowed for the org kind and to the granter's own level | `routes/organizations.py`, `routes/admin.py`, `routes/audit_team.py` | ✅ |
+| **Audit teams (S03)** | Org role `auditor` gets engagement rights only from its team role; completion (`audit:review`) only by a team reviewer who is not the lead auditor; computed server-side on every request | `services/engagement_access.py` | ✅ |
+| **Revoked links (S03)** | Revoking a provider↔client link revokes the active authorizations and makes the audits read-only | `routes/admin.py` | ✅ |
+| **Proof of asset control (S03)** | Domains: exact match of a unique random token in TXT `_cyberaudit-challenge.<domain>` before expiry (existence in DNS is not enough), evidence of each check stored. IP ranges: clean signed document + statement + confirmation by a second client administrator. Gate check `asset_control_verified`. No scanning | `services/ownership.py`, `services/testing_gate.py` | ✅ |
+| **Notifications (S03)** | Only to users who can see the audit; unique `(user, dedupe_key)` + `ON CONFLICT DO NOTHING` → no duplicates; email only for a newly created notification and if enabled | `services/notifications.py` | ✅ |
 | Test safety | Test suite refuses to run against a database not named `*_test` | `tests/conftest.py` | ✅ |
 
-### Role / permission matrix
+### Role / permission matrix (organisation roles)
 
 | Permission | org_admin | lead_auditor | auditor | client_admin | client_user | viewer |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -53,35 +65,62 @@ reproduction steps and impact. We aim to acknowledge reports within 3 business d
 | `dashboard:client` | ✅ | | | ✅ | ✅ | |
 | `audit:read` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `audit:manage` ᴾ | ✅ | ✅ | | | | |
-| `scope:manage` ᴾ | ✅ | ✅ | | | | |
+| `scope:manage` ᴾ | ✅ | ✅ | ᵀ | | | |
 | `scope:approve` ᶜ | ✅ | | | ✅ | | |
-| `authorization:manage` ᴾ | ✅ | ✅ | | | | |
+| `authorization:manage` ᴾ | ✅ | ✅ | ᵀ | | | |
 | `authorization:approve` ᶜ | ✅ | | | ✅ | | |
 | `asset:read` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `asset:manage` | ✅ | ✅ | ✅ | ✅ | | |
 | `asset:verify` ᴾ | ✅ | ✅ | ✅ | | | |
+| `team:manage` ᴾ | ✅ | ✅ | ᵀ | | | |
+| `audit:review` ᴾ | ᴿ | ᴿ | ᴿ | | | |
+| `ownership:manage` ᶜ | ✅ | | | ✅ | | |
+| `ownership:confirm` ᶜ | ✅ | | | ✅ | | |
 
 ᴾ provider side only · ᶜ client side only (an `org_admin` of a provider can never approve
 a scope or authorization; an `org_admin` of a client can never manage an audit).
+ᵀ only through the person's role in that audit's team (see below).
+ᴿ `audit:review` (moving an audit to COMPLETED) is granted **only** to a member of the
+audit team with team role *reviewer* who is not the audit's lead auditor, whatever the
+organisation role (four-eyes rule).
 
 Auditor roles are valid only in `provider` organisations; client roles only in `client`
-organisations. Platform administrators can create organisations and access any tenant.
+organisations. Platform administrators manage organisations, links and users and can
+read any tenant; they cannot approve or manage audits.
+
+### Audit team roles (Sprint 03)
+
+Engagement rights of a provider user with organisation role `auditor` come only from the
+team role. `org_admin` and `lead_auditor` keep their organisation-wide provider rights.
+
+| Team role | Rights in the audit |
+|---|---|
+| Lead Auditor | `scope:manage`, `authorization:manage`, `team:manage` (set only via the audit's *lead auditor* field; the previous lead becomes Auditor) |
+| Auditor | `scope:manage` |
+| Compliance Specialist | `scope:manage` |
+| Technical Specialist | read only (engagement), asset work per organisation role |
+| Reviewer | `audit:review` (complete the audit), never the lead auditor |
+| Observer | read only |
+
+Nobody can add, remove or change their own team membership. Team members must be active
+members of the audit's provider organisation.
 
 ## Known gaps (tracked in DEVELOPMENT_ROADMAP.md)
 
 - OIDC single sign-on not implemented yet (data model ready: `users.idp_issuer/idp_subject`).
-- No self-service password reset or invitation emails yet (members are created by admins
-  with an initial password).
 - Next.js pages do not yet send a nonce-based Content-Security-Policy.
-- Encryption-key rotation (MultiFernet) and KMS integration not implemented.
+- `CA_ENCRYPTION_KEY` (MFA secrets) rotation (MultiFernet) and KMS integration are not
+  implemented; the storage key supports rotation via key ids but has no automatic
+  re-encryption job.
+- Antivirus coverage is limited to ClamAV signatures; no sandbox/detonation, no second
+  engine. Archives nested in PDFs are scanned only as far as clamd unpacks them.
+- DNS verification trusts the configured resolvers (DNSSEC is not validated by the app);
+  use validating resolvers in `CA_DNS_RESOLVERS`. A domain verification proves DNS
+  control, not legal ownership; IP attestations rely on a signed document and two client
+  administrators, not on technical proof.
+- Notifications and in-app history have no retention/purge yet.
 - Backup/restore automation, WAF, SIEM export and alerting are infrastructure tasks for
   the deployment phase.
-- Uploaded authorization documents are type/size/content checked but **not malware
-  scanned** (planned with the document module, phase 4); object-storage server-side
-  encryption and retention rules are not configured yet.
-- `scope.networks/domains` and asset identifiers are declared data; the gate compares
-  them syntactically. It does not prove ownership of an IP range or domain.
-- Rate limiting covers authentication endpoints only (not uploads or other writes yet).
 - In the dev Compose stack the API port is published on 127.0.0.1 with
   `FORWARDED_ALLOW_IPS=*`; in staging/production the API must not be publicly reachable
   and `FORWARDED_ALLOW_IPS` must list only the web tier.

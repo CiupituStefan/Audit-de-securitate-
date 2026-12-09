@@ -175,3 +175,106 @@ New audit-log actions: `organization.client_link`, `audit.create`, `audit.update
 `authorization.document_upload`, `authorization.document_download`,
 `authorization.approve`, `authorization.revoke`, `asset.create`, `asset.update`,
 `asset.verify`. Audit-related events carry `details.audit_id`.
+
+## Sprint 03 — security hardening, administration, teams, notifications, proof of control
+
+Rate-limit class per endpoint in brackets: **W** write, **U** upload, **D** download,
+**A** admin, **S** sensitive, **R** recovery (see `docs/OPERATIONS.md`). Exceeding a
+budget → `429 rate_limit.exceeded` with `Retry-After`.
+
+### Account recovery and invitations (unauthenticated)
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/auth/password/forgot` [R] | `{email}` → always `202` (no account enumeration); emails a single-use link `…/reset-password#token=…` |
+| POST | `/auth/password/reset` [R] | `{token, password}`; token single use, TTL `CA_PASSWORD_RESET_TOKEN_MINUTES`; revokes all sessions |
+| POST | `/auth/invitations/accept` [R] | `{token, password}`; activates an invited account |
+
+`/auth/mfa/enroll/*` and `/auth/password/change` are now in the **S** class.
+
+### Members (organisation administration)
+
+| Method | Path | Permission | Description |
+|---|---|---|---|
+| PATCH | `/organizations/{org}/members/{user}` [A] | `members:manage` | `{role?, is_active?}`. Never on yourself; only `org_admin` may change another `org_admin`; last active admin protected; role must be valid for the org kind and not above the caller's |
+| POST | `/organizations/{org}/invitations` [A] | `members:manage` | `{email, full_name, role}` → creates the inactive account/membership and emails an invitation |
+
+`GET /organizations/{org}/members` now returns `membership_active` and `invitation_pending`.
+
+### Platform administration (`/admin`, platform administrators only) [A]
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/admin/organizations?q&kind` | Organisations with member and active-link counts |
+| PATCH | `/admin/organizations/{org}` | `{name?, country_code?, is_active?}` |
+| GET / POST | `/admin/links` | List links (incl. revoked) / create `{provider_organization_id, client_organization_id}` (reactivates a revoked link) |
+| POST | `/admin/links/{id}/revoke` | `{reason}`; revokes active authorizations between the two organisations |
+| GET | `/admin/users?q&limit` | Users with memberships |
+| POST | `/admin/users/{id}/deactivate` · `/reactivate` | Not yourself; not the last platform admin; deactivation revokes sessions |
+| GET | `/admin/audit-events?action&organization_id&limit&before_id` | Administrative history (organisation, membership, invitation, admin actions and denials) |
+
+### Audit team
+
+Prefix `/audits/{id}/team` [W].
+
+| Method | Path | Permission | Description |
+|---|---|---|---|
+| GET | `` | `audit:read` | Members with team role and effective permissions |
+| POST | `` | `team:manage` | `{user_id, role}` (role ≠ `lead_auditor`); user must be an active member of the provider; not yourself |
+| PATCH | `/{member_id}` | `team:manage` | `{role}`; not your own membership; the lead row is changed only via `PATCH /audits/{id}` `lead_auditor_id` |
+| DELETE | `/{member_id}` | `team:manage` | Not yourself, not the lead |
+
+`AuditPermissions` (in `GET /audits/{id}`) gains `manage_team` and `review`.
+`POST /audits/{id}/status` to `COMPLETED` requires `audit:review` (team reviewer ≠ lead).
+
+### Documents and antivirus
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/audits/{id}/authorizations/{aid}/documents` [U] | Stored in quarantine; response includes `scan_status` (`pending`, `clean`, `infected`, `error`), `scan_signature`, `scan_engine`, `scanned_at` |
+| POST | `/audits/{id}/authorizations/{aid}/documents/{did}/scan` [S] | Rescan a `pending`/`error` document (`authorization:manage` or `authorization:approve`) |
+| GET | `/audits/{id}/authorizations/{aid}/documents/{did}/download` [D] | `410` if infected, `409 document.scan_pending` if not clean, `409 document.unavailable` on integrity failure |
+| POST | `/audits/{id}/authorizations/{aid}/submit` [W] | Draft → submitted for client approval (needs a clean document and assets); notifies client approvers. Response includes `submitted_at` / `submitted_by` |
+
+Approval of an authorization requires at least one **clean** document.
+
+### Notifications [W]
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/notifications?limit≤100&before` | `{items, unread}`; only the caller's notifications, only for audits they can still see |
+| GET | `/notifications/unread-count` | `{unread}` |
+| POST | `/notifications/{id}/read` | `204` |
+| POST | `/notifications/read-all` | `{unread: 0}` |
+| GET / PUT | `/notifications/preferences` | `[{kind, in_app, email}]` for the 10 kinds: `audit_assigned`, `scope_submitted`, `scope_approved`, `scope_rejected`, `authorization_submitted`, `authorization_approved`, `authorization_revoked`, `authorization_expiring`, `document_infected`, `audit_status_changed` |
+
+### Proof of asset control
+
+Prefix `/organizations/{client_org}/ownership` [W] (client organisations; readable by the
+client's members and linked providers; changes are client-side only).
+
+| Method | Path | Permission | Description |
+|---|---|---|---|
+| GET | `/domains` | read | Challenges with effective status and check history (outcome, resolver, records seen) |
+| POST | `/domains` | `ownership:manage` | `{domain}` → `record_name` `_cyberaudit-challenge.<domain>`, `record_value` `cyberaudit-verification=<random>`, `expires_at` |
+| POST | `/domains/{id}/check` [S] | `ownership:manage` | DNS TXT lookup of that exact name; verified only on exact token match before expiry |
+| POST | `/domains/{id}/revoke` | `ownership:manage` | |
+| GET | `/documents` | `ownership:manage` | Clean authorization documents of this client usable as evidence |
+| GET / POST | `/ip-ranges` | read / `ownership:manage` | Attestation `{cidr, document_id, authorized_person_name, authorized_person_title?, statement≥20}` |
+| POST | `/ip-ranges/{id}/confirm` · `/reject` | `ownership:confirm` | By a different person than the submitter; reject needs `{note}` |
+| POST | `/ip-ranges/{id}/revoke` | `ownership:manage` | |
+
+The active-testing gate adds check `asset_control_verified`: every IP of the asset must be
+inside a confirmed range and every hostname under a verified domain of the client.
+
+New audit-log actions include `document.scan`, `document.integrity_failure`,
+`document.purge`, `authorization.submit`, `team.add`, `team.change_role`, `team.remove`,
+`membership.create`, `membership.update`, `membership.deactivate`,
+`membership.reactivate`, `invitation.create`, `auth.invitation_accept`,
+`auth.password_reset_request`, `auth.password_reset`, `admin.user_deactivate`,
+`admin.user_reactivate`, `organization.update`, `organization.activate`, `organization.deactivate`,
+`organization.client_link_reactivate`,
+`organization.client_unlink`, `ownership.domain_challenge`, `ownership.domain_check`,
+`ownership.domain_revoke`, `ownership.ip_attestation_submit`,
+`ownership.ip_attestation_confirm`, `ownership.ip_attestation_reject`,
+`ownership.ip_attestation_revoke`, `rate_limit.exceeded`.

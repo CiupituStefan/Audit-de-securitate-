@@ -2,11 +2,12 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { Link, redirect } from "@/i18n/navigation";
 import { getSession } from "@/lib/server-api";
-import { workspaceFor } from "@/lib/roles";
+import { MEMBERS_READ_ROLES, workspaceFor } from "@/lib/roles";
 import { Logo } from "@/components/brand/logo";
 import { Badge } from "@/components/ui/badge";
 import { AppNav, type NavItem } from "@/components/layout/app-nav";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 import { SignOutButton } from "@/components/layout/sign-out-button";
 
 export default async function AppLayout({ children, params }: LayoutProps<"/[locale]/app">) {
@@ -29,6 +30,12 @@ export default async function AppLayout({ children, params }: LayoutProps<"/[loc
     // Every organisation member can list the audits they participate in; access is resolved by the API.
     ...(user.memberships.length > 0 || user.is_platform_admin ? [{ href: "/app/audits", label: "audits" } as const] : []),
     ...(user.memberships.length > 0 ? [{ href: "/app/assets", label: "assets" } as const] : []),
+    // Proof of asset control lives on client organisations (own or linked).
+    ...(user.memberships.length > 0 ? [{ href: "/app/ownership", label: "ownership" } as const] : []),
+    ...(user.memberships.some((m) => MEMBERS_READ_ROLES.includes(m.role)) ? [{ href: "/app/members", label: "members" } as const] : []),
+    { href: "/app/notifications", label: "notifications" },
+    // UI hint only: every /admin endpoint re-checks is_platform_admin server-side.
+    ...(user.is_platform_admin ? [{ href: "/app/admin", label: "admin" } as const] : []),
     { href: "/app/settings", label: "settings" },
   ];
   const membership = user.memberships[0];
@@ -65,6 +72,7 @@ export default async function AppLayout({ children, params }: LayoutProps<"/[loc
               {t("mfaOff")}
             </Badge>
           )}
+          <NotificationBell />
           <LanguageSwitcher persistToAccount />
           <SignOutButton />
         </header>

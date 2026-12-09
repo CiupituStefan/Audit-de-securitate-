@@ -141,3 +141,124 @@ Check: `verified` ⇔ `last_verified_at` is set.
 
 Target: daily full backups + continuous WAL archiving (PITR), encrypted, stored in a
 separate account/region, with quarterly restore tests documented.
+
+## Tables added in revision `0003` (Sprint 03)
+
+### audit_team_members
+
+| Column | Type | Null |
+|---|---|---|
+| id (PK) | uuid | no |
+| audit_id | uuid → audits | no |
+| user_id | uuid → users | no |
+| role | varchar(32) | no |
+| added_by_user_id | uuid → users | yes |
+| created_at | timestamp with time zone | no |
+
+Constraints: `uq_audit_team_member`
+
+### notifications
+
+| Column | Type | Null |
+|---|---|---|
+| id (PK) | uuid | no |
+| user_id | uuid → users | no |
+| kind | varchar(32) | no |
+| audit_id | uuid → audits | yes |
+| params | jsonb | no |
+| link | varchar(300) | yes |
+| dedupe_key | varchar(200) | no |
+| in_app | boolean | no |
+| emailed | boolean | no |
+| read_at | timestamp with time zone | yes |
+| created_at | timestamp with time zone | no |
+
+Constraints: `uq_notification_user_dedupe`
+
+### notification_preferences
+
+| Column | Type | Null |
+|---|---|---|
+| user_id (PK) | uuid → users | no |
+| kind (PK) | varchar(32) | no |
+| in_app | boolean | no |
+| email | boolean | no |
+
+### user_tokens
+
+| Column | Type | Null |
+|---|---|---|
+| id (PK) | uuid | no |
+| user_id | uuid → users | no |
+| purpose | varchar(32) | no |
+| token_hash | varchar(64) | no |
+| organization_id | uuid → organizations | yes |
+| created_by_user_id | uuid → users | yes |
+| created_at | timestamp with time zone | no |
+| expires_at | timestamp with time zone | no |
+| used_at | timestamp with time zone | yes |
+
+Constraints: `uq_user_tokens_token_hash`
+
+### domain_verifications
+
+| Column | Type | Null |
+|---|---|---|
+| id (PK) | uuid | no |
+| organization_id | uuid → organizations | no |
+| domain | varchar(253) | no |
+| token | varchar(100) | no |
+| status | varchar(32) | no |
+| created_by_user_id | uuid → users | yes |
+| expires_at | timestamp with time zone | no |
+| verified_at | timestamp with time zone | yes |
+| valid_until | timestamp with time zone | yes |
+| last_checked_at | timestamp with time zone | yes |
+| created_at | timestamp with time zone | no |
+| updated_at | timestamp with time zone | no |
+
+Constraints: `uq_domain_verifications_token`
+
+### domain_verification_checks
+
+| Column | Type | Null |
+|---|---|---|
+| id (PK) | uuid | no |
+| verification_id | uuid → domain_verifications | no |
+| checked_by_user_id | uuid → users | yes |
+| checked_at | timestamp with time zone | no |
+| outcome | varchar(32) | no |
+| query_name | varchar(300) | no |
+| resolver | varchar(200) | yes |
+| evidence | jsonb | no |
+
+### ip_range_attestations
+
+| Column | Type | Null |
+|---|---|---|
+| id (PK) | uuid | no |
+| organization_id | uuid → organizations | no |
+| cidr | varchar(64) | no |
+| document_id | uuid → authorization_documents | no |
+| authorized_person_name | varchar(200) | no |
+| authorized_person_title | varchar(200) | yes |
+| statement | text | no |
+| status | varchar(32) | no |
+| submitted_by_user_id | uuid → users | yes |
+| decided_by_user_id | uuid → users | yes |
+| decided_at | timestamp with time zone | yes |
+| decision_note | text | yes |
+| valid_until | timestamp with time zone | yes |
+| created_at | timestamp with time zone | no |
+| updated_at | timestamp with time zone | no |
+
+### Columns added to existing tables
+
+- `authorization_documents`: `scan_status` (pending/clean/infected/error), `scanned_at`, `scan_engine`, `scan_signature`, `scan_error`, `scan_attempts`, `retain_until`, `purged_at`.
+- `audit_authorizations`: `submitted_at`, `submitted_by_user_id`.
+- `memberships`: `is_active`, `deactivated_at`, `deactivated_by_user_id`.
+- `provider_client_links`: `revoked_at`, `revoked_by_user_id`, `revocation_reason`.
+
+Tokens (`user_tokens.token_hash`) are stored as SHA-256 only; the plaintext exists only in
+the emailed link.
+

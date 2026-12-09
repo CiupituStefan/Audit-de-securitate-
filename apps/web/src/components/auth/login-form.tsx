@@ -3,7 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { Loader2, ShieldCheck } from "lucide-react";
-import { useRouter } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { ApiError, apiFetch } from "@/lib/api";
 import { homePathFor } from "@/lib/roles";
 import type { SessionInfo } from "@/lib/types";
@@ -97,6 +97,9 @@ export function LoginForm() {
           }}
         />
       </Field>
+      <Link href="/forgot-password" className="-mt-2 self-end text-sm font-medium text-primary hover:underline">
+        {t("forgotPassword")}
+      </Link>
       <Button type="submit" size="lg" disabled={submitting}>
         {submitting ? <Loader2 className="animate-spin" aria-hidden /> : null}
         {submitting ? t("submitting") : t("submit")}

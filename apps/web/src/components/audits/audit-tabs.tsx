@@ -9,6 +9,7 @@ const TABS = [
   { key: "scope", suffix: "/scope" },
   { key: "authorizations", suffix: "/authorizations" },
   { key: "assets", suffix: "/assets" },
+  { key: "team", suffix: "/team" },
 ] as const;
 
 export function AuditTabs({ auditId }: { auditId: string }) {

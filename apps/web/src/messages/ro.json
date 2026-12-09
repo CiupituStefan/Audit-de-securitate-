@@ -46,7 +46,11 @@
     "openMenu": "Deschide navigarea",
     "closeMenu": "Închide navigarea",
     "audits": "Audituri",
-    "assets": "Inventar active"
+    "assets": "Inventar active",
+    "ownership": "Controlul activelor",
+    "members": "Membri",
+    "notifications": "Notificări",
+    "admin": "Administrare"
   },
   "Landing": {
     "eyebrow": "Platformă enterprise de audit de securitate cibernetică",
@@ -134,7 +138,8 @@
       "network": "Serviciul nu a putut fi contactat. Verificați conexiunea și încercați din nou."
     },
     "ssoNotice": "Autentificarea unică (OIDC) pentru organizații va fi disponibilă într-o versiune ulterioară.",
-    "securityNotice": "Accesul este monitorizat și înregistrat în jurnalul de audit de securitate."
+    "securityNotice": "Accesul este monitorizat și înregistrat în jurnalul de audit de securitate.",
+    "forgotPassword": "Ați uitat parola?"
   },
   "Mfa": {
     "verifyTitle": "Verificare în doi pași",
@@ -332,7 +337,8 @@
       "overview": "Prezentare",
       "scope": "Domeniu",
       "authorizations": "Autorizări",
-      "assets": "Active"
+      "assets": "Active",
+      "team": "Echipă"
     },
     "tabsLabel": "Secțiunile auditului",
     "back": "Toate auditurile",
@@ -367,7 +373,8 @@
     "viewerProvider": "Acces: firmă de audit",
     "viewerClient": "Acces: organizație auditată",
     "viewerPlatform": "Acces: administrator platformă (doar citire)",
-    "notFound": "Auditul nu a fost găsit."
+    "notFound": "Auditul nu a fost găsit.",
+    "reviewerRequired": "Finalizarea auditului necesită un reviewer din echipa de audit, diferit de auditorul principal (regula celor patru ochi)."
   },
   "HistoryActions": {
     "audit": {
@@ -412,7 +419,8 @@
       "asset_authorized": "Activul este inclus în autorizare",
       "asset_has_identifier": "Activul are o adresă IP sau un hostname",
       "asset_in_scope": "Adresa activului se află în rețelele sau domeniile declarate",
-      "asset_not_excluded": "Activul nu este exclus explicit"
+      "asset_not_excluded": "Activul nu este exclus explicit",
+      "asset_control_verified": "Clientul a dovedit controlul asupra activului (domeniu verificat sau interval IP confirmat)"
     },
     "assetsTitle": "Active autorizate",
     "assetAllowed": "Permis",
@@ -527,7 +535,9 @@
     "save": "Salvează autorizarea",
     "immutable": "O autorizare aprobată nu mai poate fi modificată. Pentru modificări, înregistrați o autorizare nouă.",
     "awaitingClient": "Se așteaptă aprobarea organizației client.",
-    "sha256": "SHA-256: {hash}"
+    "sha256": "SHA-256: {hash}",
+    "submit": "Trimite spre aprobare",
+    "submittedBy": "Trimisă de {name}"
   },
   "AssetType": {
     "server": "Server",
@@ -618,5 +628,243 @@
     "partialOrgs": "Lista organizațiilor nu a putut fi încărcată complet. Unele inventare pot lipsi.",
     "notFound": "Activul nu a fost găsit.",
     "auditEmpty": "Niciun activ nu este asociat acestui audit. Asociați active din inventar sau adăugați unul nou."
+  },
+  "Scan": {
+    "pending": "Scanare în curs",
+    "clean": "Curat",
+    "infected": "Infectat",
+    "error": "Eroare scanare",
+    "rescan": "Rescanează",
+    "infectedHelp": "Antivirusul a detectat {signature}. Fișierul a fost șters și nu poate fi descărcat.",
+    "pendingHelp": "Fișierul este în carantină până la finalizarea scanării antivirus. Nu poate fi încă descărcat sau aprobat.",
+    "errorHelp": "Scanarea antivirus nu a putut fi finalizată. Fișierul rămâne blocat; reluați scanarea.",
+    "scannedBy": "Scanat cu {engine} la {when}"
+  },
+  "Team": {
+    "title": "Echipa de audit",
+    "subtitle": "Cine lucrează la acest audit și ce poate face fiecare.",
+    "members": "Membri",
+    "rolesHelp": "Drepturile provin din rolul în echipă. Auditorii din afara echipei nu au acces la angajament.",
+    "roleRights": {
+      "lead_auditor": "Gestionează domeniul, autorizările și echipa. Se schimbă doar prin câmpul de auditor principal al auditului.",
+      "auditor": "Editează domeniul și lucrează la angajament.",
+      "technical_specialist": "Acces de citire la angajament; contribuie cu expertiză tehnică.",
+      "compliance_specialist": "Editează domeniul din perspectiva conformității.",
+      "reviewer": "Revizuiește independent auditul și este singurul care îl poate marca finalizat (regula celor patru ochi).",
+      "observer": "Acces doar pentru citire."
+    },
+    "role": "Rol",
+    "remove": "Elimină",
+    "add": "Adaugă un membru",
+    "addHelp": "Pot fi adăugați doar membrii activi ai organizației prestatoare. Nu vă puteți modifica propria apartenență.",
+    "noCandidates": "Nu mai există persoane eligibile de adăugat.",
+    "person": "Persoană",
+    "addButton": "Adaugă în echipă"
+  },
+  "TeamRoles": {
+    "lead_auditor": "Auditor principal",
+    "auditor": "Auditor",
+    "technical_specialist": "Specialist tehnic",
+    "compliance_specialist": "Specialist conformitate",
+    "reviewer": "Reviewer",
+    "observer": "Observator"
+  },
+  "Notifications": {
+    "bell": "Notificări",
+    "bellUnread": "Notificări, {count} necitite",
+    "title": "Notificări",
+    "subtitle": "Evenimente din auditurile la care participați.",
+    "preferencesLink": "Preferințe notificări",
+    "loadError": "Notificările nu au putut fi încărcate.",
+    "unreadCount": "{count, plural, =0 {Nicio notificare necitită} one {# notificare necitită} few {# notificări necitite} other {# de notificări necitite}}",
+    "markAllRead": "Marchează toate ca citite",
+    "markRead": "Marchează ca citită",
+    "empty": "Nu aveți notificări.",
+    "open": "Deschide",
+    "kinds": {
+      "audit_assigned": "Alocare audit",
+      "scope_submitted": "Domeniu trimis",
+      "scope_approved": "Domeniu aprobat",
+      "scope_rejected": "Domeniu respins",
+      "authorization_submitted": "Autorizare trimisă",
+      "authorization_approved": "Autorizare aprobată",
+      "authorization_revoked": "Autorizare revocată",
+      "authorization_expiring": "Autorizare care expiră",
+      "document_infected": "Document respins de antivirus",
+      "audit_status_changed": "Schimbare status audit"
+    },
+    "preferences": "Notificări",
+    "event": "Eveniment",
+    "inApp": "În aplicație",
+    "email": "Email",
+    "savePreferences": "Salvează preferințele"
+  },
+  "Recovery": {
+    "email": "Adresă de email",
+    "sendLink": "Trimite linkul de resetare",
+    "sent": "Dacă există un cont activ pentru această adresă, am trimis un link pentru resetarea parolei. Linkul expiră în curând.",
+    "network": "Serverul nu a putut fi contactat. Încercați din nou.",
+    "newPassword": "Parolă nouă",
+    "passwordHelp": "Cel puțin 12 caractere.",
+    "confirmPassword": "Confirmați parola",
+    "setPassword": "Setează parola",
+    "passwordSet": "Parola a fost setată. Vă puteți autentifica acum.",
+    "goToLogin": "Mergi la autentificare",
+    "checkingLink": "Se verifică linkul…",
+    "missingToken": "Linkul este incomplet sau invalid. Solicitați unul nou.",
+    "mismatch": "Parolele nu coincid.",
+    "backToLogin": "Înapoi la autentificare",
+    "forgot": {
+      "title": "Resetare parolă",
+      "subtitle": "Introduceți emailul contului și vă vom trimite un link de resetare."
+    },
+    "reset": {
+      "title": "Alegeți o parolă nouă",
+      "subtitle": "Toate sesiunile existente vor fi închise."
+    },
+    "invitation": {
+      "title": "Acceptați invitația",
+      "subtitle": "Setați o parolă pentru a vă activa contul."
+    }
+  },
+  "Members": {
+    "title": "Membri",
+    "subtitle": "Persoanele din organizație, rolurile și invitațiile lor.",
+    "noAccess": "Nu aveți acces la gestionarea membrilor în nicio organizație.",
+    "organization": "Organizație",
+    "loadError": "Membrii nu au putut fi încărcați.",
+    "count": "{count, plural, one {# membru} few {# membri} other {# de membri}}",
+    "name": "Nume",
+    "role": "Rol",
+    "status": "Status",
+    "actions": "Acțiuni",
+    "accountDisabled": "Cont dezactivat",
+    "deactivated": "Dezactivat",
+    "invitationPending": "Invitație în așteptare",
+    "active": "Activ",
+    "deactivate": "Dezactivează",
+    "reactivate": "Reactivează",
+    "you": "dvs.",
+    "invite": "Invitați o persoană",
+    "inviteHelp": "Persoana primește prin email un link pentru setarea parolei. Puteți acorda doar roluri permise pentru acest tip de organizație și niciodată mai mult decât propriile drepturi.",
+    "invited": "Invitația a fost trimisă către {email}.",
+    "fullName": "Nume complet",
+    "email": "Adresă de email",
+    "sendInvite": "Trimite invitația"
+  },
+  "Admin": {
+    "title": "Administrarea platformei",
+    "subtitle": "Organizații, legături prestator–client, utilizatori și istoricul administrativ.",
+    "loadError": "Datele nu au putut fi încărcate.",
+    "tabs": {
+      "organizations": "Organizații",
+      "links": "Legături",
+      "users": "Utilizatori",
+      "history": "Istoric"
+    },
+    "organizations": "Organizații",
+    "name": "Nume",
+    "kind": "Tip",
+    "members": "Membri",
+    "activeLinks": "Legături active",
+    "status": "Status",
+    "links": "Legături prestator–client",
+    "noLinks": "Nicio legătură.",
+    "linkedOn": "Legat la {when}",
+    "revokedOn": "Revocat la {when}: {reason}",
+    "revoked": "Revocat",
+    "users": "Utilizatori",
+    "searchUsers": "Căutați după nume sau email",
+    "memberships": "Apartenențe",
+    "platformAdmin": "Administrator platformă",
+    "you": "dvs.",
+    "history": "Istoric administrativ",
+    "noHistory": "Niciun eveniment administrativ.",
+    "when": "Când",
+    "action": "Acțiune",
+    "actor": "Autor",
+    "outcome": "Rezultat",
+    "active": "Activ",
+    "inactive": "Inactiv",
+    "deactivate": "Dezactivează",
+    "reactivate": "Reactivează",
+    "revokeLink": "Revocă legătura",
+    "revokeReason": "Motivul revocării",
+    "revokeHelp": "Revocarea legăturii elimină accesul prestatorului și revocă autorizările active dintre cele două organizații. Auditurile rămân doar pentru citire.",
+    "confirmRevoke": "Revocă",
+    "newLink": "Legătură nouă",
+    "newLinkHelp": "Leagă o firmă de audit de o organizație client.",
+    "provider": "Firmă de audit",
+    "client": "Client",
+    "createLink": "Creează legătura",
+    "newOrganization": "Organizație nouă",
+    "slug": "Identificator (slug)",
+    "slugHelp": "Litere mici, cifre și cratime.",
+    "country": "Țară (cod ISO)",
+    "createOrganization": "Creează organizația"
+  },
+  "Ownership": {
+    "title": "Dovada controlului asupra activelor",
+    "subtitle": "Dovediți că organizația controlează domeniile și intervalele IP incluse într-un audit.",
+    "noScanning": "Nu se efectuează nicio scanare. Domeniile se verifică doar printr-o înregistrare DNS TXT cu un token unic și temporar; intervalele IP printr-un document semnat, confirmat de o a doua persoană autorizată.",
+    "loadError": "Datele nu au putut fi încărcate.",
+    "noOrg": "Nu sunteți membru al niciunei organizații client.",
+    "organization": "Organizație",
+    "domains": "Domenii",
+    "domainsHelp": "Publicați înregistrarea TXT afișată, apoi rulați verificarea. Un domeniu nu este considerat verificat doar pentru că există în DNS.",
+    "domain": "Domeniu",
+    "domainHelp": "De exemplu example.com. Un domeniu verificat acoperă și subdomeniile sale.",
+    "createChallenge": "Generează token",
+    "noDomains": "Niciun domeniu încă.",
+    "domainStatus": {
+      "pending": "Așteaptă înregistrarea",
+      "verified": "Verificat",
+      "expired": "Expirat",
+      "revoked": "Revocat"
+    },
+    "check": "Verifică acum",
+    "revoke": "Revocă",
+    "publishRecord": "Publicați această înregistrare DNS înainte de {when}:",
+    "recordType": "Tip",
+    "recordName": "Nume",
+    "recordValue": "Valoare",
+    "verifiedUntil": "Valabil până la {when}",
+    "checkHistory": "Istoric verificări ({count})",
+    "outcome": {
+      "verified": "Verificat",
+      "not_found": "Înregistrare negăsită",
+      "mismatch": "Valoare diferită",
+      "error": "Eroare DNS",
+      "expired": "Token expirat"
+    },
+    "ipRanges": "Intervale IP",
+    "ipRangesHelp": "Încărcați documentul semnat ca document de autorizare, apoi declarați intervalul. O altă persoană autorizată trebuie să îl confirme.",
+    "noRanges": "Niciun interval IP încă.",
+    "ipStatus": {
+      "pending": "Așteaptă confirmarea",
+      "confirmed": "Confirmat",
+      "rejected": "Respins",
+      "revoked": "Revocat",
+      "expired": "Expirat"
+    },
+    "evidence": "Dovadă: {file}",
+    "submittedBy": "trimis de {name}",
+    "decidedBy": "decis de {name} la {when}",
+    "validUntil": "valabil până la {when}",
+    "awaitingSecondApprover": "Se așteaptă confirmarea unei alte persoane autorizate.",
+    "decisionNote": "Notă decizie (obligatorie la respingere)",
+    "confirm": "Confirmă",
+    "reject": "Respinge",
+    "needsDocument": "Pentru a declara un interval IP aveți nevoie mai întâi de un document semnat, încărcat la o autorizare și scanat curat de antivirus.",
+    "newAttestation": "Declarați un interval IP",
+    "cidr": "Interval (CIDR)",
+    "cidrHelp": "De exemplu 203.0.113.0/24.",
+    "document": "Document justificativ",
+    "documentHelp": "Un document curat dintr-o autorizare a acestei organizații.",
+    "authorizedPerson": "Persoana autorizată",
+    "authorizedTitle": "Funcția",
+    "statement": "Declarație",
+    "statementHelp": "Ce confirmă persoana autorizată despre controlul intervalului (cel puțin 20 de caractere).",
+    "submitAttestation": "Trimite spre confirmare"
   }
 }

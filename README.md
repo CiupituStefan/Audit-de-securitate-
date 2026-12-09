@@ -4,11 +4,15 @@ Enterprise cybersecurity audit SaaS for private companies, public institutions a
 organisations that need cybersecurity assessments. Interface in **Romanian (default)** and
 **English**.
 
-> **Status: Sprint 02.** Authentication with MFA, role-based access control, tenant
+> **Status: Sprint 03.** Authentication with MFA, role-based access control, tenant
 > isolation, the append-only security audit log, bilingual UI, **audit management
 > (status machine, versioned scope with client approval, authorizations with signed
-> documents, asset inventory and the active-testing authorization gate)** work and are
-> tested. **None of the audit engines (technical scanning, compliance, risk,
+> documents, asset inventory and the active-testing authorization gate)** and, since
+> Sprint 03, **antivirus scanning of uploads (ClamAV), encrypted tenant-separated
+> document storage with retention, differentiated rate limiting, platform and member
+> administration, invitations and password reset, audit teams with an independent
+> reviewer, notifications, and proof of control of domains (DNS TXT) and IP ranges**
+> work and are tested. **None of the audit engines (technical scanning, compliance, risk,
 > vulnerability management, AI analysis, reporting, digital signature) exist yet** — no
 > scanner can run. The UI says so explicitly and shows no simulated results. See
 > [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
@@ -106,7 +110,9 @@ because it drops and re-creates the schema.
 - [SECURITY.md](SECURITY.md) — security controls, threat model, reporting vulnerabilities
 - [docs/API.md](docs/API.md) — HTTP API reference
 - [docs/DATABASE.md](docs/DATABASE.md) — schema and migration policy
+- [docs/OPERATIONS.md](docs/OPERATIONS.md) — administration procedures, antivirus, storage, retention, configuration per environment
 - [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) — phases and module status
 - [CHANGELOG.md](CHANGELOG.md)
 - [docs/sprints/SPRINT_01.md](docs/sprints/SPRINT_01.md) — Sprint 01 implementation report
 - [docs/sprints/SPRINT_02.md](docs/sprints/SPRINT_02.md) — Sprint 02 implementation report
+- [docs/sprints/SPRINT_03.md](docs/sprints/SPRINT_03.md) — Sprint 03 implementation report

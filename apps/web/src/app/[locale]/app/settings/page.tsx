@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { getSession } from "@/lib/server-api";
+import { load } from "@/lib/audit-data";
+import type { NotificationPreference } from "@/lib/types";
+import { NotificationPreferences } from "@/components/settings/notification-preferences";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MfaSection } from "@/components/settings/mfa-section";
 import { PasswordForm } from "@/components/settings/password-form";
@@ -19,6 +22,8 @@ export default async function SettingsPage({ params }: PageProps<"/[locale]/app/
   const t = await getTranslations("Settings");
   const session = await getSession(locale);
   if (!session) return null; // layout already redirects
+  const prefs = await load<NotificationPreference[]>("/notifications/preferences", locale);
+  const tn = await getTranslations("Notifications");
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6">
@@ -41,6 +46,14 @@ export default async function SettingsPage({ params }: PageProps<"/[locale]/app/
             <h3 className="mb-4 text-sm font-semibold">{t("changePassword")}</h3>
             <PasswordForm />
           </div>
+        </CardContent>
+      </Card>
+      <Card id="notifications">
+        <CardHeader>
+          <CardTitle>{tn("preferences")}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {prefs.ok ? <NotificationPreferences initial={prefs.data} /> : <p className="text-sm text-muted-foreground">{tn("loadError")}</p>}
         </CardContent>
       </Card>
     </div>

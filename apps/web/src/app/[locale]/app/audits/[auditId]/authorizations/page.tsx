@@ -8,7 +8,8 @@ import type { Asset, Authorization, Member, Page, UserRef } from "@/lib/types";
 import { AuditHeader } from "@/components/audits/audit-header";
 import { AuthorizationActions } from "@/components/audits/authorization-actions";
 import { AuthorizationForm } from "@/components/audits/authorization-form";
-import { AuthorizationStatusBadge } from "@/components/audits/status-badges";
+import { RescanButton } from "@/components/audits/rescan-button";
+import { AuthorizationStatusBadge, ScanStatusBadge } from "@/components/audits/status-badges";
 import { Alert } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -29,6 +30,7 @@ export default async function AuthorizationsPage({ params }: PageProps<"/[locale
   const locale = raw as "ro" | "en";
   setRequestLocale(locale);
   const t = await getTranslations("Authorizations");
+  const ts = await getTranslations("Scan");
   const ta = await getTranslations("Audits");
   const tt = await getTranslations("AssetType");
   const format = await getFormatter();
@@ -166,13 +168,35 @@ export default async function AuthorizationsPage({ params }: PageProps<"/[locale
                                   <p className="font-mono text-[11px] text-muted-foreground break-all">{t("sha256", { hash: d.sha256 })}</p>
                                 </div>
                               </div>
-                              <a
-                                href={`/api/v1/audits/${audit.id}/authorizations/${a.id}/documents/${d.id}/download`}
-                                className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-primary hover:underline"
-                              >
-                                <Download className="size-4" aria-hidden />
-                                {t("download")}
-                              </a>
+                              <div className="flex shrink-0 flex-col items-start gap-1 sm:items-end">
+                                <ScanStatusBadge status={d.scan_status} />
+                                {d.scan_status === "clean" ? (
+                                  // Only documents that passed the antivirus scan are served by the API.
+                                  <a
+                                    href={`/api/v1/audits/${audit.id}/authorizations/${a.id}/documents/${d.id}/download`}
+                                    className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+                                  >
+                                    <Download className="size-4" aria-hidden />
+                                    {t("download")}
+                                  </a>
+                                ) : d.scan_status === "infected" ? (
+                                  <p className="max-w-64 text-xs text-destructive">
+                                    {ts("infectedHelp", { signature: d.scan_signature ?? "" })}
+                                  </p>
+                                ) : (
+                                  <>
+                                    <p className="max-w-64 text-xs text-muted-foreground">{ts(`${d.scan_status}Help`)}</p>
+                                    {!closed && (audit.permissions.manage_authorization || audit.permissions.approve_authorization) ? (
+                                      <RescanButton path={`/audits/${audit.id}/authorizations/${a.id}/documents/${d.id}`} />
+                                    ) : null}
+                                  </>
+                                )}
+                                {d.scanned_at && d.scan_engine ? (
+                                  <p className="text-[11px] text-muted-foreground">
+                                    {ts("scannedBy", { engine: d.scan_engine, when: when(d.scanned_at) })}
+                                  </p>
+                                ) : null}
+                              </div>
                             </li>
                           ))}
                         </ul>
@@ -180,6 +204,7 @@ export default async function AuthorizationsPage({ params }: PageProps<"/[locale
                     </div>
                     <p className="text-xs text-muted-foreground">
                       {[
+                        a.submitted_by && a.submitted_at ? `${t("submittedBy", { name: a.submitted_by.full_name })} · ${when(a.submitted_at)}` : null,
                         a.approved_by && a.approved_at ? `${t("approvedBy", { name: a.approved_by.full_name })} · ${when(a.approved_at)}` : null,
                         a.revoked_by ? t("revokedBy", { name: a.revoked_by.full_name, reason: a.revocation_reason ?? "" }) : null,
                       ]
@@ -197,6 +222,9 @@ export default async function AuthorizationsPage({ params }: PageProps<"/[locale
                       authorizationId={a.id}
                       canUpload={isDraft && !closed && (audit.permissions.manage_authorization || audit.permissions.approve_authorization)}
                       canApprove={isDraft && !closed && audit.permissions.approve_authorization}
+                      canSubmit={
+                        isDraft && !closed && audit.permissions.manage_authorization && a.submitted_at === null && a.documents.some((d) => d.scan_status === "clean")
+                      }
                       canRevoke={canRevoke}
                     />
                   </CardContent>

@@ -1,0 +1,244 @@
+"use client";
+
+import { useLocale, useTranslations } from "next-intl";
+import { useState } from "react";
+import { Link2, Loader2, Plus } from "lucide-react";
+import { useRouter } from "@/i18n/navigation";
+import { ApiError, apiFetch } from "@/lib/api";
+import type { OrgRef } from "@/lib/types";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+
+function useAction() {
+  const tc = useTranslations("Common");
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function run(fn: () => Promise<unknown>): Promise<boolean> {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+      router.refresh();
+      return true;
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : tc("retry"));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { busy, error, run };
+}
+
+function ErrorText({ error }: { error: string | null }) {
+  return error ? (
+    <p role="alert" className="text-xs text-destructive">
+      {error}
+    </p>
+  ) : null;
+}
+
+export function OrgActiveToggle({ orgId, active }: { orgId: string; active: boolean }) {
+  const t = useTranslations("Admin");
+  const locale = useLocale();
+  const { busy, error, run } = useAction();
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <div className="flex items-center gap-2">
+        <Badge variant={active ? "success" : "danger"}>{active ? t("active") : t("inactive")}</Badge>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={busy}
+          onClick={() => run(() => apiFetch(`/admin/organizations/${orgId}`, { method: "PATCH", locale, body: { is_active: !active } }))}
+        >
+          {active ? t("deactivate") : t("reactivate")}
+        </Button>
+      </div>
+      <ErrorText error={error} />
+    </div>
+  );
+}
+
+export function UserActiveToggle({ userId, active }: { userId: string; active: boolean }) {
+  const t = useTranslations("Admin");
+  const locale = useLocale();
+  const { busy, error, run } = useAction();
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <div className="flex items-center gap-2">
+        <Badge variant={active ? "success" : "danger"}>{active ? t("active") : t("inactive")}</Badge>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={busy}
+          onClick={() => run(() => apiFetch(`/admin/users/${userId}/${active ? "deactivate" : "reactivate"}`, { method: "POST", locale }))}
+        >
+          {active ? t("deactivate") : t("reactivate")}
+        </Button>
+      </div>
+      <ErrorText error={error} />
+    </div>
+  );
+}
+
+export function RevokeLinkButton({ linkId }: { linkId: string }) {
+  const t = useTranslations("Admin");
+  const tc = useTranslations("Common");
+  const locale = useLocale();
+  const { busy, error, run } = useAction();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  if (!open) {
+    return (
+      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+        {t("revokeLink")}
+      </Button>
+    );
+  }
+  return (
+    <form
+      method="post"
+      className="flex w-full max-w-sm flex-col gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void run(() => apiFetch(`/admin/links/${linkId}/revoke`, { method: "POST", locale, body: { reason } }));
+      }}
+    >
+      <Field id={`revoke-${linkId}`} label={t("revokeReason")} help={t("revokeHelp")}>
+        <Textarea required rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </Field>
+      <ErrorText error={error} />
+      <div className="flex gap-2">
+        <Button type="submit" size="sm" variant="destructive" disabled={busy || reason.trim().length < 3}>
+          {t("confirmRevoke")}
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>
+          {tc("cancel")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export function LinkForm({ providers, clients }: { providers: OrgRef[]; clients: OrgRef[] }) {
+  const t = useTranslations("Admin");
+  const tc = useTranslations("Common");
+  const locale = useLocale();
+  const { busy, error, run } = useAction();
+  const [provider, setProvider] = useState("");
+  const [client, setClient] = useState("");
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("newLink")}</CardTitle>
+        <CardDescription>{t("newLinkHelp")}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {error ? <Alert variant="error" className="mb-3">{error}</Alert> : null}
+        <form
+          method="post"
+          className="flex flex-col gap-3 sm:flex-row sm:items-end"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(() =>
+              apiFetch("/admin/links", { method: "POST", locale, body: { provider_organization_id: provider, client_organization_id: client } }),
+            );
+          }}
+        >
+          <div className="flex-1">
+            <Field id="link-provider" label={t("provider")}>
+              <Select required value={provider} onChange={(e) => setProvider(e.target.value)}>
+                <option value="">{tc("select")}</option>
+                {providers.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+          <div className="flex-1">
+            <Field id="link-client" label={t("client")}>
+              <Select required value={client} onChange={(e) => setClient(e.target.value)}>
+                <option value="">{tc("select")}</option>
+                {clients.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+          <Button type="submit" disabled={busy || !provider || !client}>
+            {busy ? <Loader2 className="animate-spin" aria-hidden /> : <Link2 aria-hidden />}
+            {t("createLink")}
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
+
+export function CreateOrganizationForm() {
+  const t = useTranslations("Admin");
+  const tk = useTranslations("OrgKind");
+  const locale = useLocale();
+  const { busy, error, run } = useAction();
+  const [form, setForm] = useState({ name: "", slug: "", kind: "client", country_code: "RO" });
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("newOrganization")}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        {error ? <Alert variant="error" className="mb-3">{error}</Alert> : null}
+        <form
+          method="post"
+          className="grid gap-3 sm:grid-cols-2"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const ok = await run(() =>
+              apiFetch("/organizations", { method: "POST", locale, body: { ...form, country_code: form.country_code || null } }),
+            );
+            if (ok) setForm({ name: "", slug: "", kind: "client", country_code: "RO" });
+          }}
+        >
+          <Field id="org-name" label={t("name")}>
+            <Input required minLength={2} value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
+          </Field>
+          <Field id="org-slug" label={t("slug")} help={t("slugHelp")}>
+            <Input
+              required
+              pattern="[a-z0-9][a-z0-9-]*[a-z0-9]"
+              value={form.slug}
+              onChange={(e) => setForm((f) => ({ ...f, slug: e.target.value.toLowerCase() }))}
+            />
+          </Field>
+          <Field id="org-kind" label={t("kind")}>
+            <Select value={form.kind} onChange={(e) => setForm((f) => ({ ...f, kind: e.target.value }))}>
+              <option value="client">{tk("client")}</option>
+              <option value="provider">{tk("provider")}</option>
+            </Select>
+          </Field>
+          <Field id="org-country" label={t("country")}>
+            <Input maxLength={2} value={form.country_code} onChange={(e) => setForm((f) => ({ ...f, country_code: e.target.value.toUpperCase() }))} />
+          </Field>
+          <div>
+            <Button type="submit" disabled={busy || form.name.length < 2 || form.slug.length < 2}>
+              {busy ? <Loader2 className="animate-spin" aria-hidden /> : <Plus aria-hidden />}
+              {t("createOrganization")}
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}

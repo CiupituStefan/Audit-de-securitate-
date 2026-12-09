@@ -95,4 +95,18 @@ test.describe("authentication", () => {
     await page.getByRole("button", { name: "Verifică" }).click();
     await expect(page).toHaveURL(/\/ro\/app\/auditor$/);
   });
+
+  test("password recovery never reveals whether an account exists", async ({ page }) => {
+    await page.goto("/ro/login");
+    await page.getByRole("link", { name: "Ați uitat parola?" }).click();
+    await expect(page).toHaveURL(/\/ro\/forgot-password$/);
+    await page.getByLabel("Adresă de email").fill("nobody@example.com");
+    await page.getByRole("button", { name: "Trimite linkul de resetare" }).click();
+    await expect(page.getByText("Dacă există un cont activ pentru această adresă", { exact: false })).toBeVisible();
+
+    // A reset link without its token is refused client-side; nothing is sent.
+    await page.goto("/ro/reset-password");
+    await expect(page.getByText("Linkul este incomplet sau invalid.", { exact: false })).toBeVisible();
+  });
 });
+

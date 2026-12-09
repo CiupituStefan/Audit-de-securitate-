@@ -4,6 +4,69 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] — 2026-12-09 — Sprint 03: security hardening, platform administration, audit teams
+
+### Added
+- **Antivirus:** every upload is stored encrypted in quarantine and scanned by ClamAV
+  (clamd INSTREAM, async Celery task or inline). Only an `OK` verdict makes a document
+  `clean`; infected files are deleted (signature, engine, date kept, uploader and managers
+  notified); scan errors keep the file quarantined and are retried (beat, every 10 min) or
+  rescanned on demand. Downloads and approvals require a clean scan.
+- **Storage hardening:** AES-256-GCM envelope encryption per object with key ids
+  (rotation), per-organisation key prefixes enforced by the store, SHA-256 verified on
+  every read, per-document retention with optional S3 Object Lock and a daily purge,
+  optional SSE-S3/KMS, Public Access Block for app-managed buckets, least-privilege IAM
+  example. S3 tests run against SeaweedFS in CI.
+- **Rate limiting** per user and per IP for write, upload, download, admin, sensitive
+  and recovery operations (configurable; 429 + audit event).
+- **Account lifecycle:** password reset and email invitations with single-use hashed
+  tokens; member role change, deactivation/reactivation with self-change and last-admin
+  protection.
+- **Platform administration** API and UI: organisations, provider↔client links (revocation
+  revokes authorizations and makes audits read-only), users (deactivation revokes
+  sessions), administrative history.
+- **Audit teams:** Lead Auditor, Auditor, Technical Specialist, Compliance Specialist,
+  Reviewer, Observer with explicit permissions; only a reviewer who is not the lead can
+  complete an audit; nobody edits their own membership.
+- **Notifications:** in-app centre and email for audit assignment, scope submitted/
+  approved/rejected, authorization submitted/approved/revoked/expiring, document rejected
+  by the antivirus and audit status changes; per-kind preferences; de-duplicated.
+- **Proof of asset control:** domain verification via a unique, expiring DNS TXT token
+  with recorded evidence; IP range attestations with a clean signed document and a second
+  client administrator's confirmation; new gate check `asset_control_verified`. No
+  active scanning.
+- Authorization submission step (`/submit`) with notification of client approvers.
+- Web: Members, Administration, Team, Notifications (bell + page + preferences), Asset
+  control, forgot/reset password and invitation pages, scan status badges and rescan.
+- Migration `0003`; docs `docs/OPERATIONS.md`; 58 new API tests, 5 new Playwright tests.
+
+### Changed
+- Team-scoped organisation role: an `auditor` no longer manages scopes/authorizations of
+  every audit of the firm — only through their team role.
+- Moving an audit to COMPLETED now requires `audit:review` (independent reviewer).
+- Staging/production refuse to start without `CA_STORAGE_ENCRYPTION_KEY`, with antivirus
+  disabled, or with a non-https `CA_APP_BASE_URL`.
+- Docker Compose: `clamav` and Celery `beat` services, storage key and AV settings.
+- CI: real ClamAV and SeaweedFS services for API tests; ClamAV for e2e.
+
+### Changed tests (justified)
+- `test_audits.py::test_status_transitions_are_validated`: the lead auditor can no longer
+  complete the audit (four-eyes rule); the test now asserts the 403 and completes the
+  audit as a team reviewer.
+- `test_audits.py::test_active_testing_gate`: the gate now also requires proof of asset
+  control; the test asserts the new denial, then proves control (verified domain with a
+  mocked DNS answer, confirmed IP ranges) before expecting the gate to open.
+- `test_security_primitives.py`: the production settings fixture includes the two new
+  mandatory settings; five negative cases added.
+- `tests/e2e/workflow.spec.ts`: proof of control of the declared range is added before the
+  audit starts (the gate opens only then); new steps for antivirus, submission, team,
+  notifications and administration. `playwright.config.ts` raises the per-IP login limit
+  for the e2e run only (all browsers share 127.0.0.1).
+
+### Fixed
+- Reset-password page stayed on "checking the link" forever when the link had no token
+  (found by the new e2e test).
+
 ## [0.2.0] — 2026-12-09 — Sprint 02: audit management, scope authorization, asset inventory
 
 ### Added
