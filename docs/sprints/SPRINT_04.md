@@ -48,6 +48,11 @@ infrastructure was scanned.
 - `tests/e2e/workflow.spec.ts`: one text assertion. The gate panel no longer says that no
   scanners exist; it says that technical checks run only through the authorized engine.
 - `technical_helpers.ready_engagement` (Sprint 04 helper) gained optional parameters.
+- `apps/agent/tests/test_operations.py::test_nmap_connect_scan_on_profile_ports` (new in
+  this sprint) asserted that port 22 is closed; on GitHub runners sshd listens there, so
+  nmap correctly reported it open. The test now compares every profile port with a direct
+  TCP connect (ground truth) and still requires the two test listeners to be open and at
+  least one port closed.
 
 ## Not verified / incomplete
 

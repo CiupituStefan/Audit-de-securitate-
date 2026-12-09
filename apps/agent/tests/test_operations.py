@@ -6,6 +6,7 @@ server, HTTP/TLS/TCP targets are local listeners on a dedicated address.
 
 from __future__ import annotations
 
+import socket
 import threading
 import time
 from typing import Any
@@ -177,6 +178,13 @@ def test_nmap_connect_scan_on_profile_ports(env) -> None:  # type: ignore[no-unt
     socks = [listen(TARGET_IP, 8080), listen(TARGET_IP, 9200)]
     try:
         r = tcp_ops.connect_scan(ctx_for(web, dns, per_check_timeout_seconds=60), HOST)
+        # Ground truth from a direct TCP connect (the host may run its own services,
+        # e.g. sshd on 22 on CI runners).
+        expected = {}
+        for port in LIMITED_TCP_PORTS:
+            with socket.socket() as probe:
+                probe.settimeout(2)
+                expected[port] = "open" if probe.connect_ex((TARGET_IP, port)) == 0 else "closed"
     finally:
         for s in socks:
             s.close()
@@ -184,7 +192,9 @@ def test_nmap_connect_scan_on_profile_ports(env) -> None:  # type: ignore[no-unt
         pytest.skip("nmap not installed")
     assert r.outcome == "success", r.raw
     states = {p["port"]: p["state"] for p in r.raw["ports"]}
-    assert states[8080] == "open" and states[9200] == "open" and states[22] == "closed"
+    assert states[8080] == "open" and states[9200] == "open"
+    assert "closed" in states.values()
+    assert states == expected
     assert set(states) == set(LIMITED_TCP_PORTS) and r.scanner_name == "nmap"
 
 
