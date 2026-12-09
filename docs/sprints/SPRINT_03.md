@@ -49,7 +49,13 @@ Date: 2026-12-09 · Version 0.3.0 · Migration `0003`
 | Playwright (full stack) | **18 passed** (5 new) with the test double and with real ClamAV |
 | Next.js production build | OK |
 | Docker Compose config | valid |
-| API Docker image build | **not verified here**: Docker Hub answered 429 (rate limit) for the base image; CI builds and smoke-tests it (now also importing `dns.resolver`) |
+| API Docker image build | not buildable in the sandbox (Docker Hub 429); **built and smoke-tested in CI** (imports incl. `dns.resolver`) |
+| **GitHub Actions** (run 48329308712, commit `71aab24`) | API 137 passed / 0 skipped (real ClamAV + SeaweedFS), migrations no drift; Web OK; Docker OK; Playwright 18 passed |
+
+**CI repaired:** every CI run since Sprint 01 had failed in `actions/checkout@v4`
+("couldn't find remote ref <sha>") because the repository uses SHA-256 object ids. The
+workflow now clones with plain git (object format auto-detected) and checks out the pushed
+ref; this is the first fully green run of the project.
 
 ### Existing tests changed (with reason)
 

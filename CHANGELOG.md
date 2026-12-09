@@ -66,6 +66,9 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 - Reset-password page stayed on "checking the link" forever when the link had no token
   (found by the new e2e test).
+- CI never ran past checkout since Sprint 01: `actions/checkout@v4` cannot fetch commits of
+  a SHA-256 repository. Replaced by a plain `git clone` + fetch of the pushed ref; all CI
+  jobs (API with real ClamAV/SeaweedFS, web, Docker, e2e) now pass.
 
 ## [0.2.0] — 2026-12-09 — Sprint 02: audit management, scope authorization, asset inventory
 
