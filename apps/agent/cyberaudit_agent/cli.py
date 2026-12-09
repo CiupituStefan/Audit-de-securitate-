@@ -121,10 +121,11 @@ def _runtime(args: argparse.Namespace) -> tuple[Paths, AgentState, AgentApi, Run
 def run(args: argparse.Namespace) -> int:
     paths, state, api, options = _runtime(args)
     _setup_logging(paths)
-    if os.geteuid() == 0 and state.mode == "cloud":
+    if os.geteuid() == 0:
         logging.getLogger("cyberaudit.agent").warning("running as root is not recommended")
-    Runner(paths, state, api, options).loop(max_iterations=args.iterations)
-    return 0
+    outcome = Runner(paths, state, api, options).loop(max_iterations=args.iterations)
+    # 3 = identity refused (revoked/expired): systemd must not restart in a loop.
+    return 3 if outcome == "revoked" else 0
 
 
 def status(args: argparse.Namespace) -> int:

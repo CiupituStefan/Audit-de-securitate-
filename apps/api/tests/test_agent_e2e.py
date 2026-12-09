@@ -333,7 +333,7 @@ def test_local_agent_end_to_end_guard_and_stop(
         json={"reason": "Lost host"},
     )
     assert r.status_code == 200
-    runner.loop(max_iterations=1)  # exits on 401 instead of retrying
+    assert runner.loop(max_iterations=1) == "revoked"  # exits on 401, no retry loop
     reasons = {
         e.details.get("reason")
         for e in db.scalars(select(AuditEvent).where(AuditEvent.action == "agent.auth"))

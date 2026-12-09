@@ -1,0 +1,58 @@
+# CYBERAUDIT PRO local agent (Sprint 04).
+# Runs as an unprivileged dedicated user. Outbound connections only (mTLS to the
+# platform gateway + the checks of signed, authorised tasks). It opens no listening
+# port and accepts no commands: it only pulls tasks from a fixed profile registry.
+[Unit]
+Description=CYBERAUDIT PRO security agent
+Documentation=https://github.com/CiupituStefan/Audit-de-securitate-/blob/main/docs/AGENT.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=cyberaudit-agent
+Group=cyberaudit-agent
+EnvironmentFile=-/etc/cyberaudit-agent/agent.env
+Environment=CA_AGENT_STATE_DIR=/var/lib/cyberaudit-agent
+ExecStart=/opt/cyberaudit-agent/venv/bin/cyberaudit-agent run
+Restart=on-failure
+RestartSec=30s
+# Revoked / expired identity exits with status 3: do not loop against the platform.
+RestartPreventExitStatus=3
+
+# Hardening: no privilege of any kind is needed (TCP connect checks, no raw sockets).
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources @mount @debug @reboot @swap @module @raw-io
+UMask=0077
+StateDirectory=cyberaudit-agent
+StateDirectoryMode=0700
+ReadWritePaths=/var/lib/cyberaudit-agent
+LimitNOFILE=4096
+TasksMax=64
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target

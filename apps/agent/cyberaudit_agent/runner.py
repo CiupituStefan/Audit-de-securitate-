@@ -192,7 +192,8 @@ class Runner:
         log.info("task %s finished (%d results, stopped=%s)", task.task_id, len(results), stopped)
         return "stopped" if stopped else "completed"
 
-    def loop(self, max_iterations: int | None = None) -> None:
+    def loop(self, max_iterations: int | None = None) -> str:
+        """Pull loop. Returns "revoked" when the platform refuses the identity."""
         last_hb = 0.0
         n = 0
         while max_iterations is None or n < max_iterations:
@@ -206,13 +207,14 @@ class Runner:
                 log.error("platform refused the request: %s", exc)
                 if exc.status == 401:
                     log.error("identity refused (revoked or certificate expired): exiting")
-                    return
+                    return "revoked"
                 outcome = "error"
             except OSError as exc:
                 log.error("platform unreachable: %s", type(exc).__name__)
                 outcome = "error"
             if outcome in ("idle", "error", "stop_all"):
                 time.sleep(5 if outcome == "idle" else 15)
+        return "done"
 
 
 def state_paths(state_dir: str) -> Paths:

@@ -78,7 +78,8 @@ def passive_scan(ctx: OpContext, host: str) -> OpResult:
         )
     ctx.check()
     before = ctx.guard.resolve(host)
-    url = f"https://{host}/"
+    port = ctx.port(443)  # test port map only applies when CA_AGENT_ENVIRONMENT=test
+    url = f"https://{host}/" if port == 443 else f"https://{host}:{port}/"
     zap = ZapClient(ctx.options.zap_url, ctx.options.zap_api_key, ctx.timeout())
     try:
         version = str(zap.call("core/view/version").get("version", "unknown"))
