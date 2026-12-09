@@ -30,7 +30,9 @@ pytestmark = pytest.mark.skipif(reason is not None, reason=reason or "")
 
 def test_zap_passive_alerts_on_local_target() -> None:
     web = WebTarget(
-        https_routes={"/": lambda h: (200, {"Content-Type": "text/html", "Server": "Apache/2.4.1"})},
+        https_routes={
+            "/": lambda h: (200, {"Content-Type": "text/html", "Server": "Apache/2.4.1"})
+        },
         cert=self_signed([HOST], days=10),
     ).start()
     dns = LocalDns({HOST: {"A": ["10.99.0.10"]}}).start()
