@@ -34,6 +34,7 @@ Design: `docs/TECHNICAL_ENGINE.md` · Agent: `docs/AGENT.md` · Procedures:
 | Next.js production build | OK |
 | Playwright (full stack) | **26 passed** (8 new) |
 | `docker compose --profile technical config` | valid |
+| **GitHub Actions** (run 48396931712, commit `3dcac7c`) | API **161 passed, 0 skipped** (incl. `test_agent_e2e.py` 2 passed through real nginx mTLS; real ClamAV + SeaweedFS); Agent job (real nmap) passed; Web passed; Docker images (incl. `cyberaudit-scanner`) built and smoke-tested; Playwright passed |
 | Scanner image | built locally (with the sandbox proxy CA added to a scratch copy of the Dockerfile only): runs as uid 10002, nmap 7.95 |
 
 All network tests use local isolated targets only (loopback, the test alias
@@ -61,7 +62,6 @@ infrastructure was scanned.
 - `install.sh` and the systemd unit were not run on a real systemd host (only `bash -n`
   and `systemd-analyze verify`).
 - The Compose `technical` profile was not started end to end (config validated).
-- The CI changes (agent job, nginx in the API job) were not run yet.
 - The Playwright tests simulate the gateway with its secret header; the real nginx mTLS
   path is covered by `test_agent_e2e.py`.
 - No HSM/KMS for the signing and CA keys; no agent auto-update.
