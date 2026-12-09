@@ -41,7 +41,19 @@ jobs:
       CA_TEST_CLAMD_PORT: "3310"
       CA_TEST_S3_ENDPOINT: http://127.0.0.1:8333
     steps:
-      - uses: actions/checkout@v4
+      # The repository uses SHA-256 object ids, which actions/checkout@v4 cannot fetch by
+      # commit ("couldn't find remote ref <sha>"). A plain clone detects the object format.
+      - name: Checkout (SHA-256 repository)
+        working-directory: ${{ github.workspace }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git clone --quiet --no-checkout "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+          git remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" \
+            fetch --quiet --depth 1 origin "$GITHUB_REF"
+          git checkout --quiet --detach FETCH_HEAD
+          git log -1 --format='checked out %H'
       - name: Start SeaweedFS (S3) with per-run throwaway credentials
         run: |
           access="ci-$(openssl rand -hex 8)"
@@ -78,7 +90,19 @@ jobs:
       run:
         working-directory: apps/web
     steps:
-      - uses: actions/checkout@v4
+      # The repository uses SHA-256 object ids, which actions/checkout@v4 cannot fetch by
+      # commit ("couldn't find remote ref <sha>"). A plain clone detects the object format.
+      - name: Checkout (SHA-256 repository)
+        working-directory: ${{ github.workspace }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git clone --quiet --no-checkout "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+          git remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" \
+            fetch --quiet --depth 1 origin "$GITHUB_REF"
+          git checkout --quiet --detach FETCH_HEAD
+          git log -1 --format='checked out %H'
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -114,7 +138,19 @@ jobs:
       E2E_CLAMD_HOST: 127.0.0.1
       E2E_CLAMD_PORT: "3310"
     steps:
-      - uses: actions/checkout@v4
+      # The repository uses SHA-256 object ids, which actions/checkout@v4 cannot fetch by
+      # commit ("couldn't find remote ref <sha>"). A plain clone detects the object format.
+      - name: Checkout (SHA-256 repository)
+        working-directory: ${{ github.workspace }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git clone --quiet --no-checkout "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+          git remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" \
+            fetch --quiet --depth 1 origin "$GITHUB_REF"
+          git checkout --quiet --detach FETCH_HEAD
+          git log -1 --format='checked out %H'
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
@@ -138,7 +174,19 @@ jobs:
     name: Docker images build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # The repository uses SHA-256 object ids, which actions/checkout@v4 cannot fetch by
+      # commit ("couldn't find remote ref <sha>"). A plain clone detects the object format.
+      - name: Checkout (SHA-256 repository)
+        working-directory: ${{ github.workspace }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git clone --quiet --no-checkout "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+          git remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" \
+            fetch --quiet --depth 1 origin "$GITHUB_REF"
+          git checkout --quiet --detach FETCH_HEAD
+          git log -1 --format='checked out %H'
       - run: docker build -t cyberaudit-api apps/api
       - name: Smoke-test API image runtime dependencies
         run: |
