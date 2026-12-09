@@ -50,7 +50,8 @@
     "ownership": "Controlul activelor",
     "members": "Membri",
     "notifications": "Notificări",
-    "admin": "Administrare"
+    "admin": "Administrare",
+    "technical": "Audit tehnic"
   },
   "Landing": {
     "eyebrow": "Platformă enterprise de audit de securitate cibernetică",
@@ -338,7 +339,8 @@
       "scope": "Domeniu",
       "authorizations": "Autorizări",
       "assets": "Active",
-      "team": "Echipă"
+      "team": "Echipă",
+      "technical": "Audit tehnic"
     },
     "tabsLabel": "Secțiunile auditului",
     "back": "Toate auditurile",
@@ -410,7 +412,7 @@
     "title": "Testare tehnică activă",
     "allowed": "Permisă de controlul de autorizare",
     "blocked": "Blocată",
-    "noScanners": "Nu există scanere automate în această versiune. Panoul arată doar dacă testarea activă ar fi autorizată.",
+    "noScanners": "Verificările tehnice rulează doar prin motorul autorizat (fila „Audit tehnic”): fiecare sarcină este reverificată de acest control la creare, preluare, pornire și pe parcursul execuției.",
     "checks": {
       "audit_status": "Auditul este în execuție (în desfășurare sau colectare dovezi)",
       "scope_approved": "Domeniul este aprobat de client",
@@ -866,5 +868,420 @@
     "statement": "Declarație",
     "statementHelp": "Ce confirmă persoana autorizată despre controlul intervalului (cel puțin 20 de caractere).",
     "submitAttestation": "Trimite spre confirmare"
+  },
+  "Technical": {
+    "dashboardTitle": "Audit tehnic",
+    "dashboardSubtitle": "Verificări tehnice autorizate, cu impact redus, executate de scannerul cloud sau de un agent local. Fiecare sarcină trece din nou prin controlul de autorizare înainte de execuție.",
+    "recentTasks": "Sarcini recente",
+    "noTasks": "Nu a fost solicitată încă nicio sarcină tehnică. Sarcinile se creează din fila „Audit tehnic” a unui audit în desfășurare.",
+    "sections": "Secțiuni",
+    "linkProfiles": "Profiluri de scanare",
+    "linkCloud": "Scanner cloud",
+    "linkAgents": "Agenți locali",
+    "linkHistory": "Istoric execuții",
+    "activeCount": "Active",
+    "finishedCount": "Finalizate",
+    "blockedCount": "Blocate sau oprite",
+    "noDirectCommands": "Scanările nu pot fi lansate direct din browser: platforma pune în coadă o sarcină semnată, cu profil fix, pe care executorul o revalidează.",
+    "profilesTitle": "Profiluri de scanare",
+    "profilesSubtitle": "Profiluri fixe, versionate. Porturile, operațiile și limitele sunt definite de platformă și nu pot fi modificate de utilizatori.",
+    "operations": "Operații",
+    "impactLabel": "Impact",
+    "locations": "Executori",
+    "assetTypes": "Tipuri de active",
+    "limits": "Limite",
+    "extraApproval": "Necesită aprobare suplimentară din partea clientului",
+    "networkTarget": "Vizează o rețea aprobată",
+    "needsHostname": "Necesită un nume de gazdă",
+    "enabled": "Activ",
+    "disabled": "Dezactivat",
+    "cloudTitle": "Scanner cloud",
+    "cloudSubtitle": "Executori operați de platformă. Testează doar adrese publice validate la rezolvare; adresele private, loopback, link-local și de metadate sunt refuzate întotdeauna.",
+    "cloudAdminOnly": "Doar administratorii platformei gestionează scannerele cloud.",
+    "executors": "Executori",
+    "noExecutors": "Nu este înregistrat niciun scanner cloud.",
+    "tokens": "Tokenuri de înregistrare",
+    "noTokens": "Niciun token de înregistrare.",
+    "createToken": "Creează token de înregistrare",
+    "tokenName": "Nume",
+    "allowedProfiles": "Profiluri permise",
+    "tokenCreated": "Token de înregistrare creat",
+    "tokenOnce": "Copiați-l acum: este afișat o singură dată, stocat doar ca hash, valabil scurt timp și utilizabil o singură dată.",
+    "tokenUsed": "Utilizat",
+    "tokenRevoked": "Revocat",
+    "tokenPending": "Neutilizat",
+    "tokenExpired": "Expirat",
+    "expires": "Expiră",
+    "revoke": "Revocă",
+    "revokeToken": "Revocă tokenul",
+    "revokeAgent": "Revocă agentul",
+    "revokeHelp": "Revocarea este imediată: certificatul este refuzat, iar sarcinile în curs sunt oprite.",
+    "reason": "Motiv",
+    "online": "Conectat",
+    "offline": "Deconectat",
+    "lastSeen": "Ultimul semnal",
+    "never": "niciodată",
+    "version": "Versiune",
+    "hostname": "Gazdă",
+    "certUntil": "Certificat valabil până la",
+    "agentsTitle": "Agenți locali",
+    "agentsSubtitle": "Agenți instalați în infrastructura clientului. Se conectează doar spre exterior (TLS mutual), nu acceptă comenzi și rulează doar sarcini semnate din profilurile fixe.",
+    "organization": "Organizație",
+    "show": "Afișează",
+    "noOrg": "Nu sunteți membru al unei organizații cu inventar de active.",
+    "noAgents": "Nu este înregistrat niciun agent pentru această organizație.",
+    "installHint": "Instalare: sudo ./install.sh --server <URL gateway> --token-file <fișier>. Cheia privată este generată pe gazdă și nu o părăsește niciodată (vezi docs/AGENT.md).",
+    "tokenClientAdminOnly": "Doar administratorii clientului pot înregistra agenți.",
+    "agentDetails": "Detalii agent",
+    "agentTasks": "Sarcini executate de acest agent",
+    "backToAgents": "Toți agenții",
+    "status": "Stare",
+    "created": "Creat",
+    "historyTitle": "Istoric execuții",
+    "historySubtitle": "Sarcinile tehnice ale auditurilor la care participați, cele mai noi primele.",
+    "filterStatus": "Stare",
+    "all": "Toate",
+    "tabTitle": "Audit tehnic",
+    "tabSubtitle": "Solicitați verificări autorizate pentru acest audit. Nimic nu rulează dacă controlul de autorizare nu permite la creare, preluare, pornire și pe parcursul execuției.",
+    "newTask": "Sarcină tehnică nouă",
+    "profile": "Profil",
+    "location": "Executor",
+    "asset": "Activ",
+    "selectAsset": "Selectați un activ",
+    "network": "Rețea (CIDR)",
+    "networkHelp": "Doar pentru profilurile care vizează o rețea aprobată (agent local).",
+    "agent": "Agent",
+    "selectAgent": "Selectați un agent",
+    "checkEligibility": "Verifică autorizarea",
+    "eligible": "Controlul de autorizare permite această sarcină.",
+    "notEligible": "Controlul de autorizare refuză această sarcină. Verificări nereușite:",
+    "confirmLabel": "Confirm că această verificare este acoperită de autorizarea și domeniul aprobate",
+    "createTask": "Pune sarcina în coadă",
+    "taskCreated": "Sarcina a fost pusă în coadă. Va rula doar după o nouă verificare a autorizării.",
+    "noExecutePermission": "Nu aveți permisiunea de a solicita verificări tehnice pentru acest audit.",
+    "tasks": "Sarcini",
+    "taskDetails": "Detalii sarcină",
+    "backToTasks": "Audit tehnic",
+    "events": "Evenimente",
+    "target": "Țintă",
+    "executor": "Executor",
+    "unassigned": "coadă (nepreluată încă)",
+    "progress": "Progres",
+    "requestedBy": "Solicitată de",
+    "started": "Pornită",
+    "finished": "Finalizată",
+    "blockReasons": "Blocată de",
+    "stopReason": "Motivul opririi",
+    "payloadHash": "SHA-256 al sarcinii semnate",
+    "resultSummary": "Rezultate",
+    "stopTask": "Oprește sarcina",
+    "stopTaskHelp": "Executorul este anunțat să se oprească la următorul punct de control; o sarcină oprită nu este repornită niciodată.",
+    "emergencyStop": "Oprire de urgență",
+    "auditStop": "Oprește toate execuțiile tehnice pentru acest audit",
+    "orgStop": "Oprește toate execuțiile tehnice pentru această organizație",
+    "agentStop": "Oprește acest agent",
+    "platformStop": "Oprește toate execuțiile tehnice de pe platformă",
+    "stopHelp": "Sarcinile în curs sunt oprite și nicio sarcină nouă din acest domeniu nu pornește până la ridicarea opririi.",
+    "stopConfirm": "Confirmă oprirea",
+    "cancel": "Renunță",
+    "stopDone": "Oprirea a fost înregistrată.",
+    "stoppedTasks": "{count, plural, =0 {nicio sarcină oprită} one {# sarcină oprită} few {# sarcini oprite} other {# de sarcini oprite}}",
+    "stopsTitle": "Opriri de urgență",
+    "noStops": "Nicio oprire de urgență.",
+    "stopActive": "Activă",
+    "stopLifted": "Ridicată",
+    "lift": "Ridică oprirea",
+    "liftHelp": "Sarcinile noi pot rula din nou; sarcinile deja oprite rămân oprite.",
+    "by": "de {name}",
+    "evidenceTitle": "Depozit de dovezi",
+    "evidenceSubtitle": "Rezultate brute, așa cum au fost primite de la executori, criptate la stocare, cu integritate SHA-256. Rezultatele incomplete nu devin niciodată dovezi confirmate.",
+    "noEvidence": "Nu există încă dovezi.",
+    "providerOnly": "Dovezile tehnice brute sunt disponibile doar firmei de audit.",
+    "checkType": "Verificare",
+    "outcomeLabel": "Rezultat",
+    "validationLabel": "Validare",
+    "scanner": "Scanner",
+    "collected": "Colectat",
+    "size": "Dimensiune",
+    "sha256": "SHA-256",
+    "verify": "Verifică integritatea",
+    "intact": "Intactă: conținutul stocat corespunde SHA-256.",
+    "tampered": "Eșec de integritate: conținutul stocat nu corespunde SHA-256.",
+    "download": "Descarcă JSON-ul brut",
+    "markReviewed": "Marchează ca analizată",
+    "reject": "Respinge",
+    "reviewNote": "Notă de analiză",
+    "errorCode": "Eroare",
+    "findingsTitle": "Constatări",
+    "findingsSubtitle": "Normalizate doar din dovezi reușite. Fiecare constatare rămâne o detecție până când un auditor o confirmă; nu se inventează CVE-uri, scoruri sau dovezi.",
+    "clientFindingsNote": "Vedeți constatările confirmate de auditori.",
+    "noFindings": "Nicio constatare.",
+    "severityLabel": "Severitate",
+    "confidenceLabel": "Încredere",
+    "recommendation": "Recomandare",
+    "references": "Referințe",
+    "occurrences": "{count, plural, one {observată o dată} few {observată de # ori} other {observată de # de ori}}",
+    "firstSeen": "Prima observare",
+    "lastSeen2": "Ultima observare",
+    "externalTitle": "Titlul din scanner",
+    "reviewedBy": "Analizată de {name}",
+    "reviewTitle": "Analiză umană",
+    "newStatus": "Stare nouă",
+    "note": "Notă",
+    "noteHelp": "Obligatorie la confirmare sau respingere.",
+    "cve": "CVE (doar dacă este verificat)",
+    "severityOverride": "Severitate (evaluarea auditorului)",
+    "keepSeverity": "Păstrează",
+    "saveReview": "Salvează analiza",
+    "reviewSaved": "Analiza a fost salvată.",
+    "evidenceLinks": "Dovezi",
+    "consentsTitle": "Aprobări suplimentare ale clientului",
+    "consentsHelp": "Profilurile care necesită aprobare suplimentară nu pot rula până când administratorul clientului le aprobă pentru acest audit.",
+    "grantConsent": "Aprobă profilul",
+    "revokeConsent": "Retrage aprobarea",
+    "noConsents": "Nicio aprobare suplimentară acordată.",
+    "consentBy": "Aprobat de {name}",
+    "loadError": "Datele auditului tehnic nu au putut fi încărcate.",
+    "forbidden": "Nu aveți acces la aceste informații.",
+    "required": "Câmpul este obligatoriu.",
+    "submit": "Salvează",
+    "copy": "Copiază",
+    "copied": "Copiat",
+    "incompleteIntegration": "Integrare INCOMPLETĂ",
+    "greenbone": "Greenbone / OpenVAS nu este activat: adaptorul există, dar nu a fost testat pe o instanță reală.",
+    "taskStatus": {
+      "QUEUED": "În coadă",
+      "CLAIMED": "Preluată",
+      "RUNNING": "În execuție",
+      "COMPLETED": "Finalizată",
+      "PARTIAL": "Parțială",
+      "FAILED": "Eșuată",
+      "BLOCKED": "Blocată",
+      "STOPPED": "Oprită",
+      "EXPIRED": "Expirată"
+    },
+    "locationName": {
+      "cloud": "Scanner cloud",
+      "agent": "Agent local"
+    },
+    "impact": {
+      "passive": "Pasiv",
+      "low": "Redus"
+    },
+    "outcome": {
+      "success": "Reușit",
+      "failed": "Eșuat",
+      "incomplete": "Incomplet",
+      "unavailable": "Indisponibil",
+      "unknown": "Necunoscut"
+    },
+    "validation": {
+      "received": "Primită",
+      "reviewed": "Analizată",
+      "rejected": "Respinsă"
+    },
+    "findingStatus": {
+      "DETECTED": "Detectată",
+      "NEEDS_REVIEW": "Necesită analiză",
+      "CONFIRMED": "Confirmată",
+      "REJECTED": "Respinsă",
+      "REMEDIATION_IN_PROGRESS": "Remediere în curs",
+      "RESOLVED": "Rezolvată",
+      "REOPENED": "Redeschisă"
+    },
+    "severity": {
+      "info": "Informativ",
+      "low": "Scăzută",
+      "medium": "Medie",
+      "high": "Ridicată",
+      "critical": "Critică"
+    },
+    "confidence": {
+      "low": "Scăzută",
+      "medium": "Medie",
+      "high": "Ridicată"
+    },
+    "agentStatus": {
+      "active": "Activ",
+      "revoked": "Revocat"
+    },
+    "stopScope": {
+      "task": "Sarcină",
+      "audit": "Audit",
+      "agent": "Agent",
+      "organization": "Organizație",
+      "platform": "Platformă"
+    },
+    "event": {
+      "created": "Creată (autorizare verificată)",
+      "claimed": "Preluată; semnată pentru acest executor",
+      "requeued": "Returnată în coadă",
+      "started": "Pornită după o nouă verificare a autorizării",
+      "results": "Rezultate primite",
+      "stopped": "Oprită",
+      "failed": "Eșuată",
+      "expired": "Expirată",
+      "blocked": "Blocată de controlul de autorizare",
+      "lease_expired": "Termenul de preluare a expirat",
+      "executor_unresponsive": "Executorul nu răspunde",
+      "delivery_attempts_exhausted": "Încercările de livrare au fost epuizate"
+    },
+    "profileName": {
+      "PASSIVE_RECON": "Recunoaștere pasivă",
+      "DNS_SECURITY": "Securitate DNS",
+      "TLS_SECURITY": "Securitate TLS",
+      "HTTP_SECURITY": "Securitate HTTP",
+      "LIMITED_TCP_CONNECTIVITY": "Conectivitate TCP limitată",
+      "WEB_PASSIVE_ANALYSIS": "Analiză web pasivă",
+      "INTERNAL_ASSET_DISCOVERY": "Descoperire active interne"
+    },
+    "checks": {
+      "audit_status": "Auditul este în execuție",
+      "scope_approved": "Domeniul este aprobat",
+      "authorization_valid": "O autorizare aprobată și valabilă acoperă domeniul",
+      "asset_same_organization": "Activul aparține organizației auditate",
+      "asset_authorized": "Activul este inclus în autorizare",
+      "asset_has_identifier": "Activul are o adresă IP sau un nume de gazdă",
+      "asset_in_scope": "Activul se află în domeniul declarat",
+      "asset_not_excluded": "Activul nu este exclus",
+      "asset_control_verified": "Clientul a dovedit controlul asupra activului",
+      "requester_active": "Contul solicitantului este activ",
+      "requester_permission": "Solicitantul are dreptul de a rula verificări tehnice",
+      "requester_assigned": "Solicitantul este asignat auditului",
+      "engine_enabled": "Motorul tehnic este activat",
+      "profile_known": "Profilul există",
+      "profile_enabled": "Profilul este activat",
+      "profile_location": "Profilul este permis pe acest executor",
+      "profile_target_type": "Profilul se aplică acestei ținte",
+      "profile_needs_hostname": "Profilul necesită un nume de gazdă",
+      "profile_client_consent": "Clientul a acordat aprobarea suplimentară",
+      "cloud_target_public": "Ținta cloud este o adresă publică",
+      "target_not_forbidden": "Ținta nu este o adresă interzisă",
+      "network_target_approved": "Rețeaua este aprobată și atestată",
+      "executor_assigned": "Este asignat un executor",
+      "executor_active": "Executorul este activ",
+      "executor_kind": "Tipul executorului corespunde",
+      "executor_organization": "Agentul aparține organizației auditate",
+      "executor_audit": "Agentul nu este legat de alt audit",
+      "executor_profile": "Executorul are dreptul să ruleze acest profil",
+      "operational_limits": "Limitele operaționale sunt respectate",
+      "task_not_expired": "Sarcina nu a expirat",
+      "task_authorization_current": "Autorizarea sarcinii este încă valabilă",
+      "no_emergency_stop": "Nu se aplică nicio oprire de urgență"
+    },
+    "rules": {
+      "tls_cert_expired": {
+        "title": "Certificat TLS expirat",
+        "recommendation": "Reînnoiți certificatul și automatizați reînnoirea."
+      },
+      "tls_cert_expiring": {
+        "title": "Certificatul TLS expiră curând",
+        "recommendation": "Reînnoiți certificatul înainte de expirare."
+      },
+      "tls_hostname_mismatch": {
+        "title": "Certificatul TLS nu corespunde numelui gazdei",
+        "recommendation": "Emiteți un certificat ale cărui nume alternative acoperă această gazdă."
+      },
+      "tls_untrusted_chain": {
+        "title": "Lanțul certificatului TLS nu este de încredere",
+        "recommendation": "Folosiți un certificat de la o autoritate de încredere publică și serviți lanțul complet."
+      },
+      "tls_self_signed": {
+        "title": "Certificat TLS autosemnat",
+        "recommendation": "Înlocuiți-l cu un certificat de la o autoritate de încredere."
+      },
+      "tls_weak_key": {
+        "title": "Cheie slabă a certificatului TLS",
+        "recommendation": "Folosiți chei RSA de cel puțin 2048 de biți sau chei EC de cel puțin 256 de biți."
+      },
+      "tls_sha1_signature": {
+        "title": "Certificat semnat cu SHA-1",
+        "recommendation": "Reemiteți certificatul cu SHA-256 sau mai bun."
+      },
+      "tls_legacy_protocol": {
+        "title": "Sunt acceptate versiuni TLS învechite",
+        "recommendation": "Dezactivați TLS 1.0 și TLS 1.1; păstrați TLS 1.2 și TLS 1.3."
+      },
+      "tls_no_modern_protocol": {
+        "title": "Nu este acceptat nici TLS 1.2, nici TLS 1.3",
+        "recommendation": "Activați TLS 1.2 și TLS 1.3."
+      },
+      "http_missing_hsts": {
+        "title": "Lipsește antetul Strict-Transport-Security",
+        "recommendation": "Trimiteți Strict-Transport-Security cu max-age de cel puțin șase luni."
+      },
+      "http_missing_csp": {
+        "title": "Lipsește antetul Content-Security-Policy",
+        "recommendation": "Definiți o politică CSP restrictivă."
+      },
+      "http_missing_xcto": {
+        "title": "Lipsește antetul X-Content-Type-Options",
+        "recommendation": "Trimiteți X-Content-Type-Options: nosniff."
+      },
+      "http_missing_frame_protection": {
+        "title": "Nu există protecție împotriva clickjacking",
+        "recommendation": "Trimiteți X-Frame-Options sau directiva CSP frame-ancestors."
+      },
+      "http_version_disclosure": {
+        "title": "Versiunea software a serverului este expusă",
+        "recommendation": "Eliminați detaliile de versiune din antetele Server / X-Powered-By."
+      },
+      "http_cookie_without_secure": {
+        "title": "Cookie fără atributul Secure",
+        "recommendation": "Setați atributul Secure pe cookie-uri."
+      },
+      "http_cookie_without_httponly": {
+        "title": "Cookie fără atributul HttpOnly",
+        "recommendation": "Setați HttpOnly pe cookie-urile de care scripturile nu au nevoie."
+      },
+      "http_no_https_redirect": {
+        "title": "HTTP nu este redirecționat către HTTPS",
+        "recommendation": "Redirecționați toate cererile HTTP către HTTPS."
+      },
+      "dns_spf_missing": {
+        "title": "Nu există înregistrare SPF",
+        "recommendation": "Publicați o înregistrare SPF care se termină cu -all."
+      },
+      "dns_spf_permissive": {
+        "title": "Înregistrarea SPF permite orice expeditor (+all)",
+        "recommendation": "Înlocuiți +all cu -all sau ~all."
+      },
+      "dns_spf_multiple": {
+        "title": "Mai multe înregistrări SPF",
+        "recommendation": "Combinați-le într-o singură înregistrare SPF."
+      },
+      "dns_dmarc_missing": {
+        "title": "Nu există înregistrare DMARC",
+        "recommendation": "Publicați o înregistrare DMARC, apoi treceți la p=quarantine sau reject."
+      },
+      "dns_dmarc_policy_none": {
+        "title": "Politica DMARC este p=none",
+        "recommendation": "Treceți politica DMARC la quarantine sau reject."
+      },
+      "dns_caa_missing": {
+        "title": "Nu există înregistrare CAA",
+        "recommendation": "Publicați înregistrări CAA care numesc autoritățile permise să emită."
+      },
+      "dns_dnssec_unsigned": {
+        "title": "Zona nu este semnată cu DNSSEC",
+        "recommendation": "Luați în considerare activarea DNSSEC pentru zonă."
+      },
+      "tcp_risky_service_exposed": {
+        "title": "Port de serviciu sensibil accesibil",
+        "recommendation": "Restricționați accesul cu firewall / VPN, dacă expunerea publică nu este necesară."
+      },
+      "tcp_open_port": {
+        "title": "Port TCP deschis",
+        "recommendation": "Confirmați că acest serviciu trebuie să fie accesibil."
+      },
+      "zap_passive_alert": {
+        "title": "Alertă de analiză web pasivă",
+        "recommendation": "Analizați alerta și aplicați remedierea indicată."
+      },
+      "discovery_unknown_host": {
+        "title": "Gazdă absentă din inventarul de active",
+        "recommendation": "Identificați gazda și adăugați-o în inventar sau scoateți-o din funcțiune."
+      }
+    }
   }
 }

@@ -5,3 +5,7 @@ export const API_URL = `http://127.0.0.1:${API_PORT}`;
 export const WEB_URL = `http://localhost:${WEB_PORT}`;
 /** Created by the webServer command with `app.cli create-platform-admin` (Sprint 02 workflow setup). */
 export const PLATFORM_ADMIN_EMAIL = "platform.admin@e2e.example.com";
+/** Sprint 04: separate administrator so this suite's MFA enrolment is independent of workflow.spec.ts. */
+export const TECH_ADMIN_EMAIL = "platform.tech@e2e.example.com";
+/** Test value of CA_AGENT_GATEWAY_SECRET (what the mTLS gateway would add); test stack only. */
+export const AGENT_GATEWAY_SECRET = "e2e-gateway-secret-not-for-production-0001";

@@ -171,6 +171,10 @@ export interface AuditPermissions {
   verify_assets: boolean;
   manage_team: boolean;
   review: boolean;
+  technical_execute: boolean;
+  technical_stop: boolean;
+  technical_consent: boolean;
+  review_findings: boolean;
 }
 
 export interface AuditDetail extends Audit {

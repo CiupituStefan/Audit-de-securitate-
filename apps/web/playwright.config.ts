@@ -6,7 +6,7 @@ import { defineConfig, devices } from "@playwright/test";
  * Override the database with E2E_DATABASE_URL.
  */
 const DB = process.env.E2E_DATABASE_URL ?? "postgresql+psycopg://cyberaudit:cyberaudit_dev@localhost:5432/cyberaudit_e2e";
-import { API_PORT, E2E_PASSWORD, PLATFORM_ADMIN_EMAIL, WEB_PORT } from "./tests/e2e/constants";
+import { AGENT_GATEWAY_SECRET, API_PORT, E2E_PASSWORD, PLATFORM_ADMIN_EMAIL, TECH_ADMIN_EMAIL, WEB_PORT } from "./tests/e2e/constants";
 
 const CLAMD_HOST = process.env.E2E_CLAMD_HOST ?? "127.0.0.1";
 const CLAMD_PORT = Number(process.env.E2E_CLAMD_PORT ?? 13311);
@@ -42,6 +42,10 @@ const apiEnv = {
   CA_AV_SCAN_MODE: "inline",
   CA_AV_CLAMD_HOST: CLAMD_HOST,
   CA_AV_CLAMD_PORT: String(CLAMD_PORT),
+  // Sprint 04: the agent gateway's shared secret (test value) and the isolated test
+  // network the cloud scanner may treat as public. Both are refused in production.
+  CA_AGENT_GATEWAY_SECRET: AGENT_GATEWAY_SECRET,
+  CA_TECHNICAL_TEST_PUBLIC_CIDRS: JSON.stringify(["10.20.0.0/24"]),
 };
 
 export default defineConfig({
@@ -61,6 +65,7 @@ export default defineConfig({
       command:
         "uv run alembic downgrade base && uv run alembic upgrade head && uv run python -m app.cli seed-dev && " +
         `uv run python -m app.cli create-platform-admin --email ${PLATFORM_ADMIN_EMAIL} --name "E2E Platform Admin" && ` +
+        `uv run python -m app.cli create-platform-admin --email ${TECH_ADMIN_EMAIL} --name "E2E Technical Admin" && ` +
         `uv run uvicorn app.main:app --port ${API_PORT}`,
       cwd: "../api",
       env: apiEnv,

@@ -934,3 +934,18 @@ def test_profiles_are_versioned_and_listed(eng: Engagement) -> None:  # noqa: F8
     assert profiles["WEB_PASSIVE_ANALYSIS"]["enabled"] is False
     assert profiles["LIMITED_TCP_CONNECTIVITY"]["limits"]["ports"][:3] == [21, 22, 23]
     assert all("greenbone.scan" not in p["operations"] for p in profiles.values())
+
+
+def test_audit_detail_exposes_technical_permission_hints(eng: Engagement) -> None:
+    """UI hints only (Sprint 04 frontend); every technical endpoint re-checks them."""
+    from tests.test_audits import create_audit
+
+    aid = create_audit(eng)["id"]
+    lead = eng.lead.get(f"/audits/{aid}").json()["permissions"]
+    assert lead["technical_execute"] and lead["technical_stop"] and lead["review_findings"]
+    assert not lead["technical_consent"]
+    client = eng.client_admin.get(f"/audits/{aid}").json()["permissions"]
+    assert client["technical_consent"] and client["technical_stop"]
+    assert not client["technical_execute"] and not client["review_findings"]
+    user = eng.client_user.get(f"/audits/{aid}").json()["permissions"]
+    assert not any(user[k] for k in ("technical_execute", "technical_stop", "technical_consent"))

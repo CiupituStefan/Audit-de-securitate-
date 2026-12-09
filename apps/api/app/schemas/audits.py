@@ -111,6 +111,11 @@ class AuditPermissions(ApiModel):
     verify_assets: bool
     manage_team: bool = False
     review: bool = False
+    # Sprint 04 — UI hints only; every technical endpoint re-checks server-side.
+    technical_execute: bool = False
+    technical_stop: bool = False
+    technical_consent: bool = False
+    review_findings: bool = False
 
 
 class AuditOut(ApiModel):

@@ -50,7 +50,8 @@
     "ownership": "Asset control",
     "members": "Members",
     "notifications": "Notifications",
-    "admin": "Administration"
+    "admin": "Administration",
+    "technical": "Technical audit"
   },
   "Landing": {
     "eyebrow": "Enterprise cybersecurity audit platform",
@@ -338,7 +339,8 @@
       "scope": "Scope",
       "authorizations": "Authorizations",
       "assets": "Assets",
-      "team": "Team"
+      "team": "Team",
+      "technical": "Technical audit"
     },
     "tabsLabel": "Audit sections",
     "back": "All audits",
@@ -410,7 +412,7 @@
     "title": "Active technical testing",
     "allowed": "Permitted by the authorization gate",
     "blocked": "Blocked",
-    "noScanners": "No automated scanner exists in this release. This panel only shows whether active testing would be authorized.",
+    "noScanners": "Technical checks run only through the authorized engine (Technical audit tab): each task is re-checked by this gate at creation, claim, start and during execution.",
     "checks": {
       "audit_status": "The audit is being executed (in progress or evidence collection)",
       "scope_approved": "The scope is approved by the client",
@@ -866,5 +868,420 @@
     "statement": "Statement",
     "statementHelp": "What the authorized person confirms about control of the range (at least 20 characters).",
     "submitAttestation": "Submit for confirmation"
+  },
+  "Technical": {
+    "dashboardTitle": "Technical audit",
+    "dashboardSubtitle": "Authorized, low-impact technical checks executed by the cloud scanner or by a local agent. Every task passes the authorization gate again before it runs.",
+    "recentTasks": "Recent tasks",
+    "noTasks": "No technical task has been requested yet. Tasks are created from the Technical audit tab of an audit in progress.",
+    "sections": "Sections",
+    "linkProfiles": "Scan profiles",
+    "linkCloud": "Cloud scanner",
+    "linkAgents": "Local agents",
+    "linkHistory": "Execution history",
+    "activeCount": "Active",
+    "finishedCount": "Finished",
+    "blockedCount": "Blocked or stopped",
+    "noDirectCommands": "Scans cannot be launched directly from the browser: the platform queues a signed task with a fixed profile, and the executor re-validates it.",
+    "profilesTitle": "Scan profiles",
+    "profilesSubtitle": "Fixed, versioned profiles. Ports, operations and limits are defined by the platform and cannot be changed by users.",
+    "operations": "Operations",
+    "impactLabel": "Impact",
+    "locations": "Executors",
+    "assetTypes": "Asset types",
+    "limits": "Limits",
+    "extraApproval": "Requires additional client approval",
+    "networkTarget": "Targets an approved network",
+    "needsHostname": "Requires a host name",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "cloudTitle": "Cloud scanner",
+    "cloudSubtitle": "Platform-operated executors. They only test public addresses validated at resolution time; private, loopback, link-local and metadata addresses are always refused.",
+    "cloudAdminOnly": "Only platform administrators manage cloud scanners.",
+    "executors": "Executors",
+    "noExecutors": "No cloud scanner is registered.",
+    "tokens": "Registration tokens",
+    "noTokens": "No registration token.",
+    "createToken": "Create registration token",
+    "tokenName": "Name",
+    "allowedProfiles": "Allowed profiles",
+    "tokenCreated": "Registration token created",
+    "tokenOnce": "Copy it now: it is shown only once, stored only as a hash, valid for a short time and usable once.",
+    "tokenUsed": "Used",
+    "tokenRevoked": "Revoked",
+    "tokenPending": "Unused",
+    "tokenExpired": "Expired",
+    "expires": "Expires",
+    "revoke": "Revoke",
+    "revokeToken": "Revoke token",
+    "revokeAgent": "Revoke agent",
+    "revokeHelp": "Revocation is immediate: the certificate is refused and running tasks are stopped.",
+    "reason": "Reason",
+    "online": "Online",
+    "offline": "Offline",
+    "lastSeen": "Last heartbeat",
+    "never": "never",
+    "version": "Version",
+    "hostname": "Host",
+    "certUntil": "Certificate valid until",
+    "agentsTitle": "Local agents",
+    "agentsSubtitle": "Agents installed in the client's infrastructure. They connect outbound only (mutual TLS), accept no commands and run only signed tasks from the fixed profiles.",
+    "organization": "Organization",
+    "show": "Show",
+    "noOrg": "You are not a member of an organization with an asset inventory.",
+    "noAgents": "No agent is registered for this organization.",
+    "installHint": "Install: sudo ./install.sh --server <gateway URL> --token-file <file>. The private key is generated on the host and never leaves it (see docs/AGENT.md).",
+    "tokenClientAdminOnly": "Only client administrators can register agents.",
+    "agentDetails": "Agent details",
+    "agentTasks": "Tasks executed by this agent",
+    "backToAgents": "All agents",
+    "status": "Status",
+    "created": "Created",
+    "historyTitle": "Execution history",
+    "historySubtitle": "Technical tasks of the audits you take part in, newest first.",
+    "filterStatus": "Status",
+    "all": "All",
+    "tabTitle": "Technical audit",
+    "tabSubtitle": "Request authorized checks for this audit. Nothing runs unless the gate allows it at creation, claim, start and during execution.",
+    "newTask": "New technical task",
+    "profile": "Profile",
+    "location": "Executor",
+    "asset": "Asset",
+    "selectAsset": "Select an asset",
+    "network": "Network (CIDR)",
+    "networkHelp": "Only for profiles that target an approved network (local agent).",
+    "agent": "Agent",
+    "selectAgent": "Select an agent",
+    "checkEligibility": "Check authorization",
+    "eligible": "The gate allows this task.",
+    "notEligible": "The gate refuses this task. Failed checks:",
+    "confirmLabel": "I confirm that this check is covered by the approved authorization and scope",
+    "createTask": "Queue the task",
+    "taskCreated": "Task queued. It will run only after a new authorization check.",
+    "noExecutePermission": "You do not have permission to request technical checks for this audit.",
+    "tasks": "Tasks",
+    "taskDetails": "Task details",
+    "backToTasks": "Technical audit",
+    "events": "Events",
+    "target": "Target",
+    "executor": "Executor",
+    "unassigned": "pool (not yet claimed)",
+    "progress": "Progress",
+    "requestedBy": "Requested by",
+    "started": "Started",
+    "finished": "Finished",
+    "blockReasons": "Blocked by",
+    "stopReason": "Stop reason",
+    "payloadHash": "Signed payload SHA-256",
+    "resultSummary": "Results",
+    "stopTask": "Stop task",
+    "stopTaskHelp": "The executor is told to stop at its next checkpoint; a stopped task is never restarted.",
+    "emergencyStop": "Emergency stop",
+    "auditStop": "Stop all technical execution for this audit",
+    "orgStop": "Stop all technical execution for this organization",
+    "agentStop": "Stop this agent",
+    "platformStop": "Stop all technical execution on the platform",
+    "stopHelp": "Running tasks are stopped and no new task in this scope starts until the stop is lifted.",
+    "stopConfirm": "Confirm stop",
+    "cancel": "Cancel",
+    "stopDone": "Stop recorded.",
+    "stoppedTasks": "{count, plural, =0 {no task stopped} one {# task stopped} other {# tasks stopped}}",
+    "stopsTitle": "Emergency stops",
+    "noStops": "No emergency stop.",
+    "stopActive": "Active",
+    "stopLifted": "Lifted",
+    "lift": "Lift stop",
+    "liftHelp": "New tasks may run again; tasks already stopped stay stopped.",
+    "by": "by {name}",
+    "evidenceTitle": "Evidence repository",
+    "evidenceSubtitle": "Raw results as received from the executors, encrypted at rest, with SHA-256 integrity. Incomplete results never become confirmed evidence.",
+    "noEvidence": "No evidence yet.",
+    "providerOnly": "Raw technical evidence is available to the audit firm only.",
+    "checkType": "Check",
+    "outcomeLabel": "Outcome",
+    "validationLabel": "Validation",
+    "scanner": "Scanner",
+    "collected": "Collected",
+    "size": "Size",
+    "sha256": "SHA-256",
+    "verify": "Verify integrity",
+    "intact": "Intact: the stored content matches its SHA-256.",
+    "tampered": "Integrity failure: the stored content does not match its SHA-256.",
+    "download": "Download raw JSON",
+    "markReviewed": "Mark reviewed",
+    "reject": "Reject",
+    "reviewNote": "Review note",
+    "errorCode": "Error",
+    "findingsTitle": "Findings",
+    "findingsSubtitle": "Normalized from successful evidence only. Every finding stays a detection until an auditor confirms it; no CVE, score or evidence is invented.",
+    "clientFindingsNote": "You see the findings confirmed by the auditors.",
+    "noFindings": "No finding.",
+    "severityLabel": "Severity",
+    "confidenceLabel": "Confidence",
+    "recommendation": "Recommendation",
+    "references": "References",
+    "occurrences": "{count, plural, one {seen once} other {seen # times}}",
+    "firstSeen": "First seen",
+    "lastSeen2": "Last seen",
+    "externalTitle": "Scanner title",
+    "reviewedBy": "Reviewed by {name}",
+    "reviewTitle": "Human review",
+    "newStatus": "New status",
+    "note": "Note",
+    "noteHelp": "Required to confirm or reject.",
+    "cve": "CVE (only if verified)",
+    "severityOverride": "Severity (auditor's assessment)",
+    "keepSeverity": "Keep current",
+    "saveReview": "Save review",
+    "reviewSaved": "Review saved.",
+    "evidenceLinks": "Evidence",
+    "consentsTitle": "Additional client approvals",
+    "consentsHelp": "Profiles marked as requiring additional approval cannot run until the client administrator approves them for this audit.",
+    "grantConsent": "Approve profile",
+    "revokeConsent": "Withdraw approval",
+    "noConsents": "No additional approval granted.",
+    "consentBy": "Approved by {name}",
+    "loadError": "Technical audit data could not be loaded.",
+    "forbidden": "You do not have access to this information.",
+    "required": "This field is required.",
+    "submit": "Save",
+    "copy": "Copy",
+    "copied": "Copied",
+    "incompleteIntegration": "INCOMPLETE integration",
+    "greenbone": "Greenbone / OpenVAS is not enabled: the adapter exists but was not tested against a real instance.",
+    "taskStatus": {
+      "QUEUED": "Queued",
+      "CLAIMED": "Claimed",
+      "RUNNING": "Running",
+      "COMPLETED": "Completed",
+      "PARTIAL": "Partial",
+      "FAILED": "Failed",
+      "BLOCKED": "Blocked",
+      "STOPPED": "Stopped",
+      "EXPIRED": "Expired"
+    },
+    "locationName": {
+      "cloud": "Cloud scanner",
+      "agent": "Local agent"
+    },
+    "impact": {
+      "passive": "Passive",
+      "low": "Low"
+    },
+    "outcome": {
+      "success": "Success",
+      "failed": "Failed",
+      "incomplete": "Incomplete",
+      "unavailable": "Unavailable",
+      "unknown": "Unknown"
+    },
+    "validation": {
+      "received": "Received",
+      "reviewed": "Reviewed",
+      "rejected": "Rejected"
+    },
+    "findingStatus": {
+      "DETECTED": "Detected",
+      "NEEDS_REVIEW": "Needs review",
+      "CONFIRMED": "Confirmed",
+      "REJECTED": "Rejected",
+      "REMEDIATION_IN_PROGRESS": "Remediation in progress",
+      "RESOLVED": "Resolved",
+      "REOPENED": "Reopened"
+    },
+    "severity": {
+      "info": "Informational",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "critical": "Critical"
+    },
+    "confidence": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High"
+    },
+    "agentStatus": {
+      "active": "Active",
+      "revoked": "Revoked"
+    },
+    "stopScope": {
+      "task": "Task",
+      "audit": "Audit",
+      "agent": "Agent",
+      "organization": "Organization",
+      "platform": "Platform"
+    },
+    "event": {
+      "created": "Created (authorization checked)",
+      "claimed": "Claimed; signed for this executor",
+      "requeued": "Returned to the queue",
+      "started": "Started after a new gate check",
+      "results": "Results received",
+      "stopped": "Stopped",
+      "failed": "Failed",
+      "expired": "Expired",
+      "blocked": "Blocked by the gate",
+      "lease_expired": "Executor lease expired",
+      "executor_unresponsive": "Executor unresponsive",
+      "delivery_attempts_exhausted": "Delivery attempts exhausted"
+    },
+    "profileName": {
+      "PASSIVE_RECON": "Passive reconnaissance",
+      "DNS_SECURITY": "DNS security",
+      "TLS_SECURITY": "TLS security",
+      "HTTP_SECURITY": "HTTP security",
+      "LIMITED_TCP_CONNECTIVITY": "Limited TCP connectivity",
+      "WEB_PASSIVE_ANALYSIS": "Passive web analysis",
+      "INTERNAL_ASSET_DISCOVERY": "Internal asset discovery"
+    },
+    "checks": {
+      "audit_status": "The audit is being executed",
+      "scope_approved": "The scope is approved",
+      "authorization_valid": "A valid approved authorization covers the scope",
+      "asset_same_organization": "The asset belongs to the audited organization",
+      "asset_authorized": "The asset is listed in the authorization",
+      "asset_has_identifier": "The asset has an IP address or host name",
+      "asset_in_scope": "The asset is within the declared scope",
+      "asset_not_excluded": "The asset is not excluded",
+      "asset_control_verified": "The client proved control of the asset",
+      "requester_active": "The requester's account is active",
+      "requester_permission": "The requester may run technical checks",
+      "requester_assigned": "The requester is assigned to the audit",
+      "engine_enabled": "The technical engine is enabled",
+      "profile_known": "The profile exists",
+      "profile_enabled": "The profile is enabled",
+      "profile_location": "The profile is allowed on this executor",
+      "profile_target_type": "The profile applies to this target",
+      "profile_needs_hostname": "The profile requires a host name",
+      "profile_client_consent": "The client gave the additional approval",
+      "cloud_target_public": "The cloud target is a public address",
+      "target_not_forbidden": "The target is not a forbidden address",
+      "network_target_approved": "The network is approved and attested",
+      "executor_assigned": "An executor is assigned",
+      "executor_active": "The executor is active",
+      "executor_kind": "The executor type matches",
+      "executor_organization": "The agent belongs to the audited organization",
+      "executor_audit": "The agent is not bound to another audit",
+      "executor_profile": "The executor is allowed to run this profile",
+      "operational_limits": "Operational limits are respected",
+      "task_not_expired": "The task has not expired",
+      "task_authorization_current": "The task's authorization is still current",
+      "no_emergency_stop": "No emergency stop applies"
+    },
+    "rules": {
+      "tls_cert_expired": {
+        "title": "TLS certificate expired",
+        "recommendation": "Renew the certificate and automate renewal."
+      },
+      "tls_cert_expiring": {
+        "title": "TLS certificate expires soon",
+        "recommendation": "Renew the certificate before it expires."
+      },
+      "tls_hostname_mismatch": {
+        "title": "TLS certificate does not match the host name",
+        "recommendation": "Issue a certificate whose subject alternative names cover this host."
+      },
+      "tls_untrusted_chain": {
+        "title": "TLS certificate chain is not trusted",
+        "recommendation": "Use a certificate from a publicly trusted CA and serve the full chain."
+      },
+      "tls_self_signed": {
+        "title": "Self-signed TLS certificate",
+        "recommendation": "Replace it with a certificate from a trusted CA."
+      },
+      "tls_weak_key": {
+        "title": "Weak TLS certificate key",
+        "recommendation": "Use RSA keys of at least 2048 bits or EC keys of at least 256 bits."
+      },
+      "tls_sha1_signature": {
+        "title": "Certificate signed with SHA-1",
+        "recommendation": "Re-issue the certificate with SHA-256 or better."
+      },
+      "tls_legacy_protocol": {
+        "title": "Legacy TLS protocol versions accepted",
+        "recommendation": "Disable TLS 1.0 and TLS 1.1; keep TLS 1.2 and TLS 1.3."
+      },
+      "tls_no_modern_protocol": {
+        "title": "Neither TLS 1.2 nor TLS 1.3 accepted",
+        "recommendation": "Enable TLS 1.2 and TLS 1.3."
+      },
+      "http_missing_hsts": {
+        "title": "Strict-Transport-Security header missing",
+        "recommendation": "Send Strict-Transport-Security with a max-age of at least six months."
+      },
+      "http_missing_csp": {
+        "title": "Content-Security-Policy header missing",
+        "recommendation": "Define a restrictive CSP."
+      },
+      "http_missing_xcto": {
+        "title": "X-Content-Type-Options header missing",
+        "recommendation": "Send X-Content-Type-Options: nosniff."
+      },
+      "http_missing_frame_protection": {
+        "title": "No clickjacking protection",
+        "recommendation": "Send X-Frame-Options or a CSP frame-ancestors directive."
+      },
+      "http_version_disclosure": {
+        "title": "Server software version disclosed",
+        "recommendation": "Remove version details from Server / X-Powered-By headers."
+      },
+      "http_cookie_without_secure": {
+        "title": "Cookie without the Secure flag",
+        "recommendation": "Set the Secure attribute on cookies."
+      },
+      "http_cookie_without_httponly": {
+        "title": "Cookie without the HttpOnly flag",
+        "recommendation": "Set HttpOnly on cookies that scripts do not need."
+      },
+      "http_no_https_redirect": {
+        "title": "HTTP is not redirected to HTTPS",
+        "recommendation": "Redirect all HTTP requests to HTTPS."
+      },
+      "dns_spf_missing": {
+        "title": "No SPF record",
+        "recommendation": "Publish an SPF record ending in -all."
+      },
+      "dns_spf_permissive": {
+        "title": "SPF record allows any sender (+all)",
+        "recommendation": "Replace +all with -all or ~all."
+      },
+      "dns_spf_multiple": {
+        "title": "Multiple SPF records",
+        "recommendation": "Merge them into a single SPF record."
+      },
+      "dns_dmarc_missing": {
+        "title": "No DMARC record",
+        "recommendation": "Publish a DMARC record, then move to p=quarantine or reject."
+      },
+      "dns_dmarc_policy_none": {
+        "title": "DMARC policy is p=none",
+        "recommendation": "Move the DMARC policy to quarantine or reject."
+      },
+      "dns_caa_missing": {
+        "title": "No CAA record",
+        "recommendation": "Publish CAA records naming the CAs allowed to issue."
+      },
+      "dns_dnssec_unsigned": {
+        "title": "Zone not signed with DNSSEC",
+        "recommendation": "Consider enabling DNSSEC for the zone."
+      },
+      "tcp_risky_service_exposed": {
+        "title": "Sensitive service port reachable",
+        "recommendation": "Restrict access with a firewall / VPN unless public exposure is required."
+      },
+      "tcp_open_port": {
+        "title": "Open TCP port",
+        "recommendation": "Confirm that this service is expected to be reachable."
+      },
+      "zap_passive_alert": {
+        "title": "Passive web analysis alert",
+        "recommendation": "Review the alert and apply the referenced fix."
+      },
+      "discovery_unknown_host": {
+        "title": "Host not present in the asset inventory",
+        "recommendation": "Identify the host and add it to the inventory or decommission it."
+      }
+    }
   }
 }

@@ -272,7 +272,8 @@ test.describe.serial("audit management workflow", () => {
     await lead.getByRole("button", { name: "Treci la: În desfășurare" }).click();
     await expect(lead.getByTestId("audit-status")).toHaveText("În desfășurare");
     await expect(lead.getByText("Permisă de controlul de autorizare")).toBeVisible();
-    await expect(lead.getByText("Nu există scanere automate în această versiune.", { exact: false })).toBeVisible();
+    // Sprint 04: technical checks now exist, only through the gated engine (copy updated).
+    await expect(lead.getByText("Verificările tehnice rulează doar prin motorul autorizat", { exact: false })).toBeVisible();
 
     // English UI for the same audit.
     await lead.getByRole("group", { name: "Schimbă limba" }).getByRole("button", { name: "en" }).click();
