@@ -14,7 +14,7 @@ A module is marked done only when it works against real data and has automated t
 | 5 | Auditor dashboard | 🟡 skeleton with real KPIs and security log | 1 |
 | 6 | Audit project management | ⬜ | 3 |
 | 7 | Intelligent questionnaires | ⬜ | 4 |
-| 8 | Document management | ⬜ (MinIO provisioned in dev) | 4 |
+| 8 | Document management | ⬜ (S3-compatible SeaweedFS provisioned in dev) | 4 |
 | 9 | Technical audit engine | ⬜ | 6 |
 | 10 | Compliance assessment engine | ⬜ | 5 |
 | 11 | Vulnerability management | ⬜ | 6 |
@@ -28,7 +28,7 @@ A module is marked done only when it works against real data and has automated t
 
 ## Phases
 
-### Phase 1 — Foundation ✅ (this release)
+### Phase 1 — Foundation ✅ (Sprint 01, verified — see docs/sprints/SPRINT_01.md)
 Monorepo, FastAPI + PostgreSQL + Alembic, Next.js + Tailwind + shadcn-style UI, Docker
 Compose, authentication with MFA, RBAC, tenant isolation, audit log, ro/en i18n, landing
 page, client and auditor dashboard skeletons, CI with pytest / vitest / Playwright.

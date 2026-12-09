@@ -1,7 +1,7 @@
 # CYBERAUDIT PRO — local development environment.
 #   cp .env.example .env   (then fill in the secrets)
 #   docker compose up --build
-# Web: http://localhost:3000 · API docs: http://localhost:8000/api/v1/docs · Mail: http://localhost:8025
+# Web (via edge proxy): http://localhost:3000 · API docs: http://localhost:8000/api/v1/docs · Mail: http://localhost:8025
 name: cyberaudit
 
 x-api-env: &api-env
@@ -40,16 +40,17 @@ services:
       timeout: 3s
       retries: 20
 
-  # S3-compatible object storage, provisioned for the document management module
-  # (roadmap phase 4). Not used by the application yet.
-  minio:
-    image: minio/minio:latest
-    command: ["server", "/data", "--console-address", ":9001"]
+  # S3-compatible object storage (SeaweedFS), provisioned for the document management
+  # module (roadmap phase 4). Not used by the application yet. Anonymous access is
+  # rejected; clients must sign requests with S3_ACCESS_KEY / S3_SECRET_KEY.
+  object-storage:
+    image: chrislusf/seaweedfs:4.57
+    command: ["server", "-dir=/data", "-s3", "-s3.port=8333"]
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-cyberaudit}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
-    volumes: [miniodata:/data]
-    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
+    volumes: [objectdata:/data]
+    ports: ["127.0.0.1:8333:8333"]
 
   # Captures outgoing email in development (UI on :8025). Never used in production.
   mailpit:
@@ -57,6 +58,7 @@ services:
     ports: ["127.0.0.1:8025:8025"]
 
   migrate:
+    image: cyberaudit-api:local
     build: ./apps/api
     command: ["alembic", "upgrade", "head"]
     environment: *api-env
@@ -64,7 +66,7 @@ services:
       postgres: { condition: service_healthy }
 
   api:
-    build: ./apps/api
+    image: cyberaudit-api:local
     environment:
       <<: *api-env
       FORWARDED_ALLOW_IPS: "*" # dev only: restrict to the web tier in staging/production
@@ -74,22 +76,50 @@ services:
       redis: { condition: service_healthy }
 
   worker:
-    build: ./apps/api
+    image: cyberaudit-api:local
     command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=INFO", "-Q", "default"]
     environment: *api-env
+    healthcheck: # the image's default healthcheck probes HTTP, which the worker does not serve
+      test: ["CMD-SHELL", "celery -A app.worker.celery_app inspect ping -d celery@$$HOSTNAME -t 5"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
 
   web:
+    image: cyberaudit-web:local
     build: ./apps/web
     environment:
       API_INTERNAL_URL: http://api:8000
-    ports: ["127.0.0.1:3000:3000"]
+      TRUSTED_PROXY_HOPS: "0" # the edge overwrites X-Forwarded-For with the socket address
+    # Not published: browsers must go through the edge proxy (see infra/edge/nginx.conf).
+    expose: ["3000"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/ro"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
     depends_on:
       api: { condition: service_healthy }
+
+  # Trusted edge reverse proxy — the only public entry point. Overwrites
+  # X-Forwarded-For so client IPs in audit logs and rate limits cannot be spoofed.
+  edge:
+    image: nginx:1.29-alpine
+    volumes: ["./infra/edge/nginx.conf:/etc/nginx/nginx.conf:ro"]
+    ports: ["127.0.0.1:3000:8080"]
+    depends_on:
+      web: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/ro"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
 
 volumes:
   pgdata:
   redisdata:
-  miniodata:
+  objectdata:

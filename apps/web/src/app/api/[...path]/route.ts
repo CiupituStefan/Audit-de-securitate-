@@ -7,6 +7,7 @@
  * environment. Only an allow-list of headers is forwarded in each direction.
  */
 import type { NextRequest } from "next/server";
+import { clientIpFromForwardedFor, trustedHopsFromEnv } from "@/lib/client-ip";
 
 export const dynamic = "force-dynamic";
 
@@ -27,9 +28,15 @@ async function forward(request: NextRequest, { params }: { params: Promise<{ pat
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
-  // Preserve the client address for rate limiting and audit logs. The API only
-  // trusts X-Forwarded-For from this proxy (uvicorn --forwarded-allow-ips).
-  const clientIp = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  // Preserve the client address for rate limiting and audit logs. Only the
+  // right-most, infrastructure-written entries are trusted (see lib/client-ip.ts);
+  // the API in turn trusts X-Forwarded-For only from this proxy
+  // (uvicorn --forwarded-allow-ips). Set TRUSTED_PROXY_HOPS to the number of load
+  // balancers in front of this server.
+  const clientIp = clientIpFromForwardedFor(
+    request.headers.get("x-forwarded-for"),
+    trustedHopsFromEnv(process.env.TRUSTED_PROXY_HOPS),
+  );
   if (clientIp) headers.set("x-forwarded-for", clientIp);
 
   const hasBody = !["GET", "HEAD"].includes(request.method);

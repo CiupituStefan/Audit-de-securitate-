@@ -4,6 +4,25 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.1.1] — 2026-12-09 — Sprint 01 verification
+
+### Fixed
+- **Security:** client IP could be spoofed with a forged `X-Forwarded-For` header,
+  falsifying audit-log IPs and bypassing per-IP login rate limits. Added a trusted
+  nginx edge proxy that overwrites the header, stopped publishing the web container,
+  and made the Next.js proxy forward only the trusted right-most hop
+  (`TRUSTED_PROXY_HOPS`, `src/lib/client-ip.ts`, 8 unit tests).
+- Celery worker crashed in the production image (`No module named 'packaging'`, needed
+  by kombu's Redis transport). Declared `celery[redis]` and `packaging`; CI now
+  smoke-tests imports inside the built image.
+- Worker container inherited the API's HTTP healthcheck; it now uses `celery inspect ping`.
+- `minio/minio` is no longer published on Docker Hub, so the stack could not start.
+  Replaced with SeaweedFS 4.57 (S3-compatible, pinned; anonymous access rejected).
+
+### Changed
+- Compose builds the API image once (`cyberaudit-api:local`) and reuses it for
+  migrate/api/worker; web has a healthcheck.
+
 ## [0.1.0] — 2026-12-09 — Phase 1: foundation
 
 ### Added
@@ -22,8 +41,8 @@ All notable changes to this project are documented here. The format follows
   client portal, account settings (profile, language preference, MFA, password); Romanian
   default, language switcher persisted in cookie and account.
 - Runtime same-origin `/api` proxy in Next.js.
-- Docker images (non-root) and Docker Compose dev stack (PostgreSQL, Redis, MinIO,
-  Mailpit, migrate, API, worker, web).
+- Docker images (non-root) and Docker Compose dev stack (PostgreSQL, Redis, object
+  storage, Mailpit, migrate, API, worker, web).
 - CLI: `create-platform-admin`, `seed-dev`.
 - Tests: 46 pytest tests (real PostgreSQL), 9 vitest tests, 7 Playwright end-to-end tests;
   GitHub Actions CI.

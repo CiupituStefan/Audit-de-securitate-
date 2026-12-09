@@ -3,12 +3,12 @@
 ## Overview
 
 ```
-Browser ──HTTPS──▶ Next.js (apps/web) ──/api/* proxy──▶ FastAPI (apps/api) ──▶ PostgreSQL
-                    │  SSR pages, i18n                     │  auth, RBAC, tenants    (system of record)
+Browser ──HTTPS──▶ Edge proxy ──▶ Next.js (apps/web) ──/api/* proxy──▶ FastAPI (apps/api) ──▶ PostgreSQL
+                 (nginx / LB)       │  SSR pages, i18n                     │  auth, RBAC, tenants    (system of record)
                     │  same-origin BFF proxy               ├──▶ Redis (rate limits, Celery broker)
                     │                                      └──▶ Celery workers ──▶ SMTP
                     │                                            (future: isolated scan workers)
-                    └── S3-compatible storage (MinIO in dev) — reserved for documents (phase 4)
+                    └── S3-compatible storage (SeaweedFS in dev) — reserved for documents (phase 4)
 ```
 
 ### Monorepo
@@ -90,6 +90,20 @@ Key decisions:
   language.
 - **Visual identity**: navy "ink" surfaces, a single audit-blue accent, semantic status
   colours, Inter typeface, shield-and-check mark. Tokens live in `src/app/globals.css`.
+
+## Client IP trust chain
+
+Client IPs feed the audit log and per-IP rate limits, so they must not be forgeable.
+
+1. **Edge** (nginx in dev: `infra/edge/nginx.conf`; the TLS load balancer in
+   staging/production) is the only public entry point and **overwrites**
+   `X-Forwarded-For` with the socket address.
+2. **Next.js** is not published directly. Its `/api` proxy takes the address
+   `TRUSTED_PROXY_HOPS` positions from the right of the chain (`src/lib/client-ip.ts`)
+   and forwards only that single value. (Next.js itself keeps a client-supplied
+   `X-Forwarded-For` as-is, which is why the edge is required.)
+3. **FastAPI** trusts `X-Forwarded-For` only from the web tier
+   (`uvicorn --forwarded-allow-ips`, env `FORWARDED_ALLOW_IPS`).
 
 ## Background processing
 

@@ -29,6 +29,7 @@ reproduction steps and impact. We aim to acknowledge reports within 3 business d
 | Security headers | API: CSP, X-Frame-Options DENY, nosniff, Referrer-Policy, COOP/CORP, Permissions-Policy, `Cache-Control: no-store`, HSTS outside dev. Web: frame/nosniff/referrer/permissions/COOP | `core/middleware.py`, `next.config.ts` | ✅ (API) |
 | Secure defaults | App refuses to start in staging/production with the dev encryption key, insecure cookies or http origins; OpenAPI disabled in production; demo seeding refused outside dev/test | `core/config.py`, `cli.py` | ✅ |
 | Secrets management | No secrets in source; configuration via environment; `.env` ignored by git; bootstrap passwords read from prompt/env, never CLI args | — | review |
+| Client IP integrity | Edge proxy overwrites `X-Forwarded-For`; web tier not exposed directly; Next.js proxy forwards only the trusted right-most hop (`TRUSTED_PROXY_HOPS`); API trusts forwarding headers only from the web tier | `infra/edge/nginx.conf`, `apps/web/src/lib/client-ip.ts` | ✅ unit + verified on Docker stack |
 | Containers | Non-root users (uid 10001), minimal images, healthchecks; dev ports bound to 127.0.0.1 | `Dockerfile`s, `docker-compose.yml` | built & run |
 | Test safety | Test suite refuses to run against a database not named `*_test` | `tests/conftest.py` | ✅ |
 
@@ -59,6 +60,9 @@ organisations. Platform administrators can create organisations and access any t
 - Object storage (documents) not implemented: upload scanning, size/type limits and
   server-side encryption will be part of phase 4.
 - Rate limiting covers authentication endpoints only.
+- In the dev Compose stack the API port is published on 127.0.0.1 with
+  `FORWARDED_ALLOW_IPS=*`; in staging/production the API must not be publicly reachable
+  and `FORWARDED_ALLOW_IPS` must list only the web tier.
 
 ## Rules for the technical audit engine (future phases)
 

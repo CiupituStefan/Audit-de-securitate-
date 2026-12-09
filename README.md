@@ -19,6 +19,7 @@ apps/
   web/        Next.js 16 (App Router) + React 19 + TypeScript + Tailwind v4 + next-intl
 docs/         API and database documentation
 .github/      CI (lint, types, unit/integration tests, e2e, Docker builds)
+infra/edge/   Edge reverse proxy config (nginx) — the only public entry point in dev
 docker-compose.yml   Local development stack
 ```
 
@@ -53,10 +54,10 @@ docker compose run --rm -e CA_BOOTSTRAP_PASSWORD='Choose-A-Strong-Passw0rd!' api
 
 | Service | URL |
 |---|---|
-| Web app | http://localhost:3000 |
+| Web app (through the edge proxy) | http://localhost:3000 |
 | API docs (OpenAPI) | http://localhost:8000/api/v1/docs |
 | Mail catcher | http://localhost:8025 |
-| MinIO console (reserved for documents module) | http://localhost:9001 |
+| S3 API, SeaweedFS (reserved for documents module; signed requests only) | http://localhost:8333 |
 
 ## Local development without Docker
 
@@ -105,3 +106,4 @@ because it drops and re-creates the schema.
 - [docs/DATABASE.md](docs/DATABASE.md) — schema and migration policy
 - [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) — phases and module status
 - [CHANGELOG.md](CHANGELOG.md)
+- [docs/sprints/SPRINT_01.md](docs/sprints/SPRINT_01.md) — Sprint 01 implementation report
