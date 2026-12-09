@@ -1,6 +1,10 @@
 import pyotp
+import pytest
+from cryptography.fernet import Fernet
+from pydantic import ValidationError
 
 from app.core import crypto, mfa
+from app.core.config import Settings
 from app.core.security import hash_password, password_policy_violations, verify_password
 
 
@@ -42,3 +46,36 @@ def test_recovery_codes_format_and_normalisation() -> None:
         assert normalized.isalnum() and len(normalized) == 10
         # Users may type them lower-case, with spaces, or without the hyphen.
         assert mfa.normalize_recovery_code(f" {code.lower().replace('-', ' ')} ") == normalized
+
+
+def _prod_settings(**overrides: object) -> Settings:
+    base: dict[str, object] = {
+        "environment": "production",
+        "database_url": "postgresql+psycopg://u:p@db/x",
+        "encryption_key": Fernet.generate_key().decode(),
+        "cookie_secure": True,
+        "allowed_origins": ["https://app.example.com"],
+    }
+    return Settings(**{**base, **overrides})  # type: ignore[arg-type]
+
+
+def test_production_settings_accept_secure_configuration() -> None:
+    assert _prod_settings().environment == "production"
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"encryption_key": "dev-insecure-change-me"},
+        {"encryption_key": ""},
+        {"encryption_key": "not-a-fernet-key"},
+        {"cookie_secure": False},
+        {"allowed_origins": ["http://app.example.com"]},
+        {"allowed_origins": ["*"]},
+        {"allowed_origins": ["https://*.example.com"]},
+        {"allowed_origins": []},
+    ],
+)
+def test_production_settings_refuse_insecure_values(overrides: dict[str, object]) -> None:
+    with pytest.raises(ValidationError):
+        _prod_settings(**overrides)

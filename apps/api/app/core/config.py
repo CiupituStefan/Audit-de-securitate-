@@ -10,6 +10,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
+from cryptography.fernet import Fernet
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -68,12 +69,22 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def _enforce_secure_defaults(self) -> Settings:
         if self.environment in ("staging", "production"):
-            if self.encryption_key.get_secret_value() == _DEV_PLACEHOLDER:
+            key = self.encryption_key.get_secret_value()
+            if key == _DEV_PLACEHOLDER:
                 raise ValueError("CA_ENCRYPTION_KEY must be set in staging/production")
+            try:
+                Fernet(key.encode())
+            except (ValueError, TypeError):
+                # Never derive a key from an arbitrary string outside development.
+                raise ValueError(
+                    "CA_ENCRYPTION_KEY must be a urlsafe base64-encoded 32-byte Fernet key"
+                ) from None
             if not self.cookie_secure:
                 raise ValueError("CA_COOKIE_SECURE must be true in staging/production")
-            if any(o.startswith("http://") for o in self.allowed_origins):
-                raise ValueError("Only https origins are allowed in staging/production")
+            if not self.allowed_origins or any(
+                not o.startswith("https://") or "*" in o for o in self.allowed_origins
+            ):
+                raise ValueError("Only explicit https origins are allowed in staging/production")
         return self
 
     @property

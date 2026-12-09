@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.1.2] — 2026-12-09 — Sprint 01 re-verification
+
+### Fixed
+- **Security:** staging/production settings accepted an empty or malformed
+  `CA_ENCRYPTION_KEY` (a key was then silently derived from that string) and a
+  wildcard `CA_ALLOWED_ORIGINS` (with credentialed CORS). Both now refuse to start;
+  9 regression tests added. Development behaviour unchanged.
+
 ## [0.1.1] — 2026-12-09 — Sprint 01 verification
 
 ### Fixed
