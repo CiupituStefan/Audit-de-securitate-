@@ -15,6 +15,7 @@ from fastapi import APIRouter, Query, status
 from sqlalchemy import func, or_, select
 
 from app.api.deps import DB, Ctx, CurrentAuth
+from app.api.ratelimit import WriteLimit
 from app.core.audit_domain import (
     AssetEnvironment,
     AssetSource,
@@ -37,7 +38,9 @@ from app.schemas.audits import Page
 from app.services.audit import record_event
 from app.services.engagement_access import InventoryAccess, load_inventory_access
 
-router = APIRouter(prefix="/organizations/{org_id}/assets", tags=["assets"])
+router = APIRouter(
+    prefix="/organizations/{org_id}/assets", tags=["assets"], dependencies=[WriteLimit]
+)
 
 TECHNICAL_FIELDS = ("ip_address", "hostname", "operating_system")
 

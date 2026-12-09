@@ -142,3 +142,64 @@ class AssetSource(StrEnum):
 class VerificationStatus(StrEnum):
     UNVERIFIED = "unverified"
     VERIFIED = "verified"
+
+
+# ---------------------------------------------------------------------------
+# Sprint 03 — audit teams, notifications, ownership verification, account tokens
+# ---------------------------------------------------------------------------
+
+
+class TeamRole(StrEnum):
+    LEAD_AUDITOR = "lead_auditor"
+    AUDITOR = "auditor"
+    TECHNICAL_SPECIALIST = "technical_specialist"
+    COMPLIANCE_SPECIALIST = "compliance_specialist"
+    REVIEWER = "reviewer"
+    OBSERVER = "observer"
+
+
+class DocumentScanStatus(StrEnum):
+    PENDING = "pending"
+    CLEAN = "clean"
+    INFECTED = "infected"
+    ERROR = "error"
+
+
+class NotificationKind(StrEnum):
+    AUDIT_ASSIGNED = "audit_assigned"
+    SCOPE_SUBMITTED = "scope_submitted"
+    SCOPE_APPROVED = "scope_approved"
+    SCOPE_REJECTED = "scope_rejected"
+    AUTHORIZATION_SUBMITTED = "authorization_submitted"
+    AUTHORIZATION_APPROVED = "authorization_approved"
+    AUTHORIZATION_REVOKED = "authorization_revoked"
+    AUTHORIZATION_EXPIRING = "authorization_expiring"
+    DOCUMENT_INFECTED = "document_infected"
+    AUDIT_STATUS_CHANGED = "audit_status_changed"
+
+
+class DomainVerificationStatus(StrEnum):
+    PENDING = "pending"  # token issued, TXT record not (yet) found
+    VERIFIED = "verified"
+    EXPIRED = "expired"  # token expired before verification
+    REVOKED = "revoked"
+
+
+class DomainCheckOutcome(StrEnum):
+    VERIFIED = "verified"
+    NOT_FOUND = "not_found"  # no TXT record at the challenge name (domain may exist)
+    MISMATCH = "mismatch"  # TXT records exist but none carries the token
+    ERROR = "error"  # resolver failure / timeout
+    EXPIRED = "expired"
+
+
+class AttestationStatus(StrEnum):
+    PENDING = "pending"
+    CONFIRMED = "confirmed"
+    REJECTED = "rejected"
+    REVOKED = "revoked"
+
+
+class TokenPurpose(StrEnum):
+    PASSWORD_RESET = "password_reset"  # noqa: S105 (a purpose name, not a secret)
+    INVITATION = "invitation"

@@ -65,6 +65,8 @@ class MemberOut(ApiModel):
     mfa_enabled: bool
     is_active: bool
     joined_at: datetime
+    membership_active: bool = True
+    invitation_pending: bool = False
 
 
 class AuditEventOut(ApiModel):
@@ -86,3 +88,25 @@ class DashboardSummary(ApiModel):
     members_without_mfa: int
     security_events_24h: int
     failed_logins_24h: int
+
+
+# ---------------------------------------------------------------------------
+# Sprint 03: member management and invitations
+# ---------------------------------------------------------------------------
+
+
+class MemberUpdate(ApiModel):
+    role: Role | None = None
+    is_active: bool | None = None
+
+
+class InvitationCreate(ApiModel):
+    email: EmailStr
+    full_name: str = Field(min_length=2, max_length=200)
+    role: Role
+    locale: LocaleCode = "ro"
+
+
+class OrganizationUpdate(ApiModel):
+    name: str | None = Field(default=None, min_length=2, max_length=200)
+    is_active: bool | None = None

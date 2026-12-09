@@ -15,16 +15,45 @@ from fastapi import APIRouter, status
 from sqlalchemy import func, select
 
 from app.api.deps import DB, Ctx, CurrentAuth
-from app.core.audit_domain import ScopeStatus
+from app.api.ratelimit import WriteLimit
+from app.core.audit_domain import NotificationKind, ScopeStatus, TeamRole
 from app.core.errors import AppError, not_found
 from app.core.rbac import Permission
 from app.db.base import utcnow
 from app.models import AuditScopeVersion
 from app.schemas.audits import ScopeDecision, ScopeFields, ScopeVersionOut
 from app.services import audits as svc
+from app.services import notifications
 from app.services.engagement_access import AuditAccess, load_audit_access
 
-router = APIRouter(prefix="/audits/{audit_id}/scope", tags=["audit scope"])
+router = APIRouter(
+    prefix="/audits/{audit_id}/scope", tags=["audit scope"], dependencies=[WriteLimit]
+)
+
+
+def _notify(
+    db: DB, access: AuditAccess, version: AuditScopeVersion, kind: NotificationKind
+) -> None:
+    audit = access.audit
+    if kind == NotificationKind.SCOPE_SUBMITTED:
+        recipients = notifications.org_users_with(
+            db, audit.client_organization_id, Permission.SCOPE_APPROVE
+        )
+    else:
+        recipients = notifications.team_users(
+            db, audit.id, [TeamRole.LEAD_AUDITOR, TeamRole.AUDITOR, TeamRole.COMPLIANCE_SPECIALIST]
+        )
+    notifications.notify(
+        db,
+        recipients,
+        kind,
+        dedupe_key=f"{kind.value}:{version.id}",
+        audit_id=audit.id,
+        params={"reference": audit.reference, "version": version.version},
+        link=f"/app/audits/{audit.id}/scope",
+        actor_id=access.auth.user.id,
+    )
+
 
 SCOPE_CONTENT_FIELDS = (
     "objectives",
@@ -240,6 +269,7 @@ def submit_version(
         target_id=version.id,
         details={"version": version.version},
     )
+    _notify(db, access, version, NotificationKind.SCOPE_SUBMITTED)
     db.commit()
     return _out(db, [version])[0]
 
@@ -300,6 +330,12 @@ def _decide(
         target_type="scope_version",
         target_id=version.id,
         details={"version": version.version, "note": body.note, "superseded": superseded},
+    )
+    _notify(
+        db,
+        access,
+        version,
+        NotificationKind.SCOPE_APPROVED if approve else NotificationKind.SCOPE_REJECTED,
     )
     db.commit()
     return _out(db, [version])[0]

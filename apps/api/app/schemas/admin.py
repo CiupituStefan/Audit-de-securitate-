@@ -1,0 +1,61 @@
+"""Platform administration schemas (Sprint 03)."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+
+from pydantic import Field
+
+from app.core.rbac import OrganizationKind, Role
+from app.schemas.audits import OrgRef, UserRef
+from app.schemas.common import ApiModel
+
+
+class AdminOrganizationOut(ApiModel):
+    id: uuid.UUID
+    name: str
+    slug: str
+    kind: OrganizationKind
+    country_code: str | None
+    is_active: bool
+    created_at: datetime
+    member_count: int
+    active_link_count: int
+
+
+class LinkCreate(ApiModel):
+    provider_organization_id: uuid.UUID
+    client_organization_id: uuid.UUID
+
+
+class LinkRevoke(ApiModel):
+    reason: str = Field(min_length=3, max_length=2000)
+
+
+class LinkOut(ApiModel):
+    id: uuid.UUID
+    provider: OrgRef
+    client: OrgRef
+    created_at: datetime
+    created_by: UserRef | None
+    revoked_at: datetime | None
+    revoked_by: UserRef | None
+    revocation_reason: str | None
+
+
+class AdminMembershipOut(ApiModel):
+    organization: OrgRef
+    role: Role
+    is_active: bool
+
+
+class AdminUserOut(ApiModel):
+    id: uuid.UUID
+    email: str
+    full_name: str
+    is_active: bool
+    is_platform_admin: bool
+    mfa_enabled: bool
+    created_at: datetime
+    memberships: list[AdminMembershipOut]

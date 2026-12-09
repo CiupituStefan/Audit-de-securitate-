@@ -8,7 +8,12 @@ membership role in either organisation:
   evaluated against the provider membership only;
 * client-only permissions (approve scope/authorization) against the client
   membership only — so nobody can approve their own work from the provider side;
-* platform administrators without a membership get read-only access.
+* platform administrators without a membership get read-only access;
+* provider members with the organisation role ``auditor`` get engagement rights only
+  through their role in the audit team (``TEAM_ROLE_PERMISSIONS``), and completing an
+  audit (``audit:review``) requires the team role ``reviewer`` (never the lead).
+
+Deactivated memberships and revoked provider/client links grant nothing (Sprint 03).
 
 Users with no relationship to either organisation get **404**, so the existence of
 other tenants' audits is never revealed.
@@ -25,17 +30,20 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import Auth
+from app.core.audit_domain import TeamRole
 from app.core.context import RequestContext
 from app.core.errors import AppError, not_found
 from app.core.rbac import (
     CLIENT_ONLY_PERMISSIONS,
     PROVIDER_ONLY_PERMISSIONS,
+    TEAM_ROLE_PERMISSIONS,
+    TEAM_SCOPED_ROLES,
     OrganizationKind,
     Permission,
     Role,
     has_permission,
 )
-from app.models import Audit, Organization, ProviderClientLink
+from app.models import Audit, AuditTeamMember, Organization, ProviderClientLink
 from app.services.audit import record_event
 
 READ_ONLY_PERMISSIONS: frozenset[Permission] = frozenset(
@@ -47,7 +55,7 @@ Side = Literal["provider", "client", "platform"]
 
 def active_role_in(auth: Auth, org_id: uuid.UUID) -> Role | None:
     for m in auth.user.memberships:
-        if m.organization_id == org_id and m.organization.is_active:
+        if m.organization_id == org_id and m.is_active and m.organization.is_active:
             return m.role
     return None
 
@@ -97,6 +105,10 @@ class AuditAccess:
     audit: Audit
     provider_role: Role | None
     client_role: Role | None
+    team_role: TeamRole | None = None
+    # False once a platform administrator revoked the provider/client link: the audit
+    # stays readable (history, evidence) but nothing can be changed any more.
+    link_active: bool = True
 
     @property
     def side(self) -> Side:
@@ -114,18 +126,60 @@ class AuditAccess:
         return self.audit.provider_organization_id
 
     def can(self, permission: Permission) -> bool:
-        return _evaluate(
+        if not self.link_active and permission not in READ_ONLY_PERMISSIONS:
+            return False
+        if permission == Permission.AUDIT_REVIEW:
+            # Independent review: only a reviewer of this team, never the lead auditor.
+            return (
+                self.provider_role is not None
+                and self.team_role == TeamRole.REVIEWER
+                and self.auth.user.id != self.audit.lead_auditor_id
+            )
+        provider_roles: list[Role] = []
+        if self.provider_role is not None and self.provider_role not in TEAM_SCOPED_ROLES:
+            provider_roles.append(self.provider_role)
+        if _evaluate(
             permission,
-            [self.provider_role] if self.provider_role else [],
+            provider_roles,
             [self.client_role] if self.client_role else [],
             self.auth.user.is_platform_admin,
-        )
+        ):
+            return True
+        if self.provider_role in TEAM_SCOPED_ROLES:
+            assert self.provider_role is not None
+            # Organisation-level rights of the role (read, asset work) still apply...
+            if permission not in TEAM_GATED and has_permission(self.provider_role, permission):
+                return permission not in CLIENT_ONLY_PERMISSIONS
+            # ...engagement rights come from the team role only.
+            if self.team_role is not None and permission in TEAM_ROLE_PERMISSIONS[self.team_role]:
+                return True
+        return False
 
     def require(self, permission: Permission, db: Session, ctx: RequestContext) -> None:
         if not self.can(permission):
             raise deny(
                 db, ctx, self.auth, permission, self.acting_organization_id, audit_id=self.audit.id
             )
+
+
+# Permissions that, for team-scoped organisation roles, come only from the team role.
+TEAM_GATED: frozenset[Permission] = frozenset(
+    {
+        Permission.AUDIT_MANAGE,
+        Permission.SCOPE_MANAGE,
+        Permission.AUTHORIZATION_MANAGE,
+        Permission.TEAM_MANAGE,
+        Permission.AUDIT_REVIEW,
+    }
+)
+
+
+def team_role_of(db: Session, audit_id: uuid.UUID, user_id: uuid.UUID) -> TeamRole | None:
+    return db.scalar(
+        select(AuditTeamMember.role).where(
+            AuditTeamMember.audit_id == audit_id, AuditTeamMember.user_id == user_id
+        )
+    )
 
 
 def load_audit_access(db: Session, auth: Auth, audit_id: uuid.UUID) -> AuditAccess:
@@ -136,7 +190,9 @@ def load_audit_access(db: Session, auth: Auth, audit_id: uuid.UUID) -> AuditAcce
     client_role = active_role_in(auth, audit.client_organization_id)
     if provider_role is None and client_role is None and not auth.user.is_platform_admin:
         raise not_found()
-    access = AuditAccess(auth, audit, provider_role, client_role)
+    team_role = team_role_of(db, audit.id, auth.user.id) if provider_role is not None else None
+    link_active = is_linked(db, audit.provider_organization_id, audit.client_organization_id)
+    access = AuditAccess(auth, audit, provider_role, client_role, team_role, link_active)
     if not access.can(Permission.AUDIT_READ):
         raise not_found()
     return access
@@ -146,7 +202,8 @@ def linked_provider_ids(db: Session, client_org_id: uuid.UUID) -> list[uuid.UUID
     return list(
         db.scalars(
             select(ProviderClientLink.provider_organization_id).where(
-                ProviderClientLink.client_organization_id == client_org_id
+                ProviderClientLink.client_organization_id == client_org_id,
+                ProviderClientLink.revoked_at.is_(None),
             )
         )
     )
@@ -158,6 +215,7 @@ def is_linked(db: Session, provider_id: uuid.UUID, client_id: uuid.UUID) -> bool
             select(ProviderClientLink.id).where(
                 ProviderClientLink.provider_organization_id == provider_id,
                 ProviderClientLink.client_organization_id == client_id,
+                ProviderClientLink.revoked_at.is_(None),
             )
         )
         is not None

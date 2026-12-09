@@ -14,7 +14,11 @@ Active testing against an asset is allowed only when ALL of the following hold:
 5. the asset is explicitly listed in that authorization;
 6. the asset has a technical identifier (IP address or hostname);
 7. the identifier falls inside the declared networks/domains of the approved scope;
-8. the identifier is not covered by an explicit exclusion.
+8. the identifier is not covered by an explicit exclusion;
+9. (Sprint 03) the client has *proven control* of every identifier of the asset: a
+   hostname must be covered by a domain verified through a DNS TXT challenge, an IP
+   address must lie in a confirmed IP range attestation (see ``services.ownership``).
+   Declaring an asset or a scope entry is never proof of ownership.
 """
 
 from __future__ import annotations
@@ -37,6 +41,7 @@ from app.core.audit_domain import (
 from app.core.errors import AppError
 from app.db.base import utcnow
 from app.models import Asset, Audit, AuditAuthorization, AuditScopeVersion
+from app.services import ownership
 
 
 def today() -> date:
@@ -183,6 +188,15 @@ def evaluate(
         checks.append(GateCheck("asset_in_scope", in_scope))
         checks.append(
             GateCheck("asset_not_excluded", has_identifier and scope is not None and not excluded)
+        )
+        checks.append(
+            GateCheck(
+                "asset_control_verified",
+                same_org
+                and ownership.asset_control_verified(
+                    db, audit.client_organization_id, asset.ip_address, asset.hostname
+                ),
+            )
         )
 
     return GateResult(

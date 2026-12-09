@@ -1,4 +1,5 @@
-"""Authentication: password login, TOTP MFA, sessions, password change."""
+"""Authentication: password login, TOTP MFA, sessions, password change, password reset
+and invitation acceptance (Sprint 03)."""
 
 from __future__ import annotations
 
@@ -8,7 +9,9 @@ from fastapi import APIRouter, Response, status
 from sqlalchemy import select
 
 from app.api.deps import DB, Auth, AuthPartial, Ctx, CurrentAuth
+from app.api.ratelimit import Limit, SensitiveLimit, SensitivePartialLimit, enforce
 from app.core import crypto, mfa
+from app.core.audit_domain import TokenPurpose
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.rate_limit import get_rate_limiter
@@ -23,9 +26,12 @@ from app.schemas.auth import (
     MfaEnrollmentConfirmed,
     MfaEnrollmentStart,
     PasswordChangeRequest,
+    PasswordForgotRequest,
     SessionOut,
+    TokenPasswordRequest,
     UserOut,
 )
+from app.services import account_tokens
 from app.services.audit import record_event
 from app.services.notifications import notify_mfa_enabled
 from app.services.sessions import IssuedSession, issue_session, revoke_all_sessions, rotate_session
@@ -51,7 +57,7 @@ def user_out(user: User) -> UserOut:
                 role=m.role,
             )
             for m in user.memberships
-            if m.organization.is_active
+            if m.is_active and m.organization.is_active
         ],
     )
 
@@ -289,7 +295,9 @@ def mfa_verify(
     return _session_out(user, issued)
 
 
-@router.post("/mfa/enroll/start", response_model=MfaEnrollmentStart)
+@router.post(
+    "/mfa/enroll/start", response_model=MfaEnrollmentStart, dependencies=[SensitivePartialLimit]
+)
 def mfa_enroll_start(auth: AuthPartial, db: DB, ctx: Ctx) -> MfaEnrollmentStart:
     user = auth.user
     if user.mfa_enabled:
@@ -308,7 +316,11 @@ def mfa_enroll_start(auth: AuthPartial, db: DB, ctx: Ctx) -> MfaEnrollmentStart:
     return MfaEnrollmentStart(secret=secret, otpauth_uri=mfa.provisioning_uri(secret, user.email))
 
 
-@router.post("/mfa/enroll/confirm", response_model=MfaEnrollmentConfirmed)
+@router.post(
+    "/mfa/enroll/confirm",
+    response_model=MfaEnrollmentConfirmed,
+    dependencies=[SensitivePartialLimit],
+)
 def mfa_enroll_confirm(
     body: MfaCodeRequest, auth: AuthPartial, response: Response, db: DB, ctx: Ctx
 ) -> MfaEnrollmentConfirmed:
@@ -356,7 +368,9 @@ def mfa_enroll_confirm(
     return MfaEnrollmentConfirmed(recovery_codes=codes)
 
 
-@router.post("/password/change", status_code=status.HTTP_204_NO_CONTENT)
+@router.post(
+    "/password/change", status_code=status.HTTP_204_NO_CONTENT, dependencies=[SensitiveLimit]
+)
 def change_password(
     body: PasswordChangeRequest, auth: CurrentAuth, response: Response, db: DB, ctx: Ctx
 ) -> Response:
@@ -386,3 +400,85 @@ def change_password(
     db.commit()
     response.status_code = status.HTTP_204_NO_CONTENT
     return response
+
+
+# ---------------------------------------------------------------------------
+# Account recovery and invitations (Sprint 03)
+# ---------------------------------------------------------------------------
+
+
+@router.post("/password/forgot", status_code=status.HTTP_202_ACCEPTED)
+def forgot_password(body: PasswordForgotRequest, db: DB, ctx: Ctx) -> Response:
+    """Always answers 202 with no body, so account existence is never revealed."""
+    email = normalize_email(str(body.email))
+    enforce(Limit.RECOVERY, db, ctx, subject=f"email:{email}")
+    user = get_user_by_email(db, email)
+    if user is not None and user.is_active:
+        token = account_tokens.issue(db, user, TokenPurpose.PASSWORD_RESET)
+        record_event(
+            db,
+            action="auth.password_reset_request",
+            outcome="success",
+            ctx=ctx,
+            actor_user_id=user.id,
+            actor_email=user.email,
+        )
+        db.commit()
+        account_tokens.send_password_reset(user, token)
+    else:
+        record_event(
+            db,
+            action="auth.password_reset_request",
+            outcome="failure",
+            ctx=ctx,
+            actor_email=email,
+            details={"reason": "unknown_or_inactive"},
+            commit=True,
+        )
+    return Response(status_code=status.HTTP_202_ACCEPTED)
+
+
+def _set_password_with_token(
+    body: TokenPasswordRequest, db: DB, ctx: Ctx, purpose: TokenPurpose, action: str
+) -> None:
+    enforce(Limit.RECOVERY, db, ctx, subject=None)
+    row = account_tokens.consume(db, body.token, purpose)
+    user = db.get(User, row.user_id) if row is not None else None
+    if row is None or user is None or not user.is_active:
+        record_event(
+            db,
+            action=action,
+            outcome="failure",
+            ctx=ctx,
+            details={"reason": "invalid_token"},
+            commit=True,
+        )
+        raise AppError("auth.token_invalid", status.HTTP_400_BAD_REQUEST)
+    user.password_hash = hash_password(body.new_password)
+    user.failed_login_count = 0
+    user.locked_until = None
+    revoked = revoke_all_sessions(db, user.id)
+    record_event(
+        db,
+        action=action,
+        outcome="success",
+        ctx=ctx,
+        actor_user_id=user.id,
+        actor_email=user.email,
+        organization_id=row.organization_id,
+        details={"sessions_revoked": revoked},
+    )
+    db.commit()
+
+
+@router.post("/password/reset", status_code=status.HTTP_204_NO_CONTENT)
+def reset_password(body: TokenPasswordRequest, db: DB, ctx: Ctx) -> Response:
+    """Set a new password with a reset token. MFA is still required at the next login."""
+    _set_password_with_token(body, db, ctx, TokenPurpose.PASSWORD_RESET, "auth.password_reset")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/invitations/accept", status_code=status.HTTP_204_NO_CONTENT)
+def accept_invitation(body: TokenPasswordRequest, db: DB, ctx: Ctx) -> Response:
+    _set_password_with_token(body, db, ctx, TokenPurpose.INVITATION, "auth.invitation_accept")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

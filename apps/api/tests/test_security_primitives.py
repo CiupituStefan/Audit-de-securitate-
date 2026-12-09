@@ -1,3 +1,6 @@
+import base64
+import os
+
 import pyotp
 import pytest
 from cryptography.fernet import Fernet
@@ -55,6 +58,9 @@ def _prod_settings(**overrides: object) -> Settings:
         "encryption_key": Fernet.generate_key().decode(),
         "cookie_secure": True,
         "allowed_origins": ["https://app.example.com"],
+        # Sprint 03: mandatory in production (document encryption key, https links).
+        "storage_encryption_key": base64.urlsafe_b64encode(os.urandom(32)).decode(),
+        "app_base_url": "https://app.example.com",
     }
     return Settings(**{**base, **overrides})  # type: ignore[arg-type]
 
@@ -74,6 +80,12 @@ def test_production_settings_accept_secure_configuration() -> None:
         {"allowed_origins": ["*"]},
         {"allowed_origins": ["https://*.example.com"]},
         {"allowed_origins": []},
+        # Sprint 03
+        {"storage_encryption_key": "dev-insecure-change-me"},
+        {"storage_encryption_key": "too-short"},
+        {"storage_encryption_key": base64.urlsafe_b64encode(os.urandom(16)).decode()},
+        {"av_backend": "disabled"},
+        {"app_base_url": "http://app.example.com"},
     ],
 )
 def test_production_settings_refuse_insecure_values(overrides: dict[str, object]) -> None:

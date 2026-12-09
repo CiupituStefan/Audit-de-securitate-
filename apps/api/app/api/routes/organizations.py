@@ -1,4 +1,10 @@
-"""Organisations (tenants), memberships, tenant audit log and dashboard summary."""
+"""Organisations (tenants), memberships, invitations, tenant audit log and dashboard.
+
+Sprint 03: members can be invited (single-use link to set a password), have their role
+changed and be deactivated/reactivated. Nobody changes their own membership, only an
+org_admin (or a platform admin) grants or alters ``org_admin``, and the last active
+org_admin of an organisation cannot be removed.
+"""
 
 from __future__ import annotations
 
@@ -19,24 +25,29 @@ from app.api.deps import (
     TenantContext,
     require_permission,
 )
-from app.core.errors import AppError
+from app.api.ratelimit import AdminLimit, WriteLimit
+from app.core.audit_domain import TokenPurpose
+from app.core.errors import AppError, not_found
 from app.core.rbac import PRIVILEGED_ROLES, ROLES_BY_KIND, OrganizationKind, Permission, Role
-from app.core.security import hash_password
+from app.core.security import hash_password, new_token
 from app.db.base import utcnow
 from app.models import AuditEvent, Membership, Organization, ProviderClientLink, User
 from app.schemas.audits import ClientLinkCreate, OrgRef
 from app.schemas.organizations import (
     AuditEventOut,
     DashboardSummary,
+    InvitationCreate,
     MemberCreate,
     MemberOut,
+    MemberUpdate,
     OrganizationCreate,
     OrganizationOut,
 )
+from app.services import account_tokens
 from app.services.audit import record_event
 from app.services.users import get_user_by_email, normalize_email
 
-router = APIRouter(prefix="/organizations", tags=["organizations"])
+router = APIRouter(prefix="/organizations", tags=["organizations"], dependencies=[WriteLimit])
 
 
 OrgRead = Annotated[TenantContext, Depends(require_permission(Permission.ORG_READ))]
@@ -71,7 +82,7 @@ def list_organizations(auth: CurrentAuth, db: DB) -> list[Organization]:
     if auth.user.is_platform_admin:
         return list(db.scalars(select(Organization).order_by(Organization.name)))
     return sorted(
-        (m.organization for m in auth.user.memberships if m.organization.is_active),
+        (m.organization for m in auth.user.memberships if m.is_active and m.organization.is_active),
         key=lambda o: o.name,
     )
 
@@ -116,30 +127,43 @@ def list_members(tenant: MembersRead, db: DB) -> list[MemberOut]:
         .where(Membership.organization_id == tenant.organization.id)
         .order_by(User.full_name)
     ).all()
-    return [
-        MemberOut(
-            user_id=u.id,
-            email=u.email,
-            full_name=u.full_name,
-            role=m.role,
-            mfa_enabled=u.mfa_enabled,
-            is_active=u.is_active,
-            joined_at=m.created_at,
-        )
-        for m, u in rows
-    ]
+    pending = account_tokens.pending_invitation_user_ids(db, [u.id for _, u in rows])
+    return [_member_out(m, u, u.id in pending) for m, u in rows]
 
 
-@router.post("/{org_id}/members", response_model=MemberOut, status_code=status.HTTP_201_CREATED)
-def add_member(body: MemberCreate, tenant: MembersManage, db: DB, ctx: Ctx) -> MemberOut:
-    org: Organization = tenant.organization
-    if body.role not in ROLES_BY_KIND[org.kind]:
+def _member_out(m: Membership, u: User, invitation_pending: bool = False) -> MemberOut:
+    return MemberOut(
+        user_id=u.id,
+        email=u.email,
+        full_name=u.full_name,
+        role=m.role,
+        mfa_enabled=u.mfa_enabled,
+        is_active=u.is_active,
+        joined_at=m.created_at,
+        membership_active=m.is_active,
+        invitation_pending=invitation_pending,
+    )
+
+
+def _check_role_grant(tenant: TenantContext, role: Role) -> None:
+    """Allowed roles for the org kind; only org/platform admins grant org_admin."""
+    if role not in ROLES_BY_KIND[tenant.organization.kind]:
         raise AppError("validation.invalid_choice", status.HTTP_422_UNPROCESSABLE_CONTENT)
-    # Only org admins / platform admins may grant org_admin.
-    if body.role == Role.ORG_ADMIN and not (
+    if role == Role.ORG_ADMIN and not (
         tenant.auth.user.is_platform_admin or tenant.role == Role.ORG_ADMIN
     ):
         raise AppError("auth.forbidden", status.HTTP_403_FORBIDDEN)
+
+
+@router.post(
+    "/{org_id}/members",
+    response_model=MemberOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[AdminLimit],
+)
+def add_member(body: MemberCreate, tenant: MembersManage, db: DB, ctx: Ctx) -> MemberOut:
+    org: Organization = tenant.organization
+    _check_role_grant(tenant, body.role)
 
     email = normalize_email(str(body.email))
     user = get_user_by_email(db, email)
@@ -179,6 +203,143 @@ def add_member(body: MemberCreate, tenant: MembersManage, db: DB, ctx: Ctx) -> M
         is_active=user.is_active,
         joined_at=membership.created_at,
     )
+
+
+@router.patch("/{org_id}/members/{user_id}", response_model=MemberOut, dependencies=[AdminLimit])
+def update_member(
+    user_id: uuid.UUID, body: MemberUpdate, tenant: MembersManage, db: DB, ctx: Ctx
+) -> MemberOut:
+    org = tenant.organization
+    if user_id == tenant.auth.user.id:
+        record_event(
+            db,
+            action="membership.update",
+            outcome="denied",
+            ctx=ctx,
+            actor_user_id=tenant.auth.user.id,
+            actor_email=tenant.auth.user.email,
+            organization_id=org.id,
+            target_type="user",
+            target_id=user_id,
+            details={"error": "self_change"},
+            commit=True,
+        )
+        raise AppError("membership.self_change", status.HTTP_403_FORBIDDEN)
+    row = db.execute(
+        select(Membership, User)
+        .join(User, User.id == Membership.user_id)
+        .where(Membership.organization_id == org.id, Membership.user_id == user_id)
+        .with_for_update(of=Membership)
+    ).first()
+    if row is None:
+        raise not_found()
+    membership, user = row
+    # Changing an org_admin's membership is reserved to org/platform admins.
+    if membership.role == Role.ORG_ADMIN:
+        _check_role_grant(tenant, Role.ORG_ADMIN)
+    changes: dict[str, dict[str, object]] = {}
+    if body.role is not None and body.role != membership.role:
+        _check_role_grant(tenant, body.role)
+        changes["role"] = {"from": membership.role.value, "to": body.role.value}
+    if body.is_active is not None and body.is_active != membership.is_active:
+        changes["is_active"] = {"from": membership.is_active, "to": body.is_active}
+    if not changes:
+        return _member_out(membership, user)
+    losing_admin = (
+        membership.role == Role.ORG_ADMIN
+        and membership.is_active
+        and (("role" in changes) or body.is_active is False)
+    )
+    if losing_admin:
+        admins = db.scalar(
+            select(func.count())
+            .select_from(Membership)
+            .where(
+                Membership.organization_id == org.id,
+                Membership.role == Role.ORG_ADMIN,
+                Membership.is_active.is_(True),
+            )
+        )
+        if (admins or 0) <= 1:
+            raise AppError("membership.last_admin", status.HTTP_409_CONFLICT)
+    if "role" in changes and body.role is not None:
+        membership.role = body.role
+    if "is_active" in changes and body.is_active is not None:
+        membership.is_active = body.is_active
+        membership.deactivated_at = None if body.is_active else utcnow()
+        membership.deactivated_by_user_id = None if body.is_active else tenant.auth.user.id
+    action = "membership.update"
+    if list(changes) == ["is_active"]:
+        action = "membership.reactivate" if membership.is_active else "membership.deactivate"
+    record_event(
+        db,
+        action=action,
+        outcome="success",
+        ctx=ctx,
+        actor_user_id=tenant.auth.user.id,
+        actor_email=tenant.auth.user.email,
+        organization_id=org.id,
+        target_type="user",
+        target_id=user.id,
+        details={"changes": changes},
+    )
+    db.commit()
+    return _member_out(membership, user)
+
+
+@router.post(
+    "/{org_id}/invitations",
+    response_model=MemberOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[AdminLimit],
+)
+def invite_member(body: InvitationCreate, tenant: MembersManage, db: DB, ctx: Ctx) -> MemberOut:
+    """Invite someone by email. New accounts get a single-use link (72 h) to choose a
+    password; existing accounts are simply added and informed."""
+    org = tenant.organization
+    _check_role_grant(tenant, body.role)
+    email = normalize_email(str(body.email))
+    user = get_user_by_email(db, email)
+    token: str | None = None
+    if user is None:
+        # No usable password until the invitation is accepted.
+        user = User(
+            email=email,
+            full_name=body.full_name,
+            locale=body.locale,
+            password_hash=hash_password(new_token()),
+        )
+        db.add(user)
+        db.flush()
+        token = account_tokens.issue(
+            db,
+            user,
+            TokenPurpose.INVITATION,
+            organization_id=org.id,
+            created_by=tenant.auth.user.id,
+        )
+    elif not user.is_active:
+        raise AppError("invitation.account_disabled", status.HTTP_409_CONFLICT)
+    elif any(m.organization_id == org.id for m in user.memberships):
+        raise AppError("resource.conflict", status.HTTP_409_CONFLICT)
+    membership = Membership(user_id=user.id, organization_id=org.id, role=body.role)
+    db.add(membership)
+    db.flush()
+    record_event(
+        db,
+        action="invitation.create",
+        outcome="success",
+        ctx=ctx,
+        actor_user_id=tenant.auth.user.id,
+        actor_email=tenant.auth.user.email,
+        organization_id=org.id,
+        target_type="user",
+        target_id=user.id,
+        details={"role": body.role.value, "new_account": token is not None},
+    )
+    db.commit()
+    account_tokens.send_invitation(user, org.name, token)
+    return _member_out(membership, user, token is not None)
 
 
 @router.get("/{org_id}/audit-events", response_model=list[AuditEventOut])
@@ -255,6 +416,7 @@ def list_linked_clients(tenant: AuditRead, db: DB) -> list[Organization]:
             )
             .where(
                 ProviderClientLink.provider_organization_id == tenant.organization.id,
+                ProviderClientLink.revoked_at.is_(None),
                 Organization.is_active.is_(True),
             )
             .order_by(Organization.name)
@@ -272,6 +434,30 @@ def link_client(
         raise AppError("resource.not_found", status.HTTP_404_NOT_FOUND)
     if provider.kind != OrganizationKind.PROVIDER or client.kind != OrganizationKind.CLIENT:
         raise AppError("organization.link_kinds_invalid", status.HTTP_422_UNPROCESSABLE_CONTENT)
+    existing = db.scalar(
+        select(ProviderClientLink).where(
+            ProviderClientLink.provider_organization_id == provider.id,
+            ProviderClientLink.client_organization_id == client.id,
+            ProviderClientLink.revoked_at.is_not(None),
+        )
+    )
+    if existing is not None:
+        existing.revoked_at = None
+        existing.revoked_by_user_id = None
+        existing.revocation_reason = None
+        record_event(
+            db,
+            action="organization.client_link_reactivate",
+            outcome="success",
+            ctx=ctx,
+            actor_user_id=auth.user.id,
+            actor_email=auth.user.email,
+            organization_id=provider.id,
+            target_type="organization",
+            target_id=client.id,
+        )
+        db.commit()
+        return client
     db.add(
         ProviderClientLink(
             provider_organization_id=provider.id,

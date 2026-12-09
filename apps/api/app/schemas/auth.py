@@ -37,6 +37,19 @@ class PasswordChangeRequest(ApiModel):
     _strength = field_validator("new_password")(validate_password_strength)
 
 
+class PasswordForgotRequest(ApiModel):
+    email: EmailStr
+
+
+class TokenPasswordRequest(ApiModel):
+    """Password reset or invitation acceptance with a single-use token."""
+
+    token: str = Field(min_length=20, max_length=200)
+    new_password: str = Field(min_length=1, max_length=256)
+
+    _strength = field_validator("new_password")(validate_password_strength)
+
+
 class MembershipOut(ApiModel):
     organization_id: uuid.UUID
     organization_name: str

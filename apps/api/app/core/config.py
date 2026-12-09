@@ -7,6 +7,8 @@ missing or still set to development placeholders.
 
 from __future__ import annotations
 
+import base64
+import binascii
 from functools import lru_cache
 from typing import Literal
 
@@ -77,6 +79,50 @@ class Settings(BaseSettings):
     s3_access_key: SecretStr | None = None
     s3_secret_key: SecretStr | None = None
     upload_max_bytes: int = Field(default=10 * 1024 * 1024, ge=1024, le=100 * 1024 * 1024)
+    # Sprint 03 — storage hardening.
+    # Documents are encrypted by the application (AES-256-GCM, one data key per object)
+    # before they reach the storage backend. The key-encryption key is a urlsafe base64
+    # 32-byte value supplied by the environment / secret manager; previous keys stay
+    # available for decryption during rotation (JSON object {"key_id": "base64key"}).
+    storage_encryption_key: SecretStr = SecretStr(_DEV_PLACEHOLDER)
+    storage_encryption_key_id: str = Field(default="k1", pattern=r"^[A-Za-z0-9_-]{1,32}$")
+    storage_previous_keys: SecretStr | None = None
+    # The application never creates buckets in production (least privilege); enable
+    # only for local SeaweedFS / tests.
+    s3_manage_bucket: bool = False
+    s3_server_side_encryption: Literal["none", "AES256", "aws:kms"] = "none"
+    s3_kms_key_id: str | None = None
+    # S3 Object Lock (COMPLIANCE) retention on every object; the bucket must be created
+    # with Object Lock enabled.
+    s3_object_lock: bool = False
+    document_retention_days: int = Field(default=3650, ge=1, le=36500)
+
+    # Sprint 03 — antivirus (ClamAV clamd over TCP).
+    av_backend: Literal["clamd", "disabled"] = "clamd"
+    av_clamd_host: str = "localhost"
+    av_clamd_port: int = 3310
+    av_timeout_seconds: float = Field(default=60, gt=0, le=600)
+    # inline: scan during the upload request; async: Celery task (production).
+    av_scan_mode: Literal["inline", "async"] = "async"
+
+    # Sprint 03 — rate limits per operation class (per user and per IP).
+    rate_limit_write_per_minute: int = Field(default=120, ge=1)
+    rate_limit_upload_per_hour: int = Field(default=60, ge=1)
+    rate_limit_download_per_minute: int = Field(default=120, ge=1)
+    rate_limit_admin_per_minute: int = Field(default=60, ge=1)
+    rate_limit_sensitive_per_minute: int = Field(default=20, ge=1)
+    rate_limit_recovery_per_hour: int = Field(default=5, ge=1)
+
+    # Sprint 03 — account lifecycle, notifications, ownership verification.
+    app_base_url: str = "http://localhost:3000"
+    password_reset_token_minutes: int = Field(default=30, ge=5, le=24 * 60)
+    invitation_token_hours: int = Field(default=72, ge=1, le=30 * 24)
+    authorization_expiry_warning_days: int = Field(default=14, ge=1, le=90)
+    dns_verification_token_hours: int = Field(default=72, ge=1, le=30 * 24)
+    dns_verification_validity_days: int = Field(default=90, ge=1, le=365)
+    dns_resolvers: list[str] = []
+    dns_timeout_seconds: float = Field(default=5, gt=0, le=30)
+    ip_attestation_validity_days: int = Field(default=365, ge=1, le=3 * 365)
 
     @model_validator(mode="after")
     def _enforce_secure_defaults(self) -> Settings:
@@ -93,6 +139,15 @@ class Settings(BaseSettings):
                 ) from None
             if not self.cookie_secure:
                 raise ValueError("CA_COOKIE_SECURE must be true in staging/production")
+            storage_key = self.storage_encryption_key.get_secret_value()
+            if storage_key == _DEV_PLACEHOLDER or not _is_32_byte_key(storage_key):
+                raise ValueError(
+                    "CA_STORAGE_ENCRYPTION_KEY must be a urlsafe base64-encoded 32-byte key"
+                )
+            if self.av_backend == "disabled":
+                raise ValueError("Antivirus scanning cannot be disabled in staging/production")
+            if not self.app_base_url.startswith("https://"):
+                raise ValueError("CA_APP_BASE_URL must use https in staging/production")
             if not self.allowed_origins or any(
                 not o.startswith("https://") or "*" in o for o in self.allowed_origins
             ):
@@ -102,6 +157,13 @@ class Settings(BaseSettings):
     @property
     def is_dev_like(self) -> bool:
         return self.environment in ("development", "test")
+
+
+def _is_32_byte_key(value: str) -> bool:
+    try:
+        return len(base64.urlsafe_b64decode(value.encode())) == 32
+    except (binascii.Error, ValueError):
+        return False
 
 
 @lru_cache

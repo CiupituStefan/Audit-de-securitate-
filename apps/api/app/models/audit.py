@@ -32,7 +32,13 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.core.audit_domain import AuditStatus, AuthorizationStatus, ScopeStatus
+from app.core.audit_domain import (
+    AuditStatus,
+    AuthorizationStatus,
+    DocumentScanStatus,
+    ScopeStatus,
+    TeamRole,
+)
 from app.db.base import Base, Timestamps, UUIDPrimaryKey
 from app.models.organization import Organization, _enum
 from app.models.user import User
@@ -62,8 +68,17 @@ class ProviderClientLink(UUIDPrimaryKey, Timestamps, Base):
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
     )
+    # Sprint 03: links are revoked, never deleted (audits reference them).
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    revocation_reason: Mapped[str | None] = mapped_column(Text)
 
     client_organization: Mapped[Organization] = relationship(foreign_keys=[client_organization_id])
+    provider_organization: Mapped[Organization] = relationship(
+        foreign_keys=[provider_organization_id]
+    )
 
 
 class Audit(UUIDPrimaryKey, Timestamps, Base):
@@ -226,6 +241,12 @@ class AuditAuthorization(UUIDPrimaryKey, Timestamps, Base):
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revocation_reason: Mapped[str | None] = mapped_column(Text)
 
+    # Sprint 03: explicit request for the client's approval (notification trigger).
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    submitted_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+
     provider_responsible: Mapped[User] = relationship(foreign_keys=[provider_responsible_user_id])
     asset_links: Mapped[list[AuthorizationAsset]] = relationship(
         cascade="all, delete-orphan", order_by="AuthorizationAsset.created_at"
@@ -286,3 +307,41 @@ class AuthorizationDocument(UUIDPrimaryKey, Base):
         DateTime(timezone=True), server_default=text("now()"), nullable=False
     )
     details: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
+    # Sprint 03 — antivirus. Only CLEAN documents can be downloaded or used for approval.
+    scan_status: Mapped[DocumentScanStatus] = mapped_column(
+        _enum(DocumentScanStatus, "document_scan_status"),
+        default=DocumentScanStatus.PENDING,
+        server_default=DocumentScanStatus.PENDING.value,
+        nullable=False,
+    )
+    scanned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    scan_engine: Mapped[str | None] = mapped_column(String(200))
+    scan_signature: Mapped[str | None] = mapped_column(String(200))
+    scan_error: Mapped[str | None] = mapped_column(String(64))
+    scan_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Sprint 03 — storage retention and lifecycle.
+    retain_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    purged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AuditTeamMember(UUIDPrimaryKey, Base):
+    """A provider user assigned to an audit with an engagement role (Sprint 03)."""
+
+    __tablename__ = "audit_team_members"
+    __table_args__ = (UniqueConstraint("audit_id", "user_id", name="uq_audit_team_member"),)
+
+    audit_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("audits.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    role: Mapped[TeamRole] = mapped_column(_enum(TeamRole, "audit_team_role"), nullable=False)
+    added_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("now()"), nullable=False
+    )
+
+    user: Mapped[User] = relationship(foreign_keys=[user_id])

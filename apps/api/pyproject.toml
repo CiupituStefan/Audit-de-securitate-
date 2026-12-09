@@ -10,6 +10,7 @@ dependencies = [
     "boto3>=1.44.21",
     "celery[redis]>=5.7.0",
     "cryptography>=51.0.1",
+    "dnspython>=2.9",
     "email-validator>=2.4.0",
     "fastapi>=0.166.0",
     "jinja2>=3.1.6",
@@ -48,7 +49,8 @@ select = ["E", "F", "I", "B", "UP", "S", "N", "SIM", "RUF"]
 ignore = ["S101", "B008", "RUF012"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S105", "S106", "S311"]
+# F811: pytest fixtures shared between modules are imported by name.
+"tests/**" = ["S105", "S106", "S311", "F811", "RUF100"]
 "alembic/**" = ["E501"]
 
 [tool.mypy]

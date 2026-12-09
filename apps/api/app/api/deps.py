@@ -120,7 +120,9 @@ class TenantContext:
 
 
 def get_tenant(org_id: uuid.UUID, auth: CurrentAuth, db: DB) -> TenantContext:
-    membership = next((m for m in auth.user.memberships if m.organization_id == org_id), None)
+    membership = next(
+        (m for m in auth.user.memberships if m.organization_id == org_id and m.is_active), None
+    )
     if membership is not None and membership.organization.is_active:
         return TenantContext(auth, membership.organization, membership.role)
     if auth.user.is_platform_admin:

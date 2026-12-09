@@ -1,19 +1,159 @@
+"""Notifications: in-app records, localised email, preferences, de-duplication.
+
+``notify`` is called inside the business transaction. For each recipient it inserts
+one row keyed by ``(user_id, dedupe_key)`` with ``ON CONFLICT DO NOTHING``; the email is
+queued only when the row was actually inserted, so retries and repeated clicks never
+produce duplicate notifications or emails. The acting user is never notified about
+their own action.
+"""
+
 from __future__ import annotations
 
 import logging
+import uuid
+from collections.abc import Iterable
+from typing import Any
 
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+
+from app.core.audit_domain import NotificationKind, TeamRole
+from app.core.config import get_settings
+from app.core.i18n import normalize_locale, t
+from app.core.rbac import Permission, has_permission
 from app.db.base import utcnow
 from app.emails.render import render_email
-from app.models import User
+from app.models import (
+    Audit,
+    AuditTeamMember,
+    Membership,
+    Notification,
+    NotificationPreference,
+    User,
+)
 
 logger = logging.getLogger("cyberaudit.notifications")
 
 
-def notify_mfa_enabled(user: User) -> None:
-    email = render_email("mfa_enabled", user.locale, user.full_name, when=utcnow())
+def _enqueue_email(to: str, subject: str, body: str) -> None:
     try:
         from app.worker import send_email
 
-        send_email.delay(user.email, email.subject, email.body)
-    except Exception:  # broker unavailable must not break the security flow
-        logger.exception("Could not enqueue MFA notification for user %s", user.id)
+        send_email.delay(to, subject, body)
+    except Exception:  # broker unavailable must not break the business flow
+        logger.exception("Could not enqueue notification email")
+
+
+def notify_mfa_enabled(user: User) -> None:
+    email = render_email("mfa_enabled", user.locale, user.full_name, when=utcnow())
+    _enqueue_email(user.email, email.subject, email.body)
+
+
+def preferences_for(db: Session, user_id: uuid.UUID) -> dict[NotificationKind, tuple[bool, bool]]:
+    rows = db.scalars(
+        select(NotificationPreference).where(NotificationPreference.user_id == user_id)
+    )
+    prefs = {kind: (True, True) for kind in NotificationKind}
+    for row in rows:
+        prefs[row.kind] = (row.in_app, row.email)
+    return prefs
+
+
+def render_notification(kind: NotificationKind, locale: str, params: dict[str, Any]) -> str:
+    return t(f"notification.{kind.value}", normalize_locale(locale) or "ro", **params)
+
+
+def notify(
+    db: Session,
+    recipients: Iterable[User],
+    kind: NotificationKind,
+    *,
+    dedupe_key: str,
+    audit_id: uuid.UUID | None = None,
+    params: dict[str, Any] | None = None,
+    link: str | None = None,
+    actor_id: uuid.UUID | None = None,
+) -> int:
+    """Create notifications; returns how many were newly created."""
+    params = {k: str(v) for k, v in (params or {}).items()}
+    seen: set[uuid.UUID] = set()
+    created = 0
+    for user in recipients:
+        if user.id in seen or user.id == actor_id or not user.is_active:
+            continue
+        seen.add(user.id)
+        in_app, email = preferences_for(db, user.id)[kind]
+        new_id = db.scalar(
+            insert(Notification)
+            .values(
+                id=uuid.uuid4(),
+                user_id=user.id,
+                kind=kind,
+                audit_id=audit_id,
+                params=params,
+                link=link,
+                dedupe_key=dedupe_key[:200],
+                in_app=in_app,
+                emailed=email,
+            )
+            .on_conflict_do_nothing(constraint="uq_notification_user_dedupe")
+            .returning(Notification.id)
+        )
+        if new_id is None:
+            continue  # same operation already notified
+        created += 1
+        if email:
+            loc = normalize_locale(user.locale) or "ro"
+            body = "\n\n".join(
+                [
+                    t("email.greeting", loc, name=user.full_name),
+                    render_notification(kind, loc, params),
+                    f"{get_settings().app_base_url}/{loc}{link}" if link else "",
+                    t("email.notification.footer", loc),
+                ]
+            ).strip()
+            _enqueue_email(user.email, t("email.notification.subject", loc), body + "\n")
+    return created
+
+
+# ---------------------------------------------------------------------------
+# Recipient helpers
+# ---------------------------------------------------------------------------
+
+
+def org_users_with(db: Session, organization_id: uuid.UUID, permission: Permission) -> list[User]:
+    rows = db.execute(
+        select(User, Membership.role)
+        .join(Membership, Membership.user_id == User.id)
+        .where(
+            Membership.organization_id == organization_id,
+            Membership.is_active.is_(True),
+            User.is_active.is_(True),
+        )
+    ).all()
+    return [u for u, role in rows if has_permission(role, permission)]
+
+
+def team_users(
+    db: Session, audit_id: uuid.UUID, roles: Iterable[TeamRole] | None = None
+) -> list[User]:
+    # Only members still active in the provider organisation receive anything.
+    stmt = (
+        select(User)
+        .join(AuditTeamMember, AuditTeamMember.user_id == User.id)
+        .join(Audit, Audit.id == AuditTeamMember.audit_id)
+        .join(
+            Membership,
+            (Membership.user_id == User.id)
+            & (Membership.organization_id == Audit.provider_organization_id),
+        )
+        .where(
+            AuditTeamMember.audit_id == audit_id,
+            User.is_active.is_(True),
+            Membership.is_active.is_(True),
+        )
+    )
+    if roles is not None:
+        stmt = stmt.where(AuditTeamMember.role.in_(list(roles)))
+    return list(db.scalars(stmt))

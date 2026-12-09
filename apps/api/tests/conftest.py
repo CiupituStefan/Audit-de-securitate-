@@ -25,6 +25,20 @@ import tempfile
 
 os.environ["CA_STORAGE_BACKEND"] = "local"
 os.environ["CA_STORAGE_LOCAL_DIR"] = tempfile.mkdtemp(prefix="cyberaudit-test-storage-")
+# Sprint 03: uploads are scanned synchronously in tests. The real ClamAV engine is used
+# when CA_TEST_CLAMD_HOST is set (CI); otherwise a protocol-compatible stand-in that
+# flags the EICAR test file (tests/fake_clamd.py).
+os.environ["CA_AV_SCAN_MODE"] = "inline"
+os.environ["CA_AV_BACKEND"] = "clamd"
+from tests.fake_clamd import FakeClamd
+
+if os.environ.get("CA_TEST_CLAMD_HOST"):
+    os.environ["CA_AV_CLAMD_HOST"] = os.environ["CA_TEST_CLAMD_HOST"]
+    os.environ["CA_AV_CLAMD_PORT"] = os.environ.get("CA_TEST_CLAMD_PORT", "3310")
+else:
+    _fake_clamd = FakeClamd().start()
+    os.environ["CA_AV_CLAMD_HOST"] = "127.0.0.1"
+    os.environ["CA_AV_CLAMD_PORT"] = str(_fake_clamd.port)
 
 import uuid
 from collections.abc import Callable, Iterator

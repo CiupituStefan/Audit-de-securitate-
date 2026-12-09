@@ -292,7 +292,15 @@ def test_status_transitions_are_validated(eng: Engagement, db: Session) -> None:
     assert transition(eng.lead, aid, "EVIDENCE_COLLECTION").status_code == 200
     assert transition(eng.lead, aid, "COMPLETED").status_code == 409
     transition(eng.lead, aid, "REVIEW")
-    done = transition(eng.lead, aid, "COMPLETED").json()
+    # Sprint 03 (four-eyes on completion): the lead auditor cannot complete their own
+    # audit; an independent reviewer of the team does.
+    r = transition(eng.lead, aid, "COMPLETED")
+    assert r.status_code == 403
+    r = eng.lead.post(
+        f"/audits/{aid}/team", json={"user_id": str(eng.auditor.user.id), "role": "reviewer"}
+    )
+    assert r.status_code == 201, r.text
+    done = transition(eng.auditor, aid, "COMPLETED").json()
     assert done["status"] == "COMPLETED" and done["allowed_transitions"] == []
     # Terminal: no more changes.
     assert transition(eng.lead, aid, "CANCELLED", "late").status_code == 409
@@ -574,7 +582,40 @@ def test_authorization_expiry(eng: Engagement, db: Session) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_active_testing_gate(eng: Engagement, db: Session) -> None:
+def prove_asset_control(
+    eng: Engagement, privileged: Any, monkeypatch: Any, audit_id: str, domain: str, cidrs: list[str]
+) -> None:
+    """Sprint 03: the client proves control of a domain (DNS TXT) and IP ranges
+    (documented attestation confirmed by a second client approver)."""
+    from app.services import ownership
+
+    base = f"/organizations/{eng.client.id}/ownership"
+    challenge = eng.client_admin.post(f"{base}/domains", json={"domain": domain}).json()
+    monkeypatch.setattr(
+        ownership,
+        "lookup_txt",
+        lambda name: ownership.TxtAnswer(records=[challenge["record_value"]], resolver="test"),
+    )
+    r = eng.client_admin.post(f"{base}/domains/{challenge['id']}/check")
+    assert r.status_code == 200 and r.json()["status"] == "verified", r.text
+    doc_id = eng.lead.get(f"/audits/{audit_id}/authorizations").json()[0]["documents"][0]["id"]
+    second_approver = privileged(eng.client, Role.CLIENT_ADMIN)
+    for cidr in cidrs:
+        att = eng.client_admin.post(
+            f"{base}/ip-ranges",
+            json={
+                "cidr": cidr,
+                "document_id": doc_id,
+                "authorized_person_name": "Maria Ionescu",
+                "authorized_person_title": "CISO",
+                "statement": "Acme Client operates and controls this address range.",
+            },
+        ).json()
+        r = second_approver.post(f"{base}/ip-ranges/{att['id']}/confirm", json={})
+        assert r.status_code == 200 and r.json()["status"] == "confirmed", r.text
+
+
+def test_active_testing_gate(eng: Engagement, db: Session, privileged, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     aid = create_audit(eng)["id"]
     approve_scope(eng, aid)
     in_scope = make_asset(eng.client_admin, eng.client)
@@ -628,6 +669,15 @@ def test_active_testing_gate(eng: Engagement, db: Session) -> None:
     assert gate["allowed"] is False
     transition(eng.lead, aid, "IN_PROGRESS")
 
+    # Sprint 03: declaring assets is not proof of control -> denied until proven.
+    r = eng.lead.get(
+        f"/audits/{aid}/active-testing-eligibility", params={"asset_id": in_scope["id"]}
+    ).json()
+    assert [c["code"] for c in r["checks"] if not c["passed"]] == ["asset_control_verified"]
+    prove_asset_control(
+        eng, privileged, monkeypatch, aid, "acme.example", ["10.0.0.0/24", "172.16.0.0/24"]
+    )
+
     gate = eng.client_user.get(f"/audits/{aid}/active-testing-eligibility").json()
     assert gate["allowed"] is True
     per_asset = {a["asset_name"]: a for a in gate["assets"]}
@@ -640,6 +690,7 @@ def test_active_testing_gate(eng: Engagement, db: Session) -> None:
         "asset_has_identifier",
         "asset_in_scope",
         "asset_not_excluded",
+        "asset_control_verified",  # Sprint 03: nothing to prove control of
     }
 
     r = eng.lead.get(

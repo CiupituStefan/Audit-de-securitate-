@@ -18,7 +18,7 @@ from app.core.audit_domain import (
 )
 from app.core.context import RequestContext
 from app.core.errors import AppError
-from app.core.rbac import Role
+from app.core.rbac import Permission, Role
 from app.db.base import utcnow
 from app.models import Audit, AuditAuthorization, AuditScopeVersion, Membership, User
 from app.schemas.audits import OrgRef, UserRef
@@ -50,6 +50,7 @@ def ensure_provider_auditor(db: Session, provider_org_id: uuid.UUID, user_id: uu
         .where(
             Membership.organization_id == provider_org_id,
             Membership.user_id == user_id,
+            Membership.is_active.is_(True),
             User.is_active.is_(True),
         )
     )
@@ -104,16 +105,17 @@ def transition_blockers(db: Session, audit: Audit, target: AuditStatus) -> list[
     return blockers
 
 
-def allowed_transitions(db: Session, access: AuditAccess) -> list[AuditStatus]:
-    from app.core.rbac import Permission
+def transition_permission(target: AuditStatus) -> Permission:
+    """Completing an audit is the independent reviewer's decision (Sprint 03)."""
+    return Permission.AUDIT_REVIEW if target == AuditStatus.COMPLETED else Permission.AUDIT_MANAGE
 
-    if not access.can(Permission.AUDIT_MANAGE):
-        return []
+
+def allowed_transitions(db: Session, access: AuditAccess) -> list[AuditStatus]:
     audit = access.audit
     return [
         s
         for s in sorted(AUDIT_TRANSITIONS[audit.status], key=list(AuditStatus).index)
-        if not transition_blockers(db, audit, s)
+        if access.can(transition_permission(s)) and not transition_blockers(db, audit, s)
     ]
 
 

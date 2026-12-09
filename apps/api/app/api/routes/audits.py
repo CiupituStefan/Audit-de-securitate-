@@ -12,7 +12,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import aliased
 
 from app.api.deps import DB, Ctx, CurrentAuth
-from app.core.audit_domain import AUDIT_PROGRESS, AuditStatus
+from app.api.ratelimit import WriteLimit
+from app.core.audit_domain import AUDIT_PROGRESS, AUDIT_TRANSITIONS, AuditStatus, NotificationKind
 from app.core.errors import AppError
 from app.core.rbac import OrganizationKind, Permission, has_permission
 from app.models import Asset, Audit, AuditEvent, Organization
@@ -33,23 +34,26 @@ from app.schemas.audits import (
     UserRef,
 )
 from app.services import audits as svc
-from app.services import testing_gate
+from app.services import notifications, teams, testing_gate
 from app.services.engagement_access import (
     AuditAccess,
     active_role_in,
     deny,
     is_linked,
     load_audit_access,
+    team_role_of,
 )
 
-router = APIRouter(prefix="/audits", tags=["audits"])
+router = APIRouter(prefix="/audits", tags=["audits"], dependencies=[WriteLimit])
 
 
 def _visible_audits(auth: CurrentAuth) -> Select[Audit]:
     stmt = select(Audit)
     if auth.user.is_platform_admin:
         return stmt
-    org_ids = [m.organization_id for m in auth.user.memberships if m.organization.is_active]
+    org_ids = [
+        m.organization_id for m in auth.user.memberships if m.is_active and m.organization.is_active
+    ]
     return stmt.where(
         or_(
             Audit.provider_organization_id.in_(org_ids),
@@ -98,6 +102,8 @@ def _detail(db: DB, access: AuditAccess) -> AuditDetail:
             approve_authorization=access.can(Permission.AUTHORIZATION_APPROVE),
             manage_assets=access.can(Permission.ASSET_MANAGE),
             verify_assets=access.can(Permission.ASSET_VERIFY),
+            manage_team=access.can(Permission.TEAM_MANAGE),
+            review=access.can(Permission.AUDIT_REVIEW),
         ),
         allowed_transitions=svc.allowed_transitions(db, access),
         progress=list(AUDIT_PROGRESS),
@@ -193,7 +199,14 @@ def create_audit(body: AuditCreate, auth: CurrentAuth, db: DB, ctx: Ctx) -> Audi
             if attempt == 2:
                 raise AppError("resource.conflict", status.HTTP_409_CONFLICT) from None
     db.refresh(audit)
-    access = AuditAccess(auth, audit, role, active_role_in(auth, audit.client_organization_id))
+    teams.sync_lead(db, audit, auth.user.id)
+    access = AuditAccess(
+        auth,
+        audit,
+        role,
+        active_role_in(auth, audit.client_organization_id),
+        team_role=team_role_of(db, audit.id, auth.user.id),
+    )
     svc.log_audit_event(
         db,
         access,
@@ -240,6 +253,9 @@ def update_audit(
             setattr(audit, key, value)
     if changes:
         svc.log_audit_event(db, access, "audit.update", ctx, details={"changes": changes})
+        if "lead_auditor_id" in changes:
+            teams.sync_lead(db, audit, auth.user.id)
+            access.team_role = team_role_of(db, audit.id, auth.user.id)
         db.commit()
         db.refresh(audit)
     return _detail(db, access)
@@ -250,8 +266,25 @@ def transition_audit(
     audit_id: uuid.UUID, body: AuditTransition, auth: CurrentAuth, db: DB, ctx: Ctx
 ) -> AuditDetail:
     access = load_audit_access(db, auth, audit_id)
-    access.require(Permission.AUDIT_MANAGE, db, ctx)
+    if not (access.can(Permission.AUDIT_MANAGE) or access.can(Permission.AUDIT_REVIEW)):
+        access.require(Permission.AUDIT_MANAGE, db, ctx)
+    if body.to_status in AUDIT_TRANSITIONS[access.audit.status]:
+        # COMPLETED needs the independent reviewer; everything else audit:manage.
+        access.require(svc.transition_permission(body.to_status), db, ctx)
+    previous = access.audit.status
     svc.apply_transition(db, access, body.to_status, body.reason, ctx)
+    audit = access.audit
+    notifications.notify(
+        db,
+        notifications.team_users(db, audit.id),
+        NotificationKind.AUDIT_STATUS_CHANGED,
+        dedupe_key=f"audit_status:{audit.id}:{previous.value}:{audit.status.value}:"
+        f"{audit.status_changed_at.isoformat() if audit.status_changed_at else ''}",
+        audit_id=audit.id,
+        params={"reference": audit.reference, "status": audit.status.value},
+        link=f"/app/audits/{audit.id}",
+        actor_id=auth.user.id,
+    )
     db.commit()
     db.refresh(access.audit)
     return _detail(db, access)

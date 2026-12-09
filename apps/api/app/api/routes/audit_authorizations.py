@@ -5,6 +5,11 @@ validity period, authorized assets, operational restrictions) and uploads the si
 document; documents are versioned and never overwritten. An authorized member of the
 *client* organisation then approves it. Approved authorizations cannot be edited —
 a change requires a new authorization. Either party may revoke an authorization.
+
+Sprint 03: uploads are encrypted into quarantine and scanned by the antivirus; only
+documents with ``scan_status=clean`` can be downloaded or count for approval. The
+provider can explicitly *submit* a draft for approval, which notifies the client's
+approvers.
 """
 
 from __future__ import annotations
@@ -17,7 +22,14 @@ from fastapi.responses import Response
 from sqlalchemy import func, select
 
 from app.api.deps import DB, Ctx, CurrentAuth
-from app.core.audit_domain import AuthorizationStatus, ScopeStatus
+from app.api.ratelimit import DownloadLimit, SensitiveLimit, UploadLimit, WriteLimit
+from app.core.audit_domain import (
+    AuthorizationStatus,
+    DocumentScanStatus,
+    NotificationKind,
+    ScopeStatus,
+    TeamRole,
+)
 from app.core.errors import AppError, not_found
 from app.core.rbac import Permission
 from app.db.base import utcnow
@@ -37,12 +49,17 @@ from app.schemas.audits import (
     DocumentOut,
 )
 from app.services import audits as svc
-from app.services import testing_gate
+from app.services import documents, notifications, testing_gate
+from app.services.audit import record_event
 from app.services.engagement_access import AuditAccess, load_audit_access
-from app.services.storage import get_storage, new_key
+from app.services.storage import StorageAccessDeniedError, StorageError, get_document_store
 from app.services.uploads import read_validated_upload
 
-router = APIRouter(prefix="/audits/{audit_id}/authorizations", tags=["audit authorizations"])
+router = APIRouter(
+    prefix="/audits/{audit_id}/authorizations",
+    tags=["audit authorizations"],
+    dependencies=[WriteLimit],
+)
 
 
 def _serialize(db: DB, items: list[AuditAuthorization]) -> list[AuthorizationOut]:
@@ -54,6 +71,7 @@ def _serialize(db: DB, items: list[AuditAuthorization]) -> list[AuthorizationOut
             a.created_by_user_id,
             a.approved_by_user_id,
             a.revoked_by_user_id,
+            a.submitted_by_user_id,
             *(d.uploaded_by_user_id for d in a.documents),
         )
     ]
@@ -115,10 +133,16 @@ def _serialize(db: DB, items: list[AuditAuthorization]) -> list[AuthorizationOut
                     sha256=d.sha256,
                     uploaded_by=ref(d.uploaded_by_user_id),
                     uploaded_at=d.uploaded_at,
+                    scan_status=d.scan_status,
+                    scanned_at=d.scanned_at,
+                    scan_engine=d.scan_engine,
+                    scan_signature=d.scan_signature,
                 )
                 for d in sorted(a.documents, key=lambda d: d.version, reverse=True)
             ],
             created_by=ref(a.created_by_user_id),
+            submitted_by=ref(a.submitted_by_user_id),
+            submitted_at=a.submitted_at,
             approved_by=ref(a.approved_by_user_id),
             approved_at=a.approved_at,
             revoked_by=ref(a.revoked_by_user_id),
@@ -299,10 +323,80 @@ def update_authorization(
     return _serialize(db, [row])[0]
 
 
+def _notify_audit_parties(
+    db: DB,
+    access: AuditAccess,
+    row: AuditAuthorization,
+    kind: NotificationKind,
+    *,
+    client_permission: Permission | None,
+    team_roles: list[TeamRole] | None,
+    operation: str,
+) -> None:
+    audit = access.audit
+    recipients = list(notifications.team_users(db, audit.id, team_roles)) if team_roles else []
+    if client_permission is not None:
+        recipients += notifications.org_users_with(
+            db, audit.client_organization_id, client_permission
+        )
+    notifications.notify(
+        db,
+        recipients,
+        kind,
+        dedupe_key=f"{kind.value}:{row.id}:{operation}",
+        audit_id=audit.id,
+        params={"reference": audit.reference, "version": row.version},
+        link=f"/app/audits/{audit.id}/authorizations",
+        actor_id=access.auth.user.id,
+    )
+
+
+@router.post("/{authorization_id}/submit", response_model=AuthorizationOut)
+def submit_authorization(
+    audit_id: uuid.UUID, authorization_id: uuid.UUID, auth: CurrentAuth, db: DB, ctx: Ctx
+) -> AuthorizationOut:
+    """Ask the client's approvers to review a complete draft (idempotent)."""
+    access = load_audit_access(db, auth, audit_id)
+    access.require(Permission.AUTHORIZATION_MANAGE, db, ctx)
+    svc.ensure_not_terminal(access.audit)
+    row = _get(db, access, authorization_id)
+    if row.status != AuthorizationStatus.DRAFT:
+        raise AppError("authorization.not_editable", status.HTTP_409_CONFLICT)
+    if not any(d.scan_status == DocumentScanStatus.CLEAN for d in row.documents):
+        raise AppError("authorization.document_required", status.HTTP_409_CONFLICT)
+    if not row.asset_links:
+        raise AppError("authorization.assets_required", status.HTTP_409_CONFLICT)
+    if row.submitted_at is None:
+        row.submitted_at = utcnow()
+        row.submitted_by_user_id = auth.user.id
+        svc.log_audit_event(
+            db,
+            access,
+            "authorization.submit",
+            ctx,
+            target_type="authorization",
+            target_id=row.id,
+            details={"version": row.version},
+        )
+        _notify_audit_parties(
+            db,
+            access,
+            row,
+            NotificationKind.AUTHORIZATION_SUBMITTED,
+            client_permission=Permission.AUTHORIZATION_APPROVE,
+            team_roles=None,
+            operation="submit",
+        )
+        db.commit()
+        db.refresh(row)
+    return _serialize(db, [row])[0]
+
+
 @router.post(
     "/{authorization_id}/documents",
     response_model=AuthorizationOut,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[UploadLimit],
 )
 async def upload_document(
     audit_id: uuid.UUID,
@@ -324,21 +418,9 @@ async def upload_document(
     if row.status != AuthorizationStatus.DRAFT:
         raise AppError("authorization.not_editable", status.HTTP_409_CONFLICT)
     upload = await read_validated_upload(file)
-    key = new_key(f"authorizations/{row.id}")
-    get_storage().put(key, upload.data, upload.content_type)
     number = max((d.version for d in row.documents), default=0) + 1
-    doc = AuthorizationDocument(
-        authorization_id=row.id,
-        version=number,
-        filename=upload.filename,
-        content_type=upload.content_type,
-        size_bytes=upload.size,
-        sha256=upload.sha256,
-        storage_key=key,
-        uploaded_by_user_id=auth.user.id,
-    )
-    db.add(doc)
-    db.flush()
+    # Encrypted into quarantine; usable only after a successful antivirus scan.
+    doc = documents.store_in_quarantine(db, row, upload, auth.user.id, number)
     svc.log_audit_event(
         db,
         access,
@@ -352,14 +434,53 @@ async def upload_document(
             "filename": upload.filename,
             "sha256": upload.sha256,
             "size_bytes": upload.size,
+            "scan_status": doc.scan_status.value,
         },
     )
+    db.commit()
+    documents.schedule_scan(db, doc.id, ctx)
     db.commit()
     db.refresh(row)
     return _serialize(db, [row])[0]
 
 
-@router.get("/{authorization_id}/documents/{document_id}/download")
+def _document(row: AuditAuthorization, document_id: uuid.UUID) -> AuthorizationDocument:
+    doc = next((d for d in row.documents if d.id == document_id), None)
+    if doc is None:
+        raise not_found()
+    return doc
+
+
+@router.post(
+    "/{authorization_id}/documents/{document_id}/scan",
+    response_model=AuthorizationOut,
+    dependencies=[SensitiveLimit],
+)
+def rescan_document(
+    audit_id: uuid.UUID,
+    authorization_id: uuid.UUID,
+    document_id: uuid.UUID,
+    auth: CurrentAuth,
+    db: DB,
+    ctx: Ctx,
+) -> AuthorizationOut:
+    """Retry the antivirus scan of a document still in quarantine (pending/error)."""
+    access = load_audit_access(db, auth, audit_id)
+    if not (
+        access.can(Permission.AUTHORIZATION_MANAGE) or access.can(Permission.AUTHORIZATION_APPROVE)
+    ):
+        access.require(Permission.AUTHORIZATION_MANAGE, db, ctx)
+    row = _get(db, access, authorization_id)
+    doc = _document(row, document_id)
+    if doc.scan_status not in documents.SCANNABLE:
+        raise AppError("document.not_in_quarantine", status.HTTP_409_CONFLICT)
+    documents.scan_document(db, doc.id, ctx)
+    db.commit()
+    db.refresh(row)
+    return _serialize(db, [row])[0]
+
+
+@router.get("/{authorization_id}/documents/{document_id}/download", dependencies=[DownloadLimit])
 def download_document(
     audit_id: uuid.UUID,
     authorization_id: uuid.UUID,
@@ -370,10 +491,42 @@ def download_document(
 ) -> Response:
     access = load_audit_access(db, auth, audit_id)
     row = _get(db, access, authorization_id)
-    doc = next((d for d in row.documents if d.id == document_id), None)
-    if doc is None:
-        raise not_found()
-    data = get_storage().get(doc.storage_key)
+    doc = _document(row, document_id)
+    if doc.scan_status == DocumentScanStatus.INFECTED:
+        raise AppError("document.infected", status.HTTP_410_GONE)
+    if doc.scan_status != DocumentScanStatus.CLEAN:
+        # Never served before a successful antivirus scan.
+        svc.log_audit_event(
+            db,
+            access,
+            "authorization.document_download",
+            ctx,
+            outcome="denied",
+            target_type="authorization_document",
+            target_id=doc.id,
+            details={"document_version": doc.version, "scan_status": doc.scan_status.value},
+        )
+        db.commit()
+        raise AppError("document.scan_pending", status.HTTP_409_CONFLICT)
+    try:
+        data = get_document_store().get(
+            row.client_organization_id, doc.storage_key, sha256=doc.sha256
+        )
+    except (StorageAccessDeniedError, StorageError) as exc:
+        record_event(
+            db,
+            action="document.integrity_failure",
+            outcome="failure",
+            ctx=ctx,
+            actor_user_id=auth.user.id,
+            actor_email=auth.user.email,
+            organization_id=access.acting_organization_id,
+            target_type="authorization_document",
+            target_id=doc.id,
+            details={"audit_id": str(access.audit.id), "error": type(exc).__name__},
+            commit=True,
+        )
+        raise AppError("document.unavailable", status.HTTP_409_CONFLICT) from None
     svc.log_audit_event(
         db,
         access,
@@ -419,7 +572,8 @@ def approve_authorization(
         db.commit()
         raise AppError("approval.self_approval", status.HTTP_403_FORBIDDEN)
     problems: list[str] = []
-    if not row.documents:
+    if not any(d.scan_status == DocumentScanStatus.CLEAN for d in row.documents):
+        # Only documents that passed the antivirus scan count as evidence.
         problems.append("authorization.document_required")
     if not row.asset_links:
         problems.append("authorization.assets_required")
@@ -441,6 +595,15 @@ def approve_authorization(
         target_type="authorization",
         target_id=row.id,
         details={"version": row.version, "valid_until": str(row.valid_until)},
+    )
+    _notify_audit_parties(
+        db,
+        access,
+        row,
+        NotificationKind.AUTHORIZATION_APPROVED,
+        client_permission=None,
+        team_roles=[TeamRole.LEAD_AUDITOR],
+        operation="approve",
     )
     db.commit()
     db.refresh(row)
@@ -476,6 +639,15 @@ def revoke_authorization(
         target_type="authorization",
         target_id=row.id,
         details={"version": row.version, "reason": body.reason},
+    )
+    _notify_audit_parties(
+        db,
+        access,
+        row,
+        NotificationKind.AUTHORIZATION_REVOKED,
+        client_permission=Permission.AUTHORIZATION_APPROVE,
+        team_roles=list(TeamRole),
+        operation="revoke",
     )
     db.commit()
     db.refresh(row)

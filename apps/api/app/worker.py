@@ -10,6 +10,7 @@ import smtplib
 from email.message import EmailMessage
 
 from celery import Celery
+from celery.schedules import crontab
 
 from app.core.config import get_settings
 
@@ -27,7 +28,26 @@ celery_app.conf.update(
     task_default_queue="default",
     # Technical-scan tasks will be routed to a dedicated, isolated queue/worker pool.
     task_routes={"app.worker.scan.*": {"queue": "scans"}},
+    # Periodic jobs (run `celery -A app.worker.celery_app beat`).
+    beat_schedule={
+        "rescan-quarantined-documents": {
+            "task": "app.worker.rescan_quarantined",
+            "schedule": crontab(minute="*/10"),
+        },
+        "authorization-expiry-warnings": {
+            "task": "app.worker.authorization_expiry_warnings",
+            "schedule": crontab(hour=6, minute=17),
+        },
+        "purge-expired-documents": {
+            "task": "app.worker.purge_expired_documents",
+            "schedule": crontab(hour=3, minute=41),
+        },
+    },
 )
+
+
+class ScanNotCompletedError(Exception):
+    """Raised to make Celery retry a scan that ended in ``error``."""
 
 
 @celery_app.task(  # type: ignore[untyped-decorator]
@@ -53,3 +73,61 @@ def send_email(to: str, subject: str, body: str) -> bool:
             smtp.login(settings.smtp_username, settings.smtp_password.get_secret_value())
         smtp.send_message(msg)
     return True
+
+
+@celery_app.task(  # type: ignore[untyped-decorator]
+    name="app.worker.scan_document",
+    autoretry_for=(ScanNotCompletedError,),
+    retry_backoff=30,
+    retry_backoff_max=900,
+    max_retries=6,
+)
+def scan_document_task(document_id: str) -> str:
+    """Antivirus scan of one quarantined document (retried while clamd is unavailable)."""
+    import uuid
+
+    from app.core.audit_domain import DocumentScanStatus
+    from app.db.session import get_sessionmaker
+    from app.services.documents import scan_document
+
+    with get_sessionmaker()() as db:
+        doc = scan_document(db, uuid.UUID(document_id))
+        db.commit()
+        status = doc.scan_status if doc else None
+    if status == DocumentScanStatus.ERROR:
+        raise ScanNotCompletedError(document_id)
+    return str(status)
+
+
+@celery_app.task(name="app.worker.rescan_quarantined")  # type: ignore[untyped-decorator]
+def rescan_quarantined() -> int:
+    from app.db.session import get_sessionmaker
+    from app.services.documents import pending_documents
+
+    with get_sessionmaker()() as db:
+        ids = pending_documents(db)
+    for doc_id in ids:
+        scan_document_task.delay(str(doc_id))
+    return len(ids)
+
+
+@celery_app.task(name="app.worker.authorization_expiry_warnings")  # type: ignore[untyped-decorator]
+def authorization_expiry_warnings() -> int:
+    from app.db.session import get_sessionmaker
+    from app.services.lifecycle import warn_expiring_authorizations
+
+    with get_sessionmaker()() as db:
+        count = warn_expiring_authorizations(db)
+        db.commit()
+    return count
+
+
+@celery_app.task(name="app.worker.purge_expired_documents")  # type: ignore[untyped-decorator]
+def purge_expired_documents() -> int:
+    from app.db.session import get_sessionmaker
+    from app.services.lifecycle import purge_expired_documents as purge
+
+    with get_sessionmaker()() as db:
+        count = purge(db)
+        db.commit()
+    return count

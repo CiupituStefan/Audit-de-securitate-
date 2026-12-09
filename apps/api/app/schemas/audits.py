@@ -12,8 +12,10 @@ from app.core.audit_domain import (
     AuditStatus,
     AuthorizationEffectiveStatus,
     AuthorizationStatus,
+    DocumentScanStatus,
     Framework,
     ScopeStatus,
+    TeamRole,
 )
 from app.schemas.common import ApiModel
 from app.schemas.validators import (
@@ -107,6 +109,8 @@ class AuditPermissions(ApiModel):
     approve_authorization: bool
     manage_assets: bool
     verify_assets: bool
+    manage_team: bool = False
+    review: bool = False
 
 
 class AuditOut(ApiModel):
@@ -306,6 +310,11 @@ class DocumentOut(ApiModel):
     sha256: str
     uploaded_by: UserRef | None
     uploaded_at: datetime
+    # Sprint 03: antivirus result. Only ``clean`` documents can be downloaded.
+    scan_status: DocumentScanStatus
+    scanned_at: datetime | None
+    scan_engine: str | None
+    scan_signature: str | None
 
 
 class AuthorizationOut(ApiModel):
@@ -328,8 +337,42 @@ class AuthorizationOut(ApiModel):
     documents: list[DocumentOut]
     created_by: UserRef | None
     approved_by: UserRef | None
+    submitted_by: UserRef | None = None
+    submitted_at: datetime | None = None
     approved_at: datetime | None
     revoked_by: UserRef | None
     revoked_at: datetime | None
     revocation_reason: str | None
+    created_at: datetime
+
+
+# ---------------------------------------------------------------------------
+# Audit team (Sprint 03)
+# ---------------------------------------------------------------------------
+
+# The lead auditor role is set only through the audit's ``lead_auditor_id``.
+AssignableTeamRole = Literal[
+    TeamRole.AUDITOR,
+    TeamRole.TECHNICAL_SPECIALIST,
+    TeamRole.COMPLIANCE_SPECIALIST,
+    TeamRole.REVIEWER,
+    TeamRole.OBSERVER,
+]
+
+
+class TeamMemberCreate(ApiModel):
+    user_id: uuid.UUID
+    role: AssignableTeamRole
+
+
+class TeamMemberUpdate(ApiModel):
+    role: AssignableTeamRole
+
+
+class TeamMemberOut(ApiModel):
+    id: uuid.UUID
+    user: UserRef
+    role: TeamRole
+    permissions: list[str]
+    added_by: UserRef | None
     created_at: datetime

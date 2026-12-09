@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from enum import StrEnum
 
+from app.core.audit_domain import TeamRole
+
 
 class OrganizationKind(StrEnum):
     PROVIDER = "provider"  # the audit firm operating audits
@@ -45,6 +47,11 @@ class Permission(StrEnum):
     ASSET_READ = "asset:read"
     ASSET_MANAGE = "asset:manage"
     ASSET_VERIFY = "asset:verify"  # record technical verification (provider side only)
+    # Sprint 03 — audit teams, review, ownership verification.
+    TEAM_MANAGE = "team:manage"  # assign audit team members (provider side)
+    AUDIT_REVIEW = "audit:review"  # independent review / completion (team reviewer only)
+    OWNERSHIP_MANAGE = "ownership:manage"  # domain TXT challenges, IP attestations (client)
+    OWNERSHIP_CONFIRM = "ownership:confirm"  # confirm IP range attestations (client)
 
 
 ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
@@ -62,6 +69,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.ASSET_READ,
             Permission.ASSET_MANAGE,
             Permission.ASSET_VERIFY,
+            Permission.TEAM_MANAGE,
         }
     ),
     Role.AUDITOR: frozenset(
@@ -86,6 +94,8 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.AUTHORIZATION_APPROVE,
             Permission.ASSET_READ,
             Permission.ASSET_MANAGE,
+            Permission.OWNERSHIP_MANAGE,
+            Permission.OWNERSHIP_CONFIRM,
         }
     ),
     Role.CLIENT_USER: frozenset(
@@ -129,8 +139,50 @@ PROVIDER_ONLY_PERMISSIONS: frozenset[Permission] = frozenset(
         Permission.SCOPE_MANAGE,
         Permission.AUTHORIZATION_MANAGE,
         Permission.ASSET_VERIFY,
+        Permission.TEAM_MANAGE,
+        Permission.AUDIT_REVIEW,
     }
 )
 CLIENT_ONLY_PERMISSIONS: frozenset[Permission] = frozenset(
-    {Permission.SCOPE_APPROVE, Permission.AUTHORIZATION_APPROVE}
+    {
+        Permission.SCOPE_APPROVE,
+        Permission.AUTHORIZATION_APPROVE,
+        Permission.OWNERSHIP_MANAGE,
+        Permission.OWNERSHIP_CONFIRM,
+    }
 )
+
+# ---------------------------------------------------------------------------
+# Audit team roles (Sprint 03)
+# ---------------------------------------------------------------------------
+#
+# Provider ``org_admin`` and ``lead_auditor`` memberships manage the firm's engagements
+# as in Sprint 02. Members with the organisation role ``auditor`` get engagement rights
+# only through their role in an audit's team, from this explicit matrix. Team roles are
+# stored server-side and assigned by someone else (nobody changes their own role), and
+# they never touch client-side approvals: the four-eyes rule is unaffected.
+#
+# ``audit:review`` (completing an audit after review) is granted *only* by the team role
+# ``reviewer`` and never to the audit's lead auditor, whatever the organisation role.
+TEAM_ROLE_PERMISSIONS: dict[TeamRole, frozenset[Permission]] = {
+    # Editing the audit itself and moving its status stay organisation-level management
+    # rights (provider org_admin / lead_auditor roles).
+    TeamRole.LEAD_AUDITOR: frozenset(
+        {
+            Permission.SCOPE_MANAGE,
+            Permission.AUTHORIZATION_MANAGE,
+            Permission.TEAM_MANAGE,
+        }
+    ),
+    TeamRole.AUDITOR: frozenset({Permission.SCOPE_MANAGE}),
+    TeamRole.COMPLIANCE_SPECIALIST: frozenset({Permission.SCOPE_MANAGE}),
+    # Technical verification of assets comes from the organisation role (asset:verify).
+    TeamRole.TECHNICAL_SPECIALIST: frozenset(),
+    TeamRole.REVIEWER: frozenset({Permission.AUDIT_REVIEW}),
+    TeamRole.OBSERVER: frozenset(),
+}
+
+# Organisation roles whose engagement rights come from the audit team.
+TEAM_SCOPED_ROLES: frozenset[Role] = frozenset({Role.AUDITOR})
+# Organisation roles that may hold a working (non-observer) team role.
+TEAM_WORKING_ROLES: frozenset[Role] = frozenset({Role.ORG_ADMIN, Role.LEAD_AUDITOR, Role.AUDITOR})
