@@ -179,6 +179,10 @@ def enroll_agent(gw: str, token: str, mode: str) -> Runner:
     paths = Paths(Path(f"{state_dir}/s"))
     assert oct(paths.key.stat().st_mode & 0o777) == "0o600"
     state = AgentState.load(paths.state_dir)
+    # The gateway CA is copied into the state dir (the original may be a temporary mount).
+    assert state.server_ca_file == str(paths.server_ca)
+    assert paths.server_ca.read_bytes() == Path(server_ca).read_bytes()
+    assert oct(paths.server_ca.stat().st_mode & 0o777) == "0o600"
     api = AgentApi(
         state.server_url,
         cert_file=str(paths.cert),
@@ -288,6 +292,15 @@ def test_cloud_scanner_end_to_end_through_mtls_gateway(
     with pytest.raises(ApiError) as exc:
         old_api.post("/heartbeat", {})
     assert exc.value.status == 401
+
+    # `cyberaudit-agent renew` run by an operator while the service runs: the running
+    # process must reload the new identity instead of treating the 401 as a revocation.
+    other = Runner(
+        runner.paths, AgentState.load(runner.paths.state_dir), runner.api, RuntimeOptions()
+    )
+    other.renew_certificate()
+    assert runner.loop(max_iterations=1) == "done"
+    assert runner.heartbeat()["status"] == "active"
 
 
 def test_local_agent_end_to_end_guard_and_stop(

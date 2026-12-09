@@ -46,7 +46,13 @@ The installer:
 
 The token is read from a file or stdin (`--token-file -`), never from the command line.
 Delete the token file afterwards (it is already used). Use `--server-ca` when the
-gateway certificate is not issued by a public CA.
+gateway certificate is not issued by a public CA; the bundle is copied into the state
+directory (`gateway-ca.pem`, 0600) at enrolment, so the original file may be temporary.
+
+Commands that read or write the identity run **as the agent user**
+(`sudo -u cyberaudit-agent cyberaudit-agent …`): `enroll`, `run` and `renew` refuse to
+run as any other user (root included), because files rewritten by root would no longer
+be readable by the service. `status` only reads and may be run by root.
 
 Commands: `cyberaudit-agent status` (identity, allowed profiles, platform status),
 `cyberaudit-agent version`, `journalctl -u cyberaudit-agent`, local log
@@ -70,8 +76,13 @@ Optional environment (`/etc/cyberaudit-agent/agent.env`): `CA_AGENT_DNS_SERVERS`
   certificate lifetime remains (`CA_AGENT_CERTIFICATE_DAYS`, default 30), the agent
   generates a new key locally and calls `POST /agent/certificate/renew`, signed with its
   current identity; the old certificate stops being accepted at once. Manual:
-  `sudo -u cyberaudit-agent cyberaudit-agent renew`. If an agent was offline past expiry
-  it is refused (exit 3): enrol it again with a new token and revoke the old entry.
+  `sudo -u cyberaudit-agent cyberaudit-agent renew` — the running service notices the new
+  certificate on its next request and reloads it (no restart needed).
+* **Offline agent.** While the platform is unreachable the agent claims nothing; a running
+  check is cancelled because its go/no-go cannot be confirmed, and the partial results are
+  reported as `incomplete` when the platform is back. If the agent stays offline past its
+  certificate expiry it is refused (`certificate_expired`, exit 3, no restart): enrol it
+  again with a new token and revoke the old entry.
 
 ## 5. Revocation and uninstall
 
@@ -100,6 +111,13 @@ docker compose --profile technical run --rm -T -v ./infra/agent-gateway/tls/serv
 ```bash
 docker compose --profile technical up -d cloud-scanner
 ```
+
+Controlled stop and restart: `docker compose --profile technical stop cloud-scanner
+agent-gateway` and `docker compose --profile technical start agent-gateway cloud-scanner`
+(name the services: a bare `docker compose start` fails with "missing dependency" when
+only part of the stack was created). The scanner tolerates API and gateway restarts
+(it logs `HTTP 502` / `unreachable` and resumes). It has no restart policy on purpose:
+after a revocation it exits with status 3 and must stay stopped.
 
 The cloud token is created by a **platform administrator** (Technical audit → Cloud
 scanner, or `POST /admin/technical/cloud-executors/tokens`). Run the scanner on an

@@ -4,6 +4,25 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.1] — 2026-12-09 — Sprint 04.1: operational verification and security validation
+
+### Fixed
+- Agent: the gateway CA bundle given at enrolment is copied into the state directory;
+  the documented Compose enrolment left the cloud scanner unable to start.
+- Agent: `enroll`, `run` and `renew` refuse to run as a user other than the owner of the
+  state directory (a `renew` as root made the service crash-loop).
+- Agent: a certificate renewed by `cyberaudit-agent renew` while the service runs is
+  reloaded instead of being treated as a revocation (exit 3).
+- Agent: the nonce store is created with mode 0600 whatever the umask.
+
+### Added
+- Verification tests (API 6, agent 11, assertions in the mTLS end-to-end test) and the
+  verification report `docs/sprints/SPRINT_04_1.md`.
+
+### Documentation
+- Compose restart procedure, agent commands as the agent user, offline behaviour, stop
+  latency of blocking reads, key-management (no HSM/KMS) risks and recovery.
+
 ## [0.4.0] — 2026-12-09 — Sprint 04: hybrid technical audit engine
 
 ### Added

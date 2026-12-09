@@ -141,6 +141,7 @@ class Runner:
         self.options = options
         self.nonces = NonceStore(paths.nonces)
         self.stop_all = False
+        self._loaded_cert = paths.cert.read_bytes() if paths.cert.exists() else b""
 
     def heartbeat(self) -> dict[str, Any]:
         import platform
@@ -180,13 +181,24 @@ class Runner:
         new_cert.replace(self.paths.cert)
         self.state.certificate_not_after = data.get("certificate_not_after")
         self.state.save(self.paths.state_dir)
+        self._reload_identity()
+        log.info("certificate renewed (valid until %s)", self.state.certificate_not_after)
+
+    def _reload_identity(self) -> None:
         self.api = AgentApi(
             self.state.server_url,
             cert_file=str(self.paths.cert),
             key_file=str(self.paths.key),
             server_ca_file=self.state.server_ca_file,
         )
-        log.info("certificate renewed (valid until %s)", self.state.certificate_not_after)
+        self._loaded_cert = self.paths.cert.read_bytes()
+
+    def identity_changed_on_disk(self) -> bool:
+        """True when another process (``cyberaudit-agent renew``) replaced the certificate."""
+        try:
+            return self.paths.cert.read_bytes() != self._loaded_cert
+        except OSError:
+            return False
 
     def maybe_renew(self) -> bool:
         if not certificate_due(self.paths.cert):
@@ -259,6 +271,14 @@ class Runner:
             except ApiError as exc:
                 log.error("platform refused the request: %s", exc)
                 if exc.status == 401:
+                    if self.identity_changed_on_disk():
+                        # Renewed by `cyberaudit-agent renew` while running: the platform
+                        # already refuses the old serial. Reload and continue.
+                        log.warning("certificate replaced on disk: reloading identity")
+                        persisted = AgentState.load(self.paths.state_dir)
+                        self.state.certificate_not_after = persisted.certificate_not_after
+                        self._reload_identity()
+                        continue
                     log.error("identity refused (revoked or certificate expired): exiting")
                     return "revoked"
                 outcome = "error"

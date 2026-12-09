@@ -210,6 +210,13 @@ executors stop claiming.
   the old agents → lift.
 * Gateway secret: rotate in the API and the gateway at the same time.
 
+**Agent host interventions.** Run agent commands as the agent user
+(`sudo -u cyberaudit-agent cyberaudit-agent renew|status`): `enroll`, `run` and `renew`
+refuse other users. A manual `renew` is picked up by the running service without a
+restart. After a revocation the service stays stopped (exit 3) until the agent is
+re-enrolled with a new token. Cloud scanner in Compose: stop/start the services by name
+(`docker compose --profile technical stop|start agent-gateway cloud-scanner`).
+
 **Executor unresponsive.** A claimed task whose lease lapses returns to the queue with a
 new nonce (max. 3 deliveries); a running task whose lease lapses becomes `FAILED`
 (`executor_unresponsive`). Tasks not started before `expires_at` become `EXPIRED`. The

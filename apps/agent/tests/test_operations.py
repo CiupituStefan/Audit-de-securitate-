@@ -138,6 +138,30 @@ def test_redirect_to_forbidden_address_is_not_followed(env) -> None:  # type: ig
         web.http_routes["/"] = lambda h: (301, {"Location": f"https://{HOST}/"})
 
 
+@pytest.mark.parametrize(
+    "location",
+    [
+        "http://169.254.169.254/latest/meta-data/",  # cloud metadata
+        "http://127.0.0.1:8080/admin",  # loopback
+        "http://[::1]/",  # IPv6 loopback
+        "http://10.99.0.11/",  # private address next to the target
+        "http://169.254.0.1/",  # link-local
+        "//evil.acme.example/",  # scheme-relative to another host
+    ],
+)
+def test_redirects_to_internal_addresses_are_not_followed(env, location: str) -> None:  # type: ignore[no-untyped-def]
+    web, dns = env
+    web.http_routes["/"] = lambda h: (302, {"Location": location})
+    before = len(web.requests)
+    try:
+        r = http_ops.redirects(ctx_for(web, dns), HOST)
+    finally:
+        web.http_routes["/"] = lambda h: (301, {"Location": f"https://{HOST}/"})
+    assert r.raw["redirect_blocked"] == "off_target_host", r.raw
+    # Only the first request reached the (authorised) target; nothing else was contacted.
+    assert len(web.requests) - before == 1
+
+
 def test_redirect_loop_is_bounded(env) -> None:  # type: ignore[no-untyped-def]
     web, dns = env
     web.http_routes["/"] = lambda h: (302, {"Location": f"http://{HOST}/"})

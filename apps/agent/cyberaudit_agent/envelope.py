@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import sqlite3
 import threading
 import time
@@ -43,6 +44,8 @@ class NonceStore:
         self._lock = threading.Lock()
         self._db = sqlite3.connect(str(path), check_same_thread=False, isolation_level=None)
         self._db.execute("CREATE TABLE IF NOT EXISTS nonces (nonce TEXT PRIMARY KEY, exp INTEGER)")
+        if str(path) != ":memory:":
+            os.chmod(path, 0o600)  # owner-only, whatever the process umask
 
     def use(self, nonce: str, expires_at: int) -> bool:
         with self._lock:

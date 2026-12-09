@@ -46,8 +46,22 @@ def _setup_logging(paths: Paths) -> None:
     os.chmod(paths.log, 0o600)
 
 
+def require_state_owner(state_dir: Path) -> None:
+    """Commands that write the agent identity must run as the owner of the state dir.
+
+    Otherwise (typically ``sudo cyberaudit-agent renew`` as root) the key, certificate
+    and state are rewritten as another user and the service can no longer read them.
+    """
+    if state_dir.exists() and state_dir.stat().st_uid != os.geteuid():
+        raise ConfigError(
+            f"run this command as the owner of {state_dir} "
+            "(for the packaged agent: sudo -u cyberaudit-agent cyberaudit-agent ...)"
+        )
+
+
 def enroll(args: argparse.Namespace) -> int:
     paths = Paths(Path(args.state_dir))
+    require_state_owner(paths.state_dir)
     paths.state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     if (paths.state_dir / "agent.json").exists():
         print("Already enrolled; uninstall first.", file=sys.stderr)
@@ -80,6 +94,12 @@ def enroll(args: argparse.Namespace) -> int:
         paths.key.unlink(missing_ok=True)
         print(f"Token is for a '{data['kind']}' executor, not mode '{args.mode}'.", file=sys.stderr)
         return 1
+    # Keep a private copy of the gateway CA: the file given on the command line may be a
+    # temporary or bind-mounted path that is gone when the service runs.
+    server_ca = None
+    if args.server_ca:
+        write_private(paths.server_ca, Path(args.server_ca).read_bytes())
+        server_ca = str(paths.server_ca)
     write_private(paths.cert, data["certificate_pem"].encode())
     write_private(paths.platform_ca, data["ca_certificate_pem"].encode())
     state = AgentState(
@@ -92,7 +112,7 @@ def enroll(args: argparse.Namespace) -> int:
         task_signing_keys=dict(data["task_signing_keys"]),
         allowed_profiles=list(data["allowed_profiles"]),
         heartbeat_seconds=int(data.get("heartbeat_seconds", 30)),
-        server_ca_file=args.server_ca,
+        server_ca_file=server_ca,
         certificate_not_after=data.get("certificate_not_after"),
     )
     state.save(paths.state_dir)
@@ -113,6 +133,7 @@ def _runtime(args: argparse.Namespace) -> tuple[Paths, AgentState, AgentApi, Run
 
 
 def run(args: argparse.Namespace) -> int:
+    require_state_owner(Path(args.state_dir))
     paths, state, api, options = _runtime(args)
     _setup_logging(paths)
     if os.geteuid() == 0:
@@ -123,6 +144,7 @@ def run(args: argparse.Namespace) -> int:
 
 
 def renew(args: argparse.Namespace) -> int:
+    require_state_owner(Path(args.state_dir))
     paths, state, api, options = _runtime(args)
     _setup_logging(paths)
     try:

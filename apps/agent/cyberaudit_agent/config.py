@@ -63,6 +63,11 @@ class Paths:
         return self.state_dir / "platform-ca.crt"
 
     @property
+    def server_ca(self) -> Path:
+        """Private copy of the gateway CA bundle given at enrolment."""
+        return self.state_dir / "gateway-ca.pem"
+
+    @property
     def nonces(self) -> Path:
         return self.state_dir / "nonces.sqlite"
 

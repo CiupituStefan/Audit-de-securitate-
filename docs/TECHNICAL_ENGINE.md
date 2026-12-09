@@ -195,3 +195,17 @@ platform stop. See `docs/OPERATIONS.md` for the procedure.
 Generate key material with `python -m app.cli technical-keys-init --out-dir <dir>`
 (files mode 0600, nothing printed) and move it to the secret manager. Development uses
 deterministic, clearly insecure keys and logs a warning.
+
+## Known limitations (verified in Sprint 04.1)
+
+* **Stop latency of blocking network reads.** A stop is delivered at the next progress
+  call (≤ 3 s). Nmap is killed at once; an HTTP/TLS/DNS request already waiting on the
+  network is not interrupted and finishes or times out first (bounded by the profile's
+  `per_check_timeout_seconds`). Nothing new starts after the stop, and the partial
+  results are stored as `incomplete`.
+* **Greenbone / OpenVAS: INCOMPLETE.** Stub only; no profile references it, the agent
+  registry has no such operation and enabling `CA_GREENBONE_ENABLED` exposes nothing
+  (asserted by tests).
+* **Key storage.** Task-signing key and agent CA key are environment secrets, not in an
+  HSM/KMS (see SECURITY.md).
+
