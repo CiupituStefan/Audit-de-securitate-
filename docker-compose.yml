@@ -27,6 +27,10 @@ x-api-env: &api-env
   CA_AV_CLAMD_HOST: clamav
   CA_AV_CLAMD_PORT: "3310"
   CA_APP_BASE_URL: ${CA_APP_BASE_URL:-http://localhost:3000}
+  # Sprint 04: technical audit engine. Development falls back to clearly insecure,
+  # deterministic dev keys (logged as such); staging/production refuse to start without
+  # real values (python -m app.cli technical-keys-init, see docs/AGENT.md).
+  CA_AGENT_GATEWAY_SECRET: ${CA_AGENT_GATEWAY_SECRET:-dev-insecure-change-me}
 
 services:
   postgres:
@@ -160,8 +164,41 @@ services:
       timeout: 3s
       retries: 10
 
+  # ---------------------------------------------------------------------------
+  # Sprint 04 — technical audit engine (opt-in: docker compose --profile technical up)
+  # ---------------------------------------------------------------------------
+
+  # mTLS terminator for executors (cloud scanner + local agents). Forwards ONLY the
+  # agent API. TLS files and the gateway secret are created locally, never committed:
+  # see docs/AGENT.md ("Local development").
+  agent-gateway:
+    image: nginx:1.29-alpine
+    profiles: ["technical"]
+    volumes:
+      - "./infra/agent-gateway/nginx.conf:/etc/nginx/nginx.conf:ro"
+      - "./infra/agent-gateway/tls:/etc/nginx/tls:ro"
+      - "./infra/agent-gateway/secrets:/etc/nginx/secrets:ro"
+    ports: ["127.0.0.1:8443:8443"]
+    depends_on:
+      api: { condition: service_healthy }
+
+  # Cloud scanner: the agent runtime in "cloud" mode (public, validated targets only).
+  # Non-root, no listening port, no capabilities. Enrol once (token on stdin), then run.
+  cloud-scanner:
+    image: cyberaudit-scanner:local
+    build: ./apps/agent
+    profiles: ["technical"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp"]
+    volumes: ["scannerstate:/var/lib/cyberaudit-agent"]
+    depends_on:
+      agent-gateway: { condition: service_started }
+
 volumes:
   pgdata:
   redisdata:
   objectdata:
   clamavdb:
+  scannerstate:

@@ -99,6 +99,8 @@ cd apps/api && uv run celery -A app.worker.celery_app worker --loglevel=INFO
 | Migrations match models | `uv run alembic upgrade head && uv run alembic check` | database |
 | Web lint / types | `cd apps/web && npm run lint && npm run typecheck` | — |
 | Web unit (vitest) | `npm test` | — |
+| Agent (pytest, lint, mypy) | `cd apps/agent && uv run pytest && uv run ruff check . && uv run mypy cyberaudit_agent` | `nmap`; optional `CA_TEST_ZAP_URL` |
+| API ↔ agent through nginx mTLS | part of the API suite (`tests/test_agent_e2e.py`) | `nginx`, alias `10.99.0.10` on `lo` (skipped otherwise) |
 | End-to-end (Playwright, full stack) | `npm run build && npm run test:e2e` | PostgreSQL with a `cyberaudit_e2e` database, `uv` |
 
 The test runner refuses to run against a database whose name does not end in `_test`,
@@ -111,8 +113,11 @@ because it drops and re-creates the schema.
 - [docs/API.md](docs/API.md) — HTTP API reference
 - [docs/DATABASE.md](docs/DATABASE.md) — schema and migration policy
 - [docs/OPERATIONS.md](docs/OPERATIONS.md) — administration procedures, antivirus, storage, retention, configuration per environment
+- [docs/TECHNICAL_ENGINE.md](docs/TECHNICAL_ENGINE.md) — technical audit engine: gate, signing, profiles, evidence, findings
+- [docs/AGENT.md](docs/AGENT.md) — local agent and cloud scanner installation, registration, revocation
 - [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) — phases and module status
 - [CHANGELOG.md](CHANGELOG.md)
 - [docs/sprints/SPRINT_01.md](docs/sprints/SPRINT_01.md) — Sprint 01 implementation report
 - [docs/sprints/SPRINT_02.md](docs/sprints/SPRINT_02.md) — Sprint 02 implementation report
 - [docs/sprints/SPRINT_03.md](docs/sprints/SPRINT_03.md) — Sprint 03 implementation report
+- [docs/sprints/SPRINT_04.md](docs/sprints/SPRINT_04.md) — Sprint 04 implementation report

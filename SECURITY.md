@@ -8,7 +8,7 @@ Security controls are part of the definition of done for every feature.
 Do not open a public issue. Contact the maintainers privately with a description,
 reproduction steps and impact. We aim to acknowledge reports within 3 business days.
 
-## Implemented controls (Phase 1 – Sprint 03)
+## Implemented controls (Phase 1 – Sprint 04)
 
 | Area | Control | Where | Tested |
 |---|---|---|---|
@@ -125,7 +125,59 @@ members of the audit's provider organisation.
   `FORWARDED_ALLOW_IPS=*`; in staging/production the API must not be publicly reachable
   and `FORWARDED_ALLOW_IPS` must list only the web tier.
 
-## Rules for the technical audit engine (future phases)
+## Technical audit engine (Sprint 04)
+
+Details: `docs/TECHNICAL_ENGINE.md`, `docs/AGENT.md`, `docs/OPERATIONS.md` §6.
+
+**Implemented and tested controls**
+
+1. **Single gate.** `require_active_testing_allowed()` is the only authorization point.
+   It checks the engine flag, approved scope and authorization (validity window), proof of
+   asset control, audit status, team permission, target in scope (asset or approved
+   network), executor eligibility, profile enabled and allowed for the location, client
+   consent where the profile needs it, network policy and every emergency stop. It runs at
+   creation and again at claim, start and every progress report; each decision is logged
+   (`technical.gate`).
+2. **No command path.** Neither the browser nor the cloud can send a command line: a task
+   names a fixed profile and a target; the executor maps it to built-in operations with
+   fixed parameters. Nmap runs TCP connect (`-sT`) on the profile's port list only, with no
+   user-supplied argument; ZAP is passive (spider + passive scan, no active scan, no user
+   scripts) and disabled by default; Greenbone is **not integrated** (stub, INCOMPLETE).
+3. **Isolated executors.** Pull model over mTLS; certificate + per-request ECDSA signature +
+   nonce + skew are re-verified by the API; executors have no database/Redis credentials;
+   the agent runs as an unprivileged user under a hardened systemd unit / non-root
+   container.
+4. **Signed, bound tasks.** Ed25519 envelope signed at claim, bound to the executor and a
+   single-use nonce, verified by the agent with the keys received at enrolment and in
+   authenticated heartbeats; replays are refused (SQLite nonce store).
+5. **SSRF / DNS rebinding.** Targets are resolved once by the agent, every address is
+   validated (no loopback, link-local, metadata, multicast, reserved; private ranges only
+   for local agents inside the approved network), and the connection is pinned to the
+   validated address. The API applies the same policy (`netpolicy.py`).
+6. **Tokens and keys.** Registration tokens are single-use, expiring and stored as
+   hashes; revocation is immediate (next request → 401; agent exits and systemd does not
+   restart it). Production refuses the development CA and signing key.
+7. **Evidence and findings.** Raw results are stored with SHA-256 and verified on
+   download; incomplete runs are stored as `incomplete` and never produce findings.
+   Findings are rule-based (no invented CVE/CVSS), start as preliminary and require a
+   human decision with a note; a CVE can only be added manually with a valid format.
+8. **Emergency stop** at task, audit, agent, organisation and platform level; lifting
+   never restarts stopped tasks.
+
+**Known gaps of the engine**
+
+- Greenbone/OpenVAS: adapter stub only — **INCOMPLETE**, not usable.
+- ZAP passive integration was tested against a real ZAP 2.17.1 container but is
+  disabled by default and needs an operator-run ZAP daemon.
+- `install.sh` / systemd unit and the Compose `technical` profile were validated
+  statically (bash -n, systemd-analyze verify, compose config) but not run end to end on a
+  real host in this sprint.
+- No automatic agent update mechanism (by design: no code is pushed). Certificates are
+  renewed automatically (new local key at two thirds of the lifetime); an agent offline
+  past expiry must be re-enrolled.
+- No HSM/KMS for the task-signing and CA keys (files with restricted permissions).
+
+## Rules for the technical audit engine (unchanged policy)
 
 No technical scan may run unless **all** of the following hold, enforced in code and
 recorded in the audit log:

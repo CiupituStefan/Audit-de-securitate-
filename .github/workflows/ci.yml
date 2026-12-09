@@ -70,6 +70,13 @@ jobs:
             sleep 2
           done
           docker logs seaweed; exit 1
+      # Sprint 04: the end-to-end agent test runs a real nginx mTLS gateway and targets
+      # a dedicated loopback alias (no third-party host is ever contacted).
+      - name: Install nginx and the isolated test address
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq nginx
+          sudo systemctl stop nginx || true
+          sudo ip addr add 10.99.0.10/32 dev lo
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
@@ -82,6 +89,40 @@ jobs:
         env:
           CA_DATABASE_URL: postgresql+psycopg://cyberaudit:cyberaudit_ci@localhost:5432/cyberaudit_test
         run: uv run alembic upgrade head && uv run alembic check
+
+  agent:
+    name: Agent (lint, types, tests against local targets)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/agent
+    steps:
+      # The repository uses SHA-256 object ids, which actions/checkout@v4 cannot fetch by
+      # commit ("couldn't find remote ref <sha>"). A plain clone detects the object format.
+      - name: Checkout (SHA-256 repository)
+        working-directory: ${{ github.workspace }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git clone --quiet --no-checkout "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+          git remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" \
+            fetch --quiet --depth 1 origin "$GITHUB_REF"
+          git checkout --quiet --detach FETCH_HEAD
+          git log -1 --format='checked out %H'
+      - name: Install nmap and the isolated test address
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq nmap
+          sudo ip addr add 10.99.0.10/32 dev lo
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy cyberaudit_agent
+      # The real-ZAP test is opt-in (CA_TEST_ZAP_URL) and is skipped here.
+      - run: uv run pytest -q
 
   web:
     name: Web (lint, types, unit tests, build)
@@ -193,3 +234,9 @@ jobs:
           docker run --rm cyberaudit-api python -c "import app.main, app.worker, kombu.transport.redis, boto3, python_multipart, dns.resolver"
           docker run --rm cyberaudit-api celery -A app.worker.celery_app inspect --help > /dev/null
       - run: docker build -t cyberaudit-web apps/web
+      - run: docker build -t cyberaudit-scanner apps/agent
+      - name: Smoke-test the cloud scanner image (non-root, nmap present)
+        run: |
+          test "$(docker run --rm --entrypoint id cyberaudit-scanner -u)" != "0"
+          docker run --rm --entrypoint nmap cyberaudit-scanner --version | head -1
+          docker run --rm cyberaudit-scanner version

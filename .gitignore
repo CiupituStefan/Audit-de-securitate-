@@ -30,3 +30,6 @@ blob-report/
 
 # Local document storage (development uploads)
 apps/api/var/
+# Sprint 04: local key material (never committed)
+infra/agent-gateway/tls/
+infra/agent-gateway/secrets/

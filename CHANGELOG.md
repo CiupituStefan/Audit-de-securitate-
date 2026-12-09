@@ -4,6 +4,45 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] — 2026-12-09 — Sprint 04: hybrid technical audit engine
+
+### Added
+- **Technical audit engine** with a single authorization gate re-checked at creation,
+  claim, start and every progress report; PostgreSQL task queue; seven fixed low-impact
+  profiles (`PASSIVE_RECON`, `DNS_SECURITY`, `TLS_SECURITY`, `HTTP_SECURITY`,
+  `LIMITED_TCP_CONNECTIVITY`, `WEB_PASSIVE_ANALYSIS` (off by default),
+  `INTERNAL_ASSET_DISCOVERY`); client consent for profiles that require it.
+- **Executors** (`apps/agent`): one runtime for the cloud scanner and the client-side
+  local agent; outbound pull over mTLS through an nginx gateway, per-request ECDSA
+  signatures with nonces, Ed25519-signed tasks bound to the executor, netguard
+  (resolve once, validate, pin), fixed operations (DNS, TLS, HTTP headers/cookies, Nmap
+  TCP connect on profile ports, passive ZAP, local discovery). No shell, no arbitrary
+  commands. Systemd unit, install/uninstall scripts, non-root scanner image.
+- **Agent management:** single-use hashed registration tokens, enrolment with CSR,
+  automatic certificate renewal (new local key), immediate revocation, heartbeats with
+  key distribution.
+- **Evidence** with SHA-256 integrity verification, review and download logging;
+  **findings** from 28 deterministic rules with seven statuses and mandatory human review.
+- **Emergency stop** at task, audit, agent, organisation and platform level.
+- Web: Technical audit dashboard, profiles, execution history, cloud scanner, local
+  agents, per-audit tasks, task details, evidence and findings pages (ro/en).
+- Migration `0004`; docs `docs/TECHNICAL_ENGINE.md`, `docs/AGENT.md`; Compose profile
+  `technical` (gateway + cloud scanner); CI job for the agent and nginx for the API e2e.
+
+### Changed
+- `GET /audits/{id}` permissions include technical UI hints.
+- Gate copy in the web app: technical checks now run through the authorized engine.
+
+### Changed tests (justified)
+- `test_security_primitives.py`: the production settings fixture includes the Sprint 04
+  mandatory settings (agent CA, signing key, gateway secret); no case removed or relaxed.
+- `tests/e2e/workflow.spec.ts`: one text assertion updated because the gate copy changed
+  from "no scanners" to "checks run only through the authorized engine".
+- `technical_helpers.ready_engagement` gained optional `network`/`asset_ip` parameters.
+
+### Not complete
+- Greenbone/OpenVAS integration: stub only (**INCOMPLETE**).
+
 ## [0.3.0] — 2026-12-09 — Sprint 03: security hardening, platform administration, audit teams
 
 ### Added

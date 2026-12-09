@@ -30,7 +30,7 @@ from cyberaudit_agent.config import (
     Paths,
     RuntimeOptions,
 )
-from cyberaudit_agent.runner import Runner
+from cyberaudit_agent.runner import Runner, write_private
 
 STDIN = Path("-")
 
@@ -46,12 +46,6 @@ def _setup_logging(paths: Paths) -> None:
     os.chmod(paths.log, 0o600)
 
 
-def _write_private(path: Path, data: bytes) -> None:
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "wb") as fh:
-        fh.write(data)
-
-
 def enroll(args: argparse.Namespace) -> int:
     paths = Paths(Path(args.state_dir))
     paths.state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -61,7 +55,7 @@ def enroll(args: argparse.Namespace) -> int:
     source = Path(args.token_file)
     token = (sys.stdin.readline() if source == STDIN else source.read_text()).strip()
     key = generate_key()  # generated locally; never leaves this machine
-    _write_private(paths.key, key_pem(key))
+    write_private(paths.key, key_pem(key))
     api = AgentApi(args.server, server_ca_file=args.server_ca)
     import platform
     import socket
@@ -86,8 +80,8 @@ def enroll(args: argparse.Namespace) -> int:
         paths.key.unlink(missing_ok=True)
         print(f"Token is for a '{data['kind']}' executor, not mode '{args.mode}'.", file=sys.stderr)
         return 1
-    _write_private(paths.cert, data["certificate_pem"].encode())
-    _write_private(paths.platform_ca, data["ca_certificate_pem"].encode())
+    write_private(paths.cert, data["certificate_pem"].encode())
+    write_private(paths.platform_ca, data["ca_certificate_pem"].encode())
     state = AgentState(
         server_url=args.server,
         mode=args.mode,
@@ -126,6 +120,18 @@ def run(args: argparse.Namespace) -> int:
     outcome = Runner(paths, state, api, options).loop(max_iterations=args.iterations)
     # 3 = identity refused (revoked/expired): systemd must not restart in a loop.
     return 3 if outcome == "revoked" else 0
+
+
+def renew(args: argparse.Namespace) -> int:
+    paths, state, api, options = _runtime(args)
+    _setup_logging(paths)
+    try:
+        Runner(paths, state, api, options).renew_certificate()
+    except ApiError as exc:
+        print(f"Renewal refused ({exc.status}).", file=sys.stderr)
+        return 3 if exc.status == 401 else 1
+    print(f"Certificate renewed; valid until {state.certificate_not_after}.")
+    return 0
 
 
 def status(args: argparse.Namespace) -> int:
@@ -175,6 +181,7 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--server-ca", default=None, help="CA bundle for the gateway certificate")
     r = sub.add_parser("run")
     r.add_argument("--iterations", type=int, default=None)
+    sub.add_parser("renew", help="renew the agent certificate now (also automatic)")
     sub.add_parser("status")
     u = sub.add_parser("uninstall")
     u.add_argument("--yes", action="store_true")
@@ -185,6 +192,8 @@ def main(argv: list[str] | None = None) -> int:
             return enroll(args)
         if args.command == "run":
             return run(args)
+        if args.command == "renew":
+            return renew(args)
         if args.command == "status":
             return status(args)
         if args.command == "uninstall":

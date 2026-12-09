@@ -11,14 +11,18 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import os
 import threading
 import time
 from dataclasses import asdict
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from cryptography import x509
+
 from cyberaudit_agent import __version__
-from cyberaudit_agent.client import AgentApi, ApiError
+from cyberaudit_agent.client import AgentApi, ApiError, generate_key, key_pem, make_csr
 from cyberaudit_agent.config import AgentState, Paths, RuntimeOptions
 from cyberaudit_agent.envelope import NonceStore, Task, TaskRejected, canonical_json, verify
 from cyberaudit_agent.netguard import Guard, GuardError, NetworkPolicy, Resolver
@@ -113,6 +117,22 @@ def result_payload(results: list[OpResult]) -> list[dict[str, Any]]:
     return out
 
 
+def write_private(path: Path, data: bytes) -> None:
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "wb") as fh:
+        fh.write(data)
+        fh.flush()
+        os.fsync(fh.fileno())
+
+
+def certificate_due(cert_path: Path, now: datetime | None = None) -> bool:
+    """True once less than a third of the certificate's lifetime remains."""
+    cert = x509.load_pem_x509_certificate(cert_path.read_bytes())
+    start, end = cert.not_valid_before_utc, cert.not_valid_after_utc
+    now = now or datetime.now(UTC)
+    return end - now < (end - start) / 3
+
+
 class Runner:
     def __init__(self, paths: Paths, state: AgentState, api: AgentApi, options: RuntimeOptions):
         self.paths = paths
@@ -141,6 +161,38 @@ class Runner:
         self.state.allowed_profiles = list(data.get("allowed_profiles") or [])
         self.state.save(self.paths.state_dir)
         return data
+
+    def renew_certificate(self) -> None:
+        """Replace the agent key and certificate through the authenticated channel.
+
+        A new key pair is generated locally (the private key never leaves this
+        machine); the request is signed with the current identity. The platform stops
+        accepting the previous certificate as soon as it issues the new one, so the new
+        files are written before the old ones are replaced.
+        """
+        key = generate_key()
+        new_key = self.paths.key.with_suffix(".key.new")
+        new_cert = self.paths.cert.with_suffix(".crt.new")
+        write_private(new_key, key_pem(key))
+        data = self.api.post("/certificate/renew", {"csr_pem": make_csr(key)})
+        write_private(new_cert, data["certificate_pem"].encode())
+        new_key.replace(self.paths.key)
+        new_cert.replace(self.paths.cert)
+        self.state.certificate_not_after = data.get("certificate_not_after")
+        self.state.save(self.paths.state_dir)
+        self.api = AgentApi(
+            self.state.server_url,
+            cert_file=str(self.paths.cert),
+            key_file=str(self.paths.key),
+            server_ca_file=self.state.server_ca_file,
+        )
+        log.info("certificate renewed (valid until %s)", self.state.certificate_not_after)
+
+    def maybe_renew(self) -> bool:
+        if not certificate_due(self.paths.cert):
+            return False
+        self.renew_certificate()
+        return True
 
     def run_once(self) -> str:
         """Claim and process at most one task. Returns what happened (for logs/tests)."""
@@ -202,6 +254,7 @@ class Runner:
                 if time.monotonic() - last_hb >= self.state.heartbeat_seconds:
                     self.heartbeat()
                     last_hb = time.monotonic()
+                    self.maybe_renew()
                 outcome = self.run_once()
             except ApiError as exc:
                 log.error("platform refused the request: %s", exc)

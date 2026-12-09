@@ -278,3 +278,64 @@ New audit-log actions include `document.scan`, `document.integrity_failure`,
 `ownership.domain_revoke`, `ownership.ip_attestation_submit`,
 `ownership.ip_attestation_confirm`, `ownership.ip_attestation_reject`,
 `ownership.ip_attestation_revoke`, `rate_limit.exceeded`.
+
+## Sprint 04 — technical audit engine
+
+See `docs/TECHNICAL_ENGINE.md` for the model. [W] = write rate limit, [S] = sensitive.
+
+### User-facing endpoints
+
+| Method | Path | Permission | Description |
+|---|---|---|---|
+| GET | `/technical/profiles` | authenticated | Fixed profiles (operations, impact, locations, limits, consent, enabled) |
+| GET | `/technical/tasks?limit=` | member | Recent tasks of the user's organisations (dashboard / history) |
+| GET | `/audits/{a}/technical/eligibility?profile_key&location&asset_id\|target_network&agent_id` | audit access | Dry run of the gate (`allowed`, every check) — nothing queued |
+| POST | `/audits/{a}/technical/tasks` [S] | `technical:execute` (team) | `{profile_key, location, asset_id\|target_network, agent_id?, confirm: true}` → gate, then `QUEUED` |
+| GET | `/audits/{a}/technical/tasks` · `/tasks/{t}` | audit access | Tasks; details include events |
+| POST | `/audits/{a}/technical/tasks/{t}/stop` | `technical:stop` | `{reason}` |
+| POST | `/audits/{a}/technical/stop` · GET `/stops` | `technical:stop` / access | Audit emergency stop |
+| GET | `/audits/{a}/technical/evidence?task_id=` | provider side | Evidence metadata |
+| GET | `/audits/{a}/technical/evidence/{e}/raw` | provider side | Raw canonical JSON (download logged, integrity checked) |
+| POST | `/audits/{a}/technical/evidence/{e}/verify` | provider side | Recompute SHA-256 from storage |
+| POST | `/audits/{a}/technical/evidence/{e}/review` | `finding:review` | `{validation: reviewed\|rejected, note?}` |
+| GET | `/audits/{a}/technical/findings?status=` | audit access | Client side: confirmed / remediation / resolved / reopened only |
+| POST | `/audits/{a}/technical/findings/{f}/review` | `finding:review` | `{status, note (required for CONFIRMED/REJECTED), cve? (CVE-YYYY-NNNN…), severity?}` |
+| GET / POST | `/audits/{a}/technical/consents` | access / `technical:consent` | Client consent for profiles requiring it; `/consents/{c}/revoke` |
+| GET | `/organizations/{org}/agents` · `/agents/{id}` · `/agents/{id}/tasks` | inventory access | Local agents |
+| POST | `/organizations/{org}/agents/{id}/revoke` | `agent:manage` (client admin) | `{reason}` — immediate; stops running tasks |
+| POST | `/organizations/{org}/agents/{id}/stop` | `technical:stop` (client admin) | Agent emergency stop |
+| GET / POST | `/organizations/{org}/agent-tokens` | `agent:manage` | Registration tokens (value returned once); `/agent-tokens/{t}/revoke` |
+| POST | `/organizations/{org}/technical/stop` · GET `/stops` | `technical:stop` (member) | Organisation stop |
+| POST | `/technical/stops/{s}/lift` | stop owner side / platform admin | `{reason}` — allows new tasks; never restarts stopped ones |
+| GET | `/admin/technical/cloud-executors` · `/tokens` | platform admin | Cloud scanners |
+| POST | `/admin/technical/cloud-executors/tokens` · `/{id}/revoke` | platform admin | |
+| POST | `/admin/technical/stop` · GET `/stops` | platform admin | Platform stop `{scope:"platform", reason}` |
+
+`GET /audits/{a}` permissions now include `technical_execute`, `technical_stop`,
+`technical_consent`, `review_findings` (UI hints; endpoints re-check).
+
+### Executor endpoints (`/agent`, only through the mTLS gateway)
+
+Every call needs `X-Agent-Gateway-Secret` (added by the gateway) and, except enrolment,
+the forwarded client certificate plus `X-Agent-Timestamp`, `X-Agent-Nonce` and
+`X-Agent-Signature` (ECDSA P-256 / SHA-256, padded URL-safe base64, over
+`METHOD\npath?query\ntimestamp\nnonce\nsha256(body)`). Rate limit `Limit.AGENT`;
+enrolment `Limit.ENROLL`.
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/agent/enroll` | `{token, csr_pem, hostname?, os_info?, version?}` → certificate, CA, task-signing keys, allowed profiles; token burned |
+| POST | `/agent/heartbeat` | status, server time, keys, allowed profiles, `stop_all` |
+| POST | `/agent/tasks/claim` | `{task: signed envelope \| null}` (gate re-run, then signed for this executor) |
+| POST | `/agent/tasks/{t}/start` | `{execution_id}` → `{go, status, reasons}` (gate re-run) |
+| POST | `/agent/tasks/{t}/progress` | `{execution_id, progress}` → `{go,…}` (gate re-run; denial = stop) |
+| POST | `/agent/tasks/{t}/results` | `{execution_id, results[]}` (≤300; each with `raw` and `raw_sha256`) |
+| POST | `/agent/certificate/renew` | `{csr_pem}` → new certificate (old serial refused) |
+| POST | `/agent/updates/latest` | Latest version info (no code is pushed) |
+
+New audit-log actions: `technical.gate`, `technical.task_create`, `technical.task_result`,
+`technical.emergency_stop`, `technical.emergency_stop_lift`, `technical.consent_grant`,
+`technical.consent_revoke`, `technical.evidence_download`, `technical.evidence_verify`,
+`technical.evidence_review`, `technical.finding_review`, `agent.enroll`, `agent.auth`,
+`agent.revoke`, `agent.certificate_renew`, `agent.registration_token_create`,
+`agent.registration_token_revoke`.

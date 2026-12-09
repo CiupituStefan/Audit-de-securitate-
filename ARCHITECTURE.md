@@ -108,6 +108,33 @@ Key decisions:
   `domain_verification_checks`, `ip_range_attestations`, membership `is_active`, link
   revocation columns and authorization submission columns.
 
+### Hybrid technical audit engine (Sprint 04)
+
+Full description: `docs/TECHNICAL_ENGINE.md`; agent: `docs/AGENT.md`.
+
+- **Orchestrator** (`services/technical/orchestrator.py`) creates tasks only after
+  `require_active_testing_allowed()` (`services/testing_gate.py`) passes for the exact
+  target, profile, location and executor, and re-runs the gate at claim, start and every
+  progress call. The queue is the `technical_tasks` PostgreSQL table (`FOR UPDATE SKIP
+  LOCKED`); executors cannot reach Redis or the database.
+- **Executors** (cloud scanner and client-side local agent, both `apps/agent`) pull work
+  over HTTPS through the nginx mTLS gateway (`infra/agent-gateway`). The API re-verifies
+  the gateway secret, the forwarded certificate (CA, SAN, current serial), an ECDSA
+  request signature, timestamp skew and a single-use nonce (`api/agent_auth.py`).
+- **Signed tasks** (`core/task_signing.py`): an Ed25519 envelope bound to the executor,
+  task, nonce and expiry, signed at claim. The agent verifies it, checks its own profile
+  registry and resolves/pins the target through its netguard before running a fixed
+  operation; there is no generic command interface.
+- **Results → evidence → findings**: raw results are stored as canonical JSON with
+  SHA-256 (`services/technical/findings.py`, 28 deterministic rules); findings
+  start as preliminary and need human confirmation.
+- **Emergency stop** at task, audit, agent, organisation and platform level
+  (`services/technical/stops.py`).
+- **PKI** (`services/technical/pki.py`): agent CA, single-use hashed registration tokens,
+  certificate renewal; production refuses the deterministic development keys.
+- **Migration `0004`** adds agents, registration tokens, tasks, task events, executions,
+  evidence, findings, consents, emergency stops and request nonces.
+
 ## Frontend (Next.js)
 
 ```
@@ -158,9 +185,9 @@ Client IPs feed the audit log and per-IP rate limits, so they must not be forgea
 Celery with Redis as broker: localised emails, antivirus scans, and periodic jobs run by
 Celery beat (quarantine rescans every 10 min, authorization expiry warnings daily,
 retention purge daily).
-A dedicated `scans` queue is already routed (`app.worker.scan.*`) for the future technical
-audit engine, which must run on **isolated workers** with no access to the main database
-credentials, only to authorised scope definitions (see SECURITY.md).
+Technical checks do **not** run in Celery: executors pull signed tasks through the mTLS
+gateway and have no database or Redis credentials (see `docs/TECHNICAL_ENGINE.md`). Beat
+runs `technical_maintenance` every minute (lease expiry, task expiry, nonce purge).
 
 ## Environments
 

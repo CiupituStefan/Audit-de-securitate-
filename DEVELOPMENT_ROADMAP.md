@@ -15,9 +15,9 @@ A module is marked done only when it works against real data and has automated t
 | 6 | Audit project management | ✅ audits, status machine, versioned scope with client approval, authorizations with documents, asset inventory, active-testing gate (Sprint 02), audit teams with explicit roles and independent reviewer, proof of asset control (Sprint 03) · ⬜ timeline/milestones | 2–3 |
 | 7 | Intelligent questionnaires | ⬜ | 4 |
 | 8 | Document management | 🟡 validated uploads, ClamAV scanning with quarantine, encrypted tenant-separated S3 storage, integrity checks, retention (Sprint 03) · ⬜ general documents | 4 |
-| 9 | Technical audit engine | ⬜ | 6 |
+| 9 | Technical audit engine | ✅ hybrid engine: gate, signed tasks, cloud scanner + local agent (mTLS), 7 low-impact profiles, evidence, emergency stop (Sprint 04) · ⬜ Greenbone (INCOMPLETE), agent auto-update | 6 |
 | 10 | Compliance assessment engine | ⬜ | 5 |
-| 11 | Vulnerability management | ⬜ | 6 |
+| 11 | Vulnerability management | 🟡 rule-based findings with 7 statuses and human review (Sprint 04) · ⬜ de-duplication across audits, CVE enrichment | 6 |
 | 12 | Risk assessment engine | ⬜ | 5 |
 | 13 | AI document analysis | ⬜ | 7 |
 | 14 | Report generation | ⬜ | 7 |
@@ -43,6 +43,12 @@ ClamAV scanning with quarantine, encrypted per-tenant storage with integrity and
 differentiated rate limits, platform/member administration, invitations and password
 reset, audit teams (six roles, independent reviewer), notifications, DNS TXT domain
 verification and IP range attestations feeding the active-testing gate. No scanners.
+
+### Sprint 04 — Hybrid technical audit engine ✅ (see docs/sprints/SPRINT_04.md)
+Central gate re-checked during execution, PostgreSQL task queue, Ed25519-signed tasks,
+cloud scanner and client-side local agent over mTLS, fixed low-impact profiles (Nmap TCP
+connect, passive ZAP off by default), SHA-256 evidence, rule-based findings with human
+review, emergency stop at five levels. Greenbone remains INCOMPLETE.
 
 ### Phase 2 — Identity, administration, notifications (remaining)
 - OIDC login (authorization code + PKCE) per organisation, JIT provisioning, account linking.

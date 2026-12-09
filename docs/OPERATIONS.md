@@ -180,3 +180,45 @@ audit event `rate_limit.exceeded`.
 Required processes in production: `api`, `worker` (Celery, queue `default`), `beat`
 (Celery beat: rescans, expiry warnings at 06:17, retention purge at 03:41), `clamav`,
 PostgreSQL, Redis, S3, SMTP relay.
+
+## 6. Technical audit engine — intervention and emergency stop (Sprint 04)
+
+Every stop requires a written reason, is recorded in the audit log
+(`technical.emergency_stop`, `technical.emergency_stop_lift`) and is visible to both
+parties. Lifting a stop allows **new** tasks only; stopped tasks are never restarted.
+
+| Situation | Who | Action (UI → API) |
+|---|---|---|
+| One check must stop now | lead / technical specialist / client admin | Task details → *Stop task* → `POST /audits/{a}/technical/tasks/{t}/stop` |
+| Client reports an incident or a maintenance window | client admin or lead | Audit → Technical audit → *Stop all technical execution for this audit* → `POST /audits/{a}/technical/stop` |
+| An agent behaves unexpectedly | client admin | Local agents → agent → *Stop this agent* (`/stop`) or *Revoke agent* (`/revoke`, permanent) |
+| Client wants everything stopped | client admin | Local agents → *Stop all technical execution for this organization* → `POST /organizations/{org}/technical/stop` |
+| Platform-wide incident (bad release, key compromise) | platform administrator | Technical audit → Cloud scanner → *Stop all technical execution on the platform* → `POST /admin/technical/stop` `{scope:"platform"}` |
+| Disable the engine durably | operations | set `CA_TECHNICAL_ENGINE_ENABLED=false` and restart the API (gate check `engine_enabled`) |
+
+Effect: active tasks in the scope become `STOPPED`; executors learn it at their next
+progress call (≤ 3 s while running) or at claim/start, cancel the running check (nmap is
+killed) and report the partial results, which are stored as `incomplete` evidence and
+never produce findings. During a platform stop heartbeats return `stop_all` and
+executors stop claiming.
+
+**Key compromise.**
+* Task-signing key: platform stop → generate a new key with a new id
+  (`technical-keys-init`) → deploy → executors receive the new public key with the next
+  heartbeat (authenticated channel) → lift.
+* Agent CA key: platform stop → new CA → re-enrol every executor (new tokens) → revoke
+  the old agents → lift.
+* Gateway secret: rotate in the API and the gateway at the same time.
+
+**Executor unresponsive.** A claimed task whose lease lapses returns to the queue with a
+new nonce (max. 3 deliveries); a running task whose lease lapses becomes `FAILED`
+(`executor_unresponsive`). Tasks not started before `expires_at` become `EXPIRED`. The
+beat job `technical_maintenance` (every minute) applies this and purges old request
+nonces.
+
+**Investigating.** Technical audit → Execution history (filter by status), task details
+(events with reasons), Evidence repository (*Verify integrity* recomputes SHA-256 from
+storage), audit log actions `technical.*` and `agent.*` (`agent.auth` records every
+refused executor request with a reason: `gateway_secret`, `certificate_missing`,
+`certificate_superseded`, `agent_unknown`, `agent_revoked`, `signature_headers`,
+`timestamp_skew`, `replayed_nonce`, `request_signature_invalid`).

@@ -114,7 +114,17 @@ def gateway(app) -> Iterator[str]:  # type: ignore[no-untyped-def]
     (work / "nginx.conf").write_text(conf)
     assert NGINX is not None
     proc = subprocess.Popen(  # noqa: S603
-        [NGINX, "-p", str(work), "-c", str(work / "nginx.conf"), "-g", "daemon off;"],
+        [
+            NGINX,
+            "-p",
+            str(work),
+            "-e",
+            str(work / "startup.log"),
+            "-c",
+            str(work / "nginx.conf"),
+            "-g",
+            "daemon off;",
+        ],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
     )
@@ -266,6 +276,18 @@ def test_cloud_scanner_end_to_end_through_mtls_gateway(
     } <= rules
     # The target really was contacted at the validated address with the right Host.
     assert ("https", HOST, "/") in web.requests
+
+    # Certificate renewal through the gateway: new local key, old certificate refused.
+    old_api = runner.api
+    old_serial = runner.paths.cert.read_bytes()
+    runner.renew_certificate()
+    assert runner.paths.cert.read_bytes() != old_serial
+    assert oct(runner.paths.key.stat().st_mode & 0o777) == "0o600"
+    assert not list(runner.paths.state_dir.glob("*.new"))
+    assert runner.heartbeat()["status"] == "active"
+    with pytest.raises(ApiError) as exc:
+        old_api.post("/heartbeat", {})
+    assert exc.value.status == 401
 
 
 def test_local_agent_end_to_end_guard_and_stop(
