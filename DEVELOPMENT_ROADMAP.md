@@ -1,0 +1,75 @@
+# Development roadmap
+
+Status legend: ✅ done and tested · 🟡 foundation in place · ⬜ not started.
+A module is marked done only when it works against real data and has automated tests.
+
+## Module status
+
+| # | Module | Status | Phase |
+|---|---|---|---|
+| 1 | Public website | 🟡 landing page (ro/en); legal pages, contact, pricing pending | 1 / 9 |
+| 2 | Authentication & user management | ✅ password + TOTP MFA, sessions, lockout, password change · ⬜ OIDC, invitations, password reset | 1 / 2 |
+| 3 | Organization management | 🟡 tenants, memberships, RBAC API · ⬜ admin UI, deactivation, member removal | 1 / 2 |
+| 4 | Client portal | 🟡 skeleton with real account/org data, honest empty states | 1 |
+| 5 | Auditor dashboard | 🟡 skeleton with real KPIs and security log | 1 |
+| 6 | Audit project management | ⬜ | 3 |
+| 7 | Intelligent questionnaires | ⬜ | 4 |
+| 8 | Document management | ⬜ (MinIO provisioned in dev) | 4 |
+| 9 | Technical audit engine | ⬜ | 6 |
+| 10 | Compliance assessment engine | ⬜ | 5 |
+| 11 | Vulnerability management | ⬜ | 6 |
+| 12 | Risk assessment engine | ⬜ | 5 |
+| 13 | AI document analysis | ⬜ | 7 |
+| 14 | Report generation | ⬜ | 7 |
+| 15 | Digital signature integration | ⬜ | 8 |
+| 16 | Notifications | 🟡 Celery + localised email templates (MFA enabled) | 2 |
+| 17 | Security monitoring | 🟡 append-only audit log, tenant security log, failed-login KPIs | 2 |
+| 18 | Administrative dashboard | ⬜ | 2 |
+
+## Phases
+
+### Phase 1 — Foundation ✅ (this release)
+Monorepo, FastAPI + PostgreSQL + Alembic, Next.js + Tailwind + shadcn-style UI, Docker
+Compose, authentication with MFA, RBAC, tenant isolation, audit log, ro/en i18n, landing
+page, client and auditor dashboard skeletons, CI with pytest / vitest / Playwright.
+
+### Phase 2 — Identity, administration, notifications
+- OIDC login (authorization code + PKCE) per organisation, JIT provisioning, account linking.
+- Invitations by email, password reset, session management UI (list/revoke devices).
+- Organisation & member administration UI; platform admin dashboard.
+- Notification centre (in-app + email), user preferences.
+- Security monitoring: alert rules (lockouts, denied spikes), log export (SIEM).
+- Nonce-based CSP for Next.js; rate limiting extended to all write endpoints.
+
+### Phase 3 — Audit project management
+Engagements between provider and client organisations; cross-tenant access only via an
+explicit engagement grant; scope, timeline, team assignment; **authorisation records**
+(signed approval documents) and approved asset scopes as first-class entities.
+
+### Phase 4 — Questionnaires and documents
+Versioned questionnaire templates (ro/en), conditional logic, evidence requests; S3
+encrypted storage with upload validation (type/size), malware scanning, checksums,
+retention.
+
+### Phase 5 — Compliance and risk
+Framework catalogues (e.g. NIS2 / Romanian national requirements, ISO/IEC 27001 controls,
+CIS Controls) mapped to questionnaire answers and evidence; risk register with likelihood
+× impact methodology.
+
+### Phase 6 — Technical audit engine and vulnerabilities
+Isolated scan workers, safe execution profiles, integration with established open-source
+scanners, evidence storage, de-duplication into vulnerabilities with lifecycle and
+verification status. Hard gate: no scan without authorisation + approved scope.
+
+### Phase 7 — AI document analysis and reporting
+AI-assisted document review (clearly labelled, auditor-reviewed), report builder from
+stored data separating client-provided information, technical evidence, document
+analysis, auditor-confirmed and preliminary findings; ro/en PDF output.
+
+### Phase 8 — Digital signature
+Auditor approval workflow, qualified electronic signature provider integration, signed
+report archive with integrity verification.
+
+### Phase 9 — Production readiness
+Staging/production infrastructure as code, backups with tested restore, monitoring,
+penetration test, accessibility audit, performance testing, legal pages.

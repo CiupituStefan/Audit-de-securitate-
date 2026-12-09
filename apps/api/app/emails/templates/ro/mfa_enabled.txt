@@ -1,0 +1,7 @@
+{{ greeting }}
+
+Autentificarea multi-factor a fost activată pentru contul dumneavoastră CYBERAUDIT PRO la data de {{ when }}.
+
+Dacă nu ați efectuat această modificare, contactați imediat administratorul.
+
+— Echipa de securitate CYBERAUDIT PRO

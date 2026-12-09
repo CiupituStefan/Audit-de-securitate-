@@ -1,0 +1,7 @@
+{{ greeting }}
+
+Multi-factor authentication was enabled on your CYBERAUDIT PRO account on {{ when }}.
+
+If you did not perform this change, contact your administrator immediately.
+
+— CYBERAUDIT PRO Security

@@ -1,0 +1,258 @@
+{
+  "Metadata": {
+    "title": "CYBERAUDIT PRO — Enterprise cybersecurity audit platform",
+    "description": "Plan, evidence and report cybersecurity audits for companies and public institutions with full traceability."
+  },
+  "Common": {
+    "loading": "Loading…",
+    "save": "Save changes",
+    "saved": "Changes saved",
+    "cancel": "Cancel",
+    "retry": "Try again",
+    "copy": "Copy",
+    "copied": "Copied",
+    "notAvailableYet": "Not available yet",
+    "comingInPhase": "Scheduled for development phase {phase}"
+  },
+  "Language": {
+    "label": "Language",
+    "ro": "Română",
+    "en": "English",
+    "switchTo": "Switch language"
+  },
+  "Nav": {
+    "platform": "Platform",
+    "methodology": "Methodology",
+    "security": "Security",
+    "signIn": "Sign in",
+    "dashboard": "Dashboard",
+    "auditorDashboard": "Auditor workspace",
+    "clientPortal": "Client portal",
+    "settings": "Settings",
+    "signOut": "Sign out",
+    "skipToContent": "Skip to content",
+    "openMenu": "Open navigation",
+    "closeMenu": "Close navigation"
+  },
+  "Landing": {
+    "eyebrow": "Enterprise cybersecurity audit platform",
+    "title": "Evidence-based cybersecurity audits, from scope to signed report.",
+    "subtitle": "CYBERAUDIT PRO gives audit teams and audited organizations one controlled workspace for questionnaires, documents, technical evidence, findings and reporting — with tenant isolation and a complete audit trail.",
+    "ctaPrimary": "Sign in to the platform",
+    "ctaSecondary": "How audits are conducted",
+    "statusNotice": "Platform under active development: authentication, tenant isolation and audit logging are operational. Audit modules are being released in phases.",
+    "pillarsTitle": "Built for accountable audits",
+    "pillars": {
+      "traceability": {
+        "title": "Traceable evidence",
+        "body": "Every report separates client-provided information, technical evidence, document analysis and auditor-confirmed findings."
+      },
+      "authorization": {
+        "title": "Authorized scope only",
+        "body": "Technical checks run only against approved assets, with explicit written authorization and safe execution profiles."
+      },
+      "isolation": {
+        "title": "Tenant isolation",
+        "body": "Each organization's data is isolated and enforced on the server for every request."
+      },
+      "bilingual": {
+        "title": "Romanian and English",
+        "body": "Interface, notifications and reports are available in both languages."
+      }
+    },
+    "methodologyTitle": "Audit methodology",
+    "methodologySubtitle": "A structured engagement lifecycle with auditor approval at every decisive step.",
+    "steps": {
+      "scope": {
+        "title": "Scope & authorization",
+        "body": "Define assets, obtain written approval and select a safe testing profile."
+      },
+      "collect": {
+        "title": "Evidence collection",
+        "body": "Questionnaires, documents and authorized technical checks feed a single evidence register."
+      },
+      "assess": {
+        "title": "Assessment",
+        "body": "Compliance and risk are evaluated against recognised frameworks."
+      },
+      "report": {
+        "title": "Approval & report",
+        "body": "The auditor confirms findings and approves the report before digital signing."
+      }
+    },
+    "securityTitle": "Security by design",
+    "securityItems": {
+      "mfa": "Mandatory multi-factor authentication for privileged accounts",
+      "rbac": "Role-based access control per organization",
+      "audit": "Append-only audit log of security events",
+      "encryption": "Encryption of sensitive data at rest and in transit"
+    },
+    "audiencesTitle": "Who it is for",
+    "audiences": {
+      "companies": "Private companies",
+      "public": "Public institutions",
+      "regulated": "Organizations with regulatory obligations"
+    },
+    "reportStructure": {
+      "title": "report.structure",
+      "client": "Client-provided information",
+      "technical": "Technical evidence (authorized scope)",
+      "documents": "Document analysis",
+      "confirmed": "Auditor-confirmed findings",
+      "preliminary": "Preliminary findings"
+    }
+  },
+  "Footer": {
+    "rights": "© {year} CYBERAUDIT PRO. All rights reserved.",
+    "tagline": "Enterprise cybersecurity auditing."
+  },
+  "Login": {
+    "title": "Sign in",
+    "subtitle": "Access your CYBERAUDIT PRO workspace.",
+    "email": "Email address",
+    "password": "Password",
+    "submit": "Sign in",
+    "submitting": "Signing in…",
+    "errors": {
+      "emailRequired": "Enter your email address.",
+      "emailInvalid": "Enter a valid email address.",
+      "passwordRequired": "Enter your password.",
+      "network": "The service could not be reached. Check your connection and try again."
+    },
+    "ssoNotice": "Single sign-on (OIDC) for organizations will be available in a later release.",
+    "securityNotice": "Access is monitored and recorded in the security audit log."
+  },
+  "Mfa": {
+    "verifyTitle": "Two-step verification",
+    "verifySubtitle": "Enter the 6-digit code from your authenticator app, or one of your recovery codes.",
+    "code": "Verification code",
+    "verify": "Verify",
+    "verifying": "Verifying…",
+    "enrollTitle": "Set up two-step verification",
+    "enrollSubtitle": "Your role requires multi-factor authentication. Scan the QR code with an authenticator app (for example Microsoft Authenticator or Google Authenticator), then enter the generated code.",
+    "manualKey": "Can't scan? Enter this key manually:",
+    "qrAlt": "QR code for configuring the authenticator app",
+    "startEnroll": "Generate setup key",
+    "confirm": "Confirm and enable",
+    "recoveryTitle": "Save your recovery codes",
+    "recoverySubtitle": "Each code can be used once if you lose access to your authenticator. Store them securely — they will not be shown again.",
+    "recoveryAck": "I have stored my recovery codes",
+    "continue": "Continue to the platform",
+    "codeInvalid": "Enter a 6-digit code or a recovery code."
+  },
+  "Shell": {
+    "organization": "Organization",
+    "noOrganization": "No organization assigned",
+    "platformAdmin": "Platform administrator",
+    "mfaOn": "MFA active",
+    "mfaOff": "MFA not configured"
+  },
+  "Roles": {
+    "org_admin": "Organization administrator",
+    "lead_auditor": "Lead auditor",
+    "auditor": "Auditor",
+    "client_admin": "Client administrator",
+    "client_user": "Client user",
+    "viewer": "Viewer"
+  },
+  "OrgKind": {
+    "provider": "Audit provider",
+    "client": "Audited organization"
+  },
+  "Dashboard": {
+    "welcome": "Welcome, {name}",
+    "kpis": {
+      "members": "Active members",
+      "membersWithoutMfa": "Privileged members without MFA",
+      "events24h": "Security events (24h)",
+      "failedLogins24h": "Failed sign-ins (24h)"
+    },
+    "kpiSource": "Live values from the platform database.",
+    "recentEvents": "Recent security events",
+    "noEvents": "No security events recorded yet.",
+    "noPermissionEvents": "Your role does not include access to the security log.",
+    "eventColumns": {
+      "time": "Time",
+      "action": "Action",
+      "outcome": "Outcome",
+      "actor": "User",
+      "ip": "IP address"
+    },
+    "outcomes": {
+      "success": "Success",
+      "failure": "Failure",
+      "denied": "Denied"
+    },
+    "modulesTitle": "Platform modules",
+    "modulesSubtitle": "Availability of platform capabilities in this release.",
+    "moduleStatus": {
+      "operational": "Operational",
+      "foundation": "Foundation in place",
+      "planned": "Planned"
+    },
+    "noOrgTitle": "No organization assigned",
+    "noOrgBody": "Your account is not yet a member of any organization. Contact your administrator.",
+    "loadError": "The dashboard data could not be loaded."
+  },
+  "Auditor": {
+    "title": "Auditor workspace",
+    "subtitle": "Overview of your organization's audit activity and security posture.",
+    "engagementsTitle": "Audit engagements",
+    "engagementsEmpty": "Audit project management is not available yet. Engagements, scopes and authorizations will appear here once the module is released.",
+    "wrongRole": "This workspace is reserved for audit provider roles."
+  },
+  "Client": {
+    "title": "Client portal",
+    "subtitle": "Follow your organization's audits and keep your account secure.",
+    "auditsTitle": "Your audits",
+    "auditsEmpty": "No audits have been opened for your organization yet. Questionnaires, document requests and reports will appear here.",
+    "accountSecurity": "Account security",
+    "mfaEnabled": "Two-step verification is active on your account.",
+    "mfaDisabled": "Two-step verification is not configured. We recommend enabling it.",
+    "wrongRole": "This portal is reserved for audited organization roles."
+  },
+  "Settings": {
+    "title": "Account settings",
+    "profile": "Profile",
+    "fullName": "Full name",
+    "email": "Email address",
+    "preferredLanguage": "Preferred language",
+    "preferredLanguageHelp": "Used for the interface, email notifications and generated reports.",
+    "security": "Security",
+    "mfaStatus": "Two-step verification",
+    "enabled": "Enabled",
+    "disabled": "Not enabled",
+    "enableMfa": "Enable two-step verification",
+    "changePassword": "Change password",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "newPasswordHelp": "At least 12 characters, with at least three of: lowercase, uppercase, digits, symbols.",
+    "passwordChanged": "Password changed. Your other sessions were signed out."
+  },
+  "Modules": {
+    "publicWebsite": "Public website",
+    "auth": "Authentication & user management",
+    "organizations": "Organization management",
+    "clientPortal": "Client portal",
+    "auditorDashboard": "Auditor dashboard",
+    "projects": "Audit project management",
+    "questionnaires": "Intelligent questionnaires",
+    "documents": "Document management",
+    "technicalAudit": "Technical audit engine",
+    "compliance": "Compliance assessment",
+    "vulnerabilities": "Vulnerability management",
+    "risk": "Risk assessment",
+    "aiAnalysis": "AI document analysis",
+    "reports": "Report generation",
+    "signature": "Digital signature",
+    "notifications": "Notifications",
+    "monitoring": "Security monitoring",
+    "admin": "Administrative dashboard"
+  },
+  "Errors": {
+    "generic": "Something went wrong. Please try again.",
+    "notFoundTitle": "Page not found",
+    "notFoundBody": "The page you are looking for does not exist or has been moved.",
+    "backHome": "Back to home"
+  }
+}

@@ -1,0 +1,258 @@
+{
+  "Metadata": {
+    "title": "CYBERAUDIT PRO — Platformă enterprise de audit de securitate cibernetică",
+    "description": "Planificați, documentați și raportați audituri de securitate cibernetică pentru companii și instituții publice, cu trasabilitate completă."
+  },
+  "Common": {
+    "loading": "Se încarcă…",
+    "save": "Salvează modificările",
+    "saved": "Modificările au fost salvate",
+    "cancel": "Anulează",
+    "retry": "Încearcă din nou",
+    "copy": "Copiază",
+    "copied": "Copiat",
+    "notAvailableYet": "Indisponibil momentan",
+    "comingInPhase": "Planificat pentru etapa de dezvoltare {phase}"
+  },
+  "Language": {
+    "label": "Limbă",
+    "ro": "Română",
+    "en": "English",
+    "switchTo": "Schimbă limba"
+  },
+  "Nav": {
+    "platform": "Platformă",
+    "methodology": "Metodologie",
+    "security": "Securitate",
+    "signIn": "Autentificare",
+    "dashboard": "Panou de control",
+    "auditorDashboard": "Spațiu de lucru auditor",
+    "clientPortal": "Portal client",
+    "settings": "Setări",
+    "signOut": "Deconectare",
+    "skipToContent": "Salt la conținut",
+    "openMenu": "Deschide navigarea",
+    "closeMenu": "Închide navigarea"
+  },
+  "Landing": {
+    "eyebrow": "Platformă enterprise de audit de securitate cibernetică",
+    "title": "Audituri de securitate cibernetică bazate pe dovezi, de la perimetru la raportul semnat.",
+    "subtitle": "CYBERAUDIT PRO oferă echipelor de audit și organizațiilor auditate un spațiu de lucru controlat pentru chestionare, documente, dovezi tehnice, constatări și raportare — cu izolarea datelor fiecărei organizații și jurnal complet de audit.",
+    "ctaPrimary": "Autentificare în platformă",
+    "ctaSecondary": "Cum se desfășoară auditurile",
+    "statusNotice": "Platformă în dezvoltare activă: autentificarea, izolarea organizațiilor și jurnalul de audit sunt funcționale. Modulele de audit sunt lansate etapizat.",
+    "pillarsTitle": "Construită pentru audituri responsabile",
+    "pillars": {
+      "traceability": {
+        "title": "Dovezi trasabile",
+        "body": "Fiecare raport separă informațiile furnizate de client, dovezile tehnice, analiza documentelor și constatările confirmate de auditor."
+      },
+      "authorization": {
+        "title": "Doar perimetru autorizat",
+        "body": "Verificările tehnice rulează numai pe active aprobate, cu autorizare scrisă explicită și profiluri de execuție sigure."
+      },
+      "isolation": {
+        "title": "Izolarea organizațiilor",
+        "body": "Datele fiecărei organizații sunt izolate, iar regula este aplicată pe server la fiecare cerere."
+      },
+      "bilingual": {
+        "title": "Română și engleză",
+        "body": "Interfața, notificările și rapoartele sunt disponibile în ambele limbi."
+      }
+    },
+    "methodologyTitle": "Metodologia de audit",
+    "methodologySubtitle": "Un ciclu de viață structurat al misiunii, cu aprobarea auditorului la fiecare pas decisiv.",
+    "steps": {
+      "scope": {
+        "title": "Perimetru și autorizare",
+        "body": "Definirea activelor, obținerea aprobării scrise și alegerea unui profil de testare sigur."
+      },
+      "collect": {
+        "title": "Colectarea dovezilor",
+        "body": "Chestionarele, documentele și verificările tehnice autorizate alimentează un registru unic de dovezi."
+      },
+      "assess": {
+        "title": "Evaluare",
+        "body": "Conformitatea și riscul sunt evaluate pe baza unor cadre de referință recunoscute."
+      },
+      "report": {
+        "title": "Aprobare și raport",
+        "body": "Auditorul confirmă constatările și aprobă raportul înainte de semnarea digitală."
+      }
+    },
+    "securityTitle": "Securitate încă din proiectare",
+    "securityItems": {
+      "mfa": "Autentificare multi-factor obligatorie pentru conturile privilegiate",
+      "rbac": "Control al accesului pe bază de roluri, pentru fiecare organizație",
+      "audit": "Jurnal de audit nemodificabil al evenimentelor de securitate",
+      "encryption": "Criptarea datelor sensibile în repaus și în tranzit"
+    },
+    "audiencesTitle": "Pentru cine este",
+    "audiences": {
+      "companies": "Companii private",
+      "public": "Instituții publice",
+      "regulated": "Organizații cu obligații de reglementare"
+    },
+    "reportStructure": {
+      "title": "structura.raport",
+      "client": "Informații furnizate de client",
+      "technical": "Dovezi tehnice (perimetru autorizat)",
+      "documents": "Analiza documentelor",
+      "confirmed": "Constatări confirmate de auditor",
+      "preliminary": "Constatări preliminare"
+    }
+  },
+  "Footer": {
+    "rights": "© {year} CYBERAUDIT PRO. Toate drepturile rezervate.",
+    "tagline": "Audit enterprise de securitate cibernetică."
+  },
+  "Login": {
+    "title": "Autentificare",
+    "subtitle": "Accesați spațiul de lucru CYBERAUDIT PRO.",
+    "email": "Adresă de email",
+    "password": "Parolă",
+    "submit": "Autentificare",
+    "submitting": "Se autentifică…",
+    "errors": {
+      "emailRequired": "Introduceți adresa de email.",
+      "emailInvalid": "Introduceți o adresă de email validă.",
+      "passwordRequired": "Introduceți parola.",
+      "network": "Serviciul nu a putut fi contactat. Verificați conexiunea și încercați din nou."
+    },
+    "ssoNotice": "Autentificarea unică (OIDC) pentru organizații va fi disponibilă într-o versiune ulterioară.",
+    "securityNotice": "Accesul este monitorizat și înregistrat în jurnalul de audit de securitate."
+  },
+  "Mfa": {
+    "verifyTitle": "Verificare în doi pași",
+    "verifySubtitle": "Introduceți codul de 6 cifre din aplicația de autentificare sau unul dintre codurile de recuperare.",
+    "code": "Cod de verificare",
+    "verify": "Verifică",
+    "verifying": "Se verifică…",
+    "enrollTitle": "Configurați verificarea în doi pași",
+    "enrollSubtitle": "Rolul dumneavoastră necesită autentificare multi-factor. Scanați codul QR cu o aplicație de autentificare (de exemplu Microsoft Authenticator sau Google Authenticator), apoi introduceți codul generat.",
+    "manualKey": "Nu puteți scana? Introduceți manual această cheie:",
+    "qrAlt": "Cod QR pentru configurarea aplicației de autentificare",
+    "startEnroll": "Generează cheia de configurare",
+    "confirm": "Confirmă și activează",
+    "recoveryTitle": "Salvați codurile de recuperare",
+    "recoverySubtitle": "Fiecare cod poate fi folosit o singură dată dacă pierdeți accesul la aplicația de autentificare. Păstrați-le în siguranță — nu vor mai fi afișate.",
+    "recoveryAck": "Am salvat codurile de recuperare",
+    "continue": "Continuă către platformă",
+    "codeInvalid": "Introduceți un cod de 6 cifre sau un cod de recuperare."
+  },
+  "Shell": {
+    "organization": "Organizație",
+    "noOrganization": "Nicio organizație atribuită",
+    "platformAdmin": "Administrator platformă",
+    "mfaOn": "MFA activ",
+    "mfaOff": "MFA neconfigurat"
+  },
+  "Roles": {
+    "org_admin": "Administrator organizație",
+    "lead_auditor": "Auditor coordonator",
+    "auditor": "Auditor",
+    "client_admin": "Administrator client",
+    "client_user": "Utilizator client",
+    "viewer": "Vizualizator"
+  },
+  "OrgKind": {
+    "provider": "Furnizor de audit",
+    "client": "Organizație auditată"
+  },
+  "Dashboard": {
+    "welcome": "Bun venit, {name}",
+    "kpis": {
+      "members": "Membri activi",
+      "membersWithoutMfa": "Membri privilegiați fără MFA",
+      "events24h": "Evenimente de securitate (24h)",
+      "failedLogins24h": "Autentificări eșuate (24h)"
+    },
+    "kpiSource": "Valori reale din baza de date a platformei.",
+    "recentEvents": "Evenimente de securitate recente",
+    "noEvents": "Nu a fost înregistrat încă niciun eveniment de securitate.",
+    "noPermissionEvents": "Rolul dumneavoastră nu include acces la jurnalul de securitate.",
+    "eventColumns": {
+      "time": "Data și ora",
+      "action": "Acțiune",
+      "outcome": "Rezultat",
+      "actor": "Utilizator",
+      "ip": "Adresă IP"
+    },
+    "outcomes": {
+      "success": "Reușit",
+      "failure": "Eșuat",
+      "denied": "Refuzat"
+    },
+    "modulesTitle": "Modulele platformei",
+    "modulesSubtitle": "Disponibilitatea funcționalităților în această versiune.",
+    "moduleStatus": {
+      "operational": "Funcțional",
+      "foundation": "Fundație implementată",
+      "planned": "Planificat"
+    },
+    "noOrgTitle": "Nicio organizație atribuită",
+    "noOrgBody": "Contul dumneavoastră nu este încă membru al vreunei organizații. Contactați administratorul.",
+    "loadError": "Datele panoului nu au putut fi încărcate."
+  },
+  "Auditor": {
+    "title": "Spațiu de lucru auditor",
+    "subtitle": "Prezentare generală a activității de audit și a posturii de securitate a organizației.",
+    "engagementsTitle": "Misiuni de audit",
+    "engagementsEmpty": "Gestionarea proiectelor de audit nu este încă disponibilă. Misiunile, perimetrele și autorizările vor apărea aici după lansarea modulului.",
+    "wrongRole": "Acest spațiu de lucru este rezervat rolurilor furnizorului de audit."
+  },
+  "Client": {
+    "title": "Portal client",
+    "subtitle": "Urmăriți auditurile organizației și păstrați-vă contul în siguranță.",
+    "auditsTitle": "Auditurile dumneavoastră",
+    "auditsEmpty": "Nu a fost deschis încă niciun audit pentru organizația dumneavoastră. Chestionarele, solicitările de documente și rapoartele vor apărea aici.",
+    "accountSecurity": "Securitatea contului",
+    "mfaEnabled": "Verificarea în doi pași este activă pentru contul dumneavoastră.",
+    "mfaDisabled": "Verificarea în doi pași nu este configurată. Vă recomandăm să o activați.",
+    "wrongRole": "Acest portal este rezervat rolurilor organizațiilor auditate."
+  },
+  "Settings": {
+    "title": "Setările contului",
+    "profile": "Profil",
+    "fullName": "Nume complet",
+    "email": "Adresă de email",
+    "preferredLanguage": "Limba preferată",
+    "preferredLanguageHelp": "Folosită pentru interfață, notificările prin email și rapoartele generate.",
+    "security": "Securitate",
+    "mfaStatus": "Verificare în doi pași",
+    "enabled": "Activată",
+    "disabled": "Neactivată",
+    "enableMfa": "Activează verificarea în doi pași",
+    "changePassword": "Schimbă parola",
+    "currentPassword": "Parola curentă",
+    "newPassword": "Parola nouă",
+    "newPasswordHelp": "Minimum 12 caractere, cu cel puțin trei dintre: litere mici, litere mari, cifre, simboluri.",
+    "passwordChanged": "Parola a fost schimbată. Celelalte sesiuni au fost deconectate."
+  },
+  "Modules": {
+    "publicWebsite": "Website public",
+    "auth": "Autentificare și gestionarea utilizatorilor",
+    "organizations": "Gestionarea organizațiilor",
+    "clientPortal": "Portal client",
+    "auditorDashboard": "Panou auditor",
+    "projects": "Gestionarea proiectelor de audit",
+    "questionnaires": "Chestionare inteligente",
+    "documents": "Gestionarea documentelor",
+    "technicalAudit": "Motor de audit tehnic",
+    "compliance": "Evaluarea conformității",
+    "vulnerabilities": "Gestionarea vulnerabilităților",
+    "risk": "Evaluarea riscurilor",
+    "aiAnalysis": "Analiza documentelor cu AI",
+    "reports": "Generarea rapoartelor",
+    "signature": "Semnătură digitală",
+    "notifications": "Notificări",
+    "monitoring": "Monitorizarea securității",
+    "admin": "Panou de administrare"
+  },
+  "Errors": {
+    "generic": "A apărut o eroare. Vă rugăm să încercați din nou.",
+    "notFoundTitle": "Pagina nu a fost găsită",
+    "notFoundBody": "Pagina căutată nu există sau a fost mutată.",
+    "backHome": "Înapoi la pagina principală"
+  }
+}

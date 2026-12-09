@@ -1,0 +1,74 @@
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { ShieldAlert, ShieldCheck } from "lucide-react";
+import { Link, redirect } from "@/i18n/navigation";
+import { getSession } from "@/lib/server-api";
+import { workspaceFor } from "@/lib/roles";
+import { Logo } from "@/components/brand/logo";
+import { Badge } from "@/components/ui/badge";
+import { AppNav, type NavItem } from "@/components/layout/app-nav";
+import { LanguageSwitcher } from "@/components/layout/language-switcher";
+import { SignOutButton } from "@/components/layout/sign-out-button";
+
+export default async function AppLayout({ children, params }: LayoutProps<"/[locale]/app">) {
+  const { locale: raw } = await params;
+  const locale = raw as "ro" | "en";
+  setRequestLocale(locale);
+
+  // Authoritative check against the API on every request (no client-side trust).
+  const session = await getSession(locale);
+  if (!session) return redirect({ href: "/login", locale });
+  if (session.status !== "authenticated") return redirect({ href: "/mfa", locale });
+
+  const { user } = session;
+  const t = await getTranslations("Shell");
+  const tr = await getTranslations("Roles");
+  const workspaces = new Set(user.memberships.map(workspaceFor));
+  const items: NavItem[] = [
+    ...(workspaces.has("auditor") ? [{ href: "/app/auditor", label: "auditorDashboard" } as const] : []),
+    ...(workspaces.has("client") ? [{ href: "/app/client", label: "clientPortal" } as const] : []),
+    { href: "/app/settings", label: "settings" },
+  ];
+  const membership = user.memberships[0];
+
+  return (
+    <div className="flex min-h-screen flex-col md:flex-row">
+      <aside className="flex shrink-0 flex-col gap-6 bg-ink p-4 text-ink-foreground md:w-64 md:p-5">
+        <Link href="/" aria-label="CYBERAUDIT PRO" className="px-1">
+          <Logo inverse />
+        </Link>
+        <AppNav items={items} />
+        <div className="mt-auto hidden rounded-md border border-white/10 p-3 text-xs md:block">
+          <p className="text-ink-muted">{t("organization")}</p>
+          <p className="mt-1 font-medium text-white" data-testid="org-name">
+            {membership ? membership.organization_name : t("noOrganization")}
+          </p>
+          {membership ? <p className="mt-0.5 text-ink-muted">{tr(membership.role)}</p> : null}
+          {user.is_platform_admin ? <p className="mt-0.5 text-[#7fa6ff]">{t("platformAdmin")}</p> : null}
+        </div>
+      </aside>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-16 items-center justify-end gap-3 border-b bg-card px-4 sm:px-6">
+          <span className="mr-auto truncate text-sm font-medium" data-testid="user-name">
+            {user.full_name}
+          </span>
+          {user.mfa_enabled ? (
+            <Badge variant="success" className="hidden sm:inline-flex">
+              <ShieldCheck aria-hidden className="size-3" />
+              {t("mfaOn")}
+            </Badge>
+          ) : (
+            <Badge variant="warning" className="hidden sm:inline-flex">
+              <ShieldAlert aria-hidden className="size-3" />
+              {t("mfaOff")}
+            </Badge>
+          )}
+          <LanguageSwitcher persistToAccount />
+          <SignOutButton />
+        </header>
+        <main id="main" className="flex-1 p-4 sm:p-6 lg:p-8">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}

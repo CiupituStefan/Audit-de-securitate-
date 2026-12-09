@@ -1,0 +1,107 @@
+# CYBERAUDIT PRO
+
+Enterprise cybersecurity audit SaaS for private companies, public institutions and
+organisations that need cybersecurity assessments. Interface in **Romanian (default)** and
+**English**.
+
+> **Status: Phase 1 (foundation).** Authentication with MFA, role-based access control,
+> tenant isolation, the append-only security audit log, bilingual UI and the dashboard
+> skeletons work and are tested. **None of the audit engines (technical scanning,
+> compliance, risk, vulnerability management, AI analysis, reporting, digital signature)
+> exist yet.** The UI says so explicitly and shows no simulated results. See
+> [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
+
+## Repository layout
+
+```
+apps/
+  api/        FastAPI + SQLAlchemy + Alembic + Celery (Python 3.13, uv)
+  web/        Next.js 16 (App Router) + React 19 + TypeScript + Tailwind v4 + next-intl
+docs/         API and database documentation
+.github/      CI (lint, types, unit/integration tests, e2e, Docker builds)
+docker-compose.yml   Local development stack
+```
+
+## Quick start (Docker)
+
+```bash
+cp .env.example .env
+```
+
+Generate an encryption key and put it in `CA_ENCRYPTION_KEY` in `.env`:
+
+```bash
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+```bash
+docker compose up --build
+```
+
+Create the first platform administrator (prompted for a password; MFA enrollment is
+required at first sign-in):
+
+```bash
+docker compose run --rm api python -m app.cli create-platform-admin --email admin@example.com
+```
+
+Optional demo organisations and users (development/test only):
+
+```bash
+docker compose run --rm -e CA_BOOTSTRAP_PASSWORD='Choose-A-Strong-Passw0rd!' api python -m app.cli seed-dev
+```
+
+| Service | URL |
+|---|---|
+| Web app | http://localhost:3000 |
+| API docs (OpenAPI) | http://localhost:8000/api/v1/docs |
+| Mail catcher | http://localhost:8025 |
+| MinIO console (reserved for documents module) | http://localhost:9001 |
+
+## Local development without Docker
+
+Requirements: Python 3.13 + [uv](https://docs.astral.sh/uv/), Node.js 22, PostgreSQL 16, Redis 7.
+
+```bash
+cd apps/api
+uv sync
+export CA_DATABASE_URL=postgresql+psycopg://cyberaudit:<password>@localhost:5432/cyberaudit
+export CA_COOKIE_SECURE=false
+uv run alembic upgrade head
+uv run uvicorn app.main:app --reload --port 8000
+```
+
+```bash
+cd apps/web
+npm install
+API_INTERNAL_URL=http://localhost:8000 npm run dev
+```
+
+Celery worker (email notifications):
+
+```bash
+cd apps/api && uv run celery -A app.worker.celery_app worker --loglevel=INFO
+```
+
+## Tests
+
+| Suite | Command | Needs |
+|---|---|---|
+| API unit + integration (pytest, real PostgreSQL) | `cd apps/api && uv run pytest` | a `*_test` database (`CA_TEST_DATABASE_URL`) |
+| API lint / format / types | `uv run ruff check . && uv run ruff format --check . && uv run mypy app` | — |
+| Migrations match models | `uv run alembic upgrade head && uv run alembic check` | database |
+| Web lint / types | `cd apps/web && npm run lint && npm run typecheck` | — |
+| Web unit (vitest) | `npm test` | — |
+| End-to-end (Playwright, full stack) | `npm run build && npm run test:e2e` | PostgreSQL with a `cyberaudit_e2e` database, `uv` |
+
+The test runner refuses to run against a database whose name does not end in `_test`,
+because it drops and re-creates the schema.
+
+## Documentation
+
+- [ARCHITECTURE.md](ARCHITECTURE.md) — system design and key decisions
+- [SECURITY.md](SECURITY.md) — security controls, threat model, reporting vulnerabilities
+- [docs/API.md](docs/API.md) — HTTP API reference
+- [docs/DATABASE.md](docs/DATABASE.md) — schema and migration policy
+- [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) — phases and module status
+- [CHANGELOG.md](CHANGELOG.md)

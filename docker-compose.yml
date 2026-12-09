@@ -1,0 +1,95 @@
+# CYBERAUDIT PRO — local development environment.
+#   cp .env.example .env   (then fill in the secrets)
+#   docker compose up --build
+# Web: http://localhost:3000 · API docs: http://localhost:8000/api/v1/docs · Mail: http://localhost:8025
+name: cyberaudit
+
+x-api-env: &api-env
+  CA_ENVIRONMENT: ${CA_ENVIRONMENT:-development}
+  CA_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-cyberaudit}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-cyberaudit}
+  CA_REDIS_URL: redis://redis:6379/0
+  CA_ENCRYPTION_KEY: ${CA_ENCRYPTION_KEY:?set CA_ENCRYPTION_KEY in .env}
+  CA_COOKIE_SECURE: ${CA_COOKIE_SECURE:-false}
+  CA_ALLOWED_ORIGINS: ${CA_ALLOWED_ORIGINS:-["http://localhost:3000"]}
+  CA_SMTP_HOST: mailpit
+  CA_SMTP_PORT: "1025"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-cyberaudit}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-cyberaudit}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    ports: ["127.0.0.1:5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redisdata:/data]
+    ports: ["127.0.0.1:6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # S3-compatible object storage, provisioned for the document management module
+  # (roadmap phase 4). Not used by the application yet.
+  minio:
+    image: minio/minio:latest
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-cyberaudit}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
+    volumes: [miniodata:/data]
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+
+  # Captures outgoing email in development (UI on :8025). Never used in production.
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["127.0.0.1:8025:8025"]
+
+  migrate:
+    build: ./apps/api
+    command: ["alembic", "upgrade", "head"]
+    environment: *api-env
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    build: ./apps/api
+    environment:
+      <<: *api-env
+      FORWARDED_ALLOW_IPS: "*" # dev only: restrict to the web tier in staging/production
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  worker:
+    build: ./apps/api
+    command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=INFO", "-Q", "default"]
+    environment: *api-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  web:
+    build: ./apps/web
+    environment:
+      API_INTERNAL_URL: http://api:8000
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  redisdata:
+  miniodata:

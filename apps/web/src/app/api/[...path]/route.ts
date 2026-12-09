@@ -1,0 +1,61 @@
+/**
+ * Same-origin backend-for-frontend proxy: /api/* -> FastAPI.
+ *
+ * The browser only ever talks to the web origin, so session cookies stay
+ * first-party (SameSite=Lax, HttpOnly) and no CORS is needed. The upstream URL is
+ * read at request time (API_INTERNAL_URL), so the same build runs in every
+ * environment. Only an allow-list of headers is forwarded in each direction.
+ */
+import type { NextRequest } from "next/server";
+
+export const dynamic = "force-dynamic";
+
+const REQUEST_HEADERS = ["accept", "accept-language", "content-type", "cookie", "origin", "user-agent", "x-csrf-token", "x-request-id"];
+const RESPONSE_HEADERS = ["content-type", "retry-after", "x-request-id", "cache-control"];
+
+function upstream(): string {
+  return process.env.API_INTERNAL_URL ?? "http://localhost:8000";
+}
+
+async function forward(request: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
+  const { path } = await params;
+  const target = new URL(`/api/${path.map(encodeURIComponent).join("/")}`, upstream());
+  target.search = request.nextUrl.search;
+
+  const headers = new Headers();
+  for (const name of REQUEST_HEADERS) {
+    const value = request.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+  // Preserve the client address for rate limiting and audit logs. The API only
+  // trusts X-Forwarded-For from this proxy (uvicorn --forwarded-allow-ips).
+  const clientIp = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  if (clientIp) headers.set("x-forwarded-for", clientIp);
+
+  const hasBody = !["GET", "HEAD"].includes(request.method);
+  let res: Response;
+  try {
+    res = await fetch(target, {
+      method: request.method,
+      headers,
+      body: hasBody ? await request.arrayBuffer() : undefined,
+      redirect: "manual",
+      cache: "no-store",
+    });
+  } catch {
+    return Response.json(
+      { error: { code: "server.unavailable", message: "Service unavailable" } },
+      { status: 502 },
+    );
+  }
+
+  const out = new Headers();
+  for (const name of RESPONSE_HEADERS) {
+    const value = res.headers.get(name);
+    if (value) out.set(name, value);
+  }
+  for (const cookie of res.headers.getSetCookie()) out.append("set-cookie", cookie);
+  return new Response(res.status === 204 ? null : res.body, { status: res.status, headers: out });
+}
+
+export { forward as GET, forward as POST, forward as PUT, forward as PATCH, forward as DELETE };

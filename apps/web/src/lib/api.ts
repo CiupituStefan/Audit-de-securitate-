@@ -1,0 +1,57 @@
+"use client";
+
+import type { ApiErrorBody } from "./types";
+
+/** Error returned by the API, already localised by the backend. */
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+    public fields: Record<string, string> = {},
+  ) {
+    super(message);
+  }
+}
+
+function readCookie(name: string): string | null {
+  const match = document.cookie.split("; ").find((c) => c.startsWith(`${name}=`));
+  return match ? decodeURIComponent(match.slice(name.length + 1)) : null;
+}
+
+/**
+ * Browser-side API client. Calls go to the same origin (/api/v1/*), are proxied by
+ * Next.js to FastAPI, carry the session cookie automatically, echo the CSRF cookie
+ * in X-CSRF-Token and request localised messages via Accept-Language.
+ */
+export async function apiFetch<T>(
+  path: string,
+  { method = "GET", body, locale }: { method?: string; body?: unknown; locale: string },
+): Promise<T> {
+  const headers: Record<string, string> = { "Accept-Language": locale, Accept: "application/json" };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (method !== "GET") {
+    const csrf = readCookie("ca_csrf");
+    if (csrf) headers["X-CSRF-Token"] = csrf;
+  }
+  let response: Response;
+  try {
+    response = await fetch(`/api/v1${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+  } catch {
+    throw new ApiError(0, "network", "network");
+  }
+  if (response.status === 204) return undefined as T;
+  const data = (await response.json().catch(() => null)) as unknown;
+  if (!response.ok) {
+    const err = (data as ApiErrorBody | null)?.error;
+    const fields = Object.fromEntries((err?.fields ?? []).map((f) => [f.field, f.message]));
+    throw new ApiError(response.status, err?.code ?? "unknown", err?.message ?? response.statusText, fields);
+  }
+  return data as T;
+}

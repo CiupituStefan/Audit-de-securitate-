@@ -1,0 +1,97 @@
+import { expect, test, type Page } from "@playwright/test";
+import { E2E_PASSWORD } from "./constants";
+import { totp } from "./totp";
+
+async function signIn(page: Page, email: string, locale = "ro") {
+  await page.goto(`/${locale}/login`);
+  const labels = locale === "ro" ? { email: "Adresă de email", password: "Parolă" } : { email: "Email address", password: "Password" };
+  await page.getByLabel(labels.email).fill(email);
+  await page.getByLabel(labels.password, { exact: true }).fill(E2E_PASSWORD);
+  await page.getByRole("button", { name: locale === "ro" ? "Autentificare" : "Sign in", exact: true }).click();
+}
+
+test.describe("authentication", () => {
+  test("client-side validation messages are localised", async ({ page }) => {
+    await page.goto("/ro/login");
+    await page.getByRole("button", { name: "Autentificare", exact: true }).click();
+    await expect(page.getByText("Introduceți adresa de email.")).toBeVisible();
+    await expect(page.getByText("Introduceți parola.")).toBeVisible();
+
+    await page.goto("/en/login");
+    await page.getByLabel("Email address").fill("not-an-email");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page.getByText("Enter a valid email address.")).toBeVisible();
+  });
+
+  test("invalid credentials show the API's localised error", async ({ page }) => {
+    await page.goto("/ro/login");
+    await page.getByLabel("Adresă de email").fill("nobody@example.com");
+    await page.getByLabel("Parolă", { exact: true }).fill("wrong-password");
+    await page.getByRole("button", { name: "Autentificare", exact: true }).click();
+    await expect(page.locator("#login-error")).toHaveText("Adresa de email sau parola este incorectă.");
+  });
+
+  test("client user reaches the client portal; language preference follows the account", async ({ page }) => {
+    await signIn(page, "client.user@acme.example.com");
+    await expect(page).toHaveURL(/\/ro\/app\/client$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Portal client" })).toBeVisible();
+    await expect(page.getByTestId("org-name")).toHaveText("ACME Industries SRL (Demo)");
+    // Honest empty state: no fabricated audits.
+    await expect(page.getByText("Nu a fost deschis încă niciun audit")).toBeVisible();
+
+    // Switch to English while signed in -> persisted to the account.
+    await page.getByRole("group", { name: "Schimbă limba" }).getByRole("button", { name: "en" }).click();
+    await expect(page).toHaveURL(/\/en\/app\/client$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Client portal" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/en\/login$/);
+
+    // Signing in from the Romanian page lands in the saved English preference.
+    await signIn(page, "client.user@acme.example.com", "ro");
+    await expect(page).toHaveURL(/\/en\/app\/client$/);
+
+    // Restore Romanian via settings.
+    await page.goto("/en/app/settings");
+    await page.getByLabel("Română").check();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page).toHaveURL(/\/ro\/app\/settings$/);
+  });
+
+  test("privileged auditor must enroll MFA before reaching the workspace", async ({ page }) => {
+    await signIn(page, "lead.auditor@provider.example.com");
+    await expect(page).toHaveURL(/\/ro\/mfa$/);
+    await expect(page.getByRole("heading", { name: "Configurați verificarea în doi pași" })).toBeVisible();
+
+    // The app shell is not reachable before MFA.
+    await page.goto("/ro/app/auditor");
+    await expect(page).toHaveURL(/\/ro\/mfa$/);
+
+    await page.getByRole("button", { name: "Generează cheia de configurare" }).click();
+    const secret = (await page.getByTestId("mfa-secret").textContent())!.trim();
+    await page.getByLabel("Cod de verificare").fill(totp(secret));
+    await page.getByRole("button", { name: "Confirmă și activează" }).click();
+
+    await expect(page.getByTestId("recovery-codes").locator("li")).toHaveCount(10);
+    await page.getByLabel("Am salvat codurile de recuperare").check();
+    await page.getByRole("button", { name: "Continuă către platformă" }).click();
+
+    await expect(page).toHaveURL(/\/ro\/app\/auditor$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Spațiu de lucru auditor" })).toBeVisible();
+    await expect(page.getByText("MFA activ")).toBeVisible();
+    // KPIs come from the database: one provider member, no members without MFA now.
+    await expect(page.getByTestId("kpi-members")).toHaveText("1");
+    await expect(page.getByTestId("kpi-membersWithoutMfa")).toHaveText("0");
+    // Security log shows the real MFA event recorded during this test.
+    await expect(page.getByRole("cell", { name: "auth.mfa_enabled" })).toBeVisible();
+    await expect(page.getByText("Gestionarea proiectelor de audit nu este încă disponibilă")).toBeVisible();
+
+    // Next sign-in requires the TOTP code (a later time-step, replay-protected).
+    await page.getByRole("button", { name: "Deconectare" }).click();
+    await signIn(page, "lead.auditor@provider.example.com");
+    await expect(page.getByRole("heading", { name: "Verificare în doi pași" })).toBeVisible();
+    await page.getByLabel("Cod de verificare").fill(totp(secret, 1));
+    await page.getByRole("button", { name: "Verifică" }).click();
+    await expect(page).toHaveURL(/\/ro\/app\/auditor$/);
+  });
+});
