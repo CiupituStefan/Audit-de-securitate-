@@ -34,7 +34,7 @@ automated tests, **S**: static only, **N**: not verified.
 | # | Check | Method | Env | Result | Evidence | Problem found | Fix |
 |---|---|---|---|---|---|---|---|
 | 1.1 | CI ran for the last Sprint 04 commit `4b8de72` | GitHub API | CI | PASS (E) | run 48398022958: API 161 passed, Agent 64 passed/2 skipped, Web 22 passed + build, Docker 3 images, Playwright 26 passed | — | — |
-| 1.2 | CI for the Sprint 04.1 commits | GitHub API | CI | see "CI after the fixes" below | | | |
+| 1.2 | CI for the Sprint 04.1 commits | GitHub API, job logs | GitHub Actions | PASS | run 48407246079 on 51a329e: all 5 jobs green | — | — |
 | 2.1 | Compose core services healthy | `docker compose up`, `ps` | COMPOSE | PASS (E) | postgres/redis/clamav/mailpit/api/worker healthy; migrations 0001→0004 applied | — | — |
 | 2.2 | Gateway mTLS | curl from host | COMPOSE | PASS (E) | no client cert → 403; foreign-CA cert → 400; untrusted server cert → curl exit 60; TLS 1.1 → refused; non-agent path → 404 | — | — |
 | 2.3 | API bypass without gateway | curl to API port | COMPOSE | PASS (E) | `/api/v1/agent/heartbeat` without the gateway secret (also with a forged cert header) → 401 `agent.unauthorized` | — | — |
@@ -122,7 +122,15 @@ separately against a real ZAP in Sprint 04, disabled by default); Greenbone (INC
 
 ## CI after the fixes
 
-Recorded after the push (see the final report).
+Run 48407246079 on commit `51a329e`, all jobs successful:
+
+| Job | Result |
+|---|---|
+| API (pytest, real PostgreSQL) | 167 passed |
+| Agent (pytest) | 75 passed, 2 skipped (ZAP binary not on the runner) |
+| Web (vitest + `next build`) | 22 passed, build OK |
+| Docker images | api, web, scanner built |
+| End-to-end (Playwright) | 26 passed |
 
 ## Not production-ready
 
