@@ -16,7 +16,7 @@ Legend:
 | Area | Status | Notes |
 |---|---|---|
 | Agent on a Linux VM — Debian 13.8 (dpkg) | PASS | QEMU VM with its own kernel and systemd, on the development host (§4) |
-| Agent on a Linux VM — AlmaLinux 10.3 (rpm) | IN PROGRESS | §4 |
+| Agent on a Linux VM — AlmaLinux 10.3 (rpm) | PASS | same harness; §4.2 |
 | VM independent of the development infrastructure (separate host / cloud) | NOT EXECUTED | no cloud credentials in this environment (Compute API answered 401); R7 is not closed |
 | Timeout / cancellation on the VM | NOT EXECUTED on the VM | covered by agent unit tests (300 s limit, stop and grace period); not exercised on the VM |
 | Windows agent / inventory | NOT IMPLEMENTED | unchanged |
@@ -98,9 +98,36 @@ Python 3.13.5, QEMU (TCG), 4 vCPU, 3 GiB.
 | revocation | journal: "identity refused (revoked or certificate expired): exiting", exit status 3, unit `failed`, **no restart loop** (NRestarts unchanged 45 s later) |
 | uninstall (`uninstall.sh`) | nothing left (`/opt`, `/var/lib`, `/etc`, unit, user); hostname and canary restored |
 
-### 4.2 AlmaLinux 10 — IN PROGRESS
+### 4.2 AlmaLinux 10 — PASS (1 passed, 557 s)
 
-Run in progress at the time of this commit; results are added when it finishes.
+VM: AlmaLinux 10.3 (Mauve Lion), kernel 6.12.0-264.24.1.el10_3, systemd 257-33.el10,
+Python 3.12.16, QEMU (TCG).
+
+| Check | Result |
+|---|---|
+| install | "Agent installed and running", 92–104 s |
+| file permissions, process user, systemd hardening | identical to Debian; process `cyberaudit-agent` (uid 993); exposure 1.2 OK |
+| inventory compared with `rpm -qa` on the VM | **379 collected = 379 local** (none missing, none extra), comparing full `epoch:version-release` and arch; collection `complete`, 1 batch |
+| collected raw fields | `arch, distributor, epoch, manager, name, release, source_package, upstream_version, version` |
+| unreadable source (rpm database made unreadable) | collection `partial`, source `unreadable` / `rpm_exit_1`, 0 rows retired, task FAILED |
+| restart, network cut (150 s), reboot | active, NRestarts 0; `agent.offline`, then `agent.online` (210 s offline); heartbeat resumed after reboot |
+| revocation | exit status 3, unit `failed`, no restart 45 s later |
+| uninstall | nothing left; hostname and canary restored |
+
+The first two AlmaLinux runs failed at the inventory comparison. Both differences came
+from the harness, not from the agent:
+
+1. The platform keeps the rpm epoch in the evidence (`evidence.package.epoch`), not in
+   the version column. The harness now compares the full `epoch:version-release`.
+2. `rpm -qa` lists `gpg-pubkey-*` entries, which are imported signing keys, not
+   software. The agent excludes them by design (`inventory_ops.py`). The harness leaves
+   them out of the local list and records them (`local_excluded_signing_keys`).
+
+An explicit epoch `0:` is the same version as no epoch for rpm (rpmvercmp), and the
+agent reports both as "no epoch".
+
+The checks were not weakened: every software package and every version still has to
+match exactly.
 
 ### 4.3 Harness fixes made during the runs
 
@@ -184,13 +211,23 @@ downgrade 0006 → upgrade → check, "No new upgrade operations detected".
 
 ## 9. Verification (run on 2026-12-10)
 
-To be completed at the end of the sprint (full suites and CI).
+- API: ruff, ruff format, mypy strict (`app`, 109 files); pytest full suite **452
+  passed, 9 skipped**. The skipped tests need external services: an S3 endpoint, the live feeds, and a VM
+  for the harness, which runs separately below. Alembic upgrade → check →
+  downgrade 0006 → upgrade → check: clean.
+- Agent: ruff, mypy, pytest **131 passed, 8 skipped** (the ZAP tests need a ZAP
+  container; CI runs them).
+- Web: eslint, typecheck, vitest **28 passed**, production build, Playwright e2e against
+  the real stack **38 passed**.
+- VM harness: Debian 13.8 **1 passed** (428 s); AlmaLinux 10.3 **1 passed** (557 s).
+- FIRST comparison: 0 differences on 62 094 scores.
+- CI: see the final report.
 
 ## 10. Remaining risks
 
 - **R1**: no HSM/KMS. Open.
-- **R7**: agent on a QEMU VM on the development host, not on independent
-  infrastructure. Partially mitigated.
+- **R7**: agent validated on QEMU VMs (Debian 13, AlmaLinux 10) on the development
+  host, not on independent infrastructure. Partially mitigated.
 - **R8**: no production deployment. Open.
 - **R18**: models not calibrated.
 - **R20**: inventory validated on VMs on the development host; Windows not
