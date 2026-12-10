@@ -328,11 +328,10 @@ def installed_packages_on_vm(manager: str) -> set[tuple[str, str, str]]:
     out = vm("rpm -qa --qf '%{NAME}\\t%|EPOCH?{%{EPOCH}:}:{}|%{VERSION}-%{RELEASE}\\t%{ARCH}\\n'")
     # gpg-pubkey entries are imported signing keys, not software: the agent skips them by
     # design (inventory_ops.py). They are left out here and recorded in the evidence.
-    return {
-        tuple(line.split("\t"))  # type: ignore[misc]
-        for line in out.splitlines()
-        if not line.startswith("gpg-pubkey\t")
-    }
+    # An explicit epoch 0 is the same version as no epoch for rpm (rpmvercmp); the agent
+    # reports both as "no epoch", so "0:" is dropped on this side too.
+    rows = [line.split("\t") for line in out.splitlines() if not line.startswith("gpg-pubkey\t")]
+    return {(r[0], r[1].removeprefix("0:"), r[2]) for r in rows}
 
 
 def rpm_signing_keys_on_vm(manager: str) -> list[str]:
