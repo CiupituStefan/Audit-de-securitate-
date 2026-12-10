@@ -64,6 +64,7 @@ export default async function VulnerabilityIntelPage({ params, searchParams }: P
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">{t("feedsTitle")}</h2>
         {feedsRes.ok ? <FeedStatusList feeds={feedsRes.data} /> : <Alert variant="error">{t("loadError")}</Alert>}
+        <p className="text-xs text-muted-foreground">{t("nvdAttribution")}</p>
         {session?.user.is_platform_admin ? (
           <Card>
             <CardHeader>

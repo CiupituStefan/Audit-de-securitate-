@@ -248,3 +248,29 @@ recorded in the audit log:
    direct database access).
 5. Results are stored as evidence with provenance; nothing is presented as a finding until
    reviewed, and findings are labelled preliminary until an auditor confirms them.
+
+## Vulnerability intelligence (Sprint 05)
+
+- **Passive only.** The module ingests official data (NVD API 2.0, CISA KEV, FIRST EPSS)
+  and correlates it with declared or verified inventory. It runs no scan, exploit or
+  intrusive verification. Greenbone stays disabled; ZAP stays off by default and is not
+  used by this module.
+- **No automatic conclusions.** Correlation produces classes (CONFIRMED_MATCH,
+  POTENTIAL_MATCH, VERSION_AMBIGUOUS, NOT_AFFECTED, INSUFFICIENT_EVIDENCE,
+  REQUIRES_REVIEW); a vulnerability becomes CONFIRMED only through an auditor decision.
+  A version change never closes a vulnerability; closing requires a retest with evidence.
+- **Data integrity.** Raw source payloads are kept with SHA-256 next to normalised
+  values; CVSS vectors are validated and recomputed, and inconsistencies are flagged, not
+  corrected. Missing CVSS is UNKNOWN, never 0. CVEs that disappear from a feed are kept.
+  Risk assessments and match events are append-only (database triggers); risk models
+  are immutable.
+- **Tenancy.** Organisation always derived server-side; composite foreign keys tie
+  matches, assets, software and audits to one organisation; dashboards cover exactly one
+  organisation; unrelated users receive 404.
+- **Separation of duties.** Exceptions are approved only by a client user holding
+  `vuln:exception_approve` who is not the requester (API check and database constraint).
+- **Secrets.** The optional NVD API key (`CA_NVD_API_KEY`, `SecretStr`) is sent only in
+  its request header and never logged or returned; feed errors expose codes only.
+- **Feed administration** (manual sync, risk-model activation) is restricted to platform
+  administrators and rate limited.
+- Evidence uploads reuse the antivirus quarantine; files are downloadable only once clean.

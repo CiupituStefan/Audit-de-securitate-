@@ -1794,6 +1794,7 @@
       "cvss_unavailable": "Nu există un scor CVSS utilizabil ({validation}): riscul este necunoscut.",
       "kev_floor": "Ridicat la cel puțin {level} deoarece CVE-ul este în KEV.",
       "insufficient_data": "Date de context insuficiente ({missing})."
-    }
+    },
+    "nvdAttribution": "Acest produs folosește date din API-ul NVD, dar nu este aprobat sau certificat de NVD."
   }
 }

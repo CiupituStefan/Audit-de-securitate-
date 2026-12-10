@@ -4,7 +4,7 @@ import { getFormatter, getTranslations, setRequestLocale } from "next-intl/serve
 import { ArrowLeft } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { load, loadAudit } from "@/lib/audit-data";
-import { DECIDABLE, EXCEPTION_ELIGIBLE, paramText, type Justification, type MatchDetail, type RiskPreview } from "@/lib/vuln";
+import { EXCEPTION_ELIGIBLE, REVIEW_TRANSITIONS, paramText, type Justification, type MatchDetail, type RiskPreview } from "@/lib/vuln";
 import { AuditHeader } from "@/components/audits/audit-header";
 import { ScanStatusBadge } from "@/components/audits/status-badges";
 import { CvssValue, EpssValue, ExceptionStatusBadge, KevBadge, MatchClassBadge, RiskLevelBadge, VulnStatusBadge } from "@/components/vuln/badges";
@@ -163,7 +163,7 @@ export default async function MatchPage({ params }: PageProps<"/[locale]/app/aud
                 {t("lastDecision", { when: dt(m.decided_at) })}: {m.decision_note}
               </p>
             ) : null}
-            {DECIDABLE.includes(m.status) ? <DecisionAction auditId={audit.id} matchId={m.id} current={m.status} /> : null}
+            <DecisionAction auditId={audit.id} matchId={m.id} targets={REVIEW_TRANSITIONS[m.status] ?? []} />
             {m.needs_review ? <AcknowledgeAction auditId={audit.id} matchId={m.id} /> : null}
             <LinkFindingAction auditId={audit.id} matchId={m.id} suggestions={m.suggested_findings} />
           </CardContent>

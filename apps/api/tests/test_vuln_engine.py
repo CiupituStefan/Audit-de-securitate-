@@ -290,3 +290,48 @@ def test_migration_seed_is_identical_to_model_v1() -> None:
 )
 def test_thresholds(score: str, level: str) -> None:
     assert run(cvss_base_score=score).level == RiskLevel(level)
+
+
+# The worked examples of docs/RISK_SCORING_METHODOLOGY.md §3, checked literally.
+def test_documented_examples() -> None:
+    a = run(
+        cvss_base_score="9.8",
+        kev_listed=True,
+        epss_score="0.944",
+        exposure="internet_facing",
+        criticality="high",
+        impacts={"operational": "high"},
+    )
+    assert (a.score, a.level, a.priority) == (
+        Decimal("10.0"),
+        RiskLevel.CRITICAL,
+        RemediationPriority.P1,
+    )
+    b = run(
+        cvss_base_score="9.8",
+        kev_listed=True,
+        epss_score=None,
+        exposure="unknown",
+        criticality="unknown",
+        impacts={},
+    )
+    assert b.level == RiskLevel.INSUFFICIENT_DATA and b.score is None
+    assert b.provisional_score == Decimal("10.0") and b.priority == RemediationPriority.UNSET
+    c = run(cvss_base_score=None, cvss_validation="missing", cvss_version=None)
+    assert c.level == RiskLevel.UNKNOWN and c.score is None
+    d = run(
+        cvss_base_score="5.3",
+        epss_score="0.02",
+        exposure="internal",
+        criticality="low",
+        impacts={"operational": "low"},
+    )
+    assert (d.score, d.level) == (Decimal("4.2"), RiskLevel.MEDIUM)
+    e = run(
+        cvss_base_score="5.0",
+        kev_listed=True,
+        exposure="isolated",
+        criticality="low",
+        impacts={"operational": "low"},
+    )
+    assert (e.score, e.level) == (Decimal("4.8"), RiskLevel.HIGH)

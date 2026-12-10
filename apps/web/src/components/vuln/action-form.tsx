@@ -58,7 +58,6 @@ export function ActionForm({
   const id = useId();
   const initial = Object.fromEntries(fields.map((f) => [f.name, f.initial ?? (f.kind === "select" ? (f.options?.[0]?.value ?? "") : "")]));
   const [values, setValues] = useState<Values>(initial);
-  const [files, setFiles] = useState<Record<string, File | null>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -75,7 +74,11 @@ export function ActionForm({
       noValidate
       onSubmit={async (e) => {
         e.preventDefault();
-        const missing = fields.filter((f) => f.required && (f.kind === "file" ? !files[f.name] : !values[f.name]?.trim()));
+        const formEl = e.currentTarget;
+        // File inputs are read from the form itself (uncontrolled), so a file picked before
+        // hydration is not lost.
+        const fileOf = (name: string) => (formEl.elements.namedItem(name) as HTMLInputElement | null)?.files?.[0] ?? null;
+        const missing = fields.filter((f) => f.required && (f.kind === "file" ? !fileOf(f.name) : !values[f.name]?.trim()));
         if (missing.length) {
           setErrors(Object.fromEntries(missing.map((f) => [f.name, t("required")])));
           return;
@@ -89,7 +92,7 @@ export function ActionForm({
             const form = new FormData();
             for (const f of fields) {
               if (f.kind === "file") {
-                const file = files[f.name];
+                const file = fileOf(f.name);
                 if (file) form.append(f.name, file);
               } else if (values[f.name]?.trim()) form.append(f.name, values[f.name].trim());
             }
@@ -101,7 +104,7 @@ export function ActionForm({
           }
           setDone(true);
           setValues(initial);
-          setFiles({});
+          formEl.reset();
           router.refresh();
         } catch (err) {
           if (err instanceof ApiError) {
@@ -137,7 +140,7 @@ export function ActionForm({
                   onChange={(e) => set(f.name, e.target.checked ? "true" : "")}
                 />
               ) : f.kind === "file" ? (
-                <Input type="file" onChange={(e) => setFiles((x) => ({ ...x, [f.name]: e.target.files?.[0] ?? null }))} />
+                <Input type="file" name={f.name} onChange={() => setErrors((x) => ({ ...x, [f.name]: "" }))} />
               ) : (
                 <Input
                   type={f.kind ?? "text"}

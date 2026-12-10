@@ -59,8 +59,17 @@ export type FeedSource = "nvd" | "cisa_kev" | "first_epss";
 export type SyncStatus = "running" | "succeeded" | "partial" | "failed" | "skipped";
 export type Freshness = "fresh" | "stale" | "never_synced";
 
-/** Statuses from which the auditor can record a review decision (mirror of REVIEW_TRANSITIONS). */
-export const DECIDABLE: VulnStatus[] = ["DETECTED", "POTENTIAL_MATCH", "REQUIRES_REVIEW", "CONFIRMED", "FALSE_POSITIVE"];
+export type DecisionTarget = "CONFIRMED" | "FALSE_POSITIVE" | "REQUIRES_REVIEW";
+/** Auditor decisions offered per status — mirror of REVIEW_TRANSITIONS in app/core/vuln.py (the API enforces it). */
+export const REVIEW_TRANSITIONS: Partial<Record<VulnStatus, DecisionTarget[]>> = {
+  DETECTED: ["CONFIRMED", "FALSE_POSITIVE", "REQUIRES_REVIEW"],
+  POTENTIAL_MATCH: ["CONFIRMED", "FALSE_POSITIVE", "REQUIRES_REVIEW"],
+  REQUIRES_REVIEW: ["CONFIRMED", "FALSE_POSITIVE"],
+  CONFIRMED: ["FALSE_POSITIVE"],
+  RISK_ASSESSED: ["FALSE_POSITIVE"],
+  FALSE_POSITIVE: ["REQUIRES_REVIEW"],
+  CLOSED: ["REQUIRES_REVIEW"],
+};
 /** Statuses in which an exception may be requested. */
 export const EXCEPTION_ELIGIBLE: VulnStatus[] = ["CONFIRMED", "RISK_ASSESSED", "REMEDIATION_REQUIRED", "REMEDIATION_IN_PROGRESS"];
 

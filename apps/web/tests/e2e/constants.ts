@@ -9,3 +9,5 @@ export const PLATFORM_ADMIN_EMAIL = "platform.admin@e2e.example.com";
 export const TECH_ADMIN_EMAIL = "platform.tech@e2e.example.com";
 /** Test value of CA_AGENT_GATEWAY_SECRET (what the mTLS gateway would add); test stack only. */
 export const AGENT_GATEWAY_SECRET = "e2e-gateway-secret-not-for-production-0001";
+/** Sprint 05: administrator of the vulnerability suite (independent MFA enrolment). */
+export const VULN_ADMIN_EMAIL = "platform.vuln@e2e.example.com";

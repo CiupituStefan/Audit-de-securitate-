@@ -17,7 +17,7 @@ A module is marked done only when it works against real data and has automated t
 | 8 | Document management | 🟡 validated uploads, ClamAV scanning with quarantine, encrypted tenant-separated S3 storage, integrity checks, retention (Sprint 03) · ⬜ general documents | 4 |
 | 9 | Technical audit engine | ✅ hybrid engine: gate, signed tasks, cloud scanner + local agent (mTLS), 7 low-impact profiles, evidence, emergency stop (Sprint 04) · ⬜ Greenbone (INCOMPLETE), agent auto-update | 6 |
 | 10 | Compliance assessment engine | ⬜ | 5 |
-| 11 | Vulnerability management | 🟡 rule-based findings with 7 statuses and human review (Sprint 04) · ⬜ de-duplication across audits, CVE enrichment | 6 |
+| 11 | Vulnerability management | 🟡 rule-based findings with 7 statuses and human review (Sprint 04); CVE intelligence (NVD, KEV, EPSS), CVE–asset correlation with review, risk model v1, remediation, retest, exceptions (Sprint 05) · ⬜ agent software inventory, report integration, de-duplication across audits | 6 |
 | 12 | Risk assessment engine | ⬜ | 5 |
 | 13 | AI document analysis | ⬜ | 7 |
 | 14 | Report generation | ⬜ | 7 |
@@ -55,6 +55,13 @@ Cancellation safety with documented bounds and `halt_state`, real ZAP passive te
 Compose), key-material validation and `KeyProvider` interface (no KMS/HSM yet), Compose
 outage behaviour, Linux agent lifecycle in a systemd container (VM not yet). Not
 production-ready: see docs/RISK_REGISTER.md.
+
+### Sprint 05 — Vulnerability intelligence & risk assessment 🟡 accepted conditionally (see docs/sprints/SPRINT_05.md)
+NVD / CISA KEV / FIRST EPSS collectors with provenance and history, CVSS v3.1 / v4.0
+validation, conservative CPE/version correlation (six match classes, never auto-confirmed),
+explainable versioned risk model `cyberaudit-risk/1`, auditor workflow, remediation and
+retest with evidence, exceptions with four-eyes approval, RO/EN pages. Not implemented:
+agent software inventory, EPSS file import, report integration.
 
 ### Phase 2 — Identity, administration, notifications (remaining)
 - OIDC login (authorization code + PKCE) per organisation, JIT provisioning, account linking.

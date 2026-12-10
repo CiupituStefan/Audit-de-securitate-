@@ -362,3 +362,33 @@ New audit-log actions: `technical.gate`, `technical.task_create`, `technical.tas
 * CLI: `python -m app.cli technical-keys-check` validates the configured key material
   and prints public fingerprints only. `CA_KEY_PROVIDER` accepts only `local`
   (`kms`/`hsm` are refused: not implemented). `CA_GREENBONE_ENABLED=true` is refused.
+
+## Sprint 05 — vulnerability intelligence & risk assessment
+
+Full endpoint table, permissions and behaviour: `docs/VULNERABILITY_INTELLIGENCE.md` §8.
+Summary:
+
+* CVE catalogue (read-only, any authenticated user): `GET /vulnerabilities`,
+  `GET /vulnerabilities/sync/status`, `GET /vulnerabilities/{cve_id}`. Missing CVSS / EPSS
+  values are `null` (never `0`); every CVE carries its source provenance.
+* Feed and risk-model administration (platform administrators only, rate limited):
+  `/admin/vulnerability-feeds/runs`, `POST /admin/vulnerability-feeds/sync`,
+  `/admin/risk-models`, `POST /admin/risk-models/{version}/activate`. Failed runs expose
+  only an error code; details stay in the database.
+* Asset business context and software inventory under
+  `/organizations/{org}/assets/{asset}/…` (`business-context`, `criticality-history`,
+  `software`, `software/{id}/verification`, `software/{id}/retire`).
+* Audit workflow under `/audits/{audit}/vulnerabilities/…`: `correlate`, list, `queue`,
+  `dashboard`, `{match}`, `decision`, `acknowledge`, `findings`, `risk-preview`,
+  `assessments`, `remediation`, `remediation/progress`, `retests`, `close`, `comments`,
+  `documents`, `exceptions`, `exceptions/{id}/decision`, `exceptions/{id}/revoke`.
+* Organisation dashboard: `GET /organizations/{org}/vulnerability-dashboard` (one
+  organisation only, with completeness indicators).
+* No request body accepts a tenant identifier; unknown fields are rejected (422).
+  Unrelated users receive 404.
+* New permissions: `vuln:remediate` (client remediation progress),
+  `vuln:exception_approve` (client exception approval; never the requester).
+* New notification kinds: `vuln_remediation_required`, `vuln_ready_for_retest`,
+  `vuln_exception_requested`, `vuln_exception_expired`, `vuln_exception_review_due`.
+* CLI: `python -m app.cli vuln-import --source {nvd,kev} --file PATH` imports an official
+  NVD API 2.0 response or KEV catalogue file with provenance (`file_import` run).

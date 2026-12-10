@@ -3,7 +3,7 @@
 This is an internal CYBERAUDIT PRO model, NOT an international standard. It is documented
 in docs/RISK_SCORING_METHODOLOGY.md; any change is a new version (risk_models rows are
 immutable) created by a platform administrator. Migration 0005 contains a literal copy of
-this dictionary; tests/test_vuln_risk.py checks that the two stay identical.
+this dictionary; tests/test_vuln_engine.py checks that the two stay identical.
 """
 
 from __future__ import annotations

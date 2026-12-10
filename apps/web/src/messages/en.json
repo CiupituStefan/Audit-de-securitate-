@@ -1794,6 +1794,7 @@
       "cvss_unavailable": "No usable CVSS score ({validation}): the risk is unknown.",
       "kev_floor": "Raised to at least {level} because the CVE is in KEV.",
       "insufficient_data": "Insufficient context data ({missing})."
-    }
+    },
+    "nvdAttribution": "This product uses data from the NVD API but is not endorsed or certified by the NVD."
   }
 }

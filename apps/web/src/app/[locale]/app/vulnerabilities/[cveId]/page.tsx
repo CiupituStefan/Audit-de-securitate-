@@ -88,6 +88,7 @@ export default async function CvePage({ params }: PageProps<"/[locale]/app/vulne
               </Row>
               <Row label={t("cwes")}>{v.cwes.length ? v.cwes.join(", ") : "—"}</Row>
             </dl>
+            <p className="mt-2 text-xs text-muted-foreground">{t("nvdAttribution")}</p>
           </CardContent>
         </Card>
         <Card>

@@ -262,3 +262,21 @@ Constraints: `uq_domain_verifications_token`
 Tokens (`user_tokens.token_hash`) are stored as SHA-256 only; the plaintext exists only in
 the emailed link.
 
+
+## Tables added in revision `0005` (Sprint 05)
+
+Migration `20261210_0005_sprint_05_vulnerability_intelligence.py`. Column-level
+description: `docs/VULNERABILITY_INTELLIGENCE.md` §2.
+
+- Global (no tenant): `vulnerabilities`, `vulnerability_cvss_metrics`,
+  `vulnerability_cpe_ranges`, `vulnerability_history`, `feed_sync_runs` (partial unique
+  index: one running run per source), `risk_models` (immutable via trigger; model
+  `cyberaudit-risk/1` seeded, one active).
+- Tenant-scoped (`organization_id`, composite foreign keys): `asset_criticality_history`,
+  `asset_software`, `vulnerability_matches`, `vulnerability_match_events` (append-only
+  trigger), `vulnerability_match_findings`, `risk_assessments` (append-only trigger),
+  `vulnerability_exceptions` (checks `expires_on > starts_on`, approver ≠ requester),
+  `remediations`, `vulnerability_retests`, `vulnerability_documents`.
+- Columns added to `assets`: exposure, operational / financial / availability impact, data
+  sensitivity, confidentiality / integrity / continuity importance (default `unknown`),
+  business context note.

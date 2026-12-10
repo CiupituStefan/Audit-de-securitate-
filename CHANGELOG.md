@@ -4,6 +4,35 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.5.0] — 2026-12-10 — Sprint 05: vulnerability intelligence & risk assessment
+
+### Added
+- Collectors for NVD CVE API 2.0 (incremental by last-modified window, bounded paging,
+  optional API key), CISA KEV catalogue and FIRST EPSS, with run provenance
+  (`feed_sync_runs`), raw + normalised storage, SHA-256 and change history; scheduled
+  Celery tasks (off unless `CA_VULN_FEEDS_ENABLED`), platform-admin manual sync, CLI
+  `vuln-import` for NVD and KEV files.
+- CVSS v3.1 and v4.0 vector validation and recomputation; UNKNOWN when missing.
+- Conservative correlation rule `cpe-version-rule/1` with six match classes, evidence
+  snapshot and confidence; never confirms automatically.
+- Asset business context with history, software inventory with source and verification.
+- Risk model `cyberaudit-risk/1` (internal, versioned, explainable), preview and
+  append-only assessments; P1–P4 priorities.
+- Auditor workflow (decisions, links to technical findings, queue), remediation with
+  client progress, retests with evidence, closing, comments, evidence documents with
+  antivirus, exceptions with four-eyes approval, expiry and review reminders.
+- Web pages (RO/EN): CVE catalogue and detail, asset context, audit vulnerabilities,
+  review queue, match detail, exceptions, organisation dashboard.
+- Docs: `docs/VULNERABILITY_INTELLIGENCE.md`, `docs/RISK_SCORING_METHODOLOGY.md`,
+  `docs/CVE_DATA_SOURCES.md`, `docs/sprints/SPRINT_05.md`; risks R16–R21.
+
+### Fixed (during the sprint)
+- Feed freshness counted targeted single-CVE fetches and file imports as dataset syncs.
+- Evidence file inputs selected before hydration were lost on submit.
+
+### Not implemented
+- Agent software inventory, EPSS file import, report integration.
+
 ## [0.4.2] — 2026-12-10 — Sprint 04.2: operational hardening, cancellation safety, deployment validation
 
 ### Added

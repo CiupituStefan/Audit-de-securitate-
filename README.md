@@ -4,18 +4,17 @@ Enterprise cybersecurity audit SaaS for private companies, public institutions a
 organisations that need cybersecurity assessments. Interface in **Romanian (default)** and
 **English**.
 
-> **Status: Sprint 03.** Authentication with MFA, role-based access control, tenant
-> isolation, the append-only security audit log, bilingual UI, **audit management
-> (status machine, versioned scope with client approval, authorizations with signed
-> documents, asset inventory and the active-testing authorization gate)** and, since
-> Sprint 03, **antivirus scanning of uploads (ClamAV), encrypted tenant-separated
-> document storage with retention, differentiated rate limiting, platform and member
-> administration, invitations and password reset, audit teams with an independent
-> reviewer, notifications, and proof of control of domains (DNS TXT) and IP ranges**
-> work and are tested. **None of the audit engines (technical scanning, compliance, risk,
-> vulnerability management, AI analysis, reporting, digital signature) exist yet** — no
-> scanner can run. The UI says so explicitly and shows no simulated results. See
-> [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
+> **Status: Sprint 05 (not production-ready).** Authentication with MFA, RBAC, tenant
+> isolation, the append-only audit log, bilingual UI (RO default, EN), audit management
+> with scope approval and the active-testing gate, antivirus-scanned encrypted document
+> storage, administration, audit teams, notifications, proof of control (Sprints 01–03),
+> the hybrid technical audit engine with signed tasks and low-impact profiles
+> (Sprint 04, 04.1, 04.2) and, since Sprint 05, **vulnerability intelligence (NVD,
+> CISA KEV, FIRST EPSS with provenance), CVE–asset correlation with auditor review, an
+> explainable versioned risk model, remediation, retest and exceptions with four-eyes
+> approval**. Compliance, AI analysis, reporting and digital signature are not
+> implemented yet; Greenbone is INCOMPLETE. Open risks: [docs/RISK_REGISTER.md](docs/RISK_REGISTER.md).
+> See [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
 ## Repository layout
 
@@ -123,4 +122,8 @@ because it drops and re-creates the schema.
 - [docs/sprints/SPRINT_04.md](docs/sprints/SPRINT_04.md) — Sprint 04 implementation report
 - [docs/sprints/SPRINT_04_1.md](docs/sprints/SPRINT_04_1.md) — Sprint 04.1 operational verification report
 - [docs/sprints/SPRINT_04_2.md](docs/sprints/SPRINT_04_2.md) — Sprint 04.2 operational hardening report
+- [docs/sprints/SPRINT_05.md](docs/sprints/SPRINT_05.md) — Sprint 05 vulnerability intelligence report
+- [docs/VULNERABILITY_INTELLIGENCE.md](docs/VULNERABILITY_INTELLIGENCE.md) — vulnerability intelligence module
+- [docs/RISK_SCORING_METHODOLOGY.md](docs/RISK_SCORING_METHODOLOGY.md) — risk scoring methodology (model `cyberaudit-risk/1`)
+- [docs/CVE_DATA_SOURCES.md](docs/CVE_DATA_SOURCES.md) — CVE data sources, synchronisation, terms of use
 - [docs/RISK_REGISTER.md](docs/RISK_REGISTER.md) — platform risk register

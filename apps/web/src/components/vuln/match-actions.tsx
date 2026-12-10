@@ -7,6 +7,7 @@ import {
   PRIORITIES,
   RETEST_METHODS,
   RETEST_RESULTS,
+  type DecisionTarget,
   type LinkedFinding,
   type VulnDocument,
 } from "@/lib/vuln";
@@ -29,11 +30,10 @@ export function CorrelateAction({ auditId }: { auditId: string }) {
   );
 }
 
-export function DecisionAction({ auditId, matchId, current }: { auditId: string; matchId: string; current: string }) {
+export function DecisionAction({ auditId, matchId, targets }: { auditId: string; matchId: string; targets: DecisionTarget[] }) {
   const t = useTranslations("Vuln");
-  const options = (["CONFIRMED", "FALSE_POSITIVE", "REQUIRES_REVIEW"] as const)
-    .filter((s) => s !== current)
-    .map((s) => ({ value: s, label: t(`decision.${s}`) }));
+  if (targets.length === 0) return null;
+  const options = targets.map((s) => ({ value: s, label: t(`decision.${s}`) }));
   return (
     <ActionForm
       path={`${base(auditId)}/${matchId}/decision`}
