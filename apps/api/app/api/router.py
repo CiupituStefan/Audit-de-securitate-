@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from app.api.routes import (
     admin,
     agent_api,
+    asset_software,
     assets,
     audit_authorizations,
     audit_scope,
@@ -15,6 +16,8 @@ from app.api.routes import (
     ownership,
     technical,
     users,
+    vuln_intel,
+    vulnerabilities,
 )
 
 api_router = APIRouter()
@@ -33,3 +36,8 @@ api_router.include_router(notifications.router)
 api_router.include_router(technical.router)
 api_router.include_router(technical.admin_router)
 api_router.include_router(agent_api.router)
+api_router.include_router(vuln_intel.router)
+api_router.include_router(vuln_intel.admin_router)
+api_router.include_router(asset_software.router)
+api_router.include_router(vulnerabilities.router)
+api_router.include_router(vulnerabilities.org_router)

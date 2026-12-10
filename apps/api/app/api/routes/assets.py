@@ -26,7 +26,7 @@ from app.core.audit_domain import (
 from app.core.errors import AppError, not_found
 from app.core.rbac import Permission
 from app.db.base import utcnow
-from app.models import Asset, Audit
+from app.models import Asset, AssetCriticalityHistory, Audit
 from app.schemas.assets import (
     AssetCreate,
     AssetOut,
@@ -201,6 +201,18 @@ def update_asset(
     if data.get("owner_email"):
         data["owner_email"] = str(data["owner_email"])
     changed = [k for k, v in data.items() if getattr(asset, k) != v]
+    if "criticality" in changed:
+        # Sprint 05: criticality feeds the risk engine; keep its history.
+        db.add(
+            AssetCriticalityHistory(
+                organization_id=asset.organization_id,
+                asset_id=asset.id,
+                changed_by_user_id=auth.user.id,
+                previous={"criticality": asset.criticality.value},
+                current={"criticality": Criticality(data["criticality"]).value},
+                justification=None,
+            )
+        )
     for key in changed:
         setattr(asset, key, data[key])
     reset = False

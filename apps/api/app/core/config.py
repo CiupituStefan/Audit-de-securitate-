@@ -162,6 +162,28 @@ class Settings(BaseSettings):
     # Greenbone/OpenVAS is INCOMPLETE (integration boundary only): enabling it is refused.
     greenbone_enabled: bool = False
 
+    # Sprint 05 — vulnerability intelligence feeds (official sources only).
+    # Scheduled synchronisation runs only when enabled; manual sync (platform admin)
+    # works regardless. Feeds are read-only public data; no scan is ever started.
+    vuln_feeds_enabled: bool = False
+    nvd_api_url: str = "https://services.nvd.nist.gov/rest/json/cves/2.0"
+    # Optional NVD API key (raises the public rate limit from 5 to 50 requests / 30 s).
+    # Sent only in the "apiKey" header, never logged or stored in sync runs.
+    nvd_api_key: SecretStr | None = None
+    nvd_results_per_page: int = Field(default=2000, ge=1, le=2000)
+    nvd_max_pages_per_run: int = Field(default=10, ge=1, le=200)
+    kev_url: str = (
+        "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+    )
+    epss_api_url: str = "https://api.first.org/data/v1/epss"
+    epss_batch_size: int = Field(default=100, ge=1, le=100)
+    epss_max_cves_per_run: int = Field(default=5000, ge=1, le=100_000)
+    feed_timeout_seconds: float = Field(default=30, gt=0, le=120)
+    feed_max_retries: int = Field(default=3, ge=0, le=6)
+    feed_max_response_bytes: int = Field(default=64 * 1024 * 1024, ge=1024, le=512 * 1024**2)
+    # Initial window for the first incremental NVD sync (NVD allows at most 120 days).
+    nvd_initial_window_days: int = Field(default=7, ge=1, le=120)
+
     @model_validator(mode="after")
     def _enforce_secure_defaults(self) -> Settings:
         if self.key_provider != "local":

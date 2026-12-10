@@ -359,6 +359,11 @@ export const NOTIFICATION_KINDS = [
   "authorization_expiring",
   "document_infected",
   "audit_status_changed",
+  "vuln_remediation_required",
+  "vuln_ready_for_retest",
+  "vuln_exception_requested",
+  "vuln_exception_expired",
+  "vuln_exception_review_due",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

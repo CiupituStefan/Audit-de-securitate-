@@ -30,8 +30,18 @@ from app.core.audit_domain import (
     Criticality,
     VerificationStatus,
 )
+from app.core.vuln import Exposure, ImpactLevel
 from app.db.base import Base, Timestamps, UUIDPrimaryKey
 from app.models.organization import _enum
+
+
+def _impact(name: str) -> Mapped[ImpactLevel]:
+    return mapped_column(
+        _enum(ImpactLevel, name),
+        default=ImpactLevel.UNKNOWN,
+        server_default=ImpactLevel.UNKNOWN.value,
+        nullable=False,
+    )
 
 
 class Asset(UUIDPrimaryKey, Timestamps, Base):
@@ -86,3 +96,21 @@ class Asset(UUIDPrimaryKey, Timestamps, Base):
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
     )
+
+    # Business context for the risk engine (Sprint 05). "unknown" is a real value: the
+    # engine records it as missing instead of assuming anything. Every change is kept in
+    # ``asset_criticality_history``.
+    exposure: Mapped[Exposure] = mapped_column(
+        _enum(Exposure, "asset_exposure"),
+        default=Exposure.UNKNOWN,
+        server_default=Exposure.UNKNOWN.value,
+        nullable=False,
+    )
+    operational_impact: Mapped[ImpactLevel] = _impact("impact_level")
+    financial_impact: Mapped[ImpactLevel] = _impact("impact_level")
+    availability_impact: Mapped[ImpactLevel] = _impact("impact_level")
+    data_sensitivity: Mapped[ImpactLevel] = _impact("impact_level")
+    confidentiality_impact: Mapped[ImpactLevel] = _impact("impact_level")
+    integrity_impact: Mapped[ImpactLevel] = _impact("impact_level")
+    continuity_importance: Mapped[ImpactLevel] = _impact("impact_level")
+    business_context_note: Mapped[str | None] = mapped_column(Text)

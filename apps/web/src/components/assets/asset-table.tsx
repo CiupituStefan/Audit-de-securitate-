@@ -23,8 +23,10 @@ export async function AssetTable({
   const tsrc = await getTranslations("AssetSource");
   const tv = await getTranslations("VerificationStatus");
   const tc = await getTranslations("Common");
+  const tvuln = await getTranslations("Vuln");
   const format = await getFormatter();
-  const showActions = Boolean(editHrefs) || canVerify;
+  // Every row links to its vulnerability context (Sprint 05), so the column is always shown.
+  const showActions = true;
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm" data-testid="asset-table">
@@ -68,6 +70,10 @@ export async function AssetTable({
               {showActions ? (
                 <td className="px-4 py-3">
                   <div className="flex flex-col items-start gap-1">
+                    <Link href={`/app/assets/${a.id}?org=${a.organization_id}`} className="text-sm font-medium text-primary hover:underline">
+                      {tvuln("assetContextLink")}
+                      <span className="sr-only">: {a.name}</span>
+                    </Link>
                     {editHrefs?.[a.id] ? (
                       <Link href={editHrefs[a.id]} className="text-sm font-medium text-primary hover:underline">
                         {tc("edit")}

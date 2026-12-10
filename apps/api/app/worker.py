@@ -8,11 +8,19 @@ from __future__ import annotations
 import logging
 import smtplib
 from email.message import EmailMessage
+from typing import TYPE_CHECKING, Any
 
 from celery import Celery
 from celery.schedules import crontab
 
 from app.core.config import get_settings
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from sqlalchemy.orm import Session
+
+    from app.models.vulnerability import FeedSyncRun
 
 logger = logging.getLogger("cyberaudit.worker")
 
@@ -45,6 +53,15 @@ celery_app.conf.update(
         "technical-task-maintenance": {
             "task": "app.worker.technical_maintenance",
             "schedule": crontab(minute="*"),
+        },
+        # Sprint 05: official vulnerability feeds (no-op unless CA_VULN_FEEDS_ENABLED).
+        "vulnerability-feeds-sync": {
+            "task": "app.worker.vuln_sync_scheduled",
+            "schedule": crontab(hour="*/6", minute=23),
+        },
+        "vulnerability-exception-maintenance": {
+            "task": "app.worker.vuln_exception_maintenance",
+            "schedule": crontab(hour=5, minute=47),
         },
     },
 )
@@ -107,12 +124,40 @@ def scan_document_task(document_id: str) -> str:
 def rescan_quarantined() -> int:
     from app.db.session import get_sessionmaker
     from app.services.documents import pending_documents
+    from app.services.vuln.documents import pending as pending_vuln_documents
 
     with get_sessionmaker()() as db:
         ids = pending_documents(db)
+        vuln_ids = pending_vuln_documents(db)
     for doc_id in ids:
         scan_document_task.delay(str(doc_id))
-    return len(ids)
+    for doc_id in vuln_ids:
+        vuln_scan_document_task.delay(str(doc_id))
+    return len(ids) + len(vuln_ids)
+
+
+@celery_app.task(  # type: ignore[untyped-decorator]
+    name="app.worker.vuln_scan_document",
+    autoretry_for=(ScanNotCompletedError,),
+    retry_backoff=30,
+    retry_backoff_max=900,
+    max_retries=6,
+)
+def vuln_scan_document_task(document_id: str) -> str:
+    """Antivirus scan of one quarantined remediation document (Sprint 05)."""
+    import uuid
+
+    from app.core.audit_domain import DocumentScanStatus
+    from app.db.session import get_sessionmaker
+    from app.services.vuln.documents import scan
+
+    with get_sessionmaker()() as db:
+        doc = scan(db, uuid.UUID(document_id))
+        db.commit()
+        status = doc.scan_status if doc else None
+    if status == DocumentScanStatus.ERROR:
+        raise ScanNotCompletedError(document_id)
+    return str(status)
 
 
 @celery_app.task(name="app.worker.authorization_expiry_warnings")  # type: ignore[untyped-decorator]
@@ -151,3 +196,68 @@ def technical_maintenance() -> dict[str, int]:
         offline = report_offline(db)
         db.commit()
     return {"tasks": expired, "nonces": purged, "agents_offline": offline}
+
+
+def _run_sync(db: Session, source: str, **kwargs: Any) -> str:
+    from app.core.vuln import FeedSource
+    from app.services.vuln import feeds
+
+    table: dict[str, Callable[..., FeedSyncRun]] = {
+        FeedSource.NVD.value: feeds.sync_nvd,
+        FeedSource.CISA_KEV.value: feeds.sync_kev,
+        FeedSource.FIRST_EPSS.value: feeds.sync_epss,
+    }
+    fn = table[source]
+    try:
+        run = fn(db, **kwargs)
+    except feeds.SyncAlreadyRunningError:
+        return "already_running"
+    return str(run.status.value)
+
+
+@celery_app.task(name="app.worker.vuln_sync_scheduled")  # type: ignore[untyped-decorator]
+def vuln_sync_scheduled() -> dict[str, str]:
+    """KEV catalogue, NVD incremental window + KEV backfill, then EPSS. Each source is
+    independent: one being unavailable does not stop the others."""
+    if not get_settings().vuln_feeds_enabled:
+        return {"status": "disabled"}
+    from app.db.session import get_sessionmaker
+
+    out: dict[str, str] = {}
+    with get_sessionmaker()() as db:
+        out["kev"] = _run_sync(db, "cisa_kev")
+        out["nvd"] = _run_sync(db, "nvd", mode="incremental")
+        out["nvd_backfill"] = _run_sync(db, "nvd", mode="backfill")
+        out["epss"] = _run_sync(db, "first_epss")
+    return out
+
+
+@celery_app.task(name="app.worker.vuln_manual_sync")  # type: ignore[untyped-decorator]
+def vuln_manual_sync(source: str, params: dict[str, str], user_id: str) -> str:
+    """Started by a platform administrator through the API (rate limited, audited)."""
+    import uuid
+
+    from app.core.vuln import SyncTrigger
+    from app.db.session import get_sessionmaker
+
+    kwargs: dict[str, Any] = {"trigger": SyncTrigger.MANUAL, "user_id": uuid.UUID(user_id)}
+    if source == "nvd":
+        kwargs["mode"] = params.get("mode", "incremental")
+        if params.get("cve_id"):
+            kwargs["cve_id"] = params["cve_id"]
+        if params.get("virtual_match"):
+            kwargs["virtual_match"] = params["virtual_match"]
+    with get_sessionmaker()() as db:
+        return _run_sync(db, source, **kwargs)
+
+
+@celery_app.task(name="app.worker.vuln_exception_maintenance")  # type: ignore[untyped-decorator]
+def vuln_exception_maintenance() -> dict[str, int]:
+    """Expire vulnerability exceptions and send periodic-review reminders."""
+    from app.db.session import get_sessionmaker
+    from app.services.vuln.workflow import exception_maintenance
+
+    with get_sessionmaker()() as db:
+        result = exception_maintenance(db)
+        db.commit()
+    return result

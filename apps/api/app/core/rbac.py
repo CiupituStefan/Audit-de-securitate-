@@ -58,6 +58,10 @@ class Permission(StrEnum):
     TECHNICAL_STOP = "technical:stop"  # emergency stop of technical execution (both sides)
     AGENT_MANAGE = "agent:manage"  # enrol / revoke local agents (client, own infrastructure)
     TECHNICAL_CONSENT = "technical:consent"  # approve profiles needing extra consent (client)
+    # Sprint 05 — vulnerability workflow (client side). Auditor decisions reuse
+    # finding:review; feed synchronisation and risk models are platform-admin only.
+    VULN_REMEDIATE = "vuln:remediate"  # remediation progress, evidence, exception requests
+    VULN_EXCEPTION_APPROVE = "vuln:exception_approve"  # approve/reject exceptions (four-eyes)
 
 
 ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
@@ -108,6 +112,8 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.AGENT_MANAGE,
             Permission.TECHNICAL_CONSENT,
             Permission.TECHNICAL_STOP,
+            Permission.VULN_REMEDIATE,
+            Permission.VULN_EXCEPTION_APPROVE,
         }
     ),
     Role.CLIENT_USER: frozenset(
@@ -165,6 +171,8 @@ CLIENT_ONLY_PERMISSIONS: frozenset[Permission] = frozenset(
         Permission.OWNERSHIP_CONFIRM,
         Permission.AGENT_MANAGE,
         Permission.TECHNICAL_CONSENT,
+        Permission.VULN_REMEDIATE,
+        Permission.VULN_EXCEPTION_APPROVE,
     }
 )
 

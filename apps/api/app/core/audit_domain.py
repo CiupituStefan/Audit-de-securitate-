@@ -176,6 +176,12 @@ class NotificationKind(StrEnum):
     AUTHORIZATION_EXPIRING = "authorization_expiring"
     DOCUMENT_INFECTED = "document_infected"
     AUDIT_STATUS_CHANGED = "audit_status_changed"
+    # Sprint 05 — vulnerability workflow.
+    VULN_REMEDIATION_REQUIRED = "vuln_remediation_required"
+    VULN_READY_FOR_RETEST = "vuln_ready_for_retest"
+    VULN_EXCEPTION_REQUESTED = "vuln_exception_requested"
+    VULN_EXCEPTION_EXPIRED = "vuln_exception_expired"
+    VULN_EXCEPTION_REVIEW_DUE = "vuln_exception_review_due"
 
 
 class DomainVerificationStatus(StrEnum):

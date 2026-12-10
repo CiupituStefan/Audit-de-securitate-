@@ -10,9 +10,11 @@ dependencies = [
     "boto3>=1.44.21",
     "celery[redis]>=5.7.0",
     "cryptography>=51.0.1",
+    "cvss>=3.4",
     "dnspython>=2.9",
     "email-validator>=2.4.0",
     "fastapi>=0.166.0",
+    "httpx>=0.28",
     "jinja2>=3.1.6",
     "packaging>=26.3",
     "psycopg[binary]>=3.3.10",
@@ -60,5 +62,5 @@ plugins = ["pydantic.mypy"]
 exclude = ["alembic/", "tests/"]
 
 [[tool.mypy.overrides]]
-module = ["celery.*", "pyotp.*", "boto3.*", "botocore.*"]
+module = ["celery.*", "pyotp.*", "boto3.*", "botocore.*", "cvss.*"]
 ignore_missing_imports = true

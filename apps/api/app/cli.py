@@ -179,6 +179,37 @@ def technical_keys_check() -> None:
     print(json.dumps(public_fingerprints(settings), indent=2, sort_keys=True))
 
 
+def vuln_import(source: str, path: str) -> None:
+    """Import a saved feed file in the official format (NVD CVE API 2.0 page, or the full
+    CISA KEV catalogue). For installations without outbound access; provenance (file name,
+    SHA-256) is recorded on the sync run. Prints counters only."""
+    from app.services.vuln import feeds
+
+    db = get_sessionmaker()()
+    try:
+        try:
+            run = (
+                feeds.import_nvd_file(db, path)
+                if source == "nvd"
+                else feeds.import_kev_file(db, path)
+            )
+        except feeds.FileImportError as exc:
+            print(f"Import refused: {exc.code}", file=sys.stderr)
+            sys.exit(2)
+        except feeds.SyncAlreadyRunningError:
+            print("Import refused: a sync of this source is running", file=sys.stderr)
+            sys.exit(2)
+        print(
+            f"{source}: status={run.status.value} fetched={run.fetched} created={run.created} "
+            f"updated={run.updated} unchanged={run.unchanged} invalid={run.invalid_records}"
+            + (f" error={run.error_code}" if run.error_code else "")
+        )
+        if run.status.value == "failed":
+            sys.exit(1)
+    finally:
+        db.close()
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -189,6 +220,9 @@ def main(argv: list[str] | None = None) -> None:
     keys = sub.add_parser("technical-keys-init")
     keys.add_argument("--out-dir", required=True)
     sub.add_parser("technical-keys-check")
+    vimp = sub.add_parser("vuln-import")
+    vimp.add_argument("--source", choices=["nvd", "kev"], required=True)
+    vimp.add_argument("--file", required=True)
     args = parser.parse_args(argv)
     if args.command == "create-platform-admin":
         create_platform_admin(args.email, args.name)
@@ -198,6 +232,8 @@ def main(argv: list[str] | None = None) -> None:
         technical_keys_init(args.out_dir)
     elif args.command == "technical-keys-check":
         technical_keys_check()
+    elif args.command == "vuln-import":
+        vuln_import(args.source, args.file)
 
 
 if __name__ == "__main__":
