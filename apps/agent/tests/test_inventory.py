@@ -282,7 +282,9 @@ def _real_rpm_root(tmp_path: Path) -> Path:
     _run(["rpmbuild", "-bb", "--define", f"_topdir {top}", str(top / "SPECS/fixture.spec")])
     root = make_root(tmp_path)
     rpm = next((top / "RPMS/noarch").glob("*.rpm"))
-    base = ["rpm", "--root", str(root), "--dbpath", "/var/lib/rpm"]
+    # The fixture database is written with an absolute --dbpath and no --root: with
+    # --root, "rpm -i" calls chroot(), which needs root privileges (CI runs unprivileged).
+    base = ["rpm", "--dbpath", str(root / "var/lib/rpm")]
     (root / "var/lib/rpm").mkdir(parents=True)
     _run([*base, "--initdb"])
     _run([*base, "-i", "--nodeps", "--justdb", "--noscripts", str(rpm)])
