@@ -22,7 +22,11 @@ _DEV_PLACEHOLDER = "dev-insecure-change-me"
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="CA_", env_file=".env", extra="ignore")
+    # hide_input_in_errors: a configuration error must never echo the raw environment
+    # (pydantic would otherwise print a truncated dict that can end with a secret).
+    model_config = SettingsConfigDict(
+        env_prefix="CA_", env_file=".env", extra="ignore", hide_input_in_errors=True
+    )
 
     environment: Environment = "development"
     app_name: str = "CYBERAUDIT PRO"
@@ -136,6 +140,9 @@ class Settings(BaseSettings):
     agent_ca_certificate: str = ""
     # Shared secret the mTLS agent gateway adds to every forwarded request.
     agent_gateway_secret: SecretStr = SecretStr(_DEV_PLACEHOLDER)
+    # Sprint 04.2: where signing keys live. Only "local" (environment / secret manager)
+    # is implemented; "kms" and "hsm" are reserved and refused at start-up.
+    key_provider: Literal["local", "kms", "hsm"] = "local"
     agent_certificate_days: int = Field(default=30, ge=1, le=397)
     agent_registration_token_minutes: int = Field(default=60, ge=5, le=7 * 24 * 60)
     agent_heartbeat_seconds: int = Field(default=30, ge=5, le=600)
@@ -152,10 +159,16 @@ class Settings(BaseSettings):
     technical_test_public_cidrs: list[str] = []
     # External scanner integrations, off until validated in the target environment.
     zap_enabled: bool = False
+    # Greenbone/OpenVAS is INCOMPLETE (integration boundary only): enabling it is refused.
     greenbone_enabled: bool = False
 
     @model_validator(mode="after")
     def _enforce_secure_defaults(self) -> Settings:
+        if self.key_provider != "local":
+            raise ValueError(f"CA_KEY_PROVIDER={self.key_provider} is not implemented")
+        if self.greenbone_enabled:
+            # Sprint 04.2: the flag must not suggest a capability that does not exist.
+            raise ValueError("CA_GREENBONE_ENABLED: the Greenbone integration is not implemented")
         if self.environment in ("staging", "production"):
             key = self.encryption_key.get_secret_value()
             if key == _DEV_PLACEHOLDER:
@@ -191,6 +204,10 @@ class Settings(BaseSettings):
                 raise ValueError("CA_AGENT_GATEWAY_SECRET must be at least 32 characters")
             if self.technical_test_public_cidrs:
                 raise ValueError("CA_TECHNICAL_TEST_PUBLIC_CIDRS is for test environments only")
+            # Sprint 04.2: public dev keys, key/cert mismatch, expired CA, reused secrets.
+            from app.core.keys import validate_production_key_material
+
+            validate_production_key_material(self)
             if not self.app_base_url.startswith("https://"):
                 raise ValueError("CA_APP_BASE_URL must use https in staging/production")
             if not self.allowed_origins or any(

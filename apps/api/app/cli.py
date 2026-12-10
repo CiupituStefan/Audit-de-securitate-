@@ -3,6 +3,7 @@
     python -m app.cli create-platform-admin --email admin@example.com --name "Admin"
     python -m app.cli seed-dev        # development/test environments only
     python -m app.cli technical-keys-init --out-dir /secure/dir   # Sprint 04 key material
+    python -m app.cli technical-keys-check     # validate keys, print public fingerprints
 
 Passwords are read interactively or from the CA_BOOTSTRAP_PASSWORD environment
 variable; they are never accepted as command-line arguments (shell history leak).
@@ -138,6 +139,15 @@ def technical_keys_init(out_dir: str) -> None:
 
     target = Path(out_dir)
     target.mkdir(mode=0o700, parents=True, exist_ok=True)
+    st = target.lstat()
+    # Sprint 04.2: an existing directory must already be private and ours.
+    if target.is_symlink() or st.st_uid != os.geteuid() or st.st_mode & 0o077:
+        print(
+            f"Refusing to write keys into {target}: it must be a directory owned by you "
+            "with mode 0700 (not a symlink)",
+            file=sys.stderr,
+        )
+        sys.exit(2)
     ca_key, ca_cert = generate_ca()
     files = {
         "task_signing_key": base64.urlsafe_b64encode(secrets.token_bytes(32)).decode(),
@@ -156,6 +166,19 @@ def technical_keys_init(out_dir: str) -> None:
     print(f"Key material written to {target} (mode 0600). Store it in the secret manager.")
 
 
+def technical_keys_check() -> None:
+    """Validate the configured key material and print *public* fingerprints only.
+
+    Compare the output between environments: staging and production must differ.
+    """
+    import json
+
+    from app.core.keys import public_fingerprints
+
+    settings = get_settings()  # production/staging validation runs here
+    print(json.dumps(public_fingerprints(settings), indent=2, sort_keys=True))
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -165,6 +188,7 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("seed-dev")
     keys = sub.add_parser("technical-keys-init")
     keys.add_argument("--out-dir", required=True)
+    sub.add_parser("technical-keys-check")
     args = parser.parse_args(argv)
     if args.command == "create-platform-admin":
         create_platform_admin(args.email, args.name)
@@ -172,6 +196,8 @@ def main(argv: list[str] | None = None) -> None:
         seed_dev()
     elif args.command == "technical-keys-init":
         technical_keys_init(args.out_dir)
+    elif args.command == "technical-keys-check":
+        technical_keys_check()
 
 
 if __name__ == "__main__":

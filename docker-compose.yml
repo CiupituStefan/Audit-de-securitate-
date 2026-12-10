@@ -31,6 +31,8 @@ x-api-env: &api-env
   # deterministic dev keys (logged as such); staging/production refuse to start without
   # real values (python -m app.cli technical-keys-init, see docs/AGENT.md).
   CA_AGENT_GATEWAY_SECRET: ${CA_AGENT_GATEWAY_SECRET:-dev-insecure-change-me}
+  # Feature flags (off by default). Greenbone stays off: the integration is INCOMPLETE.
+  CA_ZAP_ENABLED: ${CA_ZAP_ENABLED:-false}
 
 services:
   postgres:
@@ -193,8 +195,48 @@ services:
     security_opt: ["no-new-privileges:true"]
     tmpfs: ["/tmp"]
     volumes: ["scannerstate:/var/lib/cyberaudit-agent"]
+    environment:
+      # Sprint 04.2: set CA_AGENT_ZAP_URL=http://zap:8090 when the "zap" profile runs.
+      CA_AGENT_ZAP_URL: ${CA_AGENT_ZAP_URL:-}
+      CA_AGENT_ZAP_API_KEY: ${ZAP_API_KEY:-}
     depends_on:
       agent-gateway: { condition: service_started }
+
+  # Sprint 04.2: OWASP ZAP daemon for WEB_PASSIVE_ANALYSIS (passive only; the adapter
+  # uses an endpoint allowlist and "safe" mode). Opt-in:
+  #   docker compose --profile technical --profile zap up
+  # plus CA_ZAP_ENABLED=true for the API. No published port; API key required;
+  # bounded memory/CPU/processes. ZAP resolves target names itself: run it only on a
+  # network whose egress is restricted to authorised targets (see docs/AGENT.md).
+  zap:
+    image: ghcr.io/zaproxy/zaproxy:2.17.1
+    profiles: ["zap"]
+    command:
+      - zap.sh
+      - -daemon
+      - -host
+      - 0.0.0.0
+      - -port
+      - "8090"
+      - -config
+      - api.key=${ZAP_API_KEY:?set ZAP_API_KEY in .env to use the zap profile}
+      - -config
+      - api.addrs.addr.name=.*
+      - -config
+      - api.addrs.addr.regex=true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 2g
+    cpus: 2
+    pids_limit: 512
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs -H \"X-ZAP-API-Key: $$ZAP_KEY\" http://127.0.0.1:8090/JSON/core/view/version/ >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    environment:
+      ZAP_KEY: ${ZAP_API_KEY:-}
 
 volumes:
   pgdata:

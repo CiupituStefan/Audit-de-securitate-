@@ -45,6 +45,44 @@ class TaskStatus(StrEnum):
     EXPIRED = "EXPIRED"  # not started (or not finished) before expires_at
 
 
+class HaltState(StrEnum):
+    """Did the executor's work really stop? (Sprint 04.2)
+
+    A STOPPED/BLOCKED status records the platform's *decision*; the executor learns it
+    at its next progress report and needs time to abort what is in flight. This state
+    says what is actually known about the executor side, so the UI never shows a stop
+    as complete before the executor confirmed it.
+    """
+
+    NOT_APPLICABLE = "not_applicable"  # not interrupted (still running, or finished)
+    NOTHING_STARTED = "nothing_started"  # interrupted before the executor started
+    AWAITING_EXECUTOR = "awaiting_executor"  # stop decided, executor has not reported
+    EXECUTOR_CONFIRMED = "executor_confirmed"  # executor reported its worker stopped
+    OPERATION_ABANDONED = "operation_abandoned"  # an operation ignored the stop; the
+    # executor reported it and restarts its process (the operation may have run on)
+    UNCONFIRMED = "unconfirmed"  # results arrived without a termination record
+
+
+def halt_state(
+    status: TaskStatus, started_at: object, result_summary: dict[str, object]
+) -> HaltState:
+    termination = result_summary.get("termination")
+    interrupted = status in (TaskStatus.STOPPED, TaskStatus.BLOCKED) or bool(
+        isinstance(termination, dict) and termination.get("cancel_requested")
+    )
+    if not interrupted:
+        return HaltState.NOT_APPLICABLE
+    if started_at is None:
+        return HaltState.NOTHING_STARTED
+    if not result_summary.get("submitted"):
+        return HaltState.AWAITING_EXECUTOR
+    if not isinstance(termination, dict):
+        return HaltState.UNCONFIRMED
+    if termination.get("worker_stopped"):
+        return HaltState.EXECUTOR_CONFIRMED
+    return HaltState.OPERATION_ABANDONED
+
+
 TERMINAL_TASK_STATUSES: frozenset[TaskStatus] = frozenset(
     {
         TaskStatus.COMPLETED,

@@ -22,9 +22,9 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
     Ed25519PrivateKey,
     Ed25519PublicKey,
 )
-from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 from app.core.config import _DEV_PLACEHOLDER, get_settings
+from app.core.keys import DEV_TASK_SEED, get_key_provider
 
 logger = logging.getLogger("cyberaudit.technical")
 
@@ -61,29 +61,30 @@ def signing_key() -> Ed25519PrivateKey:
     if raw == _DEV_PLACEHOLDER:
         # Development/test only (production refuses to start without a real key).
         logger.warning("Using the insecure development task-signing key")
-        seed = hashlib.sha256(b"cyberaudit-insecure-dev-task-signing-key").digest()
+        seed = DEV_TASK_SEED
     else:
         seed = base64.urlsafe_b64decode(raw.encode())
     return Ed25519PrivateKey.from_private_bytes(seed)
 
 
 def public_key_b64() -> str:
-    pub = signing_key().public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
-    return _b64(pub)
+    return _b64(get_key_provider().task_public_key_raw())
 
 
 def public_keys() -> dict[str, str]:
     """Key id -> raw public key (base64) that executors must pin."""
-    return {get_settings().task_signing_key_id: public_key_b64()}
+    return {get_key_provider().task_key_id(): public_key_b64()}
 
 
 def sign_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    """Sign through the key provider (Sprint 04.2 boundary for a future KMS/HSM)."""
+    provider = get_key_provider()
     return {
         "version": ENVELOPE_VERSION,
         "alg": ALGORITHM,
-        "key_id": get_settings().task_signing_key_id,
+        "key_id": provider.task_key_id(),
         "payload": payload,
-        "signature": _b64(signing_key().sign(canonical_json(payload))),
+        "signature": _b64(provider.sign_task(canonical_json(payload))),
     }
 
 

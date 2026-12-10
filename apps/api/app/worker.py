@@ -139,12 +139,15 @@ def purge_expired_documents() -> int:
 
 @celery_app.task(name="app.worker.technical_maintenance")  # type: ignore[untyped-decorator]
 def technical_maintenance() -> dict[str, int]:
-    """Expire overdue technical tasks, recycle lapsed leases, purge request nonces."""
+    """Expire overdue technical tasks, recycle lapsed leases, purge request nonces,
+    record agents that went offline."""
     from app.db.session import get_sessionmaker
+    from app.services.technical.agents import report_offline
     from app.services.technical.orchestrator import expire_due, purge_request_nonces
 
     with get_sessionmaker()() as db:
         expired = expire_due(db)
         purged = purge_request_nonces(db)
+        offline = report_offline(db)
         db.commit()
-    return {"tasks": expired, "nonces": purged}
+    return {"tasks": expired, "nonces": purged, "agents_offline": offline}

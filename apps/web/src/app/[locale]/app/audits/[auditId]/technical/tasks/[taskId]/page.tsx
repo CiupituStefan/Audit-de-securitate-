@@ -88,10 +88,19 @@ export default async function TaskPage({ params }: PageProps<"/[locale]/app/audi
               {t("stopReason")}: {task.stop_reason}
             </Alert>
           ) : null}
+          {task.halt_state !== "not_applicable" ? (
+            <Alert
+              variant={task.halt_state === "executor_confirmed" || task.halt_state === "nothing_started" ? "info" : "warning"}
+              data-testid="halt-state"
+            >
+              {t(`halt.${task.halt_state}`)}
+            </Alert>
+          ) : null}
           {Object.keys(task.result_summary).length > 0 ? (
             <p className="text-sm">
               <span className="text-muted-foreground">{t("resultSummary")}: </span>
               {Object.entries(task.result_summary)
+                .filter(([k]) => k !== "termination")
                 .map(([k, v]) => `${tx(t, `outcome.${k}`, k)}: ${String(v)}`)
                 .join(" · ")}
             </p>

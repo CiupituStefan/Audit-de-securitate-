@@ -115,6 +115,7 @@ class Resolver:
     """DNS resolution with explicit timeouts (system resolver or configured servers)."""
 
     def __init__(self, servers: tuple[str, ...] = (), port: int = 53, timeout: float = 5.0):
+        # 5 s = operations.base.DNS_QUERY_TIMEOUT: the upper bound of one resolution.
         self._resolver = dns.resolver.Resolver(configure=not servers)
         if servers:
             self._resolver.nameservers = list(servers)

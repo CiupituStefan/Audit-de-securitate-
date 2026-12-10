@@ -1048,7 +1048,7 @@
     "copy": "Copiază",
     "copied": "Copiat",
     "incompleteIntegration": "Integrare INCOMPLETĂ",
-    "greenbone": "Greenbone / OpenVAS nu este activat: adaptorul există, dar nu a fost testat pe o instanță reală.",
+    "greenbone": "Greenbone / OpenVAS nu este implementat: există doar limita de integrare, nu se poate porni nicio scanare și nu se produce niciun rezultat.",
     "taskStatus": {
       "QUEUED": "În coadă",
       "CLAIMED": "Preluată",
@@ -1282,6 +1282,14 @@
         "title": "Gazdă absentă din inventarul de active",
         "recommendation": "Identificați gazda și adăugați-o în inventar sau scoateți-o din funcțiune."
       }
+    },
+    "halt": {
+      "not_applicable": "Neîntreruptă.",
+      "nothing_started": "Oprită înainte de pornirea executorului: nicio cerere nu a ajuns la țintă.",
+      "awaiting_executor": "Oprire decisă de platformă. Executorul nu a confirmat încă oprirea operațiilor; o operație deja în curs se poate încheia (limitată de timeout-ul ei).",
+      "executor_confirmed": "Executorul a confirmat oprirea operațiilor. Datele colectate sunt păstrate doar ca dovezi incomplete.",
+      "operation_abandoned": "O operație nu s-a oprit la cerere. Executorul a raportat acest lucru și își repornește procesul; operația poate să fi continuat până atunci.",
+      "unconfirmed": "Rezultatele au fost primite fără confirmarea opririi de la executor (versiune mai veche a agentului)."
     }
   }
 }

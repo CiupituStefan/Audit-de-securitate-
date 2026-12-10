@@ -14,11 +14,12 @@ from cyberaudit_agent.netguard import GuardError
 from cyberaudit_agent.operations.base import INCOMPLETE, SUCCESS, Cancelled, OpContext, OpResult
 
 
-def _probe(ip: str, port: int, timeout: float) -> str:
+def _probe(ctx: OpContext, ip: str, port: int, timeout: float) -> str:
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     s.settimeout(timeout)
     try:
-        code = s.connect_ex((ip, port))
+        with ctx.scope.track_socket(s):  # aborted by the watchdog on stop/deadline
+            code = s.connect_ex((ip, port))
     except OSError:
         return "filtered"
     finally:
@@ -52,7 +53,8 @@ def sweep(ctx: OpContext, cidr: str) -> OpResult:
             alive = False
             for port in ports:
                 ctx.check()
-                state = _probe(str(addr), ctx.port(port), min(2.0, ctx.timeout()))
+                state = _probe(ctx, str(addr), ctx.port(port), ctx.timeout(2.0))
+                ctx.check()  # a probe aborted by a stop is not recorded as "filtered"
                 if state == "open":
                     open_ports.append(port)
                 alive = alive or state in ("open", "closed")

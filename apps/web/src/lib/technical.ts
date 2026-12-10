@@ -105,6 +105,14 @@ export interface Task {
   stop_reason: string | null;
   stopped_at: string | null;
   result_summary: Record<string, unknown>;
+  /** Whether the executor confirmed that its work really stopped (Sprint 04.2). */
+  halt_state:
+    | "not_applicable"
+    | "nothing_started"
+    | "awaiting_executor"
+    | "executor_confirmed"
+    | "operation_abandoned"
+    | "unconfirmed";
   scope_version_id: string;
   authorization_id: string;
   payload_sha256: string | null;

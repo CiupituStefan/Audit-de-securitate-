@@ -59,6 +59,22 @@ def require_state_owner(state_dir: Path) -> None:
         )
 
 
+def require_private_files(paths: Paths) -> None:
+    """Refuse to use an identity whose private files others can read (Sprint 04.2).
+
+    The agent always writes them 0600 in a 0700 directory; looser modes mean someone
+    changed them, and the key must be considered exposed (re-enrol / revoke).
+    """
+    if paths.state_dir.exists() and paths.state_dir.stat().st_mode & 0o077:
+        raise ConfigError(f"{paths.state_dir} must not be accessible to others (chmod 700)")
+    for path in (paths.key, paths.cert, paths.nonces):
+        if path.exists() and path.stat().st_mode & 0o077:
+            raise ConfigError(
+                f"{path} is readable by others: treat the agent key as exposed "
+                "(revoke the agent and enrol again), then keep files at mode 600"
+            )
+
+
 def enroll(args: argparse.Namespace) -> int:
     paths = Paths(Path(args.state_dir))
     require_state_owner(paths.state_dir)
@@ -134,17 +150,29 @@ def _runtime(args: argparse.Namespace) -> tuple[Paths, AgentState, AgentApi, Run
 
 def run(args: argparse.Namespace) -> int:
     require_state_owner(Path(args.state_dir))
+    require_private_files(Paths(Path(args.state_dir)))
     paths, state, api, options = _runtime(args)
     _setup_logging(paths)
     if os.geteuid() == 0:
         logging.getLogger("cyberaudit.agent").warning("running as root is not recommended")
     outcome = Runner(paths, state, api, options).loop(max_iterations=args.iterations)
-    # 3 = identity refused (revoked/expired): systemd must not restart in a loop.
-    return 3 if outcome == "revoked" else 0
+    return exit_status(outcome)
+
+
+def exit_status(outcome: str) -> int:
+    """3 = identity refused (revoked/expired): systemd must not restart in a loop.
+    4 = a cancelled operation did not stop: exit so systemd restarts a clean process
+        (Restart=on-failure); the abandoned thread dies with this process."""
+    if outcome == "revoked":
+        return 3
+    if outcome == "worker_unresponsive":
+        return 4
+    return 0
 
 
 def renew(args: argparse.Namespace) -> int:
     require_state_owner(Path(args.state_dir))
+    require_private_files(Paths(Path(args.state_dir)))
     paths, state, api, options = _runtime(args)
     _setup_logging(paths)
     try:

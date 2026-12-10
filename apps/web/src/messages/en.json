@@ -1048,7 +1048,7 @@
     "copy": "Copy",
     "copied": "Copied",
     "incompleteIntegration": "INCOMPLETE integration",
-    "greenbone": "Greenbone / OpenVAS is not enabled: the adapter exists but was not tested against a real instance.",
+    "greenbone": "Greenbone / OpenVAS is not implemented: only the integration boundary exists, no scan can be started and no result is produced.",
     "taskStatus": {
       "QUEUED": "Queued",
       "CLAIMED": "Claimed",
@@ -1282,6 +1282,14 @@
         "title": "Host not present in the asset inventory",
         "recommendation": "Identify the host and add it to the inventory or decommission it."
       }
+    },
+    "halt": {
+      "not_applicable": "Not interrupted.",
+      "nothing_started": "Stopped before the executor started: no request reached the target.",
+      "awaiting_executor": "Stop decided by the platform. The executor has not yet confirmed that its operations stopped; an operation already in progress may still be finishing (bounded by its timeout).",
+      "executor_confirmed": "The executor confirmed that its operations stopped. Data collected is kept as incomplete evidence only.",
+      "operation_abandoned": "An operation did not stop when asked. The executor reported it and restarts its process; the operation may have continued until then.",
+      "unconfirmed": "Results were received without a stop confirmation from the executor (older agent version)."
     }
   }
 }

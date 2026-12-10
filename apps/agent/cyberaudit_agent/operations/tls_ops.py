@@ -36,13 +36,27 @@ def hostname_matches(host: str, names: list[str]) -> bool:
 
 
 def _handshake(ctx: OpContext, host: str, context: ssl.SSLContext) -> tuple[ssl.SSLSocket, str]:
-    sock, addr = ctx.guard.connect(host, ctx.port(PORT), ctx.timeout())
+    sock, addr = ctx.connect(host, ctx.port(PORT))  # registered: aborted on stop/timeout
+    server_name = host if not _is_ip(host) else None
     try:
-        server_name = host if not _is_ip(host) else None
-        return context.wrap_socket(sock, server_hostname=server_name), str(addr)
+        # wrap_socket() takes over the descriptor immediately: register the TLS socket
+        # *before* the handshake so a stop can abort a stalled handshake.
+        tls = context.wrap_socket(sock, server_hostname=server_name, do_handshake_on_connect=False)
     except Exception:
-        sock.close()
+        ctx.release(sock)
         raise
+    ctx.scope.discard_socket(sock)
+    ctx.scope.add_socket(tls)
+    try:
+        tls.do_handshake()
+    except Exception:
+        ctx.release(tls)
+        raise
+    return tls, str(addr)
+
+
+def _close(ctx: OpContext, tls: ssl.SSLSocket) -> None:
+    ctx.release(tls)
 
 
 def _is_ip(host: str) -> bool:
@@ -104,9 +118,11 @@ def certificate(ctx: OpContext, host: str) -> OpResult:
     except (OSError, ssl.SSLError) as exc:
         raw["error"] = type(exc).__name__
         return OpResult("tls.certificate", host, UNAVAILABLE, raw, error_code="tls_unreachable")
-    with tls:
+    try:
         der = tls.getpeercert(binary_form=True)
         raw.update({"ip": ip, "negotiated_protocol": tls.version()})
+    finally:
+        _close(ctx, tls)
     if not der:
         return OpResult("tls.certificate", host, INCOMPLETE, raw, error_code="no_certificate")
     raw.update(_describe(x509.load_der_x509_certificate(der), host))
@@ -116,7 +132,7 @@ def certificate(ctx: OpContext, host: str) -> OpResult:
     trusted_ctx.check_hostname = False
     try:
         tls2, _ = _handshake(ctx, host, trusted_ctx)
-        tls2.close()
+        _close(ctx, tls2)
         raw["chain_trusted"], raw["verify_error"] = True, None
     except ssl.SSLCertVerificationError as exc:
         raw["chain_trusted"], raw["verify_error"] = False, (exc.verify_message or "")[:200]
@@ -157,7 +173,7 @@ def protocols(ctx: OpContext, host: str) -> OpResult:
             continue
         try:
             tls, _ = _handshake(ctx, host, context)
-            tls.close()
+            _close(ctx, tls)
             result[name] = True
         except GuardError:
             raise

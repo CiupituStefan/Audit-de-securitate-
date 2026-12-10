@@ -147,7 +147,13 @@ def results(
     task_id: uuid.UUID, body: ResultsRequest, identity: CurrentAgent, db: DB, ctx: Ctx
 ) -> ResultsResponse:
     task = orchestrator.submit_results(
-        db, identity.agent, task_id, body.execution_id, [_to_result(r) for r in body.results], ctx
+        db,
+        identity.agent,
+        task_id,
+        body.execution_id,
+        [_to_result(r) for r in body.results],
+        ctx,
+        termination=body.termination.model_dump() if body.termination else None,
     )
     return ResultsResponse(
         status=task.status,

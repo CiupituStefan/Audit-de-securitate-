@@ -36,7 +36,7 @@ from app.core.technical import (
     StopScope,
 )
 from app.db.base import utcnow
-from app.models import Agent, AgentRegistrationToken
+from app.models import Agent, AgentRegistrationToken, AuditEvent
 from app.services.audit import record_event
 from app.services.technical import orchestrator, pki
 
@@ -227,7 +227,23 @@ def heartbeat(
     hostname: str | None,
     os_info: str | None,
 ) -> None:
-    agent.last_heartbeat_at = utcnow()
+    now = utcnow()
+    if agent.last_heartbeat_at is not None and not is_online(agent, now):
+        # Sprint 04.2: back after an offline period (gap visible in the audit log).
+        record_event(
+            db,
+            action="agent.online",
+            outcome="success",
+            organization_id=agent.organization_id,
+            target_type="agent",
+            target_id=agent.id,
+            details={
+                "kind": agent.kind.value,
+                "offline_since": agent.last_heartbeat_at.isoformat(),
+                "seconds_offline": int((now - agent.last_heartbeat_at).total_seconds()),
+            },
+        )
+    agent.last_heartbeat_at = now
     agent.last_seen_ip = ip
     if version:
         agent.version = version[:40]
@@ -245,6 +261,50 @@ def is_online(agent: Agent, now: datetime | None = None) -> bool:
     return (
         now - agent.last_heartbeat_at
     ).total_seconds() <= get_settings().agent_offline_after_seconds
+
+
+def report_offline(db: Session, *, now: datetime | None = None) -> int:
+    """Record ``agent.offline`` once per offline period (Celery beat, Sprint 04.2).
+
+    An agent is offline when it has not sent a heartbeat for
+    ``agent_offline_after_seconds``; the event is written once, the first time the
+    maintenance job sees it, and ``agent.online`` is written when it comes back.
+    """
+    now = now or utcnow()
+    threshold = now - timedelta(seconds=get_settings().agent_offline_after_seconds)
+    n = 0
+    for agent in db.scalars(
+        select(Agent).where(
+            Agent.status == AgentStatus.ACTIVE,
+            Agent.last_heartbeat_at.is_not(None),
+            Agent.last_heartbeat_at < threshold,
+        )
+    ):
+        assert agent.last_heartbeat_at is not None
+        already = db.scalar(
+            select(AuditEvent.id).where(
+                AuditEvent.action == "agent.offline",
+                AuditEvent.target_id == str(agent.id),
+                AuditEvent.occurred_at >= agent.last_heartbeat_at,
+            )
+        )
+        if already is not None:
+            continue
+        record_event(
+            db,
+            action="agent.offline",
+            outcome="failure",
+            organization_id=agent.organization_id,
+            target_type="agent",
+            target_id=agent.id,
+            details={
+                "kind": agent.kind.value,
+                "last_heartbeat_at": agent.last_heartbeat_at.isoformat(),
+                "offline_after_seconds": get_settings().agent_offline_after_seconds,
+            },
+        )
+        n += 1
+    return n
 
 
 def revoke(

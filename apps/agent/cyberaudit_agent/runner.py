@@ -2,9 +2,15 @@
 
 Stop handling: while operations run in a worker thread, the main thread reports
 progress every few seconds; as soon as the platform answers ``go=false`` (emergency
-stop, revocation, authorization no longer valid...) the cancel event is set, running
-subprocesses are killed and partial results are reported (the platform stores them as
-incomplete). A heartbeat with ``stop_all`` halts work too. Nothing restarts by itself.
+stop, revocation, authorization no longer valid...) or cannot be reached, the task is
+cancelled: the cancel token is set, every registered socket is shut down and every
+registered process group killed (see ``operations.base``), and the runner waits at most
+``WORKER_STOP_GRACE`` seconds for the worker. Partial results are reported with a
+``termination`` record saying whether the worker really stopped; the platform stores
+them as incomplete. If the worker did not stop, ``run_once`` returns
+``worker_unresponsive`` and the CLI exits (status 4) so that the service manager
+restarts a clean process: a thread cannot be killed from inside Python.
+A heartbeat with ``stop_all`` halts work too. Nothing restarts by itself.
 """
 
 from __future__ import annotations
@@ -27,10 +33,22 @@ from cyberaudit_agent.config import AgentState, Paths, RuntimeOptions
 from cyberaudit_agent.envelope import NonceStore, Task, TaskRejected, canonical_json, verify
 from cyberaudit_agent.netguard import Guard, GuardError, NetworkPolicy, Resolver
 from cyberaudit_agent.operations import REGISTRY
-from cyberaudit_agent.operations.base import FAILED, INCOMPLETE, Cancelled, OpContext, OpResult
+from cyberaudit_agent.operations.base import (
+    FAILED,
+    INCOMPLETE,
+    SUCCESS,
+    Cancelled,
+    CancelToken,
+    OpContext,
+    OperationTimeout,
+    OpResult,
+    Watchdog,
+)
 
 log = logging.getLogger("cyberaudit.agent")
 PROGRESS_INTERVAL = 3.0
+# How long the runner waits for the worker after cancelling it before giving up on it.
+WORKER_STOP_GRACE = 10.0
 
 
 def build_guard(state: AgentState, task: Task, options: RuntimeOptions) -> Guard:
@@ -57,9 +75,23 @@ def _targets(task: Task) -> list[str]:
     return out
 
 
+def _interrupted(r: OpResult, reason: str) -> OpResult:
+    """A result finished while (or after) the task was cancelled is never complete."""
+    if r.outcome != INCOMPLETE or not (r.error_code or "").startswith("cancelled_"):
+        r.outcome = INCOMPLETE
+        r.error_code = f"cancelled_{reason}"
+    return r
+
+
 def execute(
     task: Task, guard: Guard, options: RuntimeOptions, cancel: threading.Event
 ) -> list[OpResult]:
+    """Run the profile's operations on the task's targets.
+
+    ``cancel`` may be a plain event (tests) or a ``CancelToken``: with a token the
+    socket/process registry is shared with the runner and every result is appended to
+    ``cancel.results`` as soon as it exists.
+    """
     limits = task.limits
     ctx = OpContext(
         guard=guard,
@@ -70,7 +102,15 @@ def execute(
         deadline=time.monotonic() + int(limits["timeout_seconds"]),
         payload=task.payload,
     )
-    results: list[OpResult] = []
+    results: list[OpResult] = cancel.results if isinstance(cancel, CancelToken) else []
+    if isinstance(cancel, CancelToken):
+        ctx.scope = cancel.scope
+    with Watchdog(ctx):
+        _run_operations(task, ctx, results)
+    return results
+
+
+def _run_operations(task: Task, ctx: OpContext, results: list[OpResult]) -> None:
     for target in _targets(task):
         for op_name in task.profile.operations:
             func = REGISTRY.get(op_name)
@@ -80,8 +120,17 @@ def execute(
                 )
                 continue
             try:
-                ctx.check()
-                results.append(func(ctx, target))
+                ctx.check()  # before: stop / task deadline
+                ctx.begin_operation(op_name)
+                r = func(ctx, target)
+                if ctx.cancel.is_set():  # after: stopped while it ran
+                    results.append(_interrupted(r, ctx.reason()))
+                    return
+                if ctx.op_timed_out:  # its sockets were aborted by the watchdog
+                    if r.outcome == SUCCESS:
+                        r.outcome = INCOMPLETE
+                    r.error_code = "operation_timeout"
+                results.append(r)
             except GuardError as exc:
                 # Refused by the network policy: recorded, never attempted.
                 results.append(
@@ -89,12 +138,23 @@ def execute(
                         op_name, target, FAILED, {"refused": str(exc)}, error_code=f"guard_{exc}"
                     )
                 )
+            except OperationTimeout:
+                results.append(
+                    OpResult(op_name, target, INCOMPLETE, {}, error_code="operation_timeout")
+                )
             except Cancelled as exc:
                 results.append(
                     OpResult(op_name, target, INCOMPLETE, {}, error_code=f"cancelled_{exc}")
                 )
-                return results
+                return
             except Exception as exc:  # an operation bug must not crash the agent
+                if ctx.cancel.is_set():  # aborted I/O surfacing as an unexpected error
+                    results.append(
+                        OpResult(
+                            op_name, target, INCOMPLETE, {}, error_code=f"cancelled_{ctx.reason()}"
+                        )
+                    )
+                    return
                 log.exception("operation %s failed", op_name)
                 results.append(
                     OpResult(
@@ -105,7 +165,8 @@ def execute(
                         error_code="operation_error",
                     )
                 )
-    return results
+            finally:
+                ctx.end_operation()
 
 
 def result_payload(results: list[OpResult]) -> list[dict[str, Any]]:
@@ -227,34 +288,78 @@ class Runner:
             log.warning("task %s not started: %s", task.task_id, decision.get("status"))
             return "not_started"
         guard = build_guard(self.state, task, self.options)
-        cancel = threading.Event()
-        results: list[OpResult] = []
+        cancel = CancelToken()
+        returned: list[OpResult] = []
         worker = threading.Thread(
-            target=lambda: results.extend(execute(task, guard, self.options, cancel)), daemon=True
+            target=lambda: returned.extend(execute(task, guard, self.options, cancel)),
+            name=f"task-{task.task_id}",
+            daemon=True,
         )
+        deadline = time.monotonic() + int(task.limits["timeout_seconds"])
         worker.start()
-        stopped = False
         while worker.is_alive():
             worker.join(PROGRESS_INTERVAL)
             if not worker.is_alive():
                 break
-            try:
-                d = self.api.post(
-                    f"/tasks/{task.task_id}/progress",
-                    {"execution_id": task.execution_id, "progress": 50},
-                )
-            except (ApiError, OSError):
-                d = {"go": False}  # cannot confirm authorization -> stop safely
-            if not d.get("go"):
-                cancel.set()
-                stopped = True
-                worker.join(30)
+            reason = cancel.reason if cancel.is_set() else None  # e.g. deadline (watchdog)
+            if reason is None and time.monotonic() > deadline + WORKER_STOP_GRACE:
+                reason = "deadline"  # the watchdog should have fired: enforce it here
+            if reason is None:
+                try:
+                    d = self.api.post(
+                        f"/tasks/{task.task_id}/progress",
+                        {"execution_id": task.execution_id, "progress": 50},
+                    )
+                    if not d.get("go"):
+                        reason = "stopped"
+                except (ApiError, OSError):
+                    reason = "platform_unreachable"  # cannot confirm -> stop safely
+            if reason is not None:
+                cancel.cancel(reason)
+                worker.join(WORKER_STOP_GRACE)
+                break
+        worker_stopped = not worker.is_alive()
+        # A worker that returned gives its own list; one that did not leaves what it
+        # finished so far in the token (never the operation still in progress).
+        results = list(returned) if worker_stopped and returned else list(cancel.results)
+        if cancel.is_set():
+            results = [_interrupted(r, cancel.reason or "stopped") for r in results]
+        termination = {
+            "cancel_requested": cancel.is_set(),
+            "reason": cancel.reason,
+            "worker_stopped": worker_stopped,
+            "stop_latency_ms": (
+                int((time.monotonic() - cancel.requested_at) * 1000)
+                if cancel.requested_at is not None and worker_stopped
+                else None
+            ),
+            "aborted_io": sorted(set(cancel.scope.aborts)),
+        }
         self.api.post(
             f"/tasks/{task.task_id}/results",
-            {"execution_id": task.execution_id, "results": result_payload(results)},
+            {
+                "execution_id": task.execution_id,
+                "results": result_payload(results),
+                "termination": termination,
+            },
         )
-        log.info("task %s finished (%d results, stopped=%s)", task.task_id, len(results), stopped)
-        return "stopped" if stopped else "completed"
+        if not worker_stopped:
+            log.error(
+                "task %s: worker did not stop within %.0fs after cancellation (%s); "
+                "exiting so the service manager restarts a clean process",
+                task.task_id,
+                WORKER_STOP_GRACE,
+                cancel.reason,
+            )
+            return "worker_unresponsive"
+        log.info(
+            "task %s finished (%d results, cancelled=%s, reason=%s)",
+            task.task_id,
+            len(results),
+            cancel.is_set(),
+            cancel.reason,
+        )
+        return "stopped" if cancel.is_set() else "completed"
 
     def loop(self, max_iterations: int | None = None) -> str:
         """Pull loop. Returns "revoked" when the platform refuses the identity."""
@@ -268,6 +373,8 @@ class Runner:
                     last_hb = time.monotonic()
                     self.maybe_renew()
                 outcome = self.run_once()
+                if outcome == "worker_unresponsive":
+                    return outcome
             except ApiError as exc:
                 log.error("platform refused the request: %s", exc)
                 if exc.status == 401:

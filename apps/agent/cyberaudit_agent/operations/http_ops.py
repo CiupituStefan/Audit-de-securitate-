@@ -78,7 +78,7 @@ def fetch(ctx: OpContext, url: str) -> Response:
     port = parts.port or default
     if port != default:
         raise GuardError("port_not_allowed")  # only the standard web ports
-    sock, addr = ctx.guard.connect(host, ctx.port(port), ctx.timeout())
+    sock, addr = ctx.connect(host, ctx.port(port))  # registered: aborted on stop/timeout
     try:
         if parts.scheme == "https":
             tls_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
@@ -86,7 +86,14 @@ def fetch(ctx: OpContext, url: str) -> Response:
             # certificate itself is assessed by tls.certificate.
             tls_ctx.check_hostname = False
             tls_ctx.verify_mode = ssl.CERT_NONE
-            sock = tls_ctx.wrap_socket(sock, server_hostname=host)
+            # wrap_socket() takes over the descriptor immediately: register the TLS
+            # socket *before* the handshake so a stop can abort a stalled handshake.
+            plain = sock
+            sock = tls_ctx.wrap_socket(sock, server_hostname=host, do_handshake_on_connect=False)
+            ctx.scope.discard_socket(plain)
+            ctx.scope.add_socket(sock)
+            sock.do_handshake()
+            ctx.check()
         conn = http.client.HTTPConnection(host, port, timeout=ctx.timeout())
         conn.sock = sock  # already connected to the validated address
         path = parts.path or "/"
@@ -104,6 +111,7 @@ def fetch(ctx: OpContext, url: str) -> Response:
         )
         resp = conn.getresponse()
         resp.read(ctx.max_bytes)  # bounded, discarded
+        ctx.check()  # a stop/timeout during the read discards this response
         headers = {
             k.lower(): v[:1000] for k, v in resp.getheaders() if k.lower() in SECURITY_HEADERS
         }
@@ -112,7 +120,7 @@ def fetch(ctx: OpContext, url: str) -> Response:
         status = resp.status
         conn.close()
     finally:
-        sock.close()
+        ctx.release(sock)
     return Response(url, status, headers, cookies, location, str(addr))
 
 

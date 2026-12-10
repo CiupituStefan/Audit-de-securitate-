@@ -12,8 +12,11 @@ and validates the address first, so Nmap never resolves anything itself).
 
 from __future__ import annotations
 
+import contextlib
 import ipaddress
+import os
 import shutil
+import signal
 import subprocess
 import time
 import xml.etree.ElementTree as ET  # output of a local trusted process
@@ -88,6 +91,15 @@ def parse(xml_text: str) -> list[dict[str, Any]]:
     return ports
 
 
+def _kill(proc: subprocess.Popen[str]) -> None:
+    with contextlib.suppress(OSError):
+        os.killpg(proc.pid, signal.SIGKILL)
+    with contextlib.suppress(OSError):
+        proc.kill()
+    with contextlib.suppress(subprocess.TimeoutExpired, OSError, ValueError):
+        proc.communicate(timeout=5)
+
+
 def connect_scan(ctx: OpContext, host: str) -> OpResult:
     ctx.check()
     nmap = shutil.which(ctx.options.nmap_path)
@@ -106,21 +118,29 @@ def connect_scan(ctx: OpContext, host: str) -> OpResult:
     timeout = int(ctx.limits.get("per_check_timeout_seconds", 120))
     cmd = build_command(nmap, ip, ports, timeout, int(ctx.limits["max_connections_per_second"]))
     version = nmap_version(nmap)
+    ctx.check()
+    # Own session/process group: a stop kills Nmap and anything it may have spawned.
     proc = subprocess.Popen(  # noqa: S603 - argument list built internally
-        cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+        cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True
     )
     started = time.monotonic()
     try:
-        while proc.poll() is None:
-            if ctx.cancel.is_set() or time.monotonic() - started > timeout + 30:
-                proc.kill()
-                proc.wait(5)
-                raise Cancelled("stopped" if ctx.cancel.is_set() else "deadline")
-            time.sleep(0.2)
-        out, err = proc.communicate(timeout=5)
+        with ctx.scope.track_process(proc):  # the watchdog kills it on stop / task deadline
+            while True:
+                try:
+                    out, err = proc.communicate(timeout=0.2)
+                    break
+                except subprocess.TimeoutExpired:
+                    pass
+                if ctx.cancel.is_set() or time.monotonic() - started > timeout + 30:
+                    _kill(proc)
+                    stopped = ctx.cancel.is_set()
+                    raise Cancelled(ctx.reason() if stopped else "deadline")
+        if ctx.cancel.is_set():  # killed by the watchdog: whatever was printed is partial
+            raise Cancelled(ctx.reason())
     finally:
         if proc.poll() is None:
-            proc.kill()
+            _kill(proc)
     raw: dict[str, Any] = {
         "host": host,
         "ip": ip,

@@ -28,6 +28,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
 from app.core.config import _DEV_PLACEHOLDER, get_settings
+from app.core.keys import DEV_CA_SECRET, get_key_provider
 from app.db.base import utcnow
 
 logger = logging.getLogger("cyberaudit.technical")
@@ -51,8 +52,7 @@ class AgentCertificate:
 
 def _build_dev_ca() -> tuple[ec.EllipticCurvePrivateKey, x509.Certificate]:
     logger.warning("Using the insecure development agent CA")
-    secret = int.from_bytes(hashlib.sha256(b"cyberaudit-insecure-dev-agent-ca").digest())
-    key = ec.derive_private_key(secret, ec.SECP256R1())
+    key = ec.derive_private_key(DEV_CA_SECRET, ec.SECP256R1())
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "CYBERAUDIT PRO Dev Agent CA")])
     start = datetime(2026, 1, 1)
     cert = (
@@ -98,7 +98,7 @@ def ca() -> tuple[ec.EllipticCurvePrivateKey, x509.Certificate]:
 
 
 def ca_certificate_pem() -> str:
-    return ca()[1].public_bytes(serialization.Encoding.PEM).decode()
+    return get_key_provider().ca_certificate().public_bytes(serialization.Encoding.PEM).decode()
 
 
 def generate_ca(common_name: str = "CYBERAUDIT PRO Agent CA", days: int = 3650) -> tuple[str, str]:
@@ -138,10 +138,15 @@ def issue_certificate(csr_pem: str, agent_id: uuid.UUID) -> AgentCertificate:
         public.curve, ALLOWED_CURVES
     ):
         raise PkiError("csr_key_type")
-    ca_key, ca_cert = ca()
+    provider = get_key_provider()
+    ca_cert = provider.ca_certificate()
     now = utcnow()
     not_after = now + timedelta(days=get_settings().agent_certificate_days)
-    cert = (
+    # Never issue a certificate that outlives the CA (it could not be validated).
+    not_after = min(not_after, ca_cert.not_valid_after_utc)
+    if not_after <= now:
+        raise PkiError("ca_expired")
+    builder = (
         x509.CertificateBuilder()
         # Identity comes from the server, never from the CSR subject.
         .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, f"agent-{agent_id}")]))
@@ -172,8 +177,8 @@ def issue_certificate(csr_pem: str, agent_id: uuid.UUID) -> AgentCertificate:
             ),
             critical=True,
         )
-        .sign(ca_key, hashes.SHA256())
     )
+    cert = provider.sign_certificate(builder)
     return AgentCertificate(
         agent_id=agent_id,
         serial=format(cert.serial_number, "x"),
@@ -189,7 +194,7 @@ def verify_certificate(pem: str, now: datetime | None = None) -> AgentCertificat
         cert = x509.load_pem_x509_certificate(pem.encode())
     except ValueError:
         raise PkiError("certificate_invalid") from None
-    _, ca_cert = ca()
+    ca_cert = get_key_provider().ca_certificate()
     ca_public = ca_cert.public_key()
     if cert.issuer != ca_cert.subject or not isinstance(ca_public, ec.EllipticCurvePublicKey):
         raise PkiError("certificate_untrusted")

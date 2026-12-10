@@ -40,6 +40,7 @@ from app.core.technical import (
     StopScope,
     TaskStatus,
     get_profile,
+    halt_state,
 )
 from app.db.base import utcnow
 from app.models import (
@@ -357,6 +358,33 @@ def claim_next(db: Session, executor: Agent, ctx: RequestContext) -> TechnicalTa
         task.attempts += 1
         task.lease_expires_at = now + timedelta(seconds=get_settings().task_lease_seconds)
         _event(task, "claimed", executor_id=executor.id, execution_id=str(execution_id))
+        _event(
+            task,
+            "signed",
+            executor_id=executor.id,
+            key_id=task.envelope["key_id"],
+            payload_sha256=task.payload_sha256,
+            not_after=payload["not_after"],
+        )
+        record_event(
+            db,
+            action="technical.task_claim",
+            outcome="success",
+            ctx=ctx,
+            organization_id=task.provider_organization_id,
+            target_type="technical_task",
+            target_id=task.id,
+            details={
+                "audit_id": str(task.audit_id),
+                "executor_id": str(executor.id),
+                "execution_id": str(execution_id),
+                "attempt": task.attempts,
+                # Signature metadata only: the envelope itself stays on the task row.
+                "signing_key_id": task.envelope["key_id"],
+                "payload_sha256": task.payload_sha256,
+                "not_after": payload["not_after"],
+            },
+        )
         db.commit()
         return task
     return None
@@ -410,6 +438,21 @@ def start_task(
     task.started_at = now
     task.lease_expires_at = now + timedelta(seconds=get_settings().task_lease_seconds)
     _event(task, "started", executor_id=executor.id)
+    record_event(
+        db,
+        action="technical.task_start",
+        outcome="success",
+        ctx=ctx,
+        organization_id=task.provider_organization_id,
+        target_type="technical_task",
+        target_id=task.id,
+        details={
+            "audit_id": str(task.audit_id),
+            "executor_id": str(executor.id),
+            "execution_id": str(execution_id),
+            "profile": task.profile_key,
+        },
+    )
     db.commit()
     return Decision(True, task.status, [])
 
@@ -491,8 +534,16 @@ def submit_results(
     execution_id: uuid.UUID,
     results: list[CheckResult],
     ctx: RequestContext,
+    *,
+    termination: dict[str, Any] | None = None,
 ) -> TechnicalTask:
-    """Store evidence for each check, normalise findings, close the task."""
+    """Store evidence for each check, normalise findings, close the task.
+
+    ``termination`` is the executor's own account of how its work ended (cancel
+    requested? did the worker really stop?). A task the executor cancelled itself
+    (deadline, platform unreachable) is interrupted even if the platform still saw it
+    RUNNING: its data is never complete evidence either.
+    """
     task = _owned_task(db, executor, task_id)
     if task.execution_id != execution_id:
         raise AppError("technical.execution_mismatch", status.HTTP_409_CONFLICT)
@@ -523,7 +574,8 @@ def submit_results(
         if task_signing.sha256_hex(canonical) != r.raw_sha256:
             raise AppError("technical.result_integrity", status.HTTP_422_UNPROCESSABLE_CONTENT)
 
-    interrupted = task.status != TaskStatus.RUNNING
+    executor_cancelled = bool(termination and termination.get("cancel_requested"))
+    interrupted = task.status != TaskStatus.RUNNING or executor_cancelled
     store = get_document_store()
     now = utcnow()
     stored: list[tuple[TechnicalEvidence, dict[str, Any]]] = []
@@ -586,7 +638,13 @@ def submit_results(
             finding_ids.add(f.id)
     outcomes = [ev.outcome for ev, _ in stored]
     counts = {o.value: outcomes.count(o) for o in CheckOutcome if o in outcomes}
-    if not interrupted:
+    if task.status == TaskStatus.RUNNING and executor_cancelled:
+        # Cancelled by the executor itself (deadline / platform unreachable).
+        assert termination is not None
+        task.status = TaskStatus.PARTIAL if stored else TaskStatus.FAILED
+        task.finished_at = now
+        task.block_reasons = [f"executor_{termination.get('reason') or 'cancelled'}"]
+    elif not interrupted:
         complete = {CheckOutcome.SUCCESS, CheckOutcome.FAILED}
         if outcomes and all(o in complete for o in outcomes):
             task.status = TaskStatus.COMPLETED
@@ -604,6 +662,8 @@ def submit_results(
         "findings": len(finding_ids),
         "interrupted": interrupted,
     }
+    if termination is not None:
+        task.result_summary["termination"] = termination
     _event(task, "results", executor_id=executor.id, evidence=len(stored), outcomes=counts)
     record_event(
         db,
@@ -616,11 +676,43 @@ def submit_results(
         details={
             "audit_id": str(task.audit_id),
             "executor_id": str(executor.id),
+            "execution_id": str(execution_id),
             "status": task.status.value,
             "outcomes": counts,
             "findings": len(finding_ids),
+            "interrupted": interrupted,
+            "evidence_ids": [str(ev.id) for ev, _ in stored][:300],
+            # Error codes only (stable identifiers); raw output stays in the evidence.
+            "error_codes": sorted({ev.error_code for ev, _ in stored if ev.error_code})[:50],
         },
     )
+    if interrupted:
+        worker_stopped = bool(termination and termination.get("worker_stopped"))
+        # The stop is only *confirmed* when the executor says its worker returned.
+        _event(
+            task,
+            "halt_confirmed" if worker_stopped else "halt_unconfirmed",
+            executor_id=executor.id,
+            reason=(termination or {}).get("reason"),
+            stop_latency_ms=(termination or {}).get("stop_latency_ms"),
+        )
+        record_event(
+            db,
+            action="technical.task_halt",
+            outcome="success" if worker_stopped else "failure",
+            ctx=ctx,
+            organization_id=task.provider_organization_id,
+            target_type="technical_task",
+            target_id=task.id,
+            details={
+                "audit_id": str(task.audit_id),
+                "executor_id": str(executor.id),
+                "execution_id": str(execution_id),
+                "status": task.status.value,
+                "termination": termination,
+                "halt_state": halt_state(task.status, task.started_at, task.result_summary).value,
+            },
+        )
     db.commit()
     return task
 

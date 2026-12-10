@@ -34,6 +34,7 @@ from app.core.technical import (
     StopScope,
     TaskStatus,
     get_profile,
+    halt_state,
 )
 from app.db.base import utcnow
 from app.models import (
@@ -175,6 +176,7 @@ def _task_out(db: Session, tasks: list[TechnicalTask]) -> list[TaskOut]:
             stop_reason=t.stop_reason,
             stopped_at=t.stopped_at,
             result_summary=dict(t.result_summary),
+            halt_state=halt_state(t.status, t.started_at, t.result_summary),
             scope_version_id=t.scope_version_id,
             authorization_id=t.authorization_id,
             payload_sha256=t.payload_sha256,

@@ -9,6 +9,7 @@ import dns.flags
 import dns.resolver
 
 from cyberaudit_agent.operations.base import (
+    DNS_QUERY_TIMEOUT,
     FAILED,
     INCOMPLETE,
     SUCCESS,
@@ -21,8 +22,11 @@ RECORD_TYPES = ("A", "AAAA", "CNAME", "MX", "NS", "TXT", "CAA")
 
 
 def _query(ctx: OpContext, name: str, rdtype: str) -> tuple[list[str], str | None]:
+    """One query, bounded by DNS_QUERY_TIMEOUT: dnspython owns the socket, so a query
+    in flight cannot be aborted by a stop; it ends at the latest when the bound passes."""
+    ctx.check()
     try:
-        answer = ctx.resolver.raw.resolve(name, rdtype, lifetime=ctx.timeout())
+        answer = ctx.resolver.raw.resolve(name, rdtype, lifetime=ctx.timeout(DNS_QUERY_TIMEOUT))
     except (dns.resolver.NoAnswer, dns.resolver.NXDOMAIN):
         return [], None
     except dns.exception.Timeout:

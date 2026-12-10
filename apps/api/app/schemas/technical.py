@@ -16,6 +16,7 @@ from app.core.technical import (
     ExecutionLocation,
     ExecutorKind,
     FindingStatus,
+    HaltState,
     Impact,
     Severity,
     StopScope,
@@ -169,6 +170,8 @@ class TaskOut(ApiModel):
     stop_reason: str | None
     stopped_at: datetime | None
     result_summary: dict[str, Any]
+    # Whether the executor confirmed that its work actually stopped (see halt_state()).
+    halt_state: HaltState
     scope_version_id: uuid.UUID
     authorization_id: uuid.UUID
     payload_sha256: str | None
@@ -374,8 +377,26 @@ class CheckResultIn(ApiModel):
     error_code: str | None = Field(default=None, max_length=80)
 
 
+class TerminationIn(ApiModel):
+    """How the executor's work ended (Sprint 04.2): reported by the executor itself.
+
+    ``worker_stopped`` false means an operation did not return after cancellation: the
+    executor gives up on it and restarts its process; the platform records that the
+    stop was *not* confirmed as complete.
+    """
+
+    cancel_requested: bool
+    reason: Literal["stopped", "deadline", "platform_unreachable", "stop_all"] | None = None
+    worker_stopped: bool
+    stop_latency_ms: int | None = Field(default=None, ge=0, le=86_400_000)
+    aborted_io: list[
+        Literal["stopped", "deadline", "platform_unreachable", "stop_all", "operation_timeout"]
+    ] = Field(default_factory=list, max_length=5)
+
+
 class ResultsRequest(ExecutionRef):
     results: list[CheckResultIn] = Field(max_length=300)
+    termination: TerminationIn | None = None
 
 
 class ResultsResponse(ApiModel):
