@@ -4,6 +4,33 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.2] — 2026-12-10 — Sprint 04.2: operational hardening, cancellation safety, deployment validation
+
+### Added
+- Agent cancellation model: socket abort on stop (TLS socket registered before the
+  handshake), nmap process-group kill, per-operation and task deadlines, watchdog,
+  10 s grace then exit status 4 for an unresponsive worker; DNS bounded to 5 s.
+- Platform `halt_state` on tasks and the executor `termination` report; task page shows
+  whether the stop was confirmed by the executor.
+- Audit actions `technical.task_claim`, `technical.task_start`, `technical.task_halt`,
+  `agent.offline`, `agent.online`; richer `technical.task_result` details.
+- `KeyProvider` interface (local only; `kms`/`hsm` refused), production key-material
+  validation, `technical-keys-check`; agent refuses group/other-readable key files.
+- Real ZAP 2.17.1 in CI (passive only) and opt-in `zap` Compose service (no published
+  port, capabilities dropped, resource limits, `-silent`).
+- `docs/RISK_REGISTER.md`, `docs/sprints/SPRINT_04_2.md`.
+
+### Fixed
+- Agent gateway re-resolves the API name (stale address → HTTP 502 after the API
+  container was recreated).
+- Database outage: controlled 503 `server.unavailable` instead of a dropped connection.
+- Redis outage: rate limiter fails closed with 503 instead of a bare 500.
+- systemd unit no longer restarts in a loop on configuration errors
+  (`RestartPreventExitStatus=2 3`).
+- Configuration validation errors no longer echo secret values.
+- `CA_GREENBONE_ENABLED=true` is refused; UI text says "not implemented".
+- SECURITY.md wrongly described the ZAP integration as using a spider.
+
 ## [0.4.1] — 2026-12-09 — Sprint 04.1: operational verification and security validation
 
 ### Fixed

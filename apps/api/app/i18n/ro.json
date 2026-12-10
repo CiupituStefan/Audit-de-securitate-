@@ -26,6 +26,7 @@
   "validation.password.too_short": "Parola trebuie să aibă cel puțin 12 caractere.",
   "validation.password.too_long": "Parola poate avea cel mult 256 de caractere.",
   "validation.password.too_simple": "Parola trebuie să conțină cel puțin trei dintre: litere mici, litere mari, cifre, simboluri.",
+  "server.unavailable": "Serviciul este temporar indisponibil. Încercați din nou în scurt timp.",
   "server.internal_error": "A apărut o eroare neașteptată. Incidentul a fost înregistrat.",
   "email.mfa_enabled.subject": "Autentificarea multi-factor a fost activată",
   "email.greeting": "Bună ziua, {name},",

@@ -84,12 +84,36 @@ Optional environment (`/etc/cyberaudit-agent/agent.env`): `CA_AGENT_DNS_SERVERS`
   certificate expiry it is refused (`certificate_expired`, exit 3, no restart): enrol it
   again with a new token and revoke the old entry.
 
+### Exit statuses and file permissions (Sprint 04.2)
+
+| Status | Meaning | systemd |
+|---|---|---|
+| 0 | normal end | — |
+| 2 | configuration error, including **private files readable by others** | not restarted (`RestartPreventExitStatus=2 3`): a restart cannot fix it |
+| 3 | identity refused (revoked / certificate expired) | not restarted |
+| 4 | a cancelled operation did not stop within 10 s | restarted (`Restart=on-failure`): a clean process replaces the stuck one |
+
+`run` and `renew` refuse to start if the state directory is accessible to group/others
+or if `agent.key`, `agent.crt` or `nonces.sqlite` are readable by others. A key found
+with loose permissions must be treated as exposed: **revoke the agent and enrol again**;
+fixing the mode only stops further exposure. Under systemd the state directory is also
+reset to 0700 at every start (`StateDirectoryMode=0700`).
+
+Cancellation bounds (details: `docs/TECHNICAL_ENGINE.md` §11): sockets waiting on the
+network are aborted on a stop; nmap's process group is killed; a DNS query in flight runs
+to its 5 s bound; partial results are always reported `incomplete`.
+
+Verified in Sprint 04.2 on Debian 13 in a **container** with systemd 257 as PID 1 (not a
+VM): install, dedicated user, 0700/0600 ownership, `systemd-analyze security` exposure
+1.2, heartbeat, offline/online events, key at 0644 → exit 2 without restart loop,
+revocation → exit 3 without restart, uninstall leaves no files or user.
+
 ## 5. Revocation and uninstall
 
 * **Revoke** (platform → Local agents → agent → *Revoke agent*, reason required; API
   `POST /organizations/{org}/agents/{id}/revoke`): immediate. The certificate is refused
   by the API, running tasks are stopped (agent emergency stop) and the agent process
-  exits with status 3 (systemd does not restart it: `RestartPreventExitStatus=3`).
+  exits with status 3 (systemd does not restart it: `RestartPreventExitStatus=2 3`).
 * **Uninstall** on the host: `sudo ./apps/agent/packaging/uninstall.sh` (stops the
   service, deletes key, certificate, state and the system user). Removing the files
   does not invalidate a copied key — always revoke on the platform as well.
@@ -121,9 +145,15 @@ after a revocation it exits with status 3 and must stay stopped.
 
 The cloud token is created by a **platform administrator** (Technical audit → Cloud
 scanner, or `POST /admin/technical/cloud-executors/tokens`). Run the scanner on an
-egress-restricted network: it must reach the gateway and public targets only. If ZAP is
-enabled, run it next to the scanner bound to localhost with an API key
-(`CA_AGENT_ZAP_URL`, `CA_AGENT_ZAP_API_KEY`).
+egress-restricted network: it must reach the gateway and public targets only.
+
+**ZAP (passive, opt-in).** Set `ZAP_API_KEY` (random, e.g. `openssl rand -hex 16`),
+`CA_AGENT_ZAP_URL=http://zap:8090` and `CA_ZAP_ENABLED=true`, then
+`docker compose --profile technical --profile zap up -d`. The `zap` service has no
+published port, drops all capabilities, is limited to 2 GB / 2 CPUs / 512 processes and
+runs with `-silent` (no update/news/telemetry requests). ZAP resolves target names
+itself: give it the same DNS resolver as the scanner (`dns:` in Compose). ZAP prints its
+API key in its own start-up log; restrict access to its container logs.
 
 ## 7. Agent gateway
 
@@ -157,3 +187,8 @@ printf 'set $agent_gateway_secret "%s";\n' "dev-insecure-change-me" > infra/agen
 
 The development CA and gateway secret are deliberately insecure and refused in
 staging/production.
+
+The gateway re-resolves the `api` name at run time (`resolver 127.0.0.11`, Docker's
+embedded DNS, and `server api:8000 resolve`). Before Sprint 04.2 it kept the address
+resolved at start-up, so recreating the `api` container gave every agent HTTP 502 until
+the gateway was restarted. Outside Docker, set the `resolver` line to your DNS server.

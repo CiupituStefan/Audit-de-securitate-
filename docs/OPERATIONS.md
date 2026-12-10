@@ -197,8 +197,12 @@ parties. Lifting a stop allows **new** tasks only; stopped tasks are never resta
 | Disable the engine durably | operations | set `CA_TECHNICAL_ENGINE_ENABLED=false` and restart the API (gate check `engine_enabled`) |
 
 Effect: active tasks in the scope become `STOPPED`; executors learn it at their next
-progress call (≤ 3 s while running) or at claim/start, cancel the running check (nmap is
-killed) and report the partial results, which are stored as `incomplete` evidence and
+progress call (≤ 3 s while running) or at claim/start, abort the running check (open
+sockets closed, nmap process group killed; a DNS query in flight runs to its 5 s bound)
+and report the partial results. The task page shows `halt_state`: wait for
+`executor_confirmed` before treating the activity as stopped (`awaiting_executor` means
+the executor has not confirmed yet; `operation_abandoned` means the agent process had to
+be restarted). Partial results are stored as `incomplete` evidence and
 never produce findings. During a platform stop heartbeats return `stop_all` and
 executors stop claiming.
 
@@ -229,3 +233,62 @@ storage), audit log actions `technical.*` and `agent.*` (`agent.auth` records ev
 refused executor request with a reason: `gateway_secret`, `certificate_missing`,
 `certificate_superseded`, `agent_unknown`, `agent_revoked`, `signature_headers`,
 `timestamp_skew`, `replayed_nonce`, `request_signature_invalid`).
+
+## 7. Docker Compose operation and dependency outages (Sprint 04.2)
+
+Verified on an isolated Compose project with fresh volumes and temporary random secrets
+(no real secrets). This is **not** a production deployment: the stack used the
+development agent CA and task-signing key (Compose passes no key material), SeaweedFS
+and Mailpit. A production deployment has not been installed or validated.
+
+**Start from zero / stop / start again.**
+
+```bash
+docker compose --profile technical up -d
+```
+
+Migrations run once (`migrate`, 0001→0004), then `api` waits for a healthy database. To
+stop without losing data, then start again:
+
+```bash
+docker compose --profile technical stop
+```
+
+```bash
+docker compose --profile technical up -d
+```
+
+`down` **without** `-v` keeps the named volumes (PostgreSQL, Redis, object storage,
+ClamAV signatures, scanner identity); verified: tasks, evidence (raw object still
+downloadable with a valid SHA-256), audit events and the enrolled scanner all survived a
+`down` + `up`. `down -v` deletes all data, including the scanner identity (re-enrol).
+After `stop`, prefer `up -d` over a bare `start` (see §6: `start` needs every service
+of the profile to exist already).
+
+**Health.** `GET /api/v1/health/ready` checks the database only (503 `degraded` when it
+is unreachable); `/health/live` checks the process. Redis, ClamAV and object storage have
+their own container health checks but are not part of `ready`.
+
+**Behaviour when a dependency is down (observed).**
+
+| Dependency down | Effect | Recovery |
+|---|---|---|
+| PostgreSQL | requests answer **503 `server.unavailable`** with `Retry-After: 5` (before Sprint 04.2: connection dropped with no response); `ready` = 503 | automatic when the database is back |
+| Redis | login and rate-limited routes answer **503 `server.unavailable`** within 2 s — the limiter **fails closed**, nothing is let through unlimited (before: bare 500); Celery workers reconnect | automatic |
+| ClamAV | uploads are accepted and stay unscanned (`error`); download and authorization submission are refused | the Celery scan job retries with back-off and marks the file `clean` once ClamAV is back (observed ≈ 1 min); the beat job also rescans every 10 min |
+| Object storage | uploads/downloads fail; metadata stays consistent | automatic |
+| Agent gateway | executors log `platform unreachable` and back off; nothing is claimed; `agent.offline` is recorded by the beat job (offline threshold + ≤ 1 min) | `agent.online` recorded at the next heartbeat (observed ≈ 20 s) |
+| API recreated | the gateway re-resolves `api` (Sprint 04.2 fix); before, agents got HTTP 502 until the gateway was restarted | automatic |
+
+**Container privileges.** `api`, `worker`, `beat`, `web` run as `app` (uid 10001); the
+cloud scanner runs as `scanner` (uid 10002), read-only root filesystem, all capabilities
+dropped, `no-new-privileges`; `zap` runs as `zap` with all capabilities dropped. The
+third-party infrastructure images (PostgreSQL, Redis, ClamAV, nginx gateway/edge,
+SeaweedFS, Mailpit) run with their image defaults; harden them in the deployment.
+
+**Logs.** A search of all container logs for every temporary secret found two values,
+both written by third-party components: ZAP's API key (ZAP logs `-config` values) and
+SeaweedFS's S3 access key **ID** (not the secret key). No application log contained a
+password, token, private key or the gateway secret. Container stdout is lost when a
+container is recreated; ship logs centrally — the PostgreSQL audit log is the durable
+record of technical activity.

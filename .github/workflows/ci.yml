@@ -125,7 +125,7 @@ jobs:
           echo "CA_TEST_ZAP_API_KEY=$key" >> "$GITHUB_ENV"
           docker run -d --name zap --network host --memory 2g --cpus 2 --pids-limit 512 \
             --add-host portal.acme.example:10.99.0.10 \
-            ghcr.io/zaproxy/zaproxy:2.17.1 zap.sh -daemon -host 127.0.0.1 -port 8090 \
+            ghcr.io/zaproxy/zaproxy:2.17.1 zap.sh -daemon -silent -host 127.0.0.1 -port 8090 \
             -config api.key="$key" -config api.addrs.addr.name=127.0.0.1 \
             -config api.addrs.addr.regex=false
           for i in $(seq 1 90); do

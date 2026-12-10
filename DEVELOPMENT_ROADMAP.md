@@ -50,6 +50,12 @@ cloud scanner and client-side local agent over mTLS, fixed low-impact profiles (
 connect, passive ZAP off by default), SHA-256 evidence, rule-based findings with human
 review, emergency stop at five levels. Greenbone remains INCOMPLETE.
 
+### Sprint 04.1 / 04.2 — Operational verification and hardening ✅ (see docs/sprints/SPRINT_04_1.md, SPRINT_04_2.md)
+Cancellation safety with documented bounds and `halt_state`, real ZAP passive tests (CI and
+Compose), key-material validation and `KeyProvider` interface (no KMS/HSM yet), Compose
+outage behaviour, Linux agent lifecycle in a systemd container (VM not yet). Not
+production-ready: see docs/RISK_REGISTER.md.
+
 ### Phase 2 — Identity, administration, notifications (remaining)
 - OIDC login (authorization code + PKCE) per organisation, JIT provisioning, account linking.
 - Invitations by email, password reset, session management UI (list/revoke devices).

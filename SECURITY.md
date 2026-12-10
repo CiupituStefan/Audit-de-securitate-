@@ -141,8 +141,11 @@ Details: `docs/TECHNICAL_ENGINE.md`, `docs/AGENT.md`, `docs/OPERATIONS.md` §6.
 2. **No command path.** Neither the browser nor the cloud can send a command line: a task
    names a fixed profile and a target; the executor maps it to built-in operations with
    fixed parameters. Nmap runs TCP connect (`-sT`) on the profile's port list only, with no
-   user-supplied argument; ZAP is passive (spider + passive scan, no active scan, no user
-   scripts) and disabled by default; Greenbone is **not integrated** (stub, INCOMPLETE).
+   user-supplied argument; ZAP is passive only: one `accessUrl` of the target URL, then the
+   passive rules on that traffic. No spider, no AJAX spider, no active scan, no fuzzing,
+   no user scripts (endpoint allowlist in the adapter, ZAP `safe` mode, `-silent`).
+   Disabled by default. Greenbone is **not integrated** (stub, INCOMPLETE; enabling
+   `CA_GREENBONE_ENABLED` is refused at start-up since Sprint 04.2).
 3. **Isolated executors.** Pull model over mTLS; certificate + per-request ECDSA signature +
    nonce + skew are re-verified by the API; executors have no database/Redis credentials;
    the agent runs as an unprivileged user under a hardened systemd unit / non-root
@@ -173,8 +176,23 @@ Details: `docs/TECHNICAL_ENGINE.md`, `docs/AGENT.md`, `docs/OPERATIONS.md` §6.
   in Sprint 04.1 on isolated test environments (Debian 13 container with systemd 257 as
   PID 1; Docker Compose stack). Not yet run on a physical/VM client host or a production
   deployment.
-- A stop does not interrupt an HTTP/TLS/DNS request already waiting on the network; it
-  ends at the per-check timeout (nmap is killed immediately).
+- Cancellation (Sprint 04.2, see `docs/TECHNICAL_ENGINE.md` §11): a stop aborts the
+  sockets of HTTP/TLS/TCP/ZAP calls already waiting on the network (measured < 1.5 s in
+  tests, 2.5–3.2 s end to end in Compose including the agent's 3 s polling interval) and
+  kills nmap's process group. A DNS query cannot be aborted mid-flight: it is bounded by
+  5 s. If a worker still does not stop within 10 s the agent process exits (status 4)
+  and systemd starts a clean one. The platform shows whether the executor confirmed the
+  halt (`halt_state`); it never claims a stop it has not been told about.
+- ZAP writes its API key in its own start-up log (any `-config`/`-configfile` value is
+  logged at INFO). Treat ZAP container logs as secret-bearing; the ZAP API is not
+  published (internal network only) and the key is random per deployment (per run in
+  CI, masked).
+- ZAP resolves target names itself: it must use the same resolver as the cloud scanner
+  (Compose: `dns:` of the `zap` service), otherwise results are `unavailable`.
+- Container stdout logs are lost when a container is recreated; the audit log in
+  PostgreSQL is the durable trail. Ship container logs centrally in production.
+- The development object storage (SeaweedFS) logs its S3 access key **ID** (not the
+  secret key) at start-up; it is a development component only.
 - No automatic agent update mechanism (by design: no code is pushed). Certificates are
   renewed automatically (new local key at two thirds of the lifetime); an agent offline
   past expiry must be re-enrolled.
@@ -192,6 +210,17 @@ KMS, so:
   certificates;
 - the keys cannot be made non-exportable and their use is not separately audited;
 - rotation is manual.
+
+Sprint 04.2 additions: all key use goes through one `KeyProvider` interface
+(`app/core/keys.py`). Only `LocalKeyProvider` (environment secrets) exists;
+`CA_KEY_PROVIDER=kms|hsm` is **refused** at start-up because no KMS/HSM provider is
+implemented. In staging/production the API refuses to start unless the key material is
+valid: the dev seed or dev CA, a malformed seed, a CA key that does not match its
+certificate, a certificate that is not a CA or is outside its validity, and secrets
+reused between roles are all rejected. Errors never echo secret values
+(`hide_input_in_errors`). Agent certificates never outlive the CA. `python -m app.cli
+technical-keys-check` prints only public fingerprints; `technical-keys-init` refuses a
+symlinked, foreign-owned or group/other-accessible output directory.
 
 Mitigations in place: production refuses development/short keys, keys never appear in
 logs or API responses (verified on the Compose stack), agents still enforce their own

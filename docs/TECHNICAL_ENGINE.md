@@ -133,12 +133,13 @@ profile.
 | TLS (Python `ssl`) | working | local TLS listeners on 10.99.0.10 |
 | HTTP (http.client, manual redirects) | working | local HTTP/HTTPS listeners, redirect to metadata blocked |
 | nmap TCP connect | working | real nmap 7.95 against local listeners; fixed command line `-sT -Pn -n --max-retries 1 --host-timeout … --max-rate ≤50 -p <profile ports> -oX - <IP>`; forbidden flags rejected; cancellation kills the process |
-| OWASP ZAP (passive) | working, **off by default** | real ZAP 2.17.1 daemon against a local target (opt-in test `apps/agent/tests/test_zap.py`); endpoint allowlist: version, setMode=safe, accessUrl, pscan recordsToScan, alerts |
-| Greenbone / OpenVAS | **INCOMPLETE** | adapter stub only (`operations/greenbone.py`), not registered, flag `CA_GREENBONE_ENABLED` has no effect; never tested against a real instance |
+| OWASP ZAP (passive) | working, **off by default** | real ZAP 2.17.1 daemon: agent tests in CI (`apps/agent/tests/test_zap.py`, ZAP started by the workflow) against local targets, and an end-to-end WEB_PASSIVE_ANALYSIS run in Compose (S04.2: domain verified through a real DNS TXT lookup, 8 findings `DETECTED`, cookie values redacted). Endpoint allowlist: version, setMode=safe, accessUrl, pscan recordsToScan, alerts. No spider / active scan |
+| Greenbone / OpenVAS | **INCOMPLETE** | adapter stub only (`operations/greenbone.py`), not registered; `CA_GREENBONE_ENABLED=true` is refused at start-up (S04.2); the UI says "not implemented" and offers no action; never tested against a real instance |
 
 ZAP residual risk: ZAP resolves the host name itself. The adapter validates the address
 before and after; a change marks the result `incomplete` (never evidence). Run ZAP on an
-egress-restricted network next to the cloud scanner, bound to localhost, with an API key.
+egress-restricted network next to the cloud scanner, bound to localhost, with an API key,
+`-silent` (no update/news/telemetry calls) and the **same DNS resolver** as the scanner.
 
 ## 7. Evidence
 
@@ -171,8 +172,8 @@ the reviewer, ZAP alerts keep ZAP's own name/CWE/WASC references.
 ## 9. Emergency stop
 
 Scopes: **task**, **audit**, **agent**, **organization**, **platform**. A stop marks
-active tasks `STOPPED` (executors are told at their next progress call and kill running
-checks, nmap included), and the gate check `no_emergency_stop` blocks new tasks in that
+active tasks `STOPPED` (executors are told at their next progress call and abort running
+checks as described in §11), and the gate check `no_emergency_stop` blocks new tasks in that
 scope until the stop is **lifted** (lifting never restarts a stopped task). Agent
 revocation creates an agent stop automatically. Heartbeats return `stop_all` during a
 platform stop. See `docs/OPERATIONS.md` for the procedure.
@@ -198,14 +199,72 @@ deterministic, clearly insecure keys and logs a warning.
 
 ## Known limitations (verified in Sprint 04.1)
 
-* **Stop latency of blocking network reads.** A stop is delivered at the next progress
-  call (≤ 3 s). Nmap is killed at once; an HTTP/TLS/DNS request already waiting on the
-  network is not interrupted and finishes or times out first (bounded by the profile's
-  `per_check_timeout_seconds`). Nothing new starts after the stop, and the partial
-  results are stored as `incomplete`.
+* **Stop latency.** Superseded in Sprint 04.2 by the cancellation model in §11: sockets
+  waiting on the network are aborted; only a DNS query in flight runs to its 5 s bound.
 * **Greenbone / OpenVAS: INCOMPLETE.** Stub only; no profile references it, the agent
   registry has no such operation and enabling `CA_GREENBONE_ENABLED` exposes nothing
   (asserted by tests).
 * **Key storage.** Task-signing key and agent CA key are environment secrets, not in an
   HSM/KMS (see SECURITY.md).
 
+
+## 11. Cancellation model (Sprint 04.2)
+
+What is guaranteed, and what is not. Nothing here claims an instantaneous stop.
+
+| Mechanism | Where | Bound / behaviour |
+|---|---|---|
+| Stop delivery | agent polls go/no-go every 3 s while running | ≤ 3 s + network round trip |
+| Cooperative check | `OpContext.check()` before and after every operation and between calls | nothing new starts after a stop |
+| Socket abort | `CancelScope` registers every socket (HTTP, TLS — registered *before* the handshake, TCP probes, ZAP client); a watchdog thread (0.1 s) calls `shutdown()`+`close()` | blocked `recv`/handshake returns at once; measured < 1.5 s in tests |
+| Process kill | nmap runs in its own session; `killpg(SIGKILL)` on stop/timeout | process group gone (asserted with `pgrep`) |
+| DNS | dnspython query, `lifetime ≤ 5 s` | **not abortable mid-flight**; at most 5 s; never reported as "no record" |
+| Per-operation deadline | `OPERATION_BUDGET_CALLS × per_check_timeout` | operation marked `incomplete` / `operation_timeout` |
+| Task deadline | watchdog + check at `not_after` | task interrupted with reason `deadline` |
+| Unresponsive worker | runner waits 10 s (`WORKER_STOP_GRACE`) | `worker_unresponsive`: agent process exits with status 4, systemd starts a clean one (the abandoned thread dies with the process) |
+| Partial results | every interrupted/unfinished operation | `incomplete`, never `success`, never findings |
+
+The executor reports `termination` with the results (`cancel_requested`, `reason`,
+`worker_stopped`, `stop_latency_ms`, `aborted_io`). The platform derives **`halt_state`**
+(task API and task page):
+
+| `halt_state` | Meaning |
+|---|---|
+| `not_applicable` | task not stopped/interrupted |
+| `nothing_started` | stopped before any execution |
+| `awaiting_executor` | stop recorded; the executor has not reported yet — **do not assume it stopped** |
+| `executor_confirmed` | the executor reported that the worker stopped |
+| `operation_abandoned` | the worker did not stop within 10 s; the agent process was restarted |
+| `unconfirmed` | results arrived without a confirmed stop |
+
+Measured end to end in the Compose stack (target paused, so the TLS checks hung):
+audit-level stop → `STOPPED/awaiting_executor` immediately → `executor_confirmed` after
+2.5–3.2 s; evidence `incomplete`, `aborted_io: ["stopped"]`.
+
+## 12. Feature status matrix (Sprint 04.2)
+
+| Feature | Status | Verification |
+|---|---|---|
+| Gate, signed tasks, mTLS, executor binding, nonces | implemented | automated (API/agent) + real Compose runs |
+| PASSIVE_RECON, DNS_SECURITY, TLS_SECURITY, HTTP_SECURITY | implemented | automated against local listeners; Compose |
+| LIMITED_TCP_CONNECTIVITY (nmap -sT) | implemented | real nmap in tests |
+| INTERNAL_ASSET_DISCOVERY (local agent) | implemented | automated |
+| WEB_PASSIVE_ANALYSIS (ZAP passive) | implemented, **off by default** | real ZAP in CI and Compose |
+| Cancellation / `halt_state` | implemented, with the bounds of §11 | automated (real sockets, processes) + Compose |
+| Emergency stop (5 levels) | implemented | automated + Compose (audit level) |
+| Linux agent (systemd) | implemented | Debian 13 **container** with systemd as PID 1; **not run on a VM** |
+| Greenbone / OpenVAS | **INCOMPLETE** | stub only; flag refused |
+| KMS / HSM key storage | **not implemented** (interface only; refused) | risk documented in SECURITY.md |
+| Automatic agent updates | not implemented (by design) | — |
+
+## 13. Observability (Sprint 04.2)
+
+The lifecycle can be reconstructed from the append-only audit log, correlated by task id,
+`execution_id`, executor id and UTC timestamps: `technical.task_create`, `technical.gate`
+(each phase), `technical.task_claim` (signing key id, payload SHA-256, `not_after`),
+`technical.task_start`, `technical.emergency_stop`, `technical.task_result`
+(`interrupted`, evidence ids, error codes), `technical.task_halt` (termination,
+`halt_state`), `agent.offline` / `agent.online` (beat job, once per period),
+`agent.revoke`. Task events: `created`, `claimed` (with the signing facts), `started`,
+`results`, `halt_confirmed` / `halt_unconfirmed`. Tokens, passwords, private keys and
+certificates are never written (asserted by `tests/test_observability.py`).

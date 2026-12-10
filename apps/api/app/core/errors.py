@@ -13,6 +13,7 @@ from typing import Any
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import OperationalError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.i18n import t
@@ -101,6 +102,24 @@ def install_error_handlers(app: FastAPI) -> None:
             405: "validation.invalid_value",
         }.get(exc.status_code, "server.internal_error")
         return JSONResponse(_body(code), status_code=exc.status_code)
+
+    # Sprint 04.2: database unreachable (observed in the Compose run: without this the
+    # driver error escaped the middleware and the connection was dropped with no HTTP
+    # response). A controlled 503 in the uniform format; driver details stay in the
+    # server log only.
+    @app.exception_handler(OperationalError)
+    async def _database_unavailable(request: Request, exc: OperationalError) -> JSONResponse:
+        logger.error(
+            "Database unavailable on %s %s: %s",
+            request.method,
+            request.url.path,
+            type(exc.orig).__name__ if exc.orig is not None else type(exc).__name__,
+        )
+        return JSONResponse(
+            _body("server.unavailable"),
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            headers={"Retry-After": "5"},
+        )
 
     @app.exception_handler(Exception)
     async def _unhandled(request: Request, exc: Exception) -> JSONResponse:

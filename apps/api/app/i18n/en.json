@@ -26,6 +26,7 @@
   "validation.password.too_short": "The password must have at least 12 characters.",
   "validation.password.too_long": "The password must have at most 256 characters.",
   "validation.password.too_simple": "The password must contain at least three of: lowercase, uppercase, digits, symbols.",
+  "server.unavailable": "The service is temporarily unavailable. Please try again shortly.",
   "server.internal_error": "An unexpected error occurred. The incident has been logged.",
   "email.mfa_enabled.subject": "Multi-factor authentication enabled",
   "email.greeting": "Hello {name},",

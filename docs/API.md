@@ -339,3 +339,26 @@ New audit-log actions: `technical.gate`, `technical.task_create`, `technical.tas
 `technical.evidence_review`, `technical.finding_review`, `agent.enroll`, `agent.auth`,
 `agent.revoke`, `agent.certificate_renew`, `agent.registration_token_create`,
 `agent.registration_token_revoke`.
+
+## Sprint 04.2 — operational hardening
+
+* `POST /agent/tasks/{t}/results` accepts an optional `termination` object:
+  `{cancel_requested: bool, reason: "stopped"|"deadline"|"platform_unreachable"|"stop_all"|null,
+  worker_stopped: bool, stop_latency_ms: 0..86400000|null, aborted_io: [≤5 of
+  "stopped"|"deadline"|"platform_unreachable"|"stop_all"|"operation_timeout"]}`. A
+  cancellation reported by the executor counts as an interruption (results are stored
+  `incomplete`; a running task becomes `PARTIAL` or `FAILED` with
+  `executor_<reason>`). It is kept in `result_summary.termination`.
+* Task responses (`TaskOut`) carry `halt_state`: `not_applicable`, `nothing_started`,
+  `awaiting_executor`, `executor_confirmed`, `operation_abandoned`, `unconfirmed`
+  (meanings in `docs/TECHNICAL_ENGINE.md` §11).
+* The `claimed` task event carries `signing_key_id`, `payload_sha256` and `not_after`.
+  New task events: `halt_confirmed`, `halt_unconfirmed`.
+* New audit actions: `technical.task_claim`, `technical.task_start`,
+  `technical.task_halt`, `agent.offline`, `agent.online`. `technical.task_result` details
+  now include `execution_id`, `interrupted`, `evidence_ids`, `error_codes`.
+* New error `server.unavailable` (503, `Retry-After: 5`): database unreachable, or the
+  rate limiter's Redis unreachable (fail closed).
+* CLI: `python -m app.cli technical-keys-check` validates the configured key material
+  and prints public fingerprints only. `CA_KEY_PROVIDER` accepts only `local`
+  (`kms`/`hsm` are refused: not implemented). `CA_GREENBONE_ENABLED=true` is refused.

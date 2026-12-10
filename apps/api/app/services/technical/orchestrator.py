@@ -357,12 +357,14 @@ def claim_next(db: Session, executor: Agent, ctx: RequestContext) -> TechnicalTa
         task.claimed_at = now
         task.attempts += 1
         task.lease_expires_at = now + timedelta(seconds=get_settings().task_lease_seconds)
-        _event(task, "claimed", executor_id=executor.id, execution_id=str(execution_id))
+        # The envelope is signed at claim: the signing facts travel with the "claimed"
+        # event (one event per lifecycle step; the kinds are a stable contract).
         _event(
             task,
-            "signed",
+            "claimed",
             executor_id=executor.id,
-            key_id=task.envelope["key_id"],
+            execution_id=str(execution_id),
+            signing_key_id=task.envelope["key_id"],
             payload_sha256=task.payload_sha256,
             not_after=payload["not_after"],
         )

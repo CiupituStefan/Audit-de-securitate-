@@ -122,3 +122,5 @@ because it drops and re-creates the schema.
 - [docs/sprints/SPRINT_03.md](docs/sprints/SPRINT_03.md) — Sprint 03 implementation report
 - [docs/sprints/SPRINT_04.md](docs/sprints/SPRINT_04.md) — Sprint 04 implementation report
 - [docs/sprints/SPRINT_04_1.md](docs/sprints/SPRINT_04_1.md) — Sprint 04.1 operational verification report
+- [docs/sprints/SPRINT_04_2.md](docs/sprints/SPRINT_04_2.md) — Sprint 04.2 operational hardening report
+- [docs/RISK_REGISTER.md](docs/RISK_REGISTER.md) — platform risk register

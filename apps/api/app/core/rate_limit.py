@@ -10,6 +10,11 @@ from typing import Protocol
 import redis
 
 from app.core.config import get_settings
+from app.core.errors import AppError
+
+# Sprint 04.2: bounded waits on Redis, so an unreachable or hung Redis turns into a
+# quick, controlled refusal rather than a request that hangs.
+REDIS_TIMEOUT_SECONDS = 2.0
 
 
 class RateLimiter(Protocol):
@@ -41,14 +46,24 @@ class MemoryRateLimiter:
 
 class RedisRateLimiter:
     def __init__(self, url: str) -> None:
-        self._client = redis.Redis.from_url(url)
+        self._client = redis.Redis.from_url(
+            url,
+            socket_connect_timeout=REDIS_TIMEOUT_SECONDS,
+            socket_timeout=REDIS_TIMEOUT_SECONDS,
+        )
 
     def hit(self, key: str, limit: int, window_seconds: int) -> bool:
+        """Fail closed: if Redis cannot be reached the request is refused with a 503,
+        never let through without a limit (observed as a bare 500 in the S04.2
+        Compose run before this was made explicit)."""
         bucket = f"rl:{key}:{int(time.time()) // window_seconds}"
-        pipe = self._client.pipeline()
-        pipe.incr(bucket)
-        pipe.expire(bucket, window_seconds)
-        count, _ = pipe.execute()
+        try:
+            pipe = self._client.pipeline()
+            pipe.incr(bucket)
+            pipe.expire(bucket, window_seconds)
+            count, _ = pipe.execute()
+        except redis.RedisError as exc:
+            raise AppError("server.unavailable", 503, headers={"Retry-After": "5"}) from exc
         return int(count) <= limit
 
     def reset(self) -> None:  # pragma: no cover - only used in tests with memory backend

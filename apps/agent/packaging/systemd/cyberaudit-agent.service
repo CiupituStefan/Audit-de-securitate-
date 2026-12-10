@@ -17,8 +17,12 @@ Environment=CA_AGENT_STATE_DIR=/var/lib/cyberaudit-agent
 ExecStart=/opt/cyberaudit-agent/venv/bin/cyberaudit-agent run
 Restart=on-failure
 RestartSec=30s
-# Revoked / expired identity exits with status 3: do not loop against the platform.
-RestartPreventExitStatus=3
+# Do not restart in a loop on errors a restart cannot fix:
+#   2 = configuration error, including private files readable by others (S04.2:
+#       observed restarting every 30 s with an exposed key before this was added);
+#   3 = revoked / expired identity.
+# Status 4 (a cancelled operation did not stop) DOES restart: a fresh process.
+RestartPreventExitStatus=2 3
 
 # Hardening: no privilege of any kind is needed (TCP connect checks, no raw sockets).
 NoNewPrivileges=yes

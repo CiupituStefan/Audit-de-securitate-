@@ -97,7 +97,7 @@ def gateway(app) -> Iterator[str]:  # type: ignore[no-untyped-def]
     conf = (
         conf.replace("/etc/nginx/tls/", f"{work}/tls/")
         .replace("/etc/nginx/secrets/", f"{work}/secrets/")
-        .replace("server api:8000;", f"server 127.0.0.1:{api_port};")
+        .replace("server api:8000 resolve;", f"server 127.0.0.1:{api_port};")
         .replace("listen 8443 ssl;", f"listen 127.0.0.1:{gw_port} ssl;")
         .replace("/tmp/nginx-agent-gateway.pid", f"{work}/nginx.pid")  # noqa: S108
         .replace("access_log /dev/stdout;", f"access_log {work}/access.log;")
