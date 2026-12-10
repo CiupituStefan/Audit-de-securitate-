@@ -326,7 +326,26 @@ def installed_packages_on_vm(manager: str) -> set[tuple[str, str, str]]:
         rows = [line.split("\t") for line in out.splitlines()]
         return {(r[1], r[2], r[3]) for r in rows if r[0].startswith("ii")}
     out = vm("rpm -qa --qf '%{NAME}\\t%|EPOCH?{%{EPOCH}:}:{}|%{VERSION}-%{RELEASE}\\t%{ARCH}\\n'")
-    return {tuple(line.split("\t")) for line in out.splitlines()}  # type: ignore[misc]
+    # gpg-pubkey entries are imported signing keys, not software: the agent skips them by
+    # design (inventory_ops.py). They are left out here and recorded in the evidence.
+    return {
+        tuple(line.split("\t"))  # type: ignore[misc]
+        for line in out.splitlines()
+        if not line.startswith("gpg-pubkey\t")
+    }
+
+
+def rpm_signing_keys_on_vm(manager: str) -> list[str]:
+    if manager != "rpm":
+        return []
+    return vm("rpm -qa gpg-pubkey || true").split()
+
+
+def full_version(s: dict[str, Any]) -> str:
+    # The platform keeps the rpm epoch in the evidence, not in the version column; the
+    # comparison uses the full epoch:version-release, as rpm prints it.
+    epoch = (s.get("evidence") or {}).get("package", {}).get("epoch")
+    return f"{epoch}:{s['version']}" if epoch else s["version"]
 
 
 def test_agent_on_independent_vm(
@@ -535,7 +554,7 @@ def test_agent_on_independent_vm(
         f"/organizations/{eng.client.id}/assets/{ready.asset['id']}/software"
     ).json()
     collected = {
-        (s["product"], s["version"], s["architecture"])
+        (s["product"], full_version(s), s["architecture"])
         for s in sw
         if s["source"] == "agent_collected" and s["retired_at"] is None
     }
@@ -551,6 +570,7 @@ def test_agent_on_independent_vm(
             "sha256": c["sha256"],
             "os_release": c["os_release"],
             "local_package_count": len(local),
+            "local_excluded_signing_keys": rpm_signing_keys_on_vm(manager),
             "collected_rows": len(collected),
             "missing_from_agent": sorted(local - collected)[:20],
             "extra_in_agent": sorted(collected - local)[:20],
