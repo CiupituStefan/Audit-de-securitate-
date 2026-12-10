@@ -168,5 +168,12 @@
   "vuln.software_retired": "This software item has been retired.",
   "vuln.software_source_not_allowed": "This source cannot be declared from your side of the engagement.",
   "vuln.sync_running": "A synchronisation of this source is already running.",
-  "vuln.version_required": "A version is required to verify it."
+  "vuln.version_required": "A version is required to verify it.",
+  "vuln.collected_software_readonly": "This software item was collected by the inventory agent; its version and provenance can only change through a new collection.",
+  "vuln.epss_import_refused": "The EPSS file was refused ({reason}). No score was imported.",
+  "technical.duplicate_result": "The same check was reported more than once for one target.",
+  "vuln.invalid_cvss_vector": "The CVSS vector is not valid for this metric.",
+  "vuln.cvss_context_unavailable": "No official NVD CVSS metric is available for this vulnerability.",
+  "vuln.control_not_documented": "This exception does not document a compensating control.",
+  "vuln.provider_only": "Only the audit provider can perform this action."
 }

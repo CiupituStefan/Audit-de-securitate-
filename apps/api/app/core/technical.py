@@ -195,6 +195,12 @@ class Operation(StrEnum):
     WEB_PASSIVE = "web.passive"  # OWASP ZAP, passive rules only
     DISCOVERY_SWEEP = "discovery.sweep"  # agent only, approved ranges only
     GREENBONE_SCAN = "greenbone.scan"  # disabled (feature flag), not in any default profile
+    # Sprint 05.1: read-only package inventory of the local agent's own host.
+    INVENTORY_PACKAGES = "inventory.packages"
+
+
+# Checks whose results may come in several parts (batches) for one target.
+MULTI_PART_OPERATIONS = frozenset({Operation.INVENTORY_PACKAGES})
 
 
 # Ports for LIMITED_TCP_CONNECTIVITY. Fixed by the profile version, never user input.
@@ -236,9 +242,10 @@ class Limits:
     max_redirects: int = 5
     max_response_bytes: int = 1_048_576
     ports: tuple[int, ...] = ()
+    max_items: int = 0  # inventory profiles only: most packages a task may report
 
     def as_dict(self) -> dict[str, object]:
-        return {
+        out: dict[str, object] = {
             "timeout_seconds": self.timeout_seconds,
             "per_check_timeout_seconds": self.per_check_timeout_seconds,
             "max_targets": self.max_targets,
@@ -248,6 +255,9 @@ class Limits:
             "max_response_bytes": self.max_response_bytes,
             "ports": list(self.ports),
         }
+        if self.max_items:  # absent for every other profile (payloads unchanged)
+            out["max_items"] = self.max_items
+        return out
 
 
 _ALL_TECH_ASSETS: frozenset[AssetType] = frozenset(
@@ -358,6 +368,20 @@ PROFILES: tuple[ScanProfile, ...] = (
         limits=Limits(900, 600, 1, 256, 20, ports=DISCOVERY_PORTS),
         requires_additional_approval=True,
         network_target=True,
+    ),
+    # Sprint 05.1: read-only inventory of installed packages on the host where the local
+    # agent runs (dpkg / rpm / apk databases, os-release). No network access, no
+    # command text from the platform; the agent refuses a target that is not its own
+    # host. Client consent required, like every profile that touches the inside.
+    ScanProfile(
+        key="SOFTWARE_INVENTORY_READONLY",
+        version=1,
+        operations=(Operation.INVENTORY_PACKAGES,),
+        impact=Impact.PASSIVE,
+        asset_types=frozenset({AssetType.SERVER}),
+        locations=frozenset({ExecutionLocation.AGENT}),
+        limits=Limits(300, 240, 1, 1, 1, max_items=20_000),
+        requires_additional_approval=True,
     ),
 )
 

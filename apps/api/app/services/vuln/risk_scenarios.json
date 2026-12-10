@@ -1,0 +1,1046 @@
+{
+ "version": "risk-scenarios/1",
+ "assessed_on": "2026-12-10",
+ "scenarios": [
+  {
+   "id": "S01",
+   "title": "Critical CVE on an internet-facing critical asset",
+   "inputs": {
+    "cve_id": "CVE-2099-0001",
+    "cvss_version": "3.1",
+    "cvss_base_score": "9.8",
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+    "cvss_validation": "valid",
+    "epss_score": "0.62",
+    "epss_date": "2026-12-09",
+    "kev_listed": false,
+    "kev_known": true,
+    "kev_due_date": null,
+    "exposure": "internet_facing",
+    "criticality": "critical",
+    "impacts": {
+     "operational": "high",
+     "financial": "unknown",
+     "availability": "unknown",
+     "data_sensitivity": "unknown",
+     "confidentiality": "critical",
+     "integrity": "unknown",
+     "continuity": "unknown"
+    },
+    "compensating_control_exception": null,
+    "risk_accepted_exception": null,
+    "match_class": "CONFIRMED_MATCH",
+    "match_confidence": "high",
+    "evidence_age_days": 10,
+    "epss_age_days": 1,
+    "kev_age_days": 1,
+    "fix_reference": "unknown",
+    "assessed_on": "2026-12-10",
+    "compensating_control_verified": null,
+    "match_status": "CONFIRMED"
+   },
+   "justification": "Every factor raises the risk; the product 9.8*1.3*1.2*1.3 = 19.87 is capped at 10. Expected: CRITICAL, P1. v2 additionally reports that the cap was reached (saturated): scores at 10 are not ordered among themselves.",
+   "factors": [
+    "cvss_base",
+    "threat(epss>=0.5)",
+    "exposure",
+    "asset_impact",
+    "cap"
+   ],
+   "missing_information": [],
+   "expected": {
+    "cyberaudit-risk/1": {
+     "level": "CRITICAL",
+     "score": "10.0",
+     "provisional_score": null,
+     "confidence": "high",
+     "priority": "P1",
+     "provisional": false,
+     "saturated": false,
+     "missing": [],
+     "codes": [
+      "risk.epss",
+      "risk.exposure",
+      "risk.asset_impact"
+     ]
+    },
+    "cyberaudit-risk/2": {
+     "level": "CRITICAL",
+     "score": "10.0",
+     "provisional_score": null,
+     "confidence": "high",
+     "priority": "P1",
+     "provisional": false,
+     "saturated": true,
+     "missing": [],
+     "codes": [
+      "risk.epss",
+      "risk.exposure",
+      "risk.asset_impact",
+      "risk.score_capped"
+     ]
+    }
+   }
+  },
+  {
+   "id": "S02",
+   "title": "KEV-listed CVE on a critical internal asset",
+   "inputs": {
+    "cve_id": "CVE-2099-0001",
+    "cvss_version": "3.1",
+    "cvss_base_score": "7.5",
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+    "cvss_validation": "valid",
+    "epss_score": "0.02",
+    "epss_date": "2026-12-09",
+    "kev_listed": true,
+    "kev_known": true,
+    "kev_due_date": "2026-12-24",
+    "exposure": "internal",
+    "criticality": "critical",
+    "impacts": {
+     "operational": "medium",
+     "financial": "unknown",
+     "availability": "unknown",
+     "data_sensitivity": "unknown",
+     "confidentiality": "unknown",
+     "integrity": "unknown",
+     "continuity": "unknown"
+    },
+    "compensating_control_exception": null,
+    "risk_accepted_exception": null,
+    "match_class": "POTENTIAL_MATCH",
+    "match_confidence": "medium",
+    "evidence_age_days": 10,
+    "epss_age_days": 1,
+    "kev_age_days": 1,
+    "fix_reference": "unknown",
+    "assessed_on": "2026-12-10",
+    "compensating_control_verified": null,
+    "match_status": "CONFIRMED"
+   },
+   "justification": "Known exploitation (CISA KEV) on a critical asset: threat 1.5, impact 1.3 -> 7.5*1.5*1.3 = 14.6, capped. Expected CRITICAL, P1, due date = the KEV due date when earlier.",
+   "factors": [
+    "cvss_base",
+    "threat(kev)",
+    "asset_impact",
+    "kev_due_date",
+    "cap"
+   ],
+   "missing_information": [],
+   "expected": {
+    "cyberaudit-risk/1": {
+     "level": "CRITICAL",
+     "score": "10.0",
+     "provisional_score": null,
+     "confidence": "medium",
+     "priority": "P1",
+     "provisional": false,
+     "saturated": false,
+     "missing": [],
+     "codes": [
+      "risk.kev_listed",
+      "risk.exposure",
+      "risk.asset_impact"
+     ]
+    },
+    "cyberaudit-risk/2": {
+     "level": "CRITICAL",
+     "score": "10.0",
+     "provisional_score": null,
+     "confidence": "medium",
+     "priority": "P1",
+     "provisional": false,
+     "saturated": true,
+     "missing": [],
+     "codes": [
+      "risk.kev_listed",
+      "risk.exposure",
+      "risk.asset_impact",
+      "risk.score_capped"
+     ]
+    }
+   }
+  },
+  {
+   "id": "S03",
+   "title": "KEV-listed CVE on an isolated low-criticality asset",
+   "inputs": {
+    "cve_id": "CVE-2099-0001",
+    "cvss_version": "3.1",
+    "cvss_base_score": "7.5",
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+    "cvss_validation": "valid",
+    "epss_score": "0.02",
+    "epss_date": "2026-12-09",
+    "kev_listed": true,
+    "kev_known": true,
+    "kev_due_date": "2026-12-24",
+    "exposure": "isolated",
+    "criticality": "low",
+    "impacts": {
+     "operational": "low",
+     "financial": "unknown",
+     "availability": "unknown",
+     "data_sensitivity": "unknown",
+     "confidentiality": "unknown",
+     "integrity": "unknown",
+     "continuity": "unknown"
+    },
+    "compensating_control_exception": null,
+    "risk_accepted_exception": null,
+    "match_class": "POTENTIAL_MATCH",
+    "match_confidence": "medium",
+    "evidence_age_days": 10,
+    "epss_age_days": 1,
+    "kev_age_days": 1,
+    "fix_reference": "unknown",
+    "assessed_on": "2026-12-10",
+    "compensating_control_verified": null,
+    "match_status": "CONFIRMED"
+   },
+   "justification": "Isolation and low impact lower the product (7.5*1.5*0.8*0.8 = 7.2) but the KEV floor keeps the level at least HIGH and the priority P1 (or_kev). Expected HIGH, P1.",
+   "factors": [
+    "threat(kev)",
+    "exposure(isolated)",
+    "asset_impact(low)",
+    "kev_floor"
+   ],
+   "missing_information": [],
+   "expected": {
+    "cyberaudit-risk/1": {
+     "level": "HIGH",
+     "score": "7.2",
+     "provisional_score": null,
+     "confidence": "medium",
+     "priority": "P1",
+     "provisional": false,
+     "saturated": false,
+     "missing": [],
+     "codes": [
+      "risk.kev_listed",
+      "risk.exposure",
+      "risk.asset_impact"
+     ]
+    },
+    "cyberaudit-risk/2": {
+     "level": "HIGH",
+     "score": "7.2",
+     "provisional_score": null,
+     "confidence": "medium",
+     "priority": "P1",
+     "provisional": false,
+     "saturated": false,
+     "missing": [],
+     "codes": [
+      "risk.kev_listed",
+      "risk.exposure",
+      "risk.asset_impact"
+     ]
+    }
+   }
+  },
+  {
+   "id": "S04",
+   "title": "High CVSS without version evidence",
+   "inputs": {
+    "cve_id": "CVE-2099-0001",
+    "cvss_version": "3.1",
+    "cvss_base_score": "9.8",
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+    "cvss_validation": "valid",
+    "epss_score": "0.02",
+    "epss_date": "2026-12-09",
+    "kev_listed": false,
+    "kev_known": true,
+    "kev_due_date": null,
+    "exposure": "internal",
+    "criticality": "medium",
+    "impacts": {
+     "operational": "medium",
+     "financial": "unknown",
+     "availability": "unknown",
+     "data_sensitivity": "unknown",
+     "confidentiality": "unknown",
+     "integrity": "unknown",
+     "continuity": "unknown"
+    },
+    "compensating_control_exception": null,
+    "risk_accepted_exception": null,
+    "match_class": "INSUFFICIENT_EVIDENCE",
+    "match_confidence": "low",
+    "evidence_age_days": 10,
+    "epss_age_days": 1,
+    "kev_age_days": 1,
+    "fix_reference": "unknown",
+    "assessed_on": "2026-12-10",
+    "compensating_control_verified": null,
+    "match_status": "REQUIRES_REVIEW"
+   },
+   "justification": "The product is known but its version is not: whether the CVE applies is unknown. v1 still produces a CRITICAL score and a P1 suggestion (only the confidence drops) — a distortion: the number looks as firm as a confirmed one. v2 keeps the computed value but marks it provisional, with no priority, until an auditor confirms the match.",
+   "factors": [
+    "match_confidence",
+    "match_status"
+   ],
+   "missing_information": [
+    "installed version"
+   ],
+   "expected": {
+    "cyberaudit-risk/1": {
+     "level": "CRITICAL",
+     "score": "9.8",
+     "provisional_score": null,
+     "confidence": "low",
+     "priority": "P1",
+     "provisional": false,
+     "saturated": false,
+     "missing": [],
+     "codes": [
+      "risk.epss",
+      "risk.exposure",
+      "risk.asset_impact"
+     ]
+    },
+    "cyberaudit-risk/2": {
+     "level": "CRITICAL",
+     "score": "9.8",
+     "provisional_score": null,
+     "confidence": "low",
+     "priority": "UNSET",
+     "provisional": true,
+     "saturated": false,
+     "missing": [],
+     "codes": [
+      "risk.provisional_unconfirmed_match",
+      "risk.epss",
+      "risk.exposure",
+      "risk.asset_impact"
+     ]
+    }
+   }
+  },
+  {
+   "id": "S05",
+   "title": "Medium CVSS with very high EPSS on an internet-facing asset",
+   "inputs": {
+    "cve_id": "CVE-2099-0001",
+    "cvss_version": "3.1",
+    "cvss_base_score": "5.3",
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+    "cvss_validation": "valid",
+    "epss_score": "0.92",
+    "epss_date": "2026-12-09",
+    "kev_listed": false,
+    "kev_known": true,
+    "kev_due_date": null,
+    "exposure": "internet_facing",
+    "criticality": "medium",
+    "impacts": {
+     "operational": "medium",
+     "financial": "unknown",
+     "availability": "unknown",
+     "data_sensitivity": "unknown",
+     "confidentiality": "unknown",
+     "integrity": "unknown",
+     "continuity": "unknown"
+    },
+    "compensating_control_exception": null,
+    "risk_accepted_exception": null,
+    "match_class": "POTENTIAL_MATCH",
+    "match_confidence": "medium",
+    "evidence_age_days": 10,
+    "epss_age_days": 1,
+    "kev_age_days": 1,
+    "fix_reference": "unknown",
+    "assessed_on": "2026-12-10",
+    "compensating_control_verified": null,
+    "match_status": "CONFIRMED"
+   },
+   "justification": "Likely exploitation raises a medium CVE: 5.3*1.3*1.2*1.0 = 8.27 -> HIGH, P2. Shows that EPSS moves a medium CVE up without hiding the CVSS value (reported apart).",
+   "factors": [
+    "cvss_base",
+    "threat(epss>=0.5)",
+    "exposure"
+   ],
+   "missing_information": [],
+   "expected": {
+    "cyberaudit-risk/1": {
+     "level": "HIGH",
+     "score": "8.3",
+     "provisional_score": null,
+     "confidence": "medium",
+     "priority": "P2",
+     "provisional": false,
+     "saturated": false,
+     "missing": [],
+     "codes": [
+      "risk.epss",
+      "risk.exposure",
+      "risk.asset_impact"
+     ]
+    },
+    "cyberaudit-risk/2": {
+     "level": "HIGH",
+     "score": "8.3",
+     "provisional_score": null,
+     "confidence": "medium",
+     "priority": "P2",
+     "provisional": false,
+     "saturated": false,
+     "missing": [],
+     "codes": [
+      "risk.epss",
+      "risk.exposure",
+      "risk.asset_impact"
+     ]
+    }
+   }
+  },
+  {
+   "id": "S06",
+   "title": "High CVSS with a published patch",
+   "inputs": {
+    "cve_id": "CVE-2099-0001",
+    "cvss_version": "3.1",
+    "cvss_base_score": "8.1",
+    "cvss_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H",
+    "cvss_validation": "valid",
+    "epss_score": "0.02",
+    "epss_date": "2026-12-09",
+    "kev_listed": false,
+    "kev_known": true,
+    "kev_due_date": null,
+    "exposure": "internal",
+    "criticality": "high",
+    "impacts": {
+     "operational": "medium",
+     "financial": "unknown",
+     "availability": "unknown",
+     "data_sensitivity": "unknown",
+     "confidentiality": "unknown",
+     "integrity": "unknown",
+     "continuity": "unknown"
+    },
+    "compensating_control_exception": null,
+    "risk_accepted_exception": null,
+    "match_class": "POTENTIAL_MATCH",
+    "match_confidence": "medium",
+    "evidence_age_days": 10,
+    "epss_age_days": 1,
+    "kev_age_days": 1,
+    "fix_reference": "patch_reference_published",
+    "assessed_on": "2026-12-10",
+    "compensating_control_verified": null,
+    "match_status": "CONFIRMED"
+   },
+   "justification": "A published patch does not reduce the risk until it is applied and verified (retest). fix_reference is informative only (affects_score=false): 8.1*1.0*1.0*1.15 = 9.3 -> CRITICAL, P1 in both models.",
+   "factors": [
+    "fix_reference(informative)",
+    "asset_impact(high)"
+   ],
+   "missing_information": [],
+   "expected": {
+    "cyberaudit-risk/1": {
+     "level": "CRITICAL",
+     "score": "9.3",
+     "provisional_score": null,
+     "confidence": "medium",
+     "priority": "P1",
+     "provisional": false,
+     "saturated": false,
+     "missing": [],
+     "codes": [
+      "risk.epss",
+      "risk.exposure",
+      "risk.asset_impact"
+     ]
+    },
+    "cyberaudit-risk/2": {
+     "level": "CRITICAL",
+     "score": "9.3",
+     "provisional_score": null,
+     "confidence": "medium",
+     "priority": "P1",
+     "provisional": false,
+     "saturated": false,
+     "missing": [],
+     "codes": [
+      "risk.epss",
+      "risk.exposure",
+      "risk.asset_impact"
+     ]
+    }
+   }
+  },
+  {
+   "id": "S07",
+   "title": "Distribution package with a possible backport",
+   "inputs": {
+    "cve_id": "CVE-2099-0001",
+    "cvss_version": "3.1",
+    "cvss_base_score": "7.5",
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+    "cvss_validation": "valid",
+    "epss_score": "0.02",
+    "epss_date": "2026-12-09",
+    "kev_listed": false,
+    "kev_known": true,
+    "kev_due_date": null,
+    "exposure": "internal",
+    "criticality": "medium",
+    "impacts": {
+     "operational": "medium",
+     "financial": "unknown",
+     "availability": "unknown",
+     "data_sensitivity": "unknown",
+     "confidentiality": "unknown",
+     "integrity": "unknown",
+     "continuity": "unknown"
+    },
+    "compensating_control_exception": null,
+    "risk_accepted_exception": null,
+    "match_class": "VERSION_AMBIGUOUS",
+    "match_confidence": "low",
+    "evidence_age_days": 10,
+    "epss_age_days": 1,
+    "kev_age_days": 1,
+    "fix_reference": "unknown",
+    "assessed_on": "2026-12-10",
+    "compensating_control_verified": null,
+    "match_status": "REQUIRES_REVIEW"
+   },
+   "justification": "Rule cpe-version-rule/2 found the upstream part of the distribution version inside the vulnerable range; the distribution may have backported the fix. v1 scores it like any match (HIGH 7.5 with low confidence) and suggests P2 — a distortion. v2: provisional, no priority, until an auditor checks the distribution security tracker.",
+   "factors": [
+    "match_class",
+    "match_status"
+   ],
+   "missing_information": [
+    "distribution security advisory / changelog"
+   ],
+   "expected": {
+    "cyberaudit-risk/1": {
+     "level": "HIGH",
+     "score": "7.5",
+     "provisional_score": null,
+     "confidence": "low",
+     "priority": "P2",
+     "provisional": false,
+     "saturated": false,
+     "missing": [],
+     "codes": [
+      "risk.epss",
+      "risk.exposure",
+      "risk.asset_impact"
+     ]
+    },
+    "cyberaudit-risk/2": {
+     "level": "HIGH",
+     "score": "7.5",
+     "provisional_score": null,
+     "confidence": "low",
+     "priority": "UNSET",
+     "provisional": true,
+     "saturated": false,
+     "missing": [],
+     "codes": [
+      "risk.provisional_unconfirmed_match",
+      "risk.epss",
+      "risk.exposure",
+      "risk.asset_impact"
+     ]
+    }
+   }
+  },
+  {
+   "id": "S08",
+   "title": "Unknown exposure and business impact (criticality label only)",
+   "inputs": {
+    "cve_id": "CVE-2099-0001",
+    "cvss_version": "3.1",
+    "cvss_base_score": "7.5",
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+    "cvss_validation": "valid",
+    "epss_score": "0.02",
+    "epss_date": "2026-12-09",
+    "kev_listed": false,
+    "kev_known": true,
+    "kev_due_date": null,
+    "exposure": "unknown",
+    "criticality": "medium",
+    "impacts": {
+     "operational": "unknown",
+     "financial": "unknown",
+     "availability": "unknown",
+     "data_sensitivity": "unknown",
+     "confidentiality": "unknown",
+     "integrity": "unknown",
+     "continuity": "unknown"
+    },
+    "compensating_control_exception": null,
+    "risk_accepted_exception": null,
+    "match_class": "POTENTIAL_MATCH",
+    "match_confidence": "medium",
+    "evidence_age_days": 10,
+    "epss_age_days": 1,
+    "kev_age_days": 1,
+    "fix_reference": "unknown",
+    "assessed_on": "2026-12-10",
+    "compensating_control_verified": null,
+    "match_status": "CONFIRMED"
+   },
+   "justification": "Only the declared criticality label is known. v1 counts two missing context factors (not above max_missing_context=2) and produces a score: the organisational part of the result is a default, not knowledge. v2: INSUFFICIENT_DATA, the provisional value stays visible in the factors.",
+   "factors": [
+    "exposure(unknown)",
+    "business_impact(unknown)"
+   ],
+   "missing_information": [
+    "exposure",
+    "business impact"
+   ],
+   "expected": {
+    "cyberaudit-risk/1": {
+     "level": "HIGH",
+     "score": "7.5",
+     "provisional_score": null,
+     "confidence": "low",
+     "priority": "P2",
+     "provisional": false,
+     "saturated": false,
+     "missing": [
+      "exposure",
+      "business_impact"
+     ],
+     "codes": [
+      "risk.epss",
+      "risk.exposure_unknown",
+      "risk.business_impact_unknown",
+      "risk.asset_impact"
+     ]
+    },
+    "cyberaudit-risk/2": {
+     "level": "INSUFFICIENT_DATA",
+     "score": null,
+     "provisional_score": "7.5",
+     "confidence": "low",
+     "priority": "UNSET",
+     "provisional": false,
+     "saturated": false,
+     "missing": [
+      "exposure",
+      "business_impact"
+     ],
+     "codes": [
+      "risk.no_organisational_context",
+      "risk.epss",
+      "risk.exposure_unknown",
+      "risk.business_impact_unknown",
+      "risk.asset_impact"
+     ]
+    }
+   }
+  },
+  {
+   "id": "S09",
+   "title": "Compensating control declared by the client, not verified",
+   "inputs": {
+    "cve_id": "CVE-2099-0001",
+    "cvss_version": "3.1",
+    "cvss_base_score": "7.5",
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+    "cvss_validation": "valid",
+    "epss_score": "0.02",
+    "epss_date": "2026-12-09",
+    "kev_listed": false,
+    "kev_known": true,
+    "kev_due_date": null,
+    "exposure": "internal",
+    "criticality": "medium",
+    "impacts": {
+     "operational": "medium",
+     "financial": "unknown",
+     "availability": "unknown",
+     "data_sensitivity": "unknown",
+     "confidentiality": "unknown",
+     "integrity": "unknown",
+     "continuity": "unknown"
+    },
+    "compensating_control_exception": "00000000-0000-4000-8000-0000000000c1",
+    "risk_accepted_exception": null,
+    "match_class": "POTENTIAL_MATCH",
+    "match_confidence": "medium",
+    "evidence_age_days": 10,
+    "epss_age_days": 1,
+    "kev_age_days": 1,
+    "fix_reference": "unknown",
+    "assessed_on": "2026-12-10",
+    "compensating_control_verified": false,
+    "match_status": "CONFIRMED"
+   },
+   "justification": "The client documented a control and the exception was approved, but nobody verified the control. v1 applies the 0.8 reduction (7.5 -> 6.0, MEDIUM, P3) — a distortion. v2 does not reduce the risk (7.5, HIGH, P2) and says why.",
+   "factors": [
+    "compensating_control(unverified)"
+   ],
+   "missing_information": [
+    "auditor verification of the control"
+   ],
+   "expected": {
+    "cyberaudit-risk/1": {
+     "level": "MEDIUM",
+     "score": "6.0",
+     "provisional_score": null,
+     "confidence": "medium",
+     "priority": "P3",
+     "provisional": false,
+     "saturated": false,
+     "missing": [],
+     "codes": [
+      "risk.epss",
+      "risk.exposure",
+      "risk.asset_impact",
+      "risk.compensating_control"
+     ]
+    },
+    "cyberaudit-risk/2": {
+     "level": "HIGH",
+     "score": "7.5",
+     "provisional_score": null,
+     "confidence": "medium",
+     "priority": "P2",
+     "provisional": false,
+     "saturated": false,
+     "missing": [],
+     "codes": [
+      "risk.epss",
+      "risk.exposure",
+      "risk.asset_impact",
+      "risk.compensating_control_unverified"
+     ]
+    }
+   }
+  },
+  {
+   "id": "S10",
+   "title": "Compensating control verified by an auditor",
+   "inputs": {
+    "cve_id": "CVE-2099-0001",
+    "cvss_version": "3.1",
+    "cvss_base_score": "7.5",
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+    "cvss_validation": "valid",
+    "epss_score": "0.02",
+    "epss_date": "2026-12-09",
+    "kev_listed": false,
+    "kev_known": true,
+    "kev_due_date": null,
+    "exposure": "internal",
+    "criticality": "medium",
+    "impacts": {
+     "operational": "medium",
+     "financial": "unknown",
+     "availability": "unknown",
+     "data_sensitivity": "unknown",
+     "confidentiality": "unknown",
+     "integrity": "unknown",
+     "continuity": "unknown"
+    },
+    "compensating_control_exception": "00000000-0000-4000-8000-0000000000c1",
+    "risk_accepted_exception": null,
+    "match_class": "POTENTIAL_MATCH",
+    "match_confidence": "medium",
+    "evidence_age_days": 10,
+    "epss_age_days": 1,
+    "kev_age_days": 1,
+    "fix_reference": "unknown",
+    "assessed_on": "2026-12-10",
+    "compensating_control_verified": true,
+    "match_status": "CONFIRMED"
+   },
+   "justification": "Verified control: both models apply the documented 0.8 factor (7.5*0.8 = 6.0, MEDIUM, P3).",
+   "factors": [
+    "compensating_control(verified)"
+   ],
+   "missing_information": [],
+   "expected": {
+    "cyberaudit-risk/1": {
+     "level": "MEDIUM",
+     "score": "6.0",
+     "provisional_score": null,
+     "confidence": "medium",
+     "priority": "P3",
+     "provisional": false,
+     "saturated": false,
+     "missing": [],
+     "codes": [
+      "risk.epss",
+      "risk.exposure",
+      "risk.asset_impact",
+      "risk.compensating_control"
+     ]
+    },
+    "cyberaudit-risk/2": {
+     "level": "MEDIUM",
+     "score": "6.0",
+     "provisional_score": null,
+     "confidence": "medium",
+     "priority": "P3",
+     "provisional": false,
+     "saturated": false,
+     "missing": [],
+     "codes": [
+      "risk.epss",
+      "risk.exposure",
+      "risk.asset_impact",
+      "risk.compensating_control"
+     ]
+    }
+   }
+  },
+  {
+   "id": "S11",
+   "title": "Outdated EPSS (60 days old, very high)",
+   "inputs": {
+    "cve_id": "CVE-2099-0001",
+    "cvss_version": "3.1",
+    "cvss_base_score": "7.5",
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+    "cvss_validation": "valid",
+    "epss_score": "0.95",
+    "epss_date": "2026-12-09",
+    "kev_listed": false,
+    "kev_known": true,
+    "kev_due_date": null,
+    "exposure": "internal",
+    "criticality": "medium",
+    "impacts": {
+     "operational": "medium",
+     "financial": "unknown",
+     "availability": "unknown",
+     "data_sensitivity": "unknown",
+     "confidentiality": "unknown",
+     "integrity": "unknown",
+     "continuity": "unknown"
+    },
+    "compensating_control_exception": null,
+    "risk_accepted_exception": null,
+    "match_class": "POTENTIAL_MATCH",
+    "match_confidence": "medium",
+    "evidence_age_days": 10,
+    "epss_age_days": 60,
+    "kev_age_days": 1,
+    "fix_reference": "unknown",
+    "assessed_on": "2026-12-10",
+    "compensating_control_verified": null,
+    "match_status": "CONFIRMED"
+   },
+   "justification": "v1 still uses the 60-day-old 0.95 (threat 1.3: 7.5*1.3 = 9.75, rounded 9.8, CRITICAL, P1) and only lowers the confidence. v2 does not use a stale probability: threat default, EPSS counted as missing (7.5, HIGH, P2). The feed must be refreshed (offline import available).",
+   "factors": [
+    "threat",
+    "epss_age"
+   ],
+   "missing_information": [
+    "current EPSS"
+   ],
+   "expected": {
+    "cyberaudit-risk/1": {
+     "level": "CRITICAL",
+     "score": "9.8",
+     "provisional_score": null,
+     "confidence": "low",
+     "priority": "P1",
+     "provisional": false,
+     "saturated": false,
+     "missing": [],
+     "codes": [
+      "risk.epss",
+      "risk.exposure",
+      "risk.asset_impact",
+      "risk.feed_stale"
+     ]
+    },
+    "cyberaudit-risk/2": {
+     "level": "HIGH",
+     "score": "7.5",
+     "provisional_score": null,
+     "confidence": "low",
+     "priority": "P2",
+     "provisional": false,
+     "saturated": false,
+     "missing": [
+      "epss"
+     ],
+     "codes": [
+      "risk.epss_stale_ignored",
+      "risk.exposure",
+      "risk.asset_impact",
+      "risk.feed_stale"
+     ]
+    }
+   }
+  },
+  {
+   "id": "S12",
+   "title": "Missing CVSS",
+   "inputs": {
+    "cve_id": "CVE-2099-0001",
+    "cvss_version": null,
+    "cvss_base_score": null,
+    "cvss_vector": null,
+    "cvss_validation": "missing",
+    "epss_score": "0.02",
+    "epss_date": "2026-12-09",
+    "kev_listed": false,
+    "kev_known": true,
+    "kev_due_date": null,
+    "exposure": "internal",
+    "criticality": "medium",
+    "impacts": {
+     "operational": "medium",
+     "financial": "unknown",
+     "availability": "unknown",
+     "data_sensitivity": "unknown",
+     "confidentiality": "unknown",
+     "integrity": "unknown",
+     "continuity": "unknown"
+    },
+    "compensating_control_exception": null,
+    "risk_accepted_exception": null,
+    "match_class": "POTENTIAL_MATCH",
+    "match_confidence": "medium",
+    "evidence_age_days": 10,
+    "epss_age_days": 1,
+    "kev_age_days": 1,
+    "fix_reference": "unknown",
+    "assessed_on": "2026-12-10",
+    "compensating_control_verified": null,
+    "match_status": "CONFIRMED"
+   },
+   "justification": "No CVSS: no score is invented and the level is UNKNOWN (never 0) in both models.",
+   "factors": [
+    "cvss_base(missing)"
+   ],
+   "missing_information": [
+    "CVSS base vector"
+   ],
+   "expected": {
+    "cyberaudit-risk/1": {
+     "level": "UNKNOWN",
+     "score": null,
+     "provisional_score": null,
+     "confidence": "low",
+     "priority": "UNSET",
+     "provisional": false,
+     "saturated": false,
+     "missing": [
+      "cvss"
+     ],
+     "codes": [
+      "risk.cvss_unavailable",
+      "risk.epss",
+      "risk.exposure",
+      "risk.asset_impact"
+     ]
+    },
+    "cyberaudit-risk/2": {
+     "level": "UNKNOWN",
+     "score": null,
+     "provisional_score": null,
+     "confidence": "low",
+     "priority": "UNSET",
+     "provisional": false,
+     "saturated": false,
+     "missing": [
+      "cvss"
+     ],
+     "codes": [
+      "risk.cvss_unavailable",
+      "risk.epss",
+      "risk.exposure",
+      "risk.asset_impact"
+     ]
+    }
+   }
+  },
+  {
+   "id": "S13",
+   "title": "Ambiguous correlation (non-comparable version string)",
+   "inputs": {
+    "cve_id": "CVE-2099-0001",
+    "cvss_version": "3.1",
+    "cvss_base_score": "7.5",
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+    "cvss_validation": "valid",
+    "epss_score": "0.02",
+    "epss_date": "2026-12-09",
+    "kev_listed": false,
+    "kev_known": true,
+    "kev_due_date": null,
+    "exposure": "internal",
+    "criticality": "medium",
+    "impacts": {
+     "operational": "medium",
+     "financial": "unknown",
+     "availability": "unknown",
+     "data_sensitivity": "unknown",
+     "confidentiality": "unknown",
+     "integrity": "unknown",
+     "continuity": "unknown"
+    },
+    "compensating_control_exception": null,
+    "risk_accepted_exception": null,
+    "match_class": "VERSION_AMBIGUOUS",
+    "match_confidence": "low",
+    "evidence_age_days": 400,
+    "epss_age_days": 1,
+    "kev_age_days": 1,
+    "fix_reference": "unknown",
+    "assessed_on": "2026-12-10",
+    "compensating_control_verified": null,
+    "match_status": "REQUIRES_REVIEW"
+   },
+   "justification": "Version '2.4.x-custom' cannot be compared and the evidence is 400 days old. v1 gives a HIGH score with low confidence and a P2 suggestion; v2 marks it provisional with no priority.",
+   "factors": [
+    "match_class",
+    "evidence_age"
+   ],
+   "missing_information": [
+    "comparable version",
+    "recent evidence"
+   ],
+   "expected": {
+    "cyberaudit-risk/1": {
+     "level": "HIGH",
+     "score": "7.5",
+     "provisional_score": null,
+     "confidence": "low",
+     "priority": "P2",
+     "provisional": false,
+     "saturated": false,
+     "missing": [],
+     "codes": [
+      "risk.epss",
+      "risk.exposure",
+      "risk.asset_impact",
+      "risk.evidence_stale"
+     ]
+    },
+    "cyberaudit-risk/2": {
+     "level": "HIGH",
+     "score": "7.5",
+     "provisional_score": null,
+     "confidence": "low",
+     "priority": "UNSET",
+     "provisional": true,
+     "saturated": false,
+     "missing": [],
+     "codes": [
+      "risk.provisional_unconfirmed_match",
+      "risk.epss",
+      "risk.exposure",
+      "risk.asset_impact",
+      "risk.evidence_stale"
+     ]
+    }
+   }
+  }
+ ]
+}

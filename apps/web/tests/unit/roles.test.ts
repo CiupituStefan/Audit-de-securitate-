@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { homePathFor, workspaceFor } from "@/lib/roles";
-import { PLATFORM_MODULES } from "@/lib/modules";
+import { PLATFORM_MODULES, effectiveStatus } from "@/lib/modules";
 import en from "@/messages/en.json";
 import type { User } from "@/lib/types";
 
@@ -38,8 +38,25 @@ describe("module registry", () => {
     for (const m of PLATFORM_MODULES) expect(Object.keys(en.Modules)).toContain(m.key);
   });
 
-  it("never claims the audit engines are operational in this phase", () => {
-    const engines = ["technicalAudit", "compliance", "vulnerabilities", "risk", "aiAnalysis", "reports", "signature"];
+  // Sprint 05.1 — controlled update. The previous assertion forced technicalAudit,
+  // vulnerabilities and risk to "planned" although they ship with tests (Sprints 04-05.1).
+  // They are now LIMITED (usable, partial scope) — never AVAILABLE — and the engines
+  // that do not exist yet must still be PLANNED.
+  it("never claims the unbuilt audit engines exist", () => {
+    const engines = ["compliance", "aiAnalysis", "reports", "signature", "questionnaires"];
     for (const key of engines) expect(PLATFORM_MODULES.find((m) => m.key === key)?.status).toBe("planned");
+  });
+
+  it("shows the partially built engines as limited, never available", () => {
+    for (const key of ["technicalAudit", "vulnerabilities", "risk"]) {
+      expect(PLATFORM_MODULES.find((m) => m.key === key)?.status).toBe("limited");
+    }
+  });
+
+  it("uses only the four catalogue states and disables the technical engine at runtime", () => {
+    for (const m of PLATFORM_MODULES) expect(["available", "limited", "planned"]).toContain(m.status);
+    expect(effectiveStatus("technicalAudit", "limited", { technicalEngine: false })).toBe("disabled");
+    expect(effectiveStatus("technicalAudit", "limited", { technicalEngine: true })).toBe("limited");
+    expect(effectiveStatus("compliance", "planned", { technicalEngine: false })).toBe("planned");
   });
 });

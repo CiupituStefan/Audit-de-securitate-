@@ -31,6 +31,7 @@ from app.core.vuln import (
     CLIENT_VISIBLE,
     MATCH_RULE_VERSION,
     REVIEW_QUEUE,
+    ExceptionKind,
     ExceptionStatus,
     MatchClass,
     RemediationStatus,
@@ -40,9 +41,11 @@ from app.core.vuln import (
 from app.db.base import utcnow
 from app.models import Asset, Audit, TechnicalFinding
 from app.models.vulnerability import (
+    CvssContextAssessment,
     Remediation,
     RiskAssessment,
     Vulnerability,
+    VulnerabilityCvssMetric,
     VulnerabilityDocument,
     VulnerabilityException,
     VulnerabilityMatch,
@@ -53,7 +56,10 @@ from app.models.vulnerability import (
 from app.schemas.audits import Page
 from app.schemas.vulnerabilities import (
     AssessmentOut,
+    ControlVerificationIn,
     CorrelationResult,
+    CvssContextIn,
+    CvssContextOut,
     DashboardOut,
     Decision,
     DocumentOut,
@@ -84,6 +90,7 @@ from app.services.engagement_access import (
 )
 from app.services.storage import StorageAccessDeniedError, StorageError, get_document_store
 from app.services.uploads import read_validated_upload
+from app.services.vuln import cvss_context
 from app.services.vuln import documents as vdocs
 from app.services.vuln import workflow as wf
 
@@ -561,6 +568,66 @@ def revoke_exception(
     return exc
 
 
+@router.post("/exceptions/{exc_id}/control-verification", response_model=ExceptionOut)
+def verify_control(
+    audit_id: uuid.UUID,
+    exc_id: uuid.UUID,
+    body: ControlVerificationIn,
+    auth: CurrentAuth,
+    db: DB,
+    ctx: Ctx,
+) -> VulnerabilityException:
+    """Sprint 05.1: an auditor records that a compensating control was verified (how, in
+    the note). Only then does risk model v2 reduce the risk for it. The person who asked
+    for the exception cannot verify its control."""
+    access = load_audit_access(db, auth, audit_id)
+    access.require(Permission.FINDING_REVIEW, db, ctx)
+    if access.provider_role is None:
+        raise AppError("vuln.provider_only", status.HTTP_403_FORBIDDEN)
+    exc, match = _exception(db, access, exc_id)
+    wf.require_open(access.audit, report_stage=True)
+    if (
+        exc.kind != ExceptionKind.COMPENSATING_CONTROL
+        or not (exc.compensating_controls or "").strip()
+    ):
+        raise AppError("vuln.control_not_documented", status.HTTP_422_UNPROCESSABLE_CONTENT)
+    if exc.status not in (ExceptionStatus.PENDING, ExceptionStatus.ACTIVE):
+        raise AppError(
+            "vuln.invalid_transition",
+            status.HTTP_409_CONFLICT,
+            current=exc.status.value,
+            target="verified",
+        )
+    if exc.requested_by_user_id == auth.user.id:
+        raise AppError("vuln.exception_self_approval", status.HTTP_403_FORBIDDEN)
+    exc.control_verified_by_user_id = auth.user.id
+    exc.control_verified_at = utcnow()
+    exc.control_verification_note = body.note.strip()
+    match.needs_review = True
+    match.needs_review_reason = "control_verified"
+    wf._event(
+        db,
+        match,
+        "control_verified",
+        actor=auth.user.id,
+        side="provider",
+        note=body.note.strip(),
+        details={"exception_id": str(exc.id)},
+    )
+    _log(
+        db,
+        access,
+        ctx,
+        "vuln.control_verified",
+        "vulnerability_exception",
+        exc.id,
+        {"match_id": str(match.id)},
+    )
+    db.commit()
+    db.refresh(exc)
+    return exc
+
+
 @router.get("/dashboard", response_model=DashboardOut)
 def audit_dashboard(audit_id: uuid.UUID, auth: CurrentAuth, db: DB) -> DashboardOut:
     access = load_audit_access(db, auth, audit_id)
@@ -641,6 +708,96 @@ def link_finding(
     )
     db.commit()
     return _detail(db, access, match)
+
+
+def _cvss_out(row: CvssContextAssessment) -> CvssContextOut:
+    return CvssContextOut.model_validate(row)
+
+
+@router.get("/{match_id}/cvss-context", response_model=list[CvssContextOut])
+def list_cvss_context(
+    audit_id: uuid.UUID, match_id: uuid.UUID, auth: CurrentAuth, db: DB
+) -> list[CvssContextOut]:
+    """Internally calculated CVSS v3.1 temporal / environmental scores (never NVD's)."""
+    access = load_audit_access(db, auth, audit_id)
+    match = _match(db, access, match_id)
+    rows = db.scalars(
+        select(CvssContextAssessment)
+        .where(
+            CvssContextAssessment.match_id == match.id,
+            CvssContextAssessment.organization_id == match.organization_id,
+        )
+        .order_by(CvssContextAssessment.created_at.desc())
+    )
+    return [_cvss_out(r) for r in rows]
+
+
+@router.post(
+    "/{match_id}/cvss-context",
+    response_model=CvssContextOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_cvss_context(
+    audit_id: uuid.UUID,
+    match_id: uuid.UUID,
+    body: CvssContextIn,
+    auth: CurrentAuth,
+    db: DB,
+    ctx: Ctx,
+) -> CvssContextOut:
+    access = load_audit_access(db, auth, audit_id)
+    access.require(Permission.FINDING_REVIEW, db, ctx)
+    match = _match(db, access, match_id)
+    wf.require_open(access.audit, report_stage=True)
+    vuln = match.vulnerability
+    if not vuln.cvss_vector or not vuln.cvss_version:
+        raise AppError("vuln.cvss_context_unavailable", status.HTTP_422_UNPROCESSABLE_CONTENT)
+    metric = db.scalar(
+        select(VulnerabilityCvssMetric)
+        .where(
+            VulnerabilityCvssMetric.vulnerability_id == vuln.id,
+            VulnerabilityCvssMetric.vector == vuln.cvss_vector,
+        )
+        .limit(1)
+    )
+    try:
+        result = cvss_context.calculate(vuln.cvss_version, vuln.cvss_vector, body.metrics)
+    except cvss_context.ContextError as err:
+        raise AppError(
+            "vuln.invalid_cvss_vector",
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            reason=err.code,
+        ) from None
+    row = CvssContextAssessment(
+        organization_id=match.organization_id,
+        match_id=match.id,
+        metric_id=metric.id if metric else None,
+        cvss_version=result.cvss_version,
+        base_vector=result.base_vector,
+        base_score_published=vuln.cvss_base_score,
+        base_score_computed=result.base_score_computed,
+        supplemental_metrics=result.supplemental_metrics,
+        full_vector=result.full_vector,
+        temporal_score=result.temporal_score,
+        environmental_score=result.environmental_score,
+        calculator=result.calculator,
+        justification=body.justification.strip(),
+        created_by_user_id=auth.user.id,
+    )
+    db.add(row)
+    db.flush()
+    _log(
+        db,
+        access,
+        ctx,
+        "vuln.cvss_context",
+        "cvss_context_assessment",
+        row.id,
+        {"match_id": str(match.id), "full_vector": result.full_vector},
+    )
+    db.commit()
+    db.refresh(row)
+    return _cvss_out(row)
 
 
 @router.get("/{match_id}/risk-preview", response_model=RiskPreviewOut)

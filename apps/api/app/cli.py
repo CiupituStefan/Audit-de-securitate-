@@ -183,16 +183,22 @@ def vuln_import(source: str, path: str) -> None:
     """Import a saved feed file in the official format (NVD CVE API 2.0 page, or the full
     CISA KEV catalogue). For installations without outbound access; provenance (file name,
     SHA-256) is recorded on the sync run. Prints counters only."""
-    from app.services.vuln import feeds
+    from app.services.vuln import epss_import, feeds
 
     db = get_sessionmaker()()
     try:
         try:
-            run = (
-                feeds.import_nvd_file(db, path)
-                if source == "nvd"
-                else feeds.import_kev_file(db, path)
-            )
+            if source == "epss":
+                try:
+                    with open(path, "rb") as fh:
+                        raw = fh.read(epss_import.MAX_FILE_BYTES + 1)
+                except OSError:
+                    raise feeds.FileImportError("unreadable") from None
+                run = epss_import.import_epss(db, raw, os.path.basename(path))
+            elif source == "nvd":
+                run = feeds.import_nvd_file(db, path)
+            else:
+                run = feeds.import_kev_file(db, path)
         except feeds.FileImportError as exc:
             print(f"Import refused: {exc.code}", file=sys.stderr)
             sys.exit(2)
@@ -221,7 +227,7 @@ def main(argv: list[str] | None = None) -> None:
     keys.add_argument("--out-dir", required=True)
     sub.add_parser("technical-keys-check")
     vimp = sub.add_parser("vuln-import")
-    vimp.add_argument("--source", choices=["nvd", "kev"], required=True)
+    vimp.add_argument("--source", choices=["nvd", "kev", "epss"], required=True)
     vimp.add_argument("--file", required=True)
     args = parser.parse_args(argv)
     if args.command == "create-platform-admin":

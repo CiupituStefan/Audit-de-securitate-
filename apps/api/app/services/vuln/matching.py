@@ -14,6 +14,24 @@ Conservative by construction:
 * a configuration with extra conditions (AND / negation, e.g. "firmware on hardware")
   gives ``REQUIRES_REVIEW``;
 * no version at all gives ``INSUFFICIENT_EVIDENCE``.
+
+Rule ``cpe-version-rule/2`` (Sprint 05.1) applies **only** to distribution packages
+(software with a ``package_manager``: agent-collected dpkg / rpm / apk rows). A
+distribution version is never treated as the upstream version: distributions backport
+security fixes without changing the upstream number (``2.4.52-1ubuntu4.6`` may contain
+the fix for a CVE "fixed in 2.4.55"). Therefore:
+
+* the upstream part is extracted (epoch, distribution revision and ``+``/``~`` suffixes
+  removed) only to *exclude* versions: an upstream version outside every vulnerable range
+  gives ``NOT_AFFECTED`` (assumption: distributions do not ship code newer than their
+  upstream base that re-introduces a fixed flaw — documented in RISK_SCORING_METHODOLOGY);
+* an upstream version inside a range, or not comparable, gives ``VERSION_AMBIGUOUS``
+  with reason ``distribution_version_backport_possible`` — a human must check the
+  distribution's security tracker; never ``POTENTIAL_MATCH`` nor ``CONFIRMED_MATCH``;
+* conditional configurations give ``REQUIRES_REVIEW``; no version gives
+  ``INSUFFICIENT_EVIDENCE``.
+
+Rule /1 is unchanged for every other software item.
 """
 
 from __future__ import annotations
@@ -24,11 +42,12 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
-from app.core.vuln import MATCH_RULE_VERSION, MatchClass, SoftwareSource
+from app.core.vuln import DISTRO_RULE_VERSION, MATCH_RULE_VERSION, MatchClass, SoftwareSource
 
 _NUMERIC = re.compile(r"^\d+(\.\d+)*$")
 _ANY = {"*", ""}
 _NA = {"-"}
+_EPOCH = re.compile(r"^\d+:")
 
 
 class Outcome(StrEnum):
@@ -93,6 +112,21 @@ class SoftwareView:
     cpe_product: str | None
     cpe_verified: bool
     source: SoftwareSource
+    # Sprint 05.1: set for distribution packages (dpkg / rpm / apk) -> rule /2.
+    package_manager: str | None = None
+
+
+def upstream_version(version: str | None) -> str | None:
+    """Upstream part of a distribution version (dpkg ``[epoch:]upstream[-revision]``,
+    rpm ``[epoch:]version-release``, apk ``version-rN``), e.g. ``1:2.4.52-1ubuntu4.6`` ->
+    ``2.4.52``. Used only to rule versions out — never as proof of being affected."""
+    if not version or not version.strip():
+        return None
+    text = _EPOCH.sub("", version.strip())
+    if "-" in text:
+        text = text.rsplit("-", 1)[0]
+    text = re.split(r"[+~]", text, maxsplit=1)[0]
+    return text or None
 
 
 @dataclass
@@ -183,6 +217,8 @@ def classify(sw: SoftwareView, ranges: Sequence[RangeView]) -> MatchDecision | N
     candidates, method = identity_ranges(sw, ranges)
     if not candidates:
         return None
+    if sw.package_manager:
+        return _classify_distribution(sw, candidates, method)
     if not sw.version or not sw.version.strip():
         return MatchDecision(MatchClass.INSUFFICIENT_EVIDENCE, "low", method, reason="no_version")
     evaluations: list[dict[str, Any]] = []
@@ -236,4 +272,63 @@ def classify(sw: SoftwareView, ranges: Sequence[RangeView]) -> MatchDecision | N
         method,
         evaluations,
         "version_outside_ranges",
+    )
+
+
+def _classify_distribution(
+    sw: SoftwareView, candidates: Sequence[RangeView], method: str
+) -> MatchDecision:
+    """Rule /2: distribution package (see module docstring)."""
+    rule = DISTRO_RULE_VERSION
+    upstream = upstream_version(sw.version)
+    if upstream is None:
+        return MatchDecision(
+            MatchClass.INSUFFICIENT_EVIDENCE, "low", method, reason="no_version", rule_version=rule
+        )
+    evaluations: list[dict[str, Any]] = []
+    plain: set[Outcome] = set()
+    conditional: set[Outcome] = set()
+    for r in candidates:
+        outcome, why = evaluate_range(upstream, r)
+        evaluations.append(
+            {
+                "criteria": r.criteria,
+                "versionStartIncluding": r.start_incl,
+                "versionStartExcluding": r.start_excl,
+                "versionEndIncluding": r.end_incl,
+                "versionEndExcluding": r.end_excl,
+                "conditional": r.has_conditions,
+                "distribution_version": sw.version,
+                "upstream_version": upstream,
+                "package_manager": sw.package_manager,
+                "outcome": outcome.value,
+                "why": why,
+            }
+        )
+        (conditional if r.has_conditions else plain).add(outcome)
+    if plain & {Outcome.AFFECTED, Outcome.UNDETERMINED}:
+        return MatchDecision(
+            MatchClass.VERSION_AMBIGUOUS,
+            "low",
+            method,
+            evaluations,
+            "distribution_version_backport_possible",
+            rule,
+        )
+    if conditional & {Outcome.AFFECTED, Outcome.UNDETERMINED}:
+        return MatchDecision(
+            MatchClass.REQUIRES_REVIEW,
+            "low",
+            method,
+            evaluations,
+            "configuration_has_conditions",
+            rule,
+        )
+    return MatchDecision(
+        MatchClass.NOT_AFFECTED,
+        "medium",
+        method,
+        evaluations,
+        "upstream_version_outside_ranges",
+        rule,
     )

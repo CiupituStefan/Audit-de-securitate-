@@ -122,15 +122,17 @@ def _run_operations(task: Task, ctx: OpContext, results: list[OpResult]) -> None
             try:
                 ctx.check()  # before: stop / task deadline
                 ctx.begin_operation(op_name)
-                r = func(ctx, target)
+                out = func(ctx, target)
+                batch = out if isinstance(out, list) else [out]
                 if ctx.cancel.is_set():  # after: stopped while it ran
-                    results.append(_interrupted(r, ctx.reason()))
+                    results.extend(_interrupted(r, ctx.reason()) for r in batch)
                     return
                 if ctx.op_timed_out:  # its sockets were aborted by the watchdog
-                    if r.outcome == SUCCESS:
-                        r.outcome = INCOMPLETE
-                    r.error_code = "operation_timeout"
-                results.append(r)
+                    for r in batch:
+                        if r.outcome == SUCCESS:
+                            r.outcome = INCOMPLETE
+                        r.error_code = "operation_timeout"
+                results.extend(batch)
             except GuardError as exc:
                 # Refused by the network policy: recorded, never attempted.
                 results.append(

@@ -168,5 +168,12 @@
   "vuln.software_retired": "Această componentă software a fost retrasă.",
   "vuln.software_source_not_allowed": "Această sursă nu poate fi declarată din partea dumneavoastră a angajamentului.",
   "vuln.sync_running": "O sincronizare a acestei surse rulează deja.",
-  "vuln.version_required": "Este necesară o versiune pentru a o verifica."
+  "vuln.version_required": "Este necesară o versiune pentru a o verifica.",
+  "vuln.collected_software_readonly": "Această componentă a fost colectată de agentul de inventar; versiunea și proveniența ei se schimbă doar printr-o nouă colectare.",
+  "vuln.epss_import_refused": "Fișierul EPSS a fost respins ({reason}). Nu a fost importat niciun scor.",
+  "technical.duplicate_result": "Aceeași verificare a fost raportată de mai multe ori pentru aceeași țintă.",
+  "vuln.invalid_cvss_vector": "Vectorul CVSS nu este valid pentru această metrică.",
+  "vuln.cvss_context_unavailable": "Nu există o metrică CVSS oficială NVD pentru această vulnerabilitate.",
+  "vuln.control_not_documented": "Această excepție nu documentează un control compensatoriu.",
+  "vuln.provider_only": "Doar furnizorul auditului poate efectua această acțiune."
 }

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, File, Query, UploadFile, status
 from sqlalchemy import func, or_, select
 
 from app.api.deps import DB, Ctx, CurrentAuth, PlatformAdmin
@@ -41,7 +41,7 @@ from app.schemas.vulnerabilities import (
     VulnerabilitySummary,
 )
 from app.services.audit import record_event
-from app.services.vuln import feeds
+from app.services.vuln import epss_import, feeds, risk_validation
 from app.services.vuln.risk import validate_config
 from app.services.vuln.workflow import active_model
 
@@ -135,6 +135,16 @@ def search(
 def sync_status(auth: CurrentAuth, db: DB) -> list[FeedStatusOut]:
     """Freshness of each source, so that users never mistake stale data for current."""
     return feed_statuses(db)
+
+
+@router.get("/risk-model/validation")
+def risk_model_validation(auth: CurrentAuth, db: DB) -> dict[str, Any]:
+    """Methodological validation (Sprint 05.1): the versioned scenario set re-run against
+    the stored risk models (v1 and v2 and any later version). Global methodology data —
+    no tenant data. Not a statistical calibration."""
+    del auth
+    models = list(db.scalars(select(RiskModel).order_by(RiskModel.version)))
+    return risk_validation.run(models)
 
 
 @router.get("/{cve_id}", response_model=VulnerabilityDetail)
@@ -249,6 +259,54 @@ def manual_sync(body: ManualSync, auth: PlatformAdmin, db: DB, ctx: Ctx) -> Manu
 
     vuln_manual_sync.delay(body.source.value, params, str(auth.user.id))
     return ManualSyncAccepted(source=body.source, status="queued")
+
+
+@admin_router.post(
+    "/vulnerability-feeds/epss/import",
+    response_model=FeedRunOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def import_epss_file(
+    auth: PlatformAdmin, db: DB, ctx: Ctx, file: UploadFile = File(...)
+) -> FeedSyncRun:
+    """Offline import of a FIRST EPSS daily file (``.csv`` / ``.csv.gz``), platform
+    administrators only. The whole file is validated first; a refused file writes no
+    score, is recorded as a failed run and answers 422 with the reason."""
+    raw = await file.read(epss_import.MAX_FILE_BYTES + 1)
+    name = (file.filename or "epss.csv")[:200]
+    try:
+        run = epss_import.import_epss(db, raw, name, auth.user.id)
+    except feeds.FileImportError as exc:
+        record_event(
+            db,
+            action="vuln.epss_import",
+            outcome="failure",
+            ctx=ctx,
+            actor_user_id=auth.user.id,
+            actor_email=auth.user.email,
+            target_type="feed",
+            target_id=FeedSource.FIRST_EPSS.value,
+            details={"file": name, "bytes": len(raw), "error": exc.code},
+            commit=True,
+        )
+        raise AppError(
+            "vuln.epss_import_refused", status.HTTP_422_UNPROCESSABLE_CONTENT, reason=exc.code
+        ) from None
+    except feeds.SyncAlreadyRunningError:
+        raise AppError("vuln.sync_running", status.HTTP_409_CONFLICT) from None
+    record_event(
+        db,
+        action="vuln.epss_import",
+        outcome="success",
+        ctx=ctx,
+        actor_user_id=auth.user.id,
+        actor_email=auth.user.email,
+        target_type="feed_sync_run",
+        target_id=run.id,
+        details={k: run.params.get(k) for k in ("file", "sha256", "score_date", "rows")},
+        commit=True,
+    )
+    return run
 
 
 @admin_router.get("/risk-models", response_model=list[RiskModelOut])

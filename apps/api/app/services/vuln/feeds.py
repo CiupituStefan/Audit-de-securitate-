@@ -825,6 +825,14 @@ def sync_epss(
                 v.epss_model_version = str(data.get("version") or "")[:40] or None
                 v.epss_raw = row
                 dataset = row["date"]
+                epss_date = v.epss_date
+                assert epss_date is not None and v.epss_percentile is not None
+                # Sprint 05.1: per-date history (never rewritten).
+                from app.services.vuln.epss_import import write_history
+
+                write_history(
+                    db, v, epss_date, score, v.epss_percentile, v.epss_model_version, run.id
+                )
                 if previous is None:
                     _history(
                         db,
@@ -894,9 +902,23 @@ def feed_status(db: Session, stale_days: dict[str, int]) -> list[dict[str, Any]]
         ).first()
         ok = last_successful_run(db, source, DATASET_MODES[source])
         limit = timedelta(days=stale_days.get(key, 7))
-        if ok is None or ok.finished_at is None:
+        reference = ok.finished_at if ok else None
+        if source == FeedSource.FIRST_EPSS:
+            # Sprint 05.1: a successful offline import of a FIRST daily file counts by the
+            # date of its scores (known from the file), never by when it was imported.
+            imported = last_successful_run(db, source, "file_import")
+            if imported is not None and imported.dataset_version:
+                try:
+                    scored = datetime.combine(
+                        date.fromisoformat(imported.dataset_version), datetime.min.time(), UTC
+                    )
+                except ValueError:
+                    scored = None
+                if scored is not None and (reference is None or scored > reference):
+                    ok, reference = imported, scored
+        if ok is None or reference is None:
             freshness = "never_synced"
-        elif now - ok.finished_at > limit:
+        elif now - reference > limit:
             freshness = "stale"
         else:
             freshness = "fresh"

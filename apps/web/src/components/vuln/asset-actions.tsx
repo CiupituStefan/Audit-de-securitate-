@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { ActionForm } from "./action-form";
-import { CLIENT_SOFTWARE_SOURCES, EXPOSURES, IMPACT_FIELDS, IMPACT_LEVELS, SOFTWARE_SOURCES, type BusinessContext } from "@/lib/vuln";
+import { CLIENT_SOFTWARE_SOURCES, EXPOSURES, IMPACT_FIELDS, IMPACT_LEVELS, MANUAL_SOFTWARE_SOURCES, type BusinessContext } from "@/lib/vuln";
 
 const base = (orgId: string, assetId: string) => `/organizations/${orgId}/assets/${assetId}`;
 
@@ -27,7 +27,7 @@ export function BusinessContextAction({ orgId, assetId, current }: { orgId: stri
 
 export function SoftwareCreateAction({ orgId, assetId, clientSide, canVerify }: { orgId: string; assetId: string; clientSide: boolean; canVerify: boolean }) {
   const t = useTranslations("Vuln");
-  const sources = clientSide ? CLIENT_SOFTWARE_SOURCES : SOFTWARE_SOURCES.filter((s) => s !== "client_declared" && (s !== "auditor_verified" || canVerify));
+  const sources = clientSide ? CLIENT_SOFTWARE_SOURCES : MANUAL_SOFTWARE_SOURCES.filter((s) => s !== "client_declared" && (s !== "auditor_verified" || canVerify));
   return (
     <ActionForm
       path={`${base(orgId, assetId)}/software`}

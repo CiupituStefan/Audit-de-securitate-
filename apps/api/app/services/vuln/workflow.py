@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -189,7 +190,24 @@ def _software_view(sw: AssetSoftware) -> SoftwareView:
         cpe_product=sw.cpe_product,
         cpe_verified=sw.cpe_verified,
         source=sw.source,
+        package_manager=sw.package_manager,
     )
+
+
+def _identities(sw: AssetSoftware) -> list[tuple[str, str]]:
+    """CPE identities to correlate. A collected package whose identity no auditor has
+    verified may carry several candidate identities from ``distro-cpe-map`` (e.g. nginx
+    is listed under two NVD vendors); every other item has at most one."""
+    if sw.cpe_vendor and sw.cpe_product:
+        mapped = (sw.evidence or {}).get("mapping", {}).get("cpe") if not sw.cpe_verified else None
+        if sw.source == SoftwareSource.AGENT_COLLECTED and isinstance(mapped, list) and mapped:
+            return [(str(v), str(p)) for v, p in mapped]
+        return [(sw.cpe_vendor, sw.cpe_product)]
+    vendor, product = normalise_name(sw.vendor) or "", normalise_name(sw.product) or ""
+    if sw.source == SoftwareSource.AGENT_COLLECTED or not vendor or not product:
+        # A collected package without a mapped identity is never matched by name.
+        return []
+    return [(vendor, product)]
 
 
 def correlate_audit(db: Session, audit: Audit, actor: uuid.UUID | None) -> dict[str, int]:
@@ -212,26 +230,29 @@ def correlate_audit(db: Session, audit: Audit, actor: uuid.UUID | None) -> dict[
     ).all()
     now = utcnow()
     for sw in software:
-        if sw.cpe_vendor and sw.cpe_product:
-            vendor, product = sw.cpe_vendor, sw.cpe_product
-        else:
-            vendor, product = normalise_name(sw.vendor) or "", normalise_name(sw.product) or ""
-        if not vendor or not product:
+        identities = _identities(sw)
+        if not identities:
             continue
-        ranges = db.scalars(
-            select(VulnerabilityCpeRange).where(
-                VulnerabilityCpeRange.vendor == vendor,
-                VulnerabilityCpeRange.product == product,
-            )
-        ).all()
-        by_vuln: dict[uuid.UUID, list[VulnerabilityCpeRange]] = {}
-        for r in ranges:
-            by_vuln.setdefault(r.vulnerability_id, []).append(r)
-        for vuln_id, vranges in by_vuln.items():
+        by_vuln: dict[uuid.UUID, tuple[str, str, list[VulnerabilityCpeRange]]] = {}
+        for vendor, product in identities:
+            ranges = db.scalars(
+                select(VulnerabilityCpeRange).where(
+                    VulnerabilityCpeRange.vendor == vendor,
+                    VulnerabilityCpeRange.product == product,
+                )
+            ).all()
+            for r in ranges:
+                entry = by_vuln.setdefault(r.vulnerability_id, (vendor, product, []))
+                if (entry[0], entry[1]) == (vendor, product):
+                    entry[2].append(r)
+        for vuln_id, (vendor, product, vranges) in by_vuln.items():
             vuln = db.get(Vulnerability, vuln_id)
             if vuln is None or (vuln.nvd_status or "").lower() == "rejected":
                 continue
-            decision = classify(_software_view(sw), [_range_view(r) for r in vranges])
+            view = _software_view(sw)
+            if sw.cpe_vendor and (vendor, product) != (sw.cpe_vendor, sw.cpe_product):
+                view = replace(view, cpe_vendor=vendor, cpe_product=product)
+            decision = classify(view, [_range_view(r) for r in vranges])
             if decision is None:
                 continue
             counts["evaluated"] += 1
@@ -337,7 +358,12 @@ def correlate_audit(db: Session, audit: Audit, actor: uuid.UUID | None) -> dict[
 
 
 def flag_software_change(
-    db: Session, sw: AssetSoftware, actor: uuid.UUID, details: dict[str, Any]
+    db: Session,
+    sw: AssetSoftware,
+    actor: uuid.UUID | None,
+    details: dict[str, Any],
+    *,
+    reason: str = "version_changed",
 ) -> int:
     """A software item changed (e.g. new version): flag its matches, close nothing."""
     matches = db.scalars(
@@ -345,7 +371,7 @@ def flag_software_change(
     ).all()
     for m in matches:
         m.needs_review = True
-        m.needs_review_reason = "version_changed"
+        m.needs_review_reason = reason
         _event(db, m, "software_changed", actor=actor, side="system", details=details)
     return len(matches)
 
@@ -496,7 +522,12 @@ def _active_exception(
     )
 
 
-def build_inputs(db: Session, match: VulnerabilityMatch, now: datetime) -> RiskInputs:
+def build_inputs(
+    db: Session,
+    match: VulnerabilityMatch,
+    now: datetime,
+    config: dict[str, Any] | None = None,
+) -> RiskInputs:
     vuln = match.vulnerability
     asset = db.get(Asset, match.asset_id)
     sw = db.get(AssetSoftware, match.software_id)
@@ -551,12 +582,22 @@ def build_inputs(db: Session, match: VulnerabilityMatch, now: datetime) -> RiskI
         kev_age_days=_age_days(vuln.kev_checked_at, now),
         fix_reference="patch_reference_published" if patch_ref else "unknown",
         assessed_on=today.isoformat(),
+        # Sprint 05.1 — inputs read only by risk model v2 (absent for v1, so v1 inputs and
+        # their hashes are exactly what they were).
+        compensating_control_verified=(
+            (comp.control_verified_at is not None if comp else None)
+            if (config or {}).get("compensating_control_requires_verification")
+            else None
+        ),
+        match_status=(
+            match.status.value if (config or {}).get("provisional_unless_confirmed") else None
+        ),
     )
 
 
 def preview(db: Session, match: VulnerabilityMatch) -> tuple[RiskInputs, RiskResult, RiskModel]:
     model = active_model(db)
-    inputs = build_inputs(db, match, utcnow())
+    inputs = build_inputs(db, match, utcnow(), model.config)
     return inputs, compute(inputs, model.config, model.version), model
 
 

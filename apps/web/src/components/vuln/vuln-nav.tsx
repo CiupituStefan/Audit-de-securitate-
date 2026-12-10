@@ -45,7 +45,7 @@ export function AuditVulnNav({ auditId, isProvider }: { auditId: string; isProvi
 }
 
 /** Sub-navigation of the cross-audit vulnerability pages. */
-export function VulnNav() {
+export function VulnNav({ isPlatformAdmin = false }: { isPlatformAdmin?: boolean }) {
   const t = useTranslations("Vuln");
   return (
     <NavLinks
@@ -53,6 +53,8 @@ export function VulnNav() {
       items={[
         { href: "/app/vulnerabilities", label: t("intelTitle"), exact: true },
         { href: "/app/vulnerabilities/dashboard", label: t("dashboardTitle") },
+        { href: "/app/vulnerabilities/risk-validation", label: t("rvTitle") },
+        ...(isPlatformAdmin ? [{ href: "/app/vulnerabilities/epss-import", label: t("epssImportTitle") }] : []),
       ]}
     />
   );

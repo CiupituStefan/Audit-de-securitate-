@@ -392,3 +392,21 @@ Summary:
   `vuln_exception_requested`, `vuln_exception_expired`, `vuln_exception_review_due`.
 * CLI: `python -m app.cli vuln-import --source {nvd,kev} --file PATH` imports an official
   NVD API 2.0 response or KEV catalogue file with provenance (`file_import` run).
+
+## Sprint 05.1 — inventory, EPSS import, CVSS context, risk validation
+
+| Method & path | Who | Notes |
+|---|---|---|
+| `GET /organizations/{org_id}/assets/{asset_id}/inventory-collections` | inventory readers of the organisation (client) and its providers | newest first, max 200; provenance included |
+| `GET /audits/{audit_id}/technical/inventory-collections?asset_id=` | audit members (both sides) | organisation derived server-side from the audit |
+| `PATCH/DELETE …/software/{id}` on an `agent_collected` row | client: **403** `vuln.collected_software_readonly`; provider: version/observed date **409**, CPE change recorded as mapping override | provenance never editable |
+| `POST /admin/vulnerability-feeds/epss/import` | **platform administrator** | multipart `file` (`.csv`/`.csv.gz`, ≤ 32 MiB); 201 with the run; 422 `vuln.epss_import_refused` (`reason`); 409 when an EPSS sync is running; audit event success/failure |
+| `GET /admin/vulnerability-feeds/runs?source=first_epss` | platform administrator | runs now include `params` (file, SHA-256, bytes, model version, score date, rows), `cursor` (unknown CVEs, history conflicts, older than current) and `triggered_by_user_id` |
+| `GET /audits/{audit_id}/vulnerabilities/{match_id}/cvss-context` | provider; client only for confirmed matches | assessments, newest first |
+| `POST /audits/{audit_id}/vulnerabilities/{match_id}/cvss-context` | provider with `FINDING_REVIEW` | body `{metrics: {E, RL, RC, CR, IR, AR, MAV…}, justification}`; CVSS **v3.1 only** (422 `vuln.invalid_cvss_vector` with `reason`: `cvss_version_not_supported`, `invalid_base_vector`, `unknown_metric`, `invalid_metric_value`, `no_supplemental_metrics`); 422 `vuln.cvss_context_unavailable` without a published vector; output labelled `calculated_internally_not_nvd`, `official: false` |
+| `POST /audits/{audit_id}/vulnerabilities/exceptions/{exception_id}/control-verification` | provider with `FINDING_REVIEW`, not the requester | body `{note}` (10–2000); only a documented `compensating_control` in PENDING/ACTIVE (422 `vuln.control_not_documented`); flags the match for review |
+| `GET /vulnerabilities/risk-model/validation` | any authenticated user | methodological validation: 13 scenarios × stored models, `calibrated: false`, `all_match`, limits |
+
+Agent API: result envelopes of `inventory.packages` carry `collection` (id, batch,
+batches, status, sources, totals, `os_release`) and `packages`; the platform ignores any
+provenance field in them.

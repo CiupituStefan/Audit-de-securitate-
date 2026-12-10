@@ -8,13 +8,15 @@ from cyberaudit_agent.operations import (
     discovery_ops,
     dns_ops,
     http_ops,
+    inventory_ops,
     tcp_ops,
     tls_ops,
     zap_ops,
 )
 from cyberaudit_agent.operations.base import OpContext, OpResult
 
-Operation = Callable[[OpContext, str], OpResult]
+# An operation returns one result, or several (batches of one large observation).
+Operation = Callable[[OpContext, str], OpResult | list[OpResult]]
 
 # greenbone.scan is intentionally absent: the integration is INCOMPLETE and disabled.
 REGISTRY: dict[str, Operation] = {
@@ -27,4 +29,6 @@ REGISTRY: dict[str, Operation] = {
     "tcp.connect": tcp_ops.connect_scan,
     "web.passive": zap_ops.passive_scan,
     "discovery.sweep": discovery_ops.sweep,
+    # Sprint 05.1: read-only inventory of the agent's own host (local agents only).
+    "inventory.packages": inventory_ops.packages,
 }

@@ -59,7 +59,7 @@ export default async function VulnerabilityIntelPage({ params, searchParams }: P
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
       <PageHeader title={t("intelTitle")} subtitle={t("intelSubtitle")} />
-      <VulnNav />
+      <VulnNav isPlatformAdmin={!!session?.user.is_platform_admin} />
       <Alert variant="info">{t("intelNote")}</Alert>
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">{t("feedsTitle")}</h2>

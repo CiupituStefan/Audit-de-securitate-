@@ -138,6 +138,7 @@ def verify(
             or int(limits["max_hosts"]) > local.max_hosts
             or int(limits["max_connections_per_second"]) > local.max_rate
             or not set(int(x) for x in limits.get("ports") or []) <= set(local.ports)
+            or int(limits.get("max_items") or 0) > local.max_items
         ):
             raise TaskRejected("limits_exceeded")
     except (KeyError, TypeError, ValueError):

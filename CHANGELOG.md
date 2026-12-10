@@ -4,6 +4,35 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.5.1] — 2026-12-10 — Sprint 05.1: risk model validation, software inventory & intelligence hardening
+
+### Added
+- Local-agent operation `inventory.packages` (dpkg / apk / rpm, read-only, local host
+  only) and profile `SOFTWARE_INVENTORY_READONLY`; ingestion with platform provenance,
+  batch validation, re-collection and retirement; `software_inventory_collections`.
+- Matching rule `cpe-version-rule/2` for distribution packages (VERSION_AMBIGUOUS when a
+  backport is possible) with the explicit map `distro-cpe-map/1`.
+- EPSS offline import (admin API + CLI) with strict validation, limits, per-date score
+  history (`vulnerability_epss_scores`) and provenance; API sync writes the same history.
+- CVSS v3.1 temporal / environmental context per match (internal calculation, never
+  labelled as NVD); v3.0 / v4.0 / v2 refused (INCOMPLETE).
+- Methodological validation of the risk models (13 versioned scenarios, API, page, test);
+  risk model `cyberaudit-risk/2` seeded inactive; auditor verification of compensating
+  controls.
+- Web: collected-inventory table and collections on the asset page, audit inventory page,
+  EPSS import page, risk-validation page; module catalogue states AVAILABLE / LIMITED /
+  PLANNED / DISABLED.
+- Docs: `docs/sprints/SPRINT_05_1.md`; risks R22–R23.
+
+### Changed
+- Technical evidence may arrive in several parts (`part` column) for multi-part
+  operations only; duplicate results of other operations are refused.
+- Module catalogue: technical audit, vulnerabilities and risk shown as LIMITED.
+
+### Security
+- R4 mitigated: the ZAP API key is passed as a secret file and no longer appears in ZAP
+  logs; CI fails if it does.
+
 ## [0.5.0] — 2026-12-10 — Sprint 05: vulnerability intelligence & risk assessment
 
 ### Added

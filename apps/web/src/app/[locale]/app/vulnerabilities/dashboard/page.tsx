@@ -32,7 +32,7 @@ export default async function OrgRiskDashboardPage({ params, searchParams }: Pag
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
       <PageHeader title={t("dashboardTitle")} subtitle={t("dashboardSubtitle")} />
-      <VulnNav />
+      <VulnNav isPlatformAdmin={!!session?.user.is_platform_admin} />
       {!org ? (
         partial ? <Alert variant="error">{t("loadError")}</Alert> : <Alert variant="info">{t("noOrg")}</Alert>
       ) : (

@@ -27,6 +27,7 @@ class LocalProfile:
     max_hosts: int
     max_rate: int
     ports: tuple[int, ...] = ()
+    max_items: int = 0  # inventory profiles: most packages a task may ask for
 
 
 _BOTH = frozenset({"cloud", "local"})
@@ -54,6 +55,19 @@ REGISTRY: dict[tuple[str, int], LocalProfile] = {
             256,
             20,
             DISCOVERY_PORTS,
+        ),
+        # Sprint 05.1: read-only software inventory of the host the agent runs on.
+        # No network access at all (max_rate 1 / max_hosts 1 are formal), one target.
+        LocalProfile(
+            "SOFTWARE_INVENTORY_READONLY",
+            1,
+            ("inventory.packages",),
+            frozenset({"local"}),
+            300,
+            1,
+            1,
+            1,
+            max_items=20_000,
         ),
     )
 }

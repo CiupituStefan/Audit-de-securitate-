@@ -108,7 +108,8 @@ class ZapClient:
 
 
 def passive_scan(ctx: OpContext, host: str) -> OpResult:
-    if not ctx.options.zap_url:
+    # Sprint 05.1: ZAP is never called without its API key (the API must stay closed).
+    if not ctx.options.zap_url or not ctx.options.zap_api_key:
         return OpResult(
             "web.passive",
             host,

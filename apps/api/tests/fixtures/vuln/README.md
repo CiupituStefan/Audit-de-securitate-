@@ -16,3 +16,4 @@ inside is byte-for-byte the source's content (re-serialised as indented JSON).
 
 Live tests against the real services are separate (`tests/test_vuln_live.py`, opt-in
 with `CA_TEST_LIVE_FEEDS=1`).
+| `epss_scores_subset.csv` / `.csv.gz` | FIRST EPSS daily file `epss_scores-current.csv.gz` downloaded 2026-12-10 (model `v2026.06.15`, score date 2026-12-10, 424 895 rows) | metadata line and header unmodified; rows unmodified, reduced to the CVEs used by the other fixtures plus the first 50 rows of the file (Sprint 05.1 offline import). The full downloaded file was also parsed by `epss_import.parse` (424 895 rows accepted) |

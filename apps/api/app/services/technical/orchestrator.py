@@ -32,6 +32,7 @@ from app.core.context import RequestContext
 from app.core.errors import AppError, not_found
 from app.core.technical import (
     LIVE_TASK_STATUSES,
+    MULTI_PART_OPERATIONS,
     TERMINAL_TASK_STATUSES,
     CheckOutcome,
     ExecutionLocation,
@@ -58,6 +59,7 @@ from app.services.audit import record_event
 from app.services.storage import StorageError, get_document_store, new_key
 from app.services.technical import findings as findings_engine
 from app.services.technical import netpolicy
+from app.services.vuln import inventory as vuln_inventory
 
 MAX_ATTEMPTS = 3
 MAX_RESULTS_PER_TASK = 300
@@ -563,6 +565,14 @@ def submit_results(
     assert profile is not None
     allowed_ops = {op.value for op in profile.operations}
     names, network = _allowed_targets(db, task)
+    # One result per (operation, target), except the batches of a multi-part check.
+    parts: dict[tuple[str, str], int] = {}
+    multi_part = {op.value for op in profile.operations if op in MULTI_PART_OPERATIONS}
+    for r in results:
+        result_key = (r.operation, r.target.strip().lower())
+        parts[result_key] = parts.get(result_key, 0) + 1
+        if parts[result_key] > 1 and r.operation not in multi_part:
+            raise AppError("technical.duplicate_result", status.HTTP_422_UNPROCESSABLE_CONTENT)
     for r in results:
         if r.operation not in allowed_ops:
             raise AppError(
@@ -582,8 +592,11 @@ def submit_results(
     now = utcnow()
     stored: list[tuple[TechnicalEvidence, dict[str, Any]]] = []
     written: list[str] = []
+    seen: dict[tuple[str, str], int] = {}
     try:
         for r in results:
+            part_key = (r.operation, r.target.strip().lower())
+            seen[part_key] = seen.get(part_key, 0) + 1
             canonical = task_signing.canonical_json(r.raw)
             outcome = r.outcome
             # Data gathered by an interrupted task is never complete evidence.
@@ -600,6 +613,7 @@ def submit_results(
                 source=task.location,
                 check_type=r.operation,
                 target=r.target.strip()[:300],
+                part=seen[part_key],
                 collected_at=r.collected_at,
                 received_at=now,
                 scanner_name=r.scanner_name[:60],
@@ -638,6 +652,10 @@ def submit_results(
         for f in findings_engine.normalize(db, ev, raw, now=now):
             db.flush()
             finding_ids.add(f.id)
+    # Sprint 05.1: a software inventory task feeds the asset's collected software.
+    inventory_collection = vuln_inventory.ingest(
+        db, task, executor, stored, interrupted=interrupted
+    )
     outcomes = [ev.outcome for ev, _ in stored]
     counts = {o.value: outcomes.count(o) for o in CheckOutcome if o in outcomes}
     if task.status == TaskStatus.RUNNING and executor_cancelled:
@@ -664,6 +682,12 @@ def submit_results(
         "findings": len(finding_ids),
         "interrupted": interrupted,
     }
+    if inventory_collection is not None:
+        task.result_summary["inventory"] = {
+            "collection_id": str(inventory_collection.id),
+            "status": inventory_collection.status,
+            "packages": inventory_collection.received_packages,
+        }
     if termination is not None:
         task.result_summary["termination"] = termination
     _event(task, "results", executor_id=executor.id, evidence=len(stored), outcomes=counts)

@@ -1,0 +1,24 @@
+{
+  "version": "distro-cpe-map/1",
+  "description": "Curated mapping from Linux distribution package names to the CPE vendor:product used by NVD. Maintained by hand (Sprint 05.1); every identity it produces is a declaration, never verified (cpe_verified=false). A package absent from this list is not correlated automatically: an auditor can verify its CPE manually. Matching is exact on the binary package name or on the source package.",
+  "entries": [
+    {"names": ["apache2", "apache2-bin", "httpd", "httpd-core"], "cpe": [["apache", "http_server"]], "basis": "Apache HTTP Server (Debian/Alpine apache2, RHEL httpd)"},
+    {"names": ["openssl", "libssl3", "libssl1.1", "openssl-libs", "libcrypto3"], "cpe": [["openssl", "openssl"]], "basis": "OpenSSL library and tool"},
+    {"names": ["nginx", "nginx-core", "nginx-light", "nginx-full"], "cpe": [["f5", "nginx"], ["nginx", "nginx"]], "basis": "nginx (NVD lists older CVEs under nginx:nginx, newer under f5:nginx)"},
+    {"names": ["openssh", "openssh-server", "openssh-client", "openssh-clients"], "cpe": [["openbsd", "openssh"]], "basis": "OpenSSH (portable)"},
+    {"names": ["sudo"], "cpe": [["sudo_project", "sudo"]], "basis": "sudo"},
+    {"names": ["bash"], "cpe": [["gnu", "bash"]], "basis": "GNU Bash"},
+    {"names": ["glibc", "libc6", "libc-bin"], "cpe": [["gnu", "glibc"]], "basis": "GNU C Library (Debian source package glibc)"},
+    {"names": ["curl", "libcurl", "libcurl4", "libcurl-minimal", "curl-minimal"], "cpe": [["haxx", "curl"], ["haxx", "libcurl"]], "basis": "curl / libcurl"},
+    {"names": ["apache-log4j2", "liblog4j2-java", "log4j"], "cpe": [["apache", "log4j"]], "basis": "Apache Log4j 2"},
+    {"names": ["samba"], "cpe": [["samba", "samba"]], "basis": "Samba"},
+    {"names": ["bind9", "bind"], "cpe": [["isc", "bind"]], "basis": "ISC BIND 9"},
+    {"names": ["postgresql"], "cpe": [["postgresql", "postgresql"]], "basis": "PostgreSQL server (versioned package names are not mapped)"},
+    {"names": ["mariadb-server", "mariadb"], "cpe": [["mariadb", "mariadb"]], "basis": "MariaDB server"},
+    {"names": ["git"], "cpe": [["git-scm", "git"]], "basis": "Git"},
+    {"names": ["vim"], "cpe": [["vim", "vim"]], "basis": "Vim"},
+    {"names": ["zlib", "zlib1g"], "cpe": [["zlib", "zlib"]], "basis": "zlib (Debian binary zlib1g, source zlib)"},
+    {"names": ["xz-utils", "xz", "liblzma5", "xz-libs"], "cpe": [["tukaani", "xz"]], "basis": "XZ Utils"},
+    {"names": ["systemd"], "cpe": [["systemd_project", "systemd"]], "basis": "systemd"}
+  ]
+}

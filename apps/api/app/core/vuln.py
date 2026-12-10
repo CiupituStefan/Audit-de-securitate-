@@ -164,6 +164,10 @@ class SoftwareSource(StrEnum):
     CLIENT_DOCUMENT = "client_document"  # client statement backed by a document reference
     AUDITOR_VERIFIED = "auditor_verified"
     SCANNER_BANNER = "scanner_banner"  # e.g. an HTTP Server header in technical evidence
+    # Sprint 05.1: read from the host's package database by the enrolled local agent
+    # (profile SOFTWARE_INVENTORY_READONLY). Set only by the platform from signed-task
+    # evidence; never accepted from a request body.
+    AGENT_COLLECTED = "agent_collected"
 
 
 class ExceptionKind(StrEnum):
@@ -211,3 +215,6 @@ class RetestMethod(StrEnum):
 # Upper bound for any exception: no exception is permanent.
 MAX_EXCEPTION_DAYS = 365
 MATCH_RULE_VERSION = "cpe-version-rule/1"
+# Sprint 05.1: distribution packages (agent-collected); see services/vuln/matching.py.
+DISTRO_RULE_VERSION = "cpe-version-rule/2"
+DISTRO_CPE_MAP_VERSION = "distro-cpe-map/1"

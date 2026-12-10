@@ -198,7 +198,9 @@ services:
     environment:
       # Sprint 04.2: set CA_AGENT_ZAP_URL=http://zap:8090 when the "zap" profile runs.
       CA_AGENT_ZAP_URL: ${CA_AGENT_ZAP_URL:-}
-      CA_AGENT_ZAP_API_KEY: ${ZAP_API_KEY:-}
+      # Sprint 05.1: the key is read from the secret file, not an environment variable.
+      CA_AGENT_ZAP_API_KEY_FILE: /run/secrets/zap_api_key
+    secrets: [zap_api_key]
     depends_on:
       agent-gateway: { condition: service_started }
 
@@ -211,35 +213,36 @@ services:
   zap:
     image: ghcr.io/zaproxy/zaproxy:2.17.1
     profiles: ["zap"]
-    command:
-      - zap.sh
-      - -daemon
-      # No unsolicited outbound requests (update checks, news, telemetry): observed
-      # in the S04.2 compose run as lookups of cfu/news/tel.zaproxy.org without it.
-      - -silent
-      - -host
-      - 0.0.0.0
-      - -port
-      - "8090"
-      - -config
-      - api.key=${ZAP_API_KEY:?set ZAP_API_KEY in .env to use the zap profile}
-      - -config
-      - api.addrs.addr.name=.*
-      - -config
-      - api.addrs.addr.regex=true
+    # Sprint 05.1 (risk R4): the API key is a Compose secret read by the wrapper, never a
+    # "-config api.key=..." argument or an environment variable (ZAP logs -config values;
+    # arguments and environment are visible in "docker inspect"). The wrapper also stops
+    # ZAP from logging configuration values. -silent: no update/news/telemetry lookups
+    # (observed in the S04.2 compose run without it).
+    entrypoint: ["/bin/sh", "/zap/cyberaudit/start-zap.sh"]
+    environment:
+      ZAP_HOST: 0.0.0.0
+      ZAP_PORT: "8090"
+      ZAP_API_ADDR_NAME: ".*"
+      ZAP_API_ADDR_REGEX: "true"
+    secrets: [zap_api_key]
+    volumes: ["./infra/zap:/zap/cyberaudit:ro"]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 2g
     cpus: 2
     pids_limit: 512
     healthcheck:
-      test: ["CMD-SHELL", "curl -fs -H \"X-ZAP-API-Key: $$ZAP_KEY\" http://127.0.0.1:8090/JSON/core/view/version/ >/dev/null"]
+      test: ["CMD-SHELL", "curl -fs -H \"X-ZAP-API-Key: $$(head -n 1 /run/secrets/zap_api_key)\" http://127.0.0.1:8090/JSON/core/view/version/ >/dev/null"]
       interval: 10s
       timeout: 5s
       retries: 30
       start_period: 60s
-    environment:
-      ZAP_KEY: ${ZAP_API_KEY:-}
+
+secrets:
+  # Value taken from ZAP_API_KEY in .env / the environment of "docker compose", handed to
+  # the container as a file (/run/secrets/zap_api_key).
+  zap_api_key:
+    environment: ZAP_API_KEY
 
 volumes:
   pgdata:

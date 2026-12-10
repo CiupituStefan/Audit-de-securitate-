@@ -76,6 +76,25 @@ class Paths:
         return self.state_dir / "agent.log"
 
 
+def _zap_api_key() -> str | None:
+    """ZAP API key from ``CA_AGENT_ZAP_API_KEY_FILE`` (preferred: a secret file, not
+    visible in ``docker inspect``) or ``CA_AGENT_ZAP_API_KEY``. Never logged."""
+    direct = os.environ.get("CA_AGENT_ZAP_API_KEY") or None
+    path = os.environ.get("CA_AGENT_ZAP_API_KEY_FILE") or None
+    if direct and path:
+        raise ConfigError("set CA_AGENT_ZAP_API_KEY or CA_AGENT_ZAP_API_KEY_FILE, not both")
+    if path is None:
+        return direct
+    try:
+        with open(path, encoding="utf-8") as fh:
+            value = fh.readline().strip()
+    except OSError:
+        raise ConfigError("CA_AGENT_ZAP_API_KEY_FILE is not readable") from None
+    # An empty secret means ZAP is not configured (compose without the "zap" profile);
+    # the ZAP operation then reports itself unavailable instead of running unauthenticated.
+    return value or None
+
+
 @dataclass(frozen=True)
 class RuntimeOptions:
     """Environment-level options (never received from the platform)."""
@@ -86,6 +105,10 @@ class RuntimeOptions:
     zap_url: str | None = None
     zap_api_key: str | None = None
     nmap_path: str = "nmap"
+    rpm_path: str = "rpm"
+    # Test environments only: read the package databases below this directory instead of
+    # "/" (fixtures). Refused outside CA_AGENT_ENVIRONMENT=test.
+    inventory_root: str | None = None
     # Test environments only: extra networks treated as public by the cloud guard.
     test_allow_cidrs: tuple[str, ...] = ()
     # Test environments only: map a target hostname's ports to local test ports.
@@ -100,7 +123,8 @@ class RuntimeOptions:
             if ":" in pair:
                 a, b = pair.split(":", 1)
                 port_map[int(a)] = int(b)
-        if (allow or port_map) and env != "test":
+        inventory_root = os.environ.get("CA_AGENT_INVENTORY_ROOT") or None
+        if (allow or port_map or inventory_root) and env != "test":
             raise ConfigError("test overrides are refused outside CA_AGENT_ENVIRONMENT=test")
         dns = tuple(s for s in os.environ.get("CA_AGENT_DNS_SERVERS", "").split(",") if s)
         return cls(
@@ -108,8 +132,10 @@ class RuntimeOptions:
             dns_servers=dns,
             dns_port=int(os.environ.get("CA_AGENT_DNS_PORT", "53")),
             zap_url=os.environ.get("CA_AGENT_ZAP_URL") or None,
-            zap_api_key=os.environ.get("CA_AGENT_ZAP_API_KEY") or None,
+            zap_api_key=_zap_api_key(),
             nmap_path=os.environ.get("CA_AGENT_NMAP_PATH", "nmap"),
+            rpm_path=os.environ.get("CA_AGENT_RPM_PATH", "rpm"),
+            inventory_root=inventory_root,
             test_allow_cidrs=allow,
             test_port_map=port_map,
         )

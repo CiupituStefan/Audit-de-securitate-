@@ -25,3 +25,17 @@ export function ManualSyncAction() {
     />
   );
 }
+
+/** Platform administrators only: offline import of one FIRST EPSS CSV file (.csv or .csv.gz, max 32 MiB). */
+export function EpssImportAction() {
+  const t = useTranslations("Vuln");
+  return (
+    <ActionForm
+      path="/admin/vulnerability-feeds/epss/import"
+      multipart
+      testId="epss-import"
+      fields={[{ name: "file", label: t("epssFile"), kind: "file", required: true, help: t("epssFileHelp") }]}
+      submitLabel={t("epssImportSubmit")}
+    />
+  );
+}

@@ -134,6 +134,10 @@ class FeedRunOut(ApiModel):
     removed: int
     dataset_version: str | None
     error_code: str | None
+    # Sprint 05.1: provenance of file imports (file name, SHA-256, size, rows, dates).
+    params: dict[str, Any] = {}
+    cursor: dict[str, Any] = {}
+    triggered_by_user_id: uuid.UUID | None = None
 
 
 class FeedStatusOut(ApiModel):
@@ -255,6 +259,41 @@ class SoftwareOut(ApiModel):
     verified_at: datetime | None
     retired_at: datetime | None
     created_at: datetime
+    # Sprint 05.1 — collected package metadata (null for declared / verified items).
+    package_manager: str | None = None
+    architecture: str | None = None
+    distributor: str | None = None
+    source_package: str | None = None
+    inventory_collection_id: uuid.UUID | None = None
+    retired_reason: str | None = None
+
+
+class InventoryCollectionOut(ApiModel):
+    id: uuid.UUID
+    organization_id: uuid.UUID
+    asset_id: uuid.UUID
+    audit_id: uuid.UUID
+    task_id: uuid.UUID
+    agent_id: uuid.UUID | None
+    agent_version: str | None
+    scope_version_id: uuid.UUID
+    authorization_id: uuid.UUID
+    status: str
+    sources: list[dict[str, Any]]
+    os_release: dict[str, Any]
+    total_packages: int
+    received_packages: int
+    batches_expected: int
+    batches_received: int
+    evidence_ids: list[str]
+    sha256: str
+    error_codes: list[str]
+    collected_at: datetime | None
+    received_at: datetime
+    created_count: int
+    updated_count: int
+    unchanged_count: int
+    retired_count: int
 
 
 # ---------------------------------------------------------------------------
@@ -381,6 +420,40 @@ class ExceptionOut(ApiModel):
     created_at: datetime
     cve_id: str | None = None
     asset_name: str | None = None
+    # Sprint 05.1: a compensating control counts in risk model v2 only once an auditor
+    # verified it (a client statement alone is not verification).
+    control_verified_by_user_id: uuid.UUID | None = None
+    control_verified_at: datetime | None = None
+    control_verification_note: str | None = None
+
+
+class ControlVerificationIn(ApiModel):
+    note: str = Field(min_length=10, max_length=2000)
+
+
+class CvssContextIn(ApiModel):
+    metrics: dict[str, str] = Field(max_length=20)
+    justification: str = Field(min_length=10, max_length=4000)
+
+
+class CvssContextOut(ApiModel):
+    id: uuid.UUID
+    match_id: uuid.UUID
+    metric_id: uuid.UUID | None
+    cvss_version: str
+    base_vector: str
+    base_score_published: Decimal | None
+    base_score_computed: Decimal
+    supplemental_metrics: dict[str, str]
+    full_vector: str
+    temporal_score: Decimal | None
+    environmental_score: Decimal | None
+    calculator: str
+    justification: str
+    created_at: datetime
+    created_by_user_id: uuid.UUID | None
+    label: str = "calculated_internally_not_nvd"
+    official: bool = False
 
 
 class DocumentOut(ApiModel):

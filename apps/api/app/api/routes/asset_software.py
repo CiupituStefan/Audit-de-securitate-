@@ -9,6 +9,11 @@ client members and linked providers; cross-organisation access is 404).
   provider user with ``asset:verify`` can mark a CPE identity or a version as verified
   (auditor_verified). A version change never closes a vulnerability: it flags the
   related matches for review.
+* Sprint 05.1 — ``agent_collected`` items are written only by the platform from a signed
+  inventory task. Nobody can create one through the API; their version and provenance
+  are read-only (a new collection updates them). The client cannot change or retire
+  them; an auditor may only set / verify the CPE identity, record a verification and
+  retire an item with a justification.
 """
 
 from __future__ import annotations
@@ -26,11 +31,16 @@ from app.core.rbac import Permission
 from app.core.vuln import SoftwareSource
 from app.db.base import utcnow
 from app.models import Asset, Audit, TechnicalEvidence
-from app.models.vulnerability import AssetCriticalityHistory, AssetSoftware
+from app.models.vulnerability import (
+    AssetCriticalityHistory,
+    AssetSoftware,
+    SoftwareInventoryCollection,
+)
 from app.schemas.vulnerabilities import (
     BusinessContext,
     BusinessContextOut,
     CriticalityHistoryOut,
+    InventoryCollectionOut,
     NoteIn,
     SoftwareCreate,
     SoftwareOut,
@@ -268,6 +278,14 @@ def create_software(
     return sw
 
 
+def _collected_guard(access: InventoryAccess, sw: AssetSoftware) -> None:
+    """Collected items: the client can never change them (provenance is the platform's)."""
+    if sw.source == SoftwareSource.AGENT_COLLECTED and access.acts_as_client(
+        Permission.ASSET_MANAGE
+    ):
+        raise AppError("vuln.collected_software_readonly", status.HTTP_403_FORBIDDEN)
+
+
 def _software(db: DB, asset: Asset, software_id: uuid.UUID) -> AssetSoftware:
     sw = db.scalar(
         select(AssetSoftware).where(
@@ -297,12 +315,28 @@ def update_software(
     sw = _software(db, asset, software_id)
     if sw.retired_at is not None:
         raise AppError("vuln.software_retired", status.HTTP_409_CONFLICT)
+    _collected_guard(access, sw)
     data = body.model_dump(exclude_unset=True, exclude={"justification"})
+    collected = sw.source == SoftwareSource.AGENT_COLLECTED
+    if collected and ("version" in data or "observed_at" in data):
+        # What the host reported is changed only by a new collection.
+        raise AppError("vuln.collected_software_readonly", status.HTTP_409_CONFLICT)
     before = {"version": sw.version, "cpe": sw.cpe}
     if "cpe" in data:
         sw.cpe_vendor, sw.cpe_product = parse_cpe_identity(data["cpe"])
         sw.cpe = data["cpe"]
         sw.cpe_verified = False
+        if collected:
+            # The auditor's identity replaces the curated map's proposal.
+            sw.evidence = {
+                **sw.evidence,
+                "mapping": {
+                    **(sw.evidence.get("mapping") or {}),
+                    "cpe": [],
+                    "overridden": True,
+                    "overridden_by_user_id": str(auth.user.id),
+                },
+            }
     if "version" in data:
         sw.version = (data["version"] or "").strip() or None
     if "evidence_note" in data:
@@ -366,11 +400,17 @@ def verify_software(
     if body.version_verified and not sw.version:
         raise AppError("vuln.version_required", status.HTTP_422_UNPROCESSABLE_CONTENT)
     sw.cpe_verified = body.cpe_verified
-    if body.version_verified:
+    collected = sw.source == SoftwareSource.AGENT_COLLECTED
+    if body.version_verified and not collected:
         sw.source = SoftwareSource.AUDITOR_VERIFIED
     sw.verified_by_user_id = auth.user.id
     sw.verified_at = utcnow()
     sw.evidence = {**sw.evidence, "verification_method": body.method}
+    if collected:
+        # A collected item stays "collected" (its provenance is kept); the auditor's
+        # check is recorded next to it. Its distribution version is still never read
+        # as an upstream version by the matching rule.
+        sw.evidence = {**sw.evidence, "version_verified": body.version_verified}
     _log(
         db,
         access,
@@ -407,7 +447,9 @@ def retire_software(
     sw = _software(db, asset, software_id)
     if sw.retired_at is not None:
         raise AppError("vuln.software_retired", status.HTTP_409_CONFLICT)
+    _collected_guard(access, sw)
     sw.retired_at = utcnow()
+    sw.retired_reason = "manual"
     flagged = flag_software_change(
         db, sw, auth.user.id, {"retired": True, "justification": body.note}
     )
@@ -423,3 +465,23 @@ def retire_software(
     db.commit()
     db.refresh(sw)
     return sw
+
+
+@router.get("/inventory-collections", response_model=list[InventoryCollectionOut])
+def list_collections(
+    org_id: uuid.UUID, asset_id: uuid.UUID, auth: CurrentAuth, db: DB
+) -> list[SoftwareInventoryCollection]:
+    """Inventory collections for one asset (newest first), with their provenance."""
+    access = load_inventory_access(db, auth, org_id)
+    asset = _asset(db, access, asset_id)
+    return list(
+        db.scalars(
+            select(SoftwareInventoryCollection)
+            .where(
+                SoftwareInventoryCollection.asset_id == asset.id,
+                SoftwareInventoryCollection.organization_id == asset.organization_id,
+            )
+            .order_by(SoftwareInventoryCollection.received_at.desc())
+            .limit(200)
+        )
+    )

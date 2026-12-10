@@ -928,7 +928,11 @@ def test_profiles_are_versioned_and_listed(eng: Engagement) -> None:  # noqa: F8
         "LIMITED_TCP_CONNECTIVITY",
         "WEB_PASSIVE_ANALYSIS",
         "INTERNAL_ASSET_DISCOVERY",
+        # Sprint 05.1 (controlled update): read-only package inventory, agent only.
+        "SOFTWARE_INVENTORY_READONLY",
     }
+    inventory = profiles["SOFTWARE_INVENTORY_READONLY"]
+    assert inventory["locations"] == ["agent"] and inventory["operations"] == ["inventory.packages"]
     assert all(p["version"] == 1 for p in profiles.values())
     assert profiles["INTERNAL_ASSET_DISCOVERY"]["locations"] == ["agent"]
     assert profiles["WEB_PASSIVE_ANALYSIS"]["enabled"] is False

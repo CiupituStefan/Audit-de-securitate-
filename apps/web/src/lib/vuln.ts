@@ -40,7 +40,9 @@ export const IMPACT_FIELDS = [
 ] as const;
 export type ImpactField = (typeof IMPACT_FIELDS)[number];
 
-export const SOFTWARE_SOURCES = ["client_declared", "client_document", "auditor_verified", "scanner_banner"] as const;
+export const SOFTWARE_SOURCES = ["client_declared", "client_document", "auditor_verified", "scanner_banner", "agent_collected"] as const;
+/** Sources a person may declare by hand; `agent_collected` is set only by the platform from a signed agent task. */
+export const MANUAL_SOFTWARE_SOURCES = ["client_declared", "client_document", "auditor_verified", "scanner_banner"] as const;
 export type SoftwareSource = (typeof SOFTWARE_SOURCES)[number];
 export const CLIENT_SOFTWARE_SOURCES: SoftwareSource[] = ["client_declared", "client_document"];
 
@@ -359,6 +361,72 @@ export interface Software {
   verified_at: string | null;
   retired_at: string | null;
   created_at: string;
+  // Sprint 05.1 — agent-collected inventory (null for manual entries).
+  package_manager?: string | null;
+  architecture?: string | null;
+  distributor?: string | null;
+  source_package?: string | null;
+  inventory_collection_id?: string | null;
+  retired_reason?: string | null;
+}
+
+export type InventoryStatus = "complete" | "partial" | "unknown" | "failed" | "interrupted";
+export interface InventoryCollection {
+  id: string;
+  organization_id: string;
+  asset_id: string;
+  audit_id: string;
+  task_id: string;
+  agent_id: string | null;
+  agent_version: string | null;
+  scope_version_id: string;
+  authorization_id: string;
+  status: InventoryStatus;
+  sources: Record<string, unknown>[];
+  os_release: Record<string, string>;
+  total_packages: number;
+  received_packages: number;
+  batches_expected: number;
+  batches_received: number;
+  evidence_ids: string[];
+  sha256: string;
+  error_codes: string[];
+  collected_at: string | null;
+  received_at: string;
+  created_count: number;
+  updated_count: number;
+  unchanged_count: number;
+  retired_count: number;
+}
+
+export interface RiskResultView {
+  level: RiskLevel;
+  score: string | null;
+  provisional_score: string | null;
+  confidence: string;
+  priority: Priority;
+  provisional: boolean;
+  saturated: boolean;
+  missing: string[];
+  codes: string[];
+}
+export interface RiskValidationScenario {
+  id: string;
+  title: string;
+  inputs: Record<string, unknown>;
+  justification: string;
+  factors: string[];
+  missing_information: string[];
+  results: Record<string, { engine: string; expected: RiskResultView | null; actual: RiskResultView; matches: boolean | null }>;
+}
+export interface RiskValidation {
+  scenario_set: string;
+  activity: "methodological_validation";
+  calibrated: false;
+  all_match: boolean;
+  models: { version: number; engine: string; name: string; is_active: boolean }[];
+  scenarios: RiskValidationScenario[];
+  limits: string[];
 }
 
 export interface CriticalityHistory {
@@ -394,4 +462,24 @@ export function paramText(v: unknown): string {
   if (Array.isArray(v)) return v.map(paramText).join(", ");
   if (typeof v === "object") return JSON.stringify(v);
   return String(v);
+}
+
+/** One feed run (admin view); file imports carry their provenance in params/cursor. */
+export interface FeedRun {
+  id: string;
+  source: FeedSource;
+  trigger: string;
+  mode: string;
+  status: SyncStatus;
+  started_at: string;
+  finished_at: string | null;
+  fetched: number;
+  created: number;
+  updated: number;
+  unchanged: number;
+  dataset_version: string | null;
+  error_code: string | null;
+  params: Record<string, unknown>;
+  cursor: Record<string, unknown>;
+  triggered_by_user_id?: string | null;
 }

@@ -1,4 +1,4 @@
-"""CYBERAUDIT PRO internal risk engine (``cyberaudit-risk/1``).
+"""CYBERAUDIT PRO internal risk engine (``cyberaudit-risk/1`` and ``/2``).
 
 NOT an international standard and not CVSS: the CVSS base score describes the
 vulnerability; this score estimates the risk *for this asset of this organisation*.
@@ -55,9 +55,32 @@ class RiskInputs:
     kev_age_days: int | None
     fix_reference: str  # "patch_reference_published" | "unknown" (informative)
     assessed_on: str  # ISO date, used for due-date suggestions
+    # Sprint 05.1 (model v2). Optional and left out of the stored inputs / hash when
+    # None, so that every v1 evaluation keeps reproducing byte for byte.
+    compensating_control_verified: bool | None = None
+    match_status: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        data = asdict(self)
+        for key in _OPTIONAL_INPUTS:
+            if data.get(key) is None:
+                data.pop(key, None)
+        return data
+
+
+_OPTIONAL_INPUTS = ("compensating_control_verified", "match_status")
+# Statuses in which an auditor has confirmed the match (assessments are only saved there).
+_CONFIRMED_STATUSES = frozenset(
+    {
+        "CONFIRMED",
+        "RISK_ASSESSED",
+        "REMEDIATION_REQUIRED",
+        "REMEDIATION_IN_PROGRESS",
+        "READY_FOR_RETEST",
+        "RETESTED",
+        "CLOSED",
+    }
+)
 
 
 @dataclass
@@ -73,6 +96,10 @@ class RiskResult:
     suggested_due_date: str | None
     inputs_sha256: str = ""
     provisional_score: Decimal | None = field(default=None)
+    # Model v2: preview of a match not confirmed by an auditor (no priority suggested).
+    provisional: bool = False
+    # The product exceeded max_score and was capped (scores at the cap are not ordered).
+    saturated: bool = False
 
 
 def _d(value: float | str) -> Decimal:
@@ -114,10 +141,20 @@ def compute(inputs: RiskInputs, config: dict[str, Any], model_version: int) -> R
     # --- threat ----------------------------------------------------------------
     threat = _d(config["threat"]["default"])
     threat_reason = "default"
+    epss_stale = bool(
+        config.get("epss_stale_not_used")
+        and inputs.epss_score is not None
+        and inputs.epss_age_days is not None
+        and inputs.epss_age_days > config["stale_feed_days"]["epss"]
+    )
+    if epss_stale:
+        # v2: an outdated probability is not evidence of current exploitation activity.
+        missing.append("epss")
+        why.append({"code": "risk.epss_stale_ignored", "params": {"days": inputs.epss_age_days}})
     if inputs.kev_listed:
         threat, threat_reason = _d(config["threat"]["kev"]), "kev_listed"
         why.append({"code": "risk.kev_listed", "params": {"due": inputs.kev_due_date}})
-    elif inputs.epss_score is not None:
+    elif inputs.epss_score is not None and not epss_stale:
         epss = _d(inputs.epss_score)
         for band in config["threat"]["epss_bands"]:
             if epss >= _d(band["min"]):
@@ -154,7 +191,20 @@ def compute(inputs: RiskInputs, config: dict[str, Any], model_version: int) -> R
 
     # --- compensating controls -------------------------------------------------
     comp = _d(1)
-    if inputs.compensating_control_exception:
+    control_unverified = bool(
+        inputs.compensating_control_exception
+        and config.get("compensating_control_requires_verification")
+        and not inputs.compensating_control_verified
+    )
+    if control_unverified:
+        # v2: declared / approved by the client but not verified by an auditor.
+        why.append(
+            {
+                "code": "risk.compensating_control_unverified",
+                "params": {"exception": inputs.compensating_control_exception},
+            }
+        )
+    elif inputs.compensating_control_exception:
         comp = _d(config["compensating_control"])
         why.append(
             {
@@ -162,7 +212,10 @@ def compute(inputs: RiskInputs, config: dict[str, Any], model_version: int) -> R
                 "params": {"exception": inputs.compensating_control_exception},
             }
         )
-    factors.append({"name": "compensating_control", "factor": str(comp)})
+    comp_factor: dict[str, Any] = {"name": "compensating_control", "factor": str(comp)}
+    if config.get("compensating_control_requires_verification"):
+        comp_factor["verified"] = bool(inputs.compensating_control_verified)
+    factors.append(comp_factor)
     if inputs.risk_accepted_exception:
         why.append(
             {"code": "risk.risk_accepted", "params": {"exception": inputs.risk_accepted_exception}}
@@ -216,13 +269,30 @@ def compute(inputs: RiskInputs, config: dict[str, Any], model_version: int) -> R
         if _LEVEL_RANK.index(level) < _LEVEL_RANK.index(floor):
             level = floor
             why.append({"code": "risk.kev_floor", "params": {"level": floor.value}})
-    factors.append(
-        {"name": "result", "raw": str(raw.quantize(Decimal("0.001"))), "score": str(score)}
-    )
+    result_factor: dict[str, Any] = {
+        "name": "result",
+        "raw": str(raw.quantize(Decimal("0.001"))),
+        "score": str(score),
+    }
+    v2 = config["engine"] == "cyberaudit-risk/2"
+    saturated = v2 and raw > _d(config["max_score"])
+    if v2:
+        result_factor["saturated"] = saturated
+    if saturated:
+        why.append({"code": "risk.score_capped", "params": {"raw": result_factor["raw"]}})
+    factors.append(result_factor)
 
     context_missing = [m for m in missing if m in CONTEXT_FACTORS]
-    if len(context_missing) > config["max_missing_context"]:
-        why.insert(0, {"code": "risk.insufficient_data", "params": {"missing": context_missing}})
+    # v2: exposure and every business-impact field unknown -> the only organisational
+    # input left is the declared criticality label, which is not enough to rank risk.
+    no_org_context = bool(
+        config.get("require_organisational_context")
+        and "exposure" in context_missing
+        and "business_impact" in context_missing
+    )
+    if no_org_context or len(context_missing) > config["max_missing_context"]:
+        code = "risk.no_organisational_context" if no_org_context else "risk.insufficient_data"
+        why.insert(0, {"code": code, "params": {"missing": context_missing}})
         return RiskResult(
             engine,
             None,
@@ -235,10 +305,45 @@ def compute(inputs: RiskInputs, config: dict[str, Any], model_version: int) -> R
             None,
             sha,
             provisional_score=score,
+            saturated=saturated,
+        )
+
+    if (
+        config.get("provisional_unless_confirmed")
+        and inputs.match_status is not None
+        and inputs.match_status not in _CONFIRMED_STATUSES
+    ):
+        # v2: the auditor has not confirmed that the product/version is affected.
+        why.insert(0, {"code": "risk.provisional_unconfirmed_match", "params": {}})
+        return RiskResult(
+            engine,
+            score,
+            level,
+            "low",
+            missing,
+            factors,
+            why,
+            RemediationPriority.UNSET,
+            None,
+            sha,
+            provisional=True,
+            saturated=saturated,
         )
 
     priority, due = _priority(level, inputs, config)
-    return RiskResult(engine, score, level, confidence, missing, factors, why, priority, due, sha)
+    return RiskResult(
+        engine,
+        score,
+        level,
+        confidence,
+        missing,
+        factors,
+        why,
+        priority,
+        due,
+        sha,
+        saturated=saturated,
+    )
 
 
 def _priority(
@@ -309,6 +414,16 @@ def validate_config(config: dict[str, Any]) -> list[str]:
                 errors.append(f"priority.{key}:due_days_invalid")
             if not isinstance(rule["levels"], list):
                 errors.append(f"priority.{key}:levels_invalid")
+        if config["engine"] not in ("cyberaudit-risk/1", "cyberaudit-risk/2"):
+            errors.append("engine:unknown")
+        for flag in (
+            "compensating_control_requires_verification",
+            "epss_stale_not_used",
+            "require_organisational_context",
+            "provisional_unless_confirmed",
+        ):
+            if flag in config and not isinstance(config[flag], bool):
+                errors.append(f"{flag}:invalid")
     except (KeyError, TypeError):
         errors.append("config:missing_keys")
     return errors

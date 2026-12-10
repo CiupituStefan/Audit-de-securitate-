@@ -47,6 +47,7 @@ from app.models import (
     TechnicalFinding,
     TechnicalTask,
 )
+from app.models.vulnerability import SoftwareInventoryCollection
 from app.schemas.technical import (
     AgentOut,
     AgentRevoke,
@@ -72,6 +73,7 @@ from app.schemas.technical import (
     TaskEventOut,
     TaskOut,
 )
+from app.schemas.vulnerabilities import InventoryCollectionOut
 from app.services import testing_gate
 from app.services.audit import record_event
 from app.services.audits import user_refs
@@ -318,6 +320,30 @@ def list_tasks(
         stmt = stmt.where(TechnicalTask.status == status_filter)
     return _task_out(
         db, list(db.scalars(stmt.order_by(TechnicalTask.created_at.desc()).limit(limit)))
+    )
+
+
+@router.get(
+    "/audits/{audit_id}/technical/inventory-collections",
+    response_model=list[InventoryCollectionOut],
+)
+def list_inventory_collections(
+    audit_id: uuid.UUID,
+    auth: CurrentAuth,
+    db: DB,
+    asset_id: uuid.UUID | None = Query(default=None),
+) -> list[SoftwareInventoryCollection]:
+    """Software inventory collections of the audit (Sprint 05.1), newest first. The
+    organisation is the audit's client organisation, derived server-side."""
+    access = load_audit_access(db, auth, audit_id)
+    stmt = select(SoftwareInventoryCollection).where(
+        SoftwareInventoryCollection.audit_id == access.audit.id,
+        SoftwareInventoryCollection.organization_id == access.audit.client_organization_id,
+    )
+    if asset_id is not None:
+        stmt = stmt.where(SoftwareInventoryCollection.asset_id == asset_id)
+    return list(
+        db.scalars(stmt.order_by(SoftwareInventoryCollection.received_at.desc()).limit(200))
     )
 
 

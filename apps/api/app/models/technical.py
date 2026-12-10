@@ -229,7 +229,11 @@ class TechnicalTaskEvent(UUIDPrimaryKey, Base):
 class TechnicalEvidence(UUIDPrimaryKey, Base):
     __tablename__ = "technical_evidence"
     __table_args__ = (
-        UniqueConstraint("task_id", "check_type", "target", name="uq_evidence_task_check"),
+        # Sprint 05.1: ``part`` numbers the batches of one check (software inventory);
+        # every other check has exactly one part.
+        UniqueConstraint(
+            "task_id", "check_type", "target", "part", name="uq_evidence_task_check_part"
+        ),
         Index("ix_technical_evidence_audit", "audit_id", "collected_at"),
     )
 
@@ -248,6 +252,7 @@ class TechnicalEvidence(UUIDPrimaryKey, Base):
     )
     check_type: Mapped[str] = mapped_column(String(40), nullable=False)
     target: Mapped[str] = mapped_column(String(300), nullable=False)
+    part: Mapped[int] = mapped_column(Integer, default=1, server_default="1", nullable=False)
     collected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     received_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False

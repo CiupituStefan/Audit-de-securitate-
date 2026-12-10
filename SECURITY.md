@@ -274,3 +274,34 @@ recorded in the audit log:
 - **Feed administration** (manual sync, risk-model activation) is restricted to platform
   administrators and rate limited.
 - Evidence uploads reuse the antivirus quarantine; files are downloadable only once clean.
+
+## Sprint 05.1 — inventory, EPSS import, risk validation, R4
+
+- **Agent inventory is read-only and predefined.** One registered operation
+  (`inventory.packages`) in profile `SOFTWARE_INVENTORY_READONLY`: local host only, fixed
+  readers for dpkg/apk files and `rpm -qa` with a fixed argument list (no shell, no
+  arguments from the cloud); no install/remove/update, no write to the package database,
+  no remote shell, no arbitrary command, no PowerShell (Windows NOT IMPLEMENTED). No
+  passwords, tokens, environment variables, configuration file contents, keys or personal
+  data are collected; `/etc/os-release` is reduced to five keys. Limits: 300 s, 20 000
+  packages, signed batches of 1 000.
+- **Provenance is the platform's**, built from the task row (organisation, asset, audit,
+  scope, authorization, agent); the payload cannot set it, and the client cannot edit,
+  retire or re-label collected rows. Forged targets, revoked authorizations or agents,
+  cross-tenant results and profile misuse are refused (tests in
+  `apps/api/tests/test_vuln_inventory.py`).
+- **No automatic vulnerability conclusion from an inventory**: distribution versions
+  inside an upstream range are VERSION_AMBIGUOUS and need human review; unmapped packages
+  are never matched by name; nothing is confirmed automatically.
+- **EPSS file import**: platform administrators only, size/row/decompression limits
+  (gzip-bomb guard), strict format, whole-file validation before writing, audit event for
+  success and failure, failed import never marks the source fresh, score history insert-only (never rewritten by the application).
+- **CVSS context** scores are labelled as internal calculations, never as NVD scores;
+  unvalidated versions are refused.
+- **R4 (ZAP API key in logs) mitigated**: key delivered as a secret file and written only
+  to ZAP's configuration file, never as a `-config` argument or environment variable;
+  automated log check in CI. ZAP authentication kept, ZAP disabled by default, active
+  scanning never enabled.
+- Risk model v2 is seeded inactive; the models are **methodologically validated, not
+  calibrated**. The product is **not production-ready** (R1 HSM/KMS, R7 independent VM,
+  R8 production deployment remain open).

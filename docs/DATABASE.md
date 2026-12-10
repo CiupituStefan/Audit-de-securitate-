@@ -280,3 +280,37 @@ description: `docs/VULNERABILITY_INTELLIGENCE.md` §2.
 - Columns added to `assets`: exposure, operational / financial / availability impact, data
   sensitivity, confidentiality / integrity / continuity importance (default `unknown`),
   business context note.
+
+## Changes in revision `0006` (Sprint 05.1)
+
+Migration `20261210_0006_sprint_05_1_inventory_epss_cvss_context_.py` (down revision
+`0005`; upgrade → check → downgrade → upgrade → `alembic check` verified clean).
+
+- `vulnerability_epss_scores` (global): one row per CVE and FIRST score date
+  (`uq_epss_score_cve_date`), `epss` / `percentile` checked in [0, 1], model version,
+  `sync_run_id` (the API sync or file import that wrote it), `recorded_at`. The
+  application only inserts (`ON CONFLICT DO NOTHING`) and never updates or deletes these
+  rows; there is **no** database trigger enforcing it (unlike the assessment tables).
+- `software_inventory_collections` (tenant: `organization_id`, composite keys to
+  asset/audit): task, agent, agent version, scope version, authorization, status
+  (`complete`/`partial`/`unknown`/`failed`/`interrupted`), sources, `os_release`
+  (whitelisted keys), package and batch counts, evidence ids, SHA-256, error codes,
+  created/updated/unchanged/retired counts. Written only by the platform from a task.
+- `cvss_context_assessments` (tenant): match, CVSS version, base vector and published
+  base score, temporal/environmental metrics, full vector, computed temporal and
+  environmental scores (`calculated_internally_not_nvd`), justification, author;
+  append-only triggers (no UPDATE/DELETE/TRUNCATE).
+- `asset_software`: `package_manager`, `architecture`, `distributor`, `source_package`,
+  `inventory_collection_id` (FK, `SET NULL`), `retired_reason`; partial unique index
+  `uq_asset_software_collected_live` on (asset, package manager, product, architecture,
+  version) for live agent-collected rows (several kernel versions may coexist).
+- `vulnerability_exceptions`: `control_verified_by_user_id`, `control_verified_at`,
+  `control_verification_note` (auditor verification of a compensating control).
+- `technical_evidence`: `part` (default 1); unique constraint
+  `uq_evidence_task_check` replaced by `uq_evidence_task_check_part` (task, check type,
+  target, part) so an inventory can arrive in several signed batches. Only operations in
+  `MULTI_PART_OPERATIONS` may send more than one part; duplicates of other operations are
+  refused (422 `technical.duplicate_result`). Downgrade removes parts > 1.
+- `risk_models`: model version 2 (`cyberaudit-risk/2`) inserted **inactive** (immutability
+  trigger disabled only for the seed insert, then re-enabled). Model 1 is unchanged and
+  stays active; stored assessments are never recalculated.

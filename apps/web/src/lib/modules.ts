@@ -1,26 +1,45 @@
 /**
- * Release status of the 18 platform modules. This list is the honest, user-facing
- * statement of what exists. Update it only when a module ships with tests.
+ * Release status of the 18 platform modules — the honest, user-facing statement of what
+ * exists (Sprint 05.1: states AVAILABLE / LIMITED / PLANNED / DISABLED).
+ *
+ * - AVAILABLE: usable end to end, with tests.
+ * - LIMITED: usable, but only part of the module's intended scope exists (the `scope`
+ *   message key says which part); never shown as AVAILABLE.
+ * - PLANNED: not usable yet.
+ * - DISABLED: implemented but switched off on this installation (decided at runtime, e.g.
+ *   the technical engine feature flag) — see `effectiveStatus`.
+ *
+ * Update only when a module ships with tests.
  */
-export type ModuleStatus = "operational" | "foundation" | "planned";
+export type ModuleStatus = "available" | "limited" | "planned" | "disabled";
 
-export const PLATFORM_MODULES: { key: string; status: ModuleStatus; phase: number }[] = [
-  { key: "publicWebsite", status: "foundation", phase: 1 },
-  { key: "auth", status: "operational", phase: 1 },
-  { key: "organizations", status: "foundation", phase: 1 },
-  { key: "clientPortal", status: "foundation", phase: 1 },
-  { key: "auditorDashboard", status: "foundation", phase: 1 },
-  { key: "projects", status: "operational", phase: 2 },
+export const PLATFORM_MODULES: { key: string; status: Exclude<ModuleStatus, "disabled">; phase: number }[] = [
+  { key: "publicWebsite", status: "limited", phase: 1 },
+  { key: "auth", status: "available", phase: 1 },
+  { key: "organizations", status: "limited", phase: 1 },
+  { key: "clientPortal", status: "limited", phase: 1 },
+  { key: "auditorDashboard", status: "limited", phase: 1 },
+  { key: "projects", status: "available", phase: 2 },
   { key: "questionnaires", status: "planned", phase: 4 },
-  { key: "documents", status: "planned", phase: 4 },
-  { key: "technicalAudit", status: "planned", phase: 6 },
+  { key: "documents", status: "limited", phase: 4 },
+  // Passive profiles and read-only inventory only; ZAP off by default, Greenbone disabled.
+  { key: "technicalAudit", status: "limited", phase: 6 },
   { key: "compliance", status: "planned", phase: 5 },
-  { key: "vulnerabilities", status: "planned", phase: 6 },
-  { key: "risk", status: "planned", phase: 5 },
+  // CVE correlation, review workflow, exceptions, remediation and retest; agent inventory.
+  { key: "vulnerabilities", status: "limited", phase: 6 },
+  // Risk of vulnerabilities only (internal model, methodologically validated, not calibrated).
+  { key: "risk", status: "limited", phase: 5 },
   { key: "aiAnalysis", status: "planned", phase: 7 },
   { key: "reports", status: "planned", phase: 7 },
   { key: "signature", status: "planned", phase: 8 },
-  { key: "notifications", status: "foundation", phase: 2 },
-  { key: "monitoring", status: "foundation", phase: 2 },
-  { key: "admin", status: "planned", phase: 2 },
+  { key: "notifications", status: "limited", phase: 2 },
+  { key: "monitoring", status: "limited", phase: 2 },
+  { key: "admin", status: "limited", phase: 2 },
 ];
+
+/** Modules switched off at runtime by an installation flag. */
+export function effectiveStatus(key: string, status: ModuleStatus, flags: { technicalEngine: boolean }): ModuleStatus {
+  if (status === "planned") return status;
+  if (key === "technicalAudit" && !flags.technicalEngine) return "disabled";
+  return status;
+}

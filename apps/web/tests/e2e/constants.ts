@@ -11,3 +11,5 @@ export const TECH_ADMIN_EMAIL = "platform.tech@e2e.example.com";
 export const AGENT_GATEWAY_SECRET = "e2e-gateway-secret-not-for-production-0001";
 /** Sprint 05: administrator of the vulnerability suite (independent MFA enrolment). */
 export const VULN_ADMIN_EMAIL = "platform.vuln@e2e.example.com";
+/** Sprint 05.1: administrator of the EPSS-import / risk-validation suite (independent MFA enrolment). */
+export const INTEL_ADMIN_EMAIL = "platform.intel@e2e.example.com";

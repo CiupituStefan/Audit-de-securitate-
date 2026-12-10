@@ -287,8 +287,42 @@ third-party infrastructure images (PostgreSQL, Redis, ClamAV, nginx gateway/edge
 SeaweedFS, Mailpit) run with their image defaults; harden them in the deployment.
 
 **Logs.** A search of all container logs for every temporary secret found two values,
-both written by third-party components: ZAP's API key (ZAP logs `-config` values) and
-SeaweedFS's S3 access key **ID** (not the secret key). No application log contained a
+both written by third-party components: ZAP's API key (ZAP logs `-config` values —
+**fixed in Sprint 05.1**, see §8 and risk R4) and SeaweedFS's S3 access key **ID** (not
+the secret key). No application log contained a
 password, token, private key or the gateway secret. Container stdout is lost when a
 container is recreated; ship logs centrally — the PostgreSQL audit log is the durable
 record of technical activity.
+
+## 8. Sprint 05.1 procedures
+
+**Software inventory.** Create a technical task with profile
+`SOFTWARE_INVENTORY_READONLY` on a `server` asset served by a local agent; it needs a
+valid authorization, consent and the additional approval. Follow it on audit → Technical
+→ *Software inventory* (status, batches, errors). A `partial` or `unknown` collection
+retires nothing; re-run after fixing the cause (permissions, missing package manager).
+
+**EPSS offline import** (air-gapped installations). Download
+`epss_scores-YYYY-MM-DD.csv.gz` from FIRST on a connected machine, verify it, then either
+upload it on Vulnerabilities → *EPSS import* (platform administrator) or run:
+
+```
+python -m app.cli vuln-import --source epss --file epss_scores-YYYY-MM-DD.csv.gz
+```
+
+A refused file is recorded as a failed run with its SHA-256 and reason; the source's
+freshness is unchanged. Importing an older file never replaces newer current values.
+
+**Risk model v2.** Seeded inactive. Before activating it (`POST
+/admin/risk-models/2/activate`), review the *Risk model validation* page (all scenarios
+must match) and record the decision; activation affects only future assessments.
+
+**ZAP API key (R4).** Put the key in `ZAP_API_KEY` of the Compose environment (or a file
+mounted at `/run/secrets/zap_api_key`); it reaches ZAP and the agent only as a secret
+file. After starting ZAP, check the logs:
+
+```
+sh infra/zap/zap-log-check.sh <zap-container> <key-file> http://127.0.0.1:8090
+```
+
+The check fails if the key appears in the container logs or if ZAP answers without the key.

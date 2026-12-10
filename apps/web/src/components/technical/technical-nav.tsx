@@ -46,6 +46,7 @@ export function AuditTechnicalNav({ auditId, showEvidence }: { auditId: string; 
     { href: base, label: t("tasks") },
     ...(showEvidence ? [{ href: `${base}/evidence`, label: t("evidenceTitle") }] : []),
     { href: `${base}/findings`, label: t("findingsTitle") },
+    { href: `${base}/inventory`, label: t("inventoryTitle") },
   ];
   return (
     <nav aria-label={t("sections")} className="flex flex-wrap gap-2">

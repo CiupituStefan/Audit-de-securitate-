@@ -138,13 +138,14 @@ def ready_engagement(
     public_test_cidr: str | None = "10.0.0.0/24",
     network: str = "10.0.0.0/24",
     asset_ip: str = "10.0.0.10",
+    asset_type: str = "web_application",
 ) -> Ready:
     """Audit IN_PROGRESS, scope approved, authorization approved, control proven."""
     if public_test_cidr:
         monkeypatch.setattr(get_settings(), "technical_test_public_cidrs", [public_test_cidr])
     aid = create_audit(eng)["id"]
     approve_scope(eng, aid, networks=[network])
-    asset = make_asset(eng.client_admin, eng.client, ip_address=asset_ip)
+    asset = make_asset(eng.client_admin, eng.client, ip_address=asset_ip, asset_type=asset_type)
     other_ip = str(ipaddress.ip_network(network)[20])
     other = make_asset(
         eng.client_admin, eng.client, name="Unlisted", hostname=None, ip_address=other_ip
