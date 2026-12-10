@@ -146,6 +146,12 @@ test.describe.serial("Sprint 05.1 — inventory, EPSS import, risk validation, c
     await expect(lead.getByTestId("rv-S12-v1").getByTestId("risk-level")).toHaveText("Necunoscut");
     await expect(lead.getByTestId("rv-S12-v2").getByTestId("risk-level")).toHaveText("Necunoscut");
     await expect(lead.getByTestId("rv-limits")).toContainText("Modelul nu este calibrat");
+    // Sprint 05.2: scenario titles and explanations follow the interface language.
+    await expect(lead.getByTestId("rv-S12")).toContainText("CVSS lipsă");
+    await expect(lead.getByTestId("rv-S12")).toContainText("nu se inventează niciun scor");
+    await lead.goto("/en/app/vulnerabilities/risk-validation");
+    await expect(lead.getByTestId("rv-S12")).toContainText("Missing CVSS");
+    await expect(lead.getByTestId("rv-S12-v2").getByTestId("risk-level")).toHaveText("Unknown");
     // The EPSS import page is not offered to a non-administrator.
     await expect(lead.getByRole("link", { name: "Import EPSS" })).toHaveCount(0);
     await lead.goto("/ro/app/vulnerabilities/epss-import");

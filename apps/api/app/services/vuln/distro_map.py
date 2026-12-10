@@ -1,9 +1,13 @@
-"""Curated distribution package -> CPE identity map (``distro-cpe-map/1``, Sprint 05.1).
+"""Distribution package -> CPE identity map (``distro-cpe-map/2``; Sprint 05.1, verified
+in Sprint 05.2).
 
-The map lives in ``distro_cpe_map.json`` next to this module. It only proposes an
-identity for a collected package; the identity is *declared* (``cpe_verified=False``)
-until an auditor verifies it. Lookup is exact on the binary package name, then on the
-source package — never fuzzy.
+The map lives in ``distro_cpe_map.json`` next to this module. Every entry carries its
+provenance (NVD CPE dictionary, Debian/Fedora/Alpine package metadata, CVE cross-check),
+version rules and known limits, produced by ``scripts/verify_distro_cpe_map.py`` and
+``scripts/build_distro_cpe_map.py``. It only proposes an identity for a collected package;
+the identity is *declared* (``cpe_verified=False``) until an auditor verifies it. Lookup
+is exact on the binary package name, then on the source package — never fuzzy. A package
+with no entry is not correlated at all (never NOT_AFFECTED).
 """
 
 from __future__ import annotations

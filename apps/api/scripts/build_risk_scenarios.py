@@ -245,8 +245,108 @@ def run(inputs: dict, config: dict, version: int) -> dict:
     }
 
 
+# Romanian text for each scenario (Sprint 05.2). Same meaning and the same numbers as the
+# English text; the inputs and the expected results do not depend on it.
+RO = {
+    "S01": (
+        "CVE critic pe un activ critic expus la internet",
+        "Toți factorii cresc riscul; produsul 9.8*1.3*1.2*1.3 = 19.87 este plafonat la 10. "
+        "Așteptat: CRITICAL, P1. v2 raportează în plus că plafonul a fost atins (saturat): "
+        "scorurile de 10 nu sunt ordonate între ele.",
+        [],
+    ),
+    "S02": (
+        "CVE listat în KEV pe un activ intern critic",
+        "Exploatare cunoscută (CISA KEV) pe un activ critic: amenințare 1.5, impact 1.3 -> "
+        "7.5*1.5*1.3 = 14.6, plafonat. Așteptat CRITICAL, P1, termen = termenul KEV când este "
+        "mai devreme.",
+        [],
+    ),
+    "S03": (
+        "CVE listat în KEV pe un activ izolat, de criticitate scăzută",
+        "Izolarea și impactul scăzut micșorează produsul (7.5*1.5*0.8*0.8 = 7.2), dar pragul "
+        "minim KEV menține nivelul cel puțin HIGH și prioritatea P1 (or_kev). Așteptat HIGH, P1.",
+        [],
+    ),
+    "S04": (
+        "CVSS ridicat fără dovada versiunii",
+        "Produsul este cunoscut, dar versiunea nu: nu se știe dacă CVE-ul se aplică. v1 produce "
+        "totuși un scor CRITICAL și o sugestie P1 (scade doar încrederea) — o distorsiune: "
+        "numărul pare la fel de ferm ca unul confirmat. v2 păstrează valoarea calculată, dar o "
+        "marchează provizorie, fără prioritate, până când un auditor confirmă corespondența.",
+        ["versiunea instalată"],
+    ),
+    "S05": (
+        "CVSS mediu cu EPSS foarte ridicat pe un activ expus la internet",
+        "Exploatarea probabilă ridică un CVE mediu: 5.3*1.3*1.2*1.0 = 8.27 -> HIGH, P2. Arată "
+        "că EPSS urcă un CVE mediu fără a ascunde valoarea CVSS (raportată separat).",
+        [],
+    ),
+    "S06": (
+        "CVSS ridicat cu patch publicat",
+        "Un patch publicat nu reduce riscul până nu este aplicat și verificat (retestare). "
+        "fix_reference este doar informativ (affects_score=false): 8.1*1.0*1.0*1.15 = 9.3 -> "
+        "CRITICAL, P1 în ambele modele.",
+        [],
+    ),
+    "S07": (
+        "Pachet de distribuție cu posibil backport",
+        "Regula cpe-version-rule/2 a găsit partea upstream a versiunii de distribuție în "
+        "intervalul vulnerabil; distribuția poate să fi preluat corecția (backport). v1 o "
+        "punctează ca pe orice corespondență (HIGH 7.5 cu încredere scăzută) și sugerează P2 — "
+        "o distorsiune. v2: provizoriu, fără prioritate, până când un auditor verifică "
+        "trackerul de securitate al distribuției.",
+        ["aviz de securitate / changelog al distribuției"],
+    ),
+    "S08": (
+        "Expunere și impact de business necunoscute (doar eticheta de criticitate)",
+        "Se cunoaște doar eticheta de criticitate declarată. v1 numără doi factori de context "
+        "lipsă (nu peste max_missing_context=2) și produce un scor: partea organizațională a "
+        "rezultatului este o valoare implicită, nu cunoaștere. v2: INSUFFICIENT_DATA, valoarea "
+        "provizorie rămâne vizibilă în factori.",
+        ["expunerea", "impactul de business"],
+    ),
+    "S09": (
+        "Control compensatoriu declarat de client, neverificat",
+        "Clientul a documentat un control și excepția a fost aprobată, dar nimeni nu a verificat "
+        "controlul. v1 aplică reducerea 0.8 (7.5 -> 6.0, MEDIUM, P3) — o distorsiune. v2 nu "
+        "reduce riscul (7.5, HIGH, P2) și explică de ce.",
+        ["verificarea controlului de către auditor"],
+    ),
+    "S10": (
+        "Control compensatoriu verificat de un auditor",
+        "Control verificat: ambele modele aplică factorul documentat 0.8 (7.5*0.8 = 6.0, "
+        "MEDIUM, P3).",
+        [],
+    ),
+    "S11": (
+        "EPSS învechit (60 de zile, foarte ridicat)",
+        "v1 folosește încă valoarea 0.95 veche de 60 de zile (amenințare 1.3: 7.5*1.3 = 9.75, "
+        "rotunjit 9.8, CRITICAL, P1) și doar scade încrederea. v2 nu folosește o probabilitate "
+        "învechită: amenințare implicită, EPSS numărat ca lipsă (7.5, HIGH, P2). Fluxul trebuie "
+        "actualizat (importul offline este disponibil).",
+        ["EPSS curent"],
+    ),
+    "S12": (
+        "CVSS lipsă",
+        "Fără CVSS: nu se inventează niciun scor, iar nivelul este UNKNOWN (niciodată 0) în "
+        "ambele modele.",
+        ["vectorul de bază CVSS"],
+    ),
+    "S13": (
+        "Corelare ambiguă (șir de versiune necomparabil)",
+        "Versiunea '2.4.x-custom' nu poate fi comparată, iar dovada are 400 de zile. v1 dă un "
+        "scor HIGH cu încredere scăzută și o sugestie P2; v2 o marchează provizorie, fără "
+        "prioritate.",
+        ["versiune comparabilă", "dovadă recentă"],
+    ),
+}
+
+
 out = {"version": "risk-scenarios/1", "assessed_on": BASE["assessed_on"], "scenarios": []}
+assert set(RO) == {row[0] for row in S}, "every scenario needs its Romanian text"
 for sid, title, over, why, factors, missing_info in S:
+    assert len(RO[sid][2]) == len(missing_info), sid
     inputs = {**BASE, **over}
     v1_inputs = {
         k: v
@@ -256,11 +356,11 @@ for sid, title, over, why, factors, missing_info in S:
     out["scenarios"].append(
         {
             "id": sid,
-            "title": title,
+            "title": {"en": title, "ro": RO[sid][0]},
             "inputs": inputs,
-            "justification": why,
+            "justification": {"en": why, "ro": RO[sid][1]},
             "factors": factors,
-            "missing_information": missing_info,
+            "missing_information": {"en": missing_info, "ro": RO[sid][2]},
             "expected": {
                 "cyberaudit-risk/1": run(v1_inputs, RISK_MODEL_V1, 1),
                 "cyberaudit-risk/2": run(inputs, RISK_MODEL_V2, 2),

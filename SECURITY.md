@@ -305,3 +305,30 @@ recorded in the audit log:
 - Risk model v2 is seeded inactive; the models are **methodologically validated, not
   calibrated**. The product is **not production-ready** (R1 HSM/KMS, R7 independent VM,
   R8 production deployment remain open).
+
+## Sprint 05.2 — independent validation and intelligence integrity
+
+- **EPSS score history is immutable in the database** (migration `0007`): triggers
+  refuse every UPDATE, DELETE and TRUNCATE on `vulnerability_epss_scores`. This also
+  applies to the application role and to direct SQL. API validation is therefore not
+  the only protection. Tests cover new, duplicate, older and failed imports, rollback,
+  direct modification and deletion, and migration up and down. A negative control (the
+  triggers removed) makes the direct-SQL tests fail.
+- **CVSS v3.1 compared with FIRST's official calculator** (`cvsscalc31.js`, pinned
+  SHA-256). The calculator runs in an isolated Node context (empty global object, no
+  `require` or `process`, `node --permission` with read access to one directory only,
+  5 s timeout). It is never run as part of the application.
+- **CPE map verified from public sources**: identities that are not confirmed are left
+  out. Unmapped packages are never correlated and never NOT_AFFECTED.
+- **Agent tested on a Linux VM** with its own kernel and systemd (QEMU on the
+  development host; see `docs/sprints/SPRINT_05_2.md`):
+  - permissions of the key and configuration files;
+  - non-root process;
+  - systemd exposure level 1.2;
+  - inventory equal to the local package database;
+  - no secrets in the collected fields;
+  - revocation stops the agent without a restart loop.
+- **Not changed**: no active ZAP or Greenbone scans, no remote shell, no arbitrary
+  command, no package modification; Windows inventory NOT IMPLEMENTED. The product is
+  **not production-ready** (R1 HSM/KMS and R8 production deployment remain open).
+

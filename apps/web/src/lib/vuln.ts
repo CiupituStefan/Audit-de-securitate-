@@ -410,13 +410,18 @@ export interface RiskResultView {
   missing: string[];
   codes: string[];
 }
+/** Scenario text in both interface languages (Sprint 05.2); values do not depend on it. */
+export interface LocalizedText<T = string> {
+  en: T;
+  ro: T;
+}
 export interface RiskValidationScenario {
   id: string;
-  title: string;
+  title: LocalizedText;
   inputs: Record<string, unknown>;
-  justification: string;
+  justification: LocalizedText;
   factors: string[];
-  missing_information: string[];
+  missing_information: LocalizedText<string[]>;
   results: Record<string, { engine: string; expected: RiskResultView | null; actual: RiskResultView; matches: boolean | null }>;
 }
 export interface RiskValidation {

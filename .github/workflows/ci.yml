@@ -89,6 +89,23 @@ jobs:
         env:
           CA_DATABASE_URL: postgresql+psycopg://cyberaudit:cyberaudit_ci@localhost:5432/cyberaudit_test
         run: uv run alembic upgrade head && uv run alembic check
+      # Sprint 05.2: CVSS v3.1 Base/Temporal/Environmental scores compared exactly with
+      # FIRST's official calculator (pinned by SHA-256, run in an empty vm context under
+      # Node's permission model). See scripts/first_cvss31/README.md.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: CVSS v3.1 against FIRST's official calculator
+        run: |
+          ref="$RUNNER_TEMP/first-ref"
+          mkdir -p "$ref"
+          curl -sSf -o "$ref/cvsscalc31.js" https://www.first.org/cvss/calculator/cvsscalc31.js
+          echo "0f9b9d8000cbc0cc2201170bc9fcbab35a2c728746e52082cb88419db6b545eb  $ref/cvsscalc31.js" | sha256sum -c -
+          uv run python scripts/first_cvss31/generate_vectors.py > "$ref/vectors.json"
+          uv run python scripts/first_cvss31/ours.py "$ref/vectors.json" > "$ref/ours.json"
+          node --permission --allow-fs-read="$ref/" --allow-fs-read="$PWD/scripts/first_cvss31/" \
+            scripts/first_cvss31/first_runner.mjs "$ref/cvsscalc31.js" "$ref/vectors.json" > "$ref/first.json"
+          uv run python scripts/first_cvss31/compare.py "$ref/vectors.json" "$ref/ours.json" "$ref/first.json"
 
   agent:
     name: Agent (lint, types, tests against local targets)

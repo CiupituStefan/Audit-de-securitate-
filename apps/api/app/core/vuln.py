@@ -217,4 +217,4 @@ MAX_EXCEPTION_DAYS = 365
 MATCH_RULE_VERSION = "cpe-version-rule/1"
 # Sprint 05.1: distribution packages (agent-collected); see services/vuln/matching.py.
 DISTRO_RULE_VERSION = "cpe-version-rule/2"
-DISTRO_CPE_MAP_VERSION = "distro-cpe-map/1"
+DISTRO_CPE_MAP_VERSION = "distro-cpe-map/2"  # Sprint 05.2: every entry verified

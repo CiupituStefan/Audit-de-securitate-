@@ -206,6 +206,18 @@ scenario against every stored model row and reports `matches` per scenario and v
 
 All 26 results (13 × 2) match the reviewed expectations (test run of Sprint 05.1).
 
+**Sprint 05.2 — reproducibility and languages.** The scenario titles, explanations and
+missing-information lists exist in Romanian and English (`title`, `justification` and
+`missing_information` are `{en, ro}` objects; the page shows the interface language).
+The translation does not move any value: `tests/test_vuln_risk_v2.py` pins a SHA-256
+digest of every scenario's id, inputs, factors and expected results
+(`6ffec09c…5973a0`, identical before and after the translation) and checks that both
+languages carry the same numbers, levels, priorities and codes. The 26 results were
+re-run in Sprint 05.2 and still match. Model 1 stays active and model 2 inactive; no
+stored assessment was recalculated. Missing data (S08, S12), stale EPSS (S11),
+unverified controls (S09), unconfirmed matches (S04, S07, S13) and saturation (S01, S02)
+are the scenarios that cover those cases.
+
 **Limits of this validation** (also returned by the API as `risk.limit.*` codes):
 
 1. not calibrated — no incident/loss data; scores order findings for review, they are not
@@ -234,5 +246,37 @@ security tracker; outside every range gives NOT_AFFECTED with confidence **mediu
 (the package may still be affected through a distribution-specific patch set); a package
 without a version gives INSUFFICIENT_EVIDENCE. Package names are mapped to CPE
 vendor/product only through an explicit, versioned table (`distro-cpe-map/1`, 18
-entries); an unmapped package is never matched by name. Assumption stated: a
+entries; `distro-cpe-map/2` since Sprint 05.2, every entry verified against public sources
+— see `docs/VULNERABILITY_INTELLIGENCE.md`); an unmapped package is never matched by
+name and never becomes NOT_AFFECTED. Assumption stated: a
 distribution version equals its upstream version **only for display**, never as proof.
+
+## 10. Comparison with FIRST's official CVSS v3.1 calculator (Sprint 05.2)
+
+The CVSS v3.1 Base, Temporal and Environmental scores computed by the platform
+(`app.services.vuln.cvss` for base scores, `app.services.vuln.cvss_context` for the
+auditor's temporal/environmental context) were compared with **FIRST's own reference
+JavaScript**, not with an implementation of ours.
+
+| | |
+|---|---|
+| Reference | `https://www.first.org/cvss/calculator/cvsscalc31.js` (FIRST.ORG, BSD-3; changelog 2019-06-01 "Updates for CVSS version 3.1") |
+| SHA-256 | `0f9b9d8000cbc0cc2201170bc9fcbab35a2c728746e52082cb88419db6b545eb` (39 814 bytes; server Last-Modified 2024-06-07) — identical in two downloads (Sprint 05.1 and 05.2) |
+| Isolation | file refused unless the hash matches; evaluated in an **empty** `vm` context (no `require`, `process`, file system or network objects; checked); Node 22 permission model with read access to one directory only (writes refused: `ERR_ACCESS_DENIED`, checked) |
+| Vectors | all **2 592** base combinations; **20** edge cases (all max/min, scope change with PR, explicit Not Defined, every modified metric overriding its base metric, temporal minimum multipliers); **20 000** random base + temporal + environmental vectors (seed 20261210) — 22 612 vectors |
+| Rule | exact equality of the one-decimal values (the specification defines a single value per vector; no tolerance applied) |
+| Result | **62 094 scores compared, 0 differences** (22 612 base, 16 905 temporal, 19 973 environmental, 2 604 library "all Not Defined" environmental values) |
+
+One behaviour had to be understood, not tolerated: for a base-only vector with
+**S:C**, FIRST's calculator reports an environmental score that can differ from the base
+score (80 of the 2 592 base vectors), because the v3.1 environmental impact for a changed
+scope uses `0.9731` and the exponent 13 (§7.3), unlike the base impact. The platform does
+not report an environmental score when no environmental metric is set (it refuses such a
+context calculation), so there is no product value to compare there; the underlying
+library's own value was compared instead and matches in all 2 604 cases.
+
+Negative controls: a perturbed result file gives 2 differences (exit 1); a modified copy
+of the calculator is refused by hash. Reproduce with `apps/api/scripts/first_cvss31/`
+(README); CI runs the same comparison on every push (job *API*, step "CVSS v3.1 against
+FIRST's official calculator"). CVSS v3.0, v4.0 and v2 temporal/environmental remain
+**INCOMPLETE** (refused by the platform).

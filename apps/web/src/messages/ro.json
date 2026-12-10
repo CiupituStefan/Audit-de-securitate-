@@ -1894,7 +1894,6 @@
     "rvMismatch": "Cel puțin un rezultat diferă de așteptarea revizuită",
     "rvActive": "activ",
     "rvInactive": "inactiv (nefolosit pentru evaluări noi)",
-    "rvEnglishNote": "Titlurile și explicațiile scenariilor sunt date de metodologie și sunt documentate în limba engleză.",
     "rvLimitsTitle": "Limite cunoscute",
     "rvLimit": {
       "not_calibrated": "Modelul nu este calibrat: ponderile nu sunt ajustate pe date despre incidente.",

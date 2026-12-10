@@ -7,8 +7,11 @@ every scenario's expected v1 and v2 results are re-computed here.
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
+import json
 import random
+import re
 from dataclasses import fields
 from decimal import Decimal
 from pathlib import Path
@@ -89,6 +92,34 @@ def test_scenario_set_is_versioned_and_complete() -> None:
     for s in SCENARIOS["scenarios"]:
         assert s["justification"] and s["factors"] is not None
         assert set(s["expected"]) == {"cyberaudit-risk/1", "cyberaudit-risk/2"}
+
+
+# Digest of every scenario's id, inputs, factors and expected results as reviewed in Sprint
+# 05.1. The Sprint 05.2 translation must not move any of them.
+SCENARIO_VALUES_SHA256 = "6ffec09c1fc9e911920a7826704bcbad92ec89ec95dc67cca5c52ad86b5973a0"
+
+
+def test_scenario_values_unchanged_by_translation() -> None:
+    canon = json.dumps(
+        [[s["id"], s["inputs"], s["factors"], s["expected"]] for s in SCENARIOS["scenarios"]],
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    assert hashlib.sha256(canon.encode()).hexdigest() == SCENARIO_VALUES_SHA256
+
+
+@pytest.mark.parametrize("scenario", SCENARIOS["scenarios"], ids=lambda s: s["id"])
+def test_scenario_text_in_both_languages(scenario: dict[str, Any]) -> None:
+    for key in ("title", "justification", "missing_information"):
+        assert set(scenario[key]) == {"en", "ro"}, key
+        assert (scenario[key]["en"] and scenario[key]["ro"]) or key == "missing_information"
+    assert scenario["title"]["ro"] != scenario["title"]["en"]
+    assert len(scenario["missing_information"]["ro"]) == len(scenario["missing_information"]["en"])
+    # Same numbers, same codes and the same levels in both languages.
+    pattern = r"\d+(?:\.\d+)?|[A-Z][A-Z_]{2,}\d?|P[1-4]|v[12]"
+    en = re.findall(pattern, scenario["justification"]["en"])
+    ro = re.findall(pattern, scenario["justification"]["ro"])
+    assert sorted(en) == sorted(ro)
 
 
 @pytest.mark.parametrize("scenario", SCENARIOS["scenarios"], ids=lambda s: s["id"])

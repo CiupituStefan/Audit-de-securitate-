@@ -620,9 +620,11 @@ def test_distribution_upstream_outside_range_and_other_cases() -> None:
 
 
 def test_distro_map_is_exact_and_versioned() -> None:
-    assert distro_map.map_version() == "distro-cpe-map/1"
+    assert distro_map.map_version() == "distro-cpe-map/2"  # Sprint 05.2 (verified entries)
     assert distro_map.identities("apache2") == [("apache", "http_server")]
     assert distro_map.identities("libssl3", "openssl") == [("openssl", "openssl")]
     assert distro_map.identities("libssl-dev-unknown", "openssl") == [("openssl", "openssl")]
     assert distro_map.identities("apache") == []  # no fuzzy match
-    assert distro_map.identities("nginx") == [("f5", "nginx"), ("nginx", "nginx")]
+    # Sprint 05.2: nginx:nginx removed (deprecated in NVD, in no CVE configuration),
+    # f5:nginx_open_source added (NVD's identity for nginx CVEs from 2024).
+    assert distro_map.identities("nginx") == [("f5", "nginx"), ("f5", "nginx_open_source")]

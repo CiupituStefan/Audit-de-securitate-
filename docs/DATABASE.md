@@ -290,7 +290,8 @@ Migration `20261210_0006_sprint_05_1_inventory_epss_cvss_context_.py` (down revi
   (`uq_epss_score_cve_date`), `epss` / `percentile` checked in [0, 1], model version,
   `sync_run_id` (the API sync or file import that wrote it), `recorded_at`. The
   application only inserts (`ON CONFLICT DO NOTHING`) and never updates or deletes these
-  rows; there is **no** database trigger enforcing it (unlike the assessment tables).
+  rows. *(Sprint 05.1: no database trigger. Since revision `0007` the history is also
+  protected by the database — see below.)*
 - `software_inventory_collections` (tenant: `organization_id`, composite keys to
   asset/audit): task, agent, agent version, scope version, authorization, status
   (`complete`/`partial`/`unknown`/`failed`/`interrupted`), sources, `os_release`
@@ -314,3 +315,27 @@ Migration `20261210_0006_sprint_05_1_inventory_epss_cvss_context_.py` (down revi
 - `risk_models`: model version 2 (`cyberaudit-risk/2`) inserted **inactive** (immutability
   trigger disabled only for the seed insert, then re-enabled). Model 1 is unchanged and
   stays active; stored assessments are never recalculated.
+
+## Changes in revision `0007` (Sprint 05.2)
+
+Migration `20261211_0007_sprint_05_2_epss_history_immutable.py` (down revision `0006`).
+EPSS score history is immutable **at the database level**, not only in the API:
+
+- trigger `vulnerability_epss_scores_no_update_delete` (BEFORE UPDATE OR DELETE, per row)
+  and `vulnerability_epss_scores_no_truncate` (BEFORE TRUNCATE, per statement), both
+  calling the existing guard `vuln_append_only_guard('sync_run_id')` from `0005`: any
+  UPDATE or DELETE raises `vulnerability_epss_scores is append-only`;
+- the only UPDATE allowed is the one PostgreSQL itself issues for `ON DELETE SET NULL`
+  on `sync_run_id` (deleting a feed run keeps the scores, without their run link);
+- consequence: deleting a vulnerability that has EPSS history is refused (the CASCADE
+  would delete history rows) — vulnerabilities are not deleted by the application;
+- downgrade drops both triggers (the data is unchanged).
+
+Verified (`apps/api/tests/test_vuln_epss_integrity.py`, 10 tests): direct UPDATE of
+`epss`, `score_date`, `model_version`, `sync_run_id`, direct DELETE, TRUNCATE and the
+cascading delete are refused and leave the rows unchanged; new / duplicate / same-date
+conflicting / older-date / refused / interrupted imports still behave as before; a
+downgrade to `0006` removes the triggers and an upgrade restores them. Negative control:
+with the upgrade made a no-op, 8 of the 10 tests fail (the 2 import-path tests do not
+depend on the triggers). `alembic upgrade head → check → downgrade 0006 → upgrade head →
+check` is clean on a separate database.

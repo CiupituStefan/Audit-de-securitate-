@@ -1,24 +1,2145 @@
 {
-  "version": "distro-cpe-map/1",
-  "description": "Curated mapping from Linux distribution package names to the CPE vendor:product used by NVD. Maintained by hand (Sprint 05.1); every identity it produces is a declaration, never verified (cpe_verified=false). A package absent from this list is not correlated automatically: an auditor can verify its CPE manually. Matching is exact on the binary package name or on the source package.",
-  "entries": [
-    {"names": ["apache2", "apache2-bin", "httpd", "httpd-core"], "cpe": [["apache", "http_server"]], "basis": "Apache HTTP Server (Debian/Alpine apache2, RHEL httpd)"},
-    {"names": ["openssl", "libssl3", "libssl1.1", "openssl-libs", "libcrypto3"], "cpe": [["openssl", "openssl"]], "basis": "OpenSSL library and tool"},
-    {"names": ["nginx", "nginx-core", "nginx-light", "nginx-full"], "cpe": [["f5", "nginx"], ["nginx", "nginx"]], "basis": "nginx (NVD lists older CVEs under nginx:nginx, newer under f5:nginx)"},
-    {"names": ["openssh", "openssh-server", "openssh-client", "openssh-clients"], "cpe": [["openbsd", "openssh"]], "basis": "OpenSSH (portable)"},
-    {"names": ["sudo"], "cpe": [["sudo_project", "sudo"]], "basis": "sudo"},
-    {"names": ["bash"], "cpe": [["gnu", "bash"]], "basis": "GNU Bash"},
-    {"names": ["glibc", "libc6", "libc-bin"], "cpe": [["gnu", "glibc"]], "basis": "GNU C Library (Debian source package glibc)"},
-    {"names": ["curl", "libcurl", "libcurl4", "libcurl-minimal", "curl-minimal"], "cpe": [["haxx", "curl"], ["haxx", "libcurl"]], "basis": "curl / libcurl"},
-    {"names": ["apache-log4j2", "liblog4j2-java", "log4j"], "cpe": [["apache", "log4j"]], "basis": "Apache Log4j 2"},
-    {"names": ["samba"], "cpe": [["samba", "samba"]], "basis": "Samba"},
-    {"names": ["bind9", "bind"], "cpe": [["isc", "bind"]], "basis": "ISC BIND 9"},
-    {"names": ["postgresql"], "cpe": [["postgresql", "postgresql"]], "basis": "PostgreSQL server (versioned package names are not mapped)"},
-    {"names": ["mariadb-server", "mariadb"], "cpe": [["mariadb", "mariadb"]], "basis": "MariaDB server"},
-    {"names": ["git"], "cpe": [["git-scm", "git"]], "basis": "Git"},
-    {"names": ["vim"], "cpe": [["vim", "vim"]], "basis": "Vim"},
-    {"names": ["zlib", "zlib1g"], "cpe": [["zlib", "zlib"]], "basis": "zlib (Debian binary zlib1g, source zlib)"},
-    {"names": ["xz-utils", "xz", "liblzma5", "xz-libs"], "cpe": [["tukaani", "xz"]], "basis": "XZ Utils"},
-    {"names": ["systemd"], "cpe": [["systemd_project", "systemd"]], "basis": "systemd"}
-  ]
+ "version": "distro-cpe-map/2",
+ "description": "Mapping from Linux distribution package names to the CPE vendor:product used by NVD. Every entry was checked against public sources by scripts/verify_distro_cpe_map.py (NVD CPE dictionary; Debian, Fedora and Alpine package metadata; CVE cross-check Debian security tracker -> NVD configuration). Identities proposed for a collected package remain declarations (cpe_verified=false) until an auditor verifies them on the asset. A package absent from this list is not correlated automatically (never NOT_AFFECTED).",
+ "verification": {
+  "procedure": "scripts/verify_distro_cpe_map.py",
+  "verified_at": "2026-12-10",
+  "sources": {
+   "nvd_cpe": "https://services.nvd.nist.gov/rest/json/cpes/2.0",
+   "nvd_cve": "https://services.nvd.nist.gov/rest/json/cves/2.0",
+   "debian_archive": "https://api.ftp-master.debian.org/madison",
+   "fedora": "https://mdapi.fedoraproject.org/rawhide/pkg/",
+   "alpine": "https://dl-cdn.alpinelinux.org/alpine/v3.22/{main,community}/x86_64/APKINDEX.tar.gz",
+   "debian_security_tracker": "https://security-tracker.debian.org/tracker/data/json"
+  },
+  "entries_verified": 38,
+  "excluded": []
+ },
+ "entries": [
+  {
+   "names": [
+    "apache2",
+    "apache2-bin",
+    "httpd",
+    "httpd-core"
+   ],
+   "cpe": [
+    [
+     "apache",
+     "http_server"
+    ]
+   ],
+   "basis": "Apache HTTP Server (Debian/Alpine apache2, RHEL httpd)",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/1",
+    "nvd_cpe_dictionary": {
+     "apache:http_server": {
+      "total_results": 278,
+      "sample": "cpe:2.3:a:apache:http_server:0.8.11:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "apache2": [
+      "alpine",
+      "debian"
+     ],
+     "apache2-bin": [
+      "debian"
+     ],
+     "httpd": [
+      "fedora"
+     ],
+     "httpd-core": [
+      "fedora"
+     ]
+    },
+    "cve_cross_check": {
+     "apache:http_server": {
+      "debian_source": "apache2",
+      "matched": [
+       "CVE-2024-47252",
+       "CVE-2024-27316"
+      ],
+      "tried": [
+       "CVE-2024-47252",
+       "CVE-2024-27316"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide."
+   ]
+  },
+  {
+   "names": [
+    "openssl",
+    "libssl3",
+    "openssl-libs",
+    "libcrypto3"
+   ],
+   "cpe": [
+    [
+     "openssl",
+     "openssl"
+    ]
+   ],
+   "basis": "OpenSSL library and tool",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/1",
+    "nvd_cpe_dictionary": {
+     "openssl:openssl": {
+      "total_results": 387,
+      "sample": "cpe:2.3:a:openssl:openssl:-:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "openssl": [
+      "alpine",
+      "debian",
+      "fedora"
+     ],
+     "libssl3": [
+      "alpine",
+      "debian"
+     ],
+     "openssl-libs": [
+      "fedora"
+     ],
+     "libcrypto3": [
+      "alpine"
+     ]
+    },
+    "cve_cross_check": {
+     "openssl:openssl": {
+      "debian_source": "openssl",
+      "matched": [
+       "CVE-2024-13176",
+       "CVE-2023-0464"
+      ],
+      "tried": [
+       "CVE-2024-13176",
+       "CVE-2023-0464"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS.",
+    "OpenSSL 1.x letter releases (1.1.1w) are not numeric: VERSION_AMBIGUOUS. 3.x versions (3.5.4) are numeric and compared."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide.",
+    "Names not found in Debian, Fedora or Alpine metadata were removed: libssl1.1"
+   ]
+  },
+  {
+   "names": [
+    "nginx",
+    "nginx-core",
+    "nginx-light",
+    "nginx-full"
+   ],
+   "cpe": [
+    [
+     "f5",
+     "nginx"
+    ],
+    [
+     "f5",
+     "nginx_open_source"
+    ]
+   ],
+   "basis": "nginx open source (Debian/Fedora/Alpine nginx packages)",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/1",
+    "nvd_cpe_dictionary": {
+     "f5:nginx": {
+      "total_results": 582,
+      "sample": "cpe:2.3:a:f5:nginx:0.1.0:*:*:*:*:*:*:*"
+     },
+     "f5:nginx_open_source": {
+      "total_results": 519,
+      "sample": "cpe:2.3:a:f5:nginx_open_source:0.1.30:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "nginx": [
+      "alpine",
+      "debian",
+      "fedora"
+     ],
+     "nginx-core": [
+      "debian",
+      "fedora"
+     ],
+     "nginx-light": [
+      "debian"
+     ],
+     "nginx-full": [
+      "debian"
+     ]
+    },
+    "cve_cross_check": {
+     "f5:nginx": {
+      "debian_source": "nginx",
+      "matched": [
+       "CVE-2022-41742",
+       "CVE-2018-16845"
+      ],
+      "tried": [
+       "CVE-2024-39792",
+       "CVE-2024-31079",
+       "CVE-2022-41742",
+       "CVE-2020-11724",
+       "CVE-2018-16845"
+      ]
+     },
+     "f5:nginx_open_source": {
+      "debian_source": "nginx",
+      "matched": [
+       "CVE-2024-31079"
+      ],
+      "tried": [
+       "CVE-2024-39792",
+       "CVE-2024-31079",
+       "CVE-2022-41742",
+       "CVE-2020-11724",
+       "CVE-2018-16845",
+       "CVE-2016-1247",
+       "CVE-2014-3556",
+       "CVE-2013-2028",
+       "CVE-2012-1180",
+       "CVE-2010-2263"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS.",
+    "Two identities (checked 2026-12-10): f5:nginx (NVD moved the old nginx:nginx CVEs there; nginx:nginx is deprecated in the CPE dictionary) and f5:nginx_open_source (CVEs from 2024, e.g. CVE-2024-31079; added in distro-cpe-map/2)."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide.",
+    "Identities not confirmed by the cross-check were removed: nginx:nginx"
+   ]
+  },
+  {
+   "names": [
+    "openssh",
+    "openssh-server",
+    "openssh-client",
+    "openssh-clients"
+   ],
+   "cpe": [
+    [
+     "openbsd",
+     "openssh"
+    ]
+   ],
+   "basis": "OpenSSH (portable)",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/1",
+    "nvd_cpe_dictionary": {
+     "openbsd:openssh": {
+      "total_results": 300,
+      "sample": "cpe:2.3:a:openbsd:openssh:-:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "openssh": [
+      "alpine",
+      "debian",
+      "fedora"
+     ],
+     "openssh-server": [
+      "alpine",
+      "debian",
+      "fedora"
+     ],
+     "openssh-client": [
+      "debian"
+     ],
+     "openssh-clients": [
+      "fedora"
+     ]
+    },
+    "cve_cross_check": {
+     "openbsd:openssh": {
+      "debian_source": "openssh",
+      "matched": [
+       "CVE-2023-51384",
+       "CVE-2021-36368"
+      ],
+      "tried": [
+       "CVE-2024-39894",
+       "CVE-2023-51384",
+       "CVE-2021-36368"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS.",
+    "Portable releases carry a pN suffix (upstream 9.2p1): such a version is not comparable, so every in-scope CVE is VERSION_AMBIGUOUS (checked: upstream_version('1:9.2p1-2+deb12u7') = '9.2p1', numeric() = None)."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide."
+   ]
+  },
+  {
+   "names": [
+    "sudo"
+   ],
+   "cpe": [
+    [
+     "sudo_project",
+     "sudo"
+    ]
+   ],
+   "basis": "sudo",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/1",
+    "nvd_cpe_dictionary": {
+     "sudo_project:sudo": {
+      "total_results": 187,
+      "sample": "cpe:2.3:a:sudo_project:sudo:1.3.0:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "sudo": [
+      "alpine",
+      "debian",
+      "fedora"
+     ]
+    },
+    "cve_cross_check": {
+     "sudo_project:sudo": {
+      "debian_source": "sudo",
+      "matched": [
+       "CVE-2023-42465",
+       "CVE-2023-27320"
+      ],
+      "tried": [
+       "CVE-2023-42465",
+       "CVE-2023-27320"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide."
+   ]
+  },
+  {
+   "names": [
+    "bash"
+   ],
+   "cpe": [
+    [
+     "gnu",
+     "bash"
+    ]
+   ],
+   "basis": "GNU Bash",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/1",
+    "nvd_cpe_dictionary": {
+     "gnu:bash": {
+      "total_results": 92,
+      "sample": "cpe:2.3:a:gnu:bash:1.14.0:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "bash": [
+      "alpine",
+      "debian",
+      "fedora"
+     ]
+    },
+    "cve_cross_check": {
+     "gnu:bash": {
+      "debian_source": "bash",
+      "matched": [
+       "CVE-2022-3715",
+       "CVE-2019-18276"
+      ],
+      "tried": [
+       "CVE-2022-3715",
+       "CVE-2019-18276"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide."
+   ]
+  },
+  {
+   "names": [
+    "glibc",
+    "libc6",
+    "libc-bin"
+   ],
+   "cpe": [
+    [
+     "gnu",
+     "glibc"
+    ]
+   ],
+   "basis": "GNU C Library (Debian source package glibc)",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/1",
+    "nvd_cpe_dictionary": {
+     "gnu:glibc": {
+      "total_results": 201,
+      "sample": "cpe:2.3:a:gnu:glibc:-:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "glibc": [
+      "debian",
+      "fedora"
+     ],
+     "libc6": [
+      "debian"
+     ],
+     "libc-bin": [
+      "debian"
+     ]
+    },
+    "cve_cross_check": {
+     "gnu:glibc": {
+      "debian_source": "glibc",
+      "matched": [
+       "CVE-2024-33602",
+       "CVE-2023-4806"
+      ],
+      "tried": [
+       "CVE-2024-33602",
+       "CVE-2023-4806"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide.",
+    "Distributions ship glibc release branches with many backports: most matches are VERSION_AMBIGUOUS by design."
+   ]
+  },
+  {
+   "names": [
+    "curl",
+    "libcurl",
+    "libcurl4",
+    "libcurl-minimal"
+   ],
+   "cpe": [
+    [
+     "haxx",
+     "curl"
+    ],
+    [
+     "haxx",
+     "libcurl"
+    ]
+   ],
+   "basis": "curl / libcurl",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/1",
+    "nvd_cpe_dictionary": {
+     "haxx:curl": {
+      "total_results": 228,
+      "sample": "cpe:2.3:a:haxx:curl:7.13.0:*:*:*:*:*:*:*"
+     },
+     "haxx:libcurl": {
+      "total_results": 205,
+      "sample": "cpe:2.3:a:haxx:libcurl:7.10.1:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "curl": [
+      "alpine",
+      "debian",
+      "fedora"
+     ],
+     "libcurl": [
+      "alpine",
+      "fedora"
+     ],
+     "libcurl4": [
+      "debian"
+     ],
+     "libcurl-minimal": [
+      "fedora"
+     ]
+    },
+    "cve_cross_check": {
+     "haxx:curl": {
+      "debian_source": "curl",
+      "matched": [
+       "CVE-2024-11053",
+       "CVE-2023-38039"
+      ],
+      "tried": [
+       "CVE-2024-11053",
+       "CVE-2023-38039"
+      ]
+     },
+     "haxx:libcurl": {
+      "debian_source": "curl",
+      "matched": [
+       "CVE-2017-1000099",
+       "CVE-2016-8622"
+      ],
+      "tried": [
+       "CVE-2024-11053",
+       "CVE-2023-38039",
+       "CVE-2022-42916",
+       "CVE-2022-27776",
+       "CVE-2020-19909",
+       "CVE-2018-1000122",
+       "CVE-2017-1000099",
+       "CVE-2016-8622"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS.",
+    "Two identities: haxx:curl (tool) and haxx:libcurl (library)."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide.",
+    "Names not found in Debian, Fedora or Alpine metadata were removed: curl-minimal"
+   ]
+  },
+  {
+   "names": [
+    "apache-log4j2",
+    "liblog4j2-java",
+    "log4j"
+   ],
+   "cpe": [
+    [
+     "apache",
+     "log4j"
+    ]
+   ],
+   "basis": "Apache Log4j 2",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/1",
+    "nvd_cpe_dictionary": {
+     "apache:log4j": {
+      "total_results": 162,
+      "sample": "cpe:2.3:a:apache:log4j:1.0.4:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "apache-log4j2": [
+      "debian"
+     ],
+     "liblog4j2-java": [
+      "debian"
+     ],
+     "log4j": [
+      "fedora"
+     ]
+    },
+    "cve_cross_check": {
+     "apache:log4j": {
+      "debian_source": "apache-log4j2",
+      "matched": [
+       "CVE-2021-45105",
+       "CVE-2021-45046"
+      ],
+      "tried": [
+       "CVE-2021-45105",
+       "CVE-2021-45046"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide.",
+    "Only distribution packages are seen; log4j copies bundled inside applications (jar files) are not inventoried."
+   ]
+  },
+  {
+   "names": [
+    "samba"
+   ],
+   "cpe": [
+    [
+     "samba",
+     "samba"
+    ]
+   ],
+   "basis": "Samba",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/1",
+    "nvd_cpe_dictionary": {
+     "samba:samba": {
+      "total_results": 720,
+      "sample": "cpe:2.3:a:samba:samba:-:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "samba": [
+      "alpine",
+      "debian",
+      "fedora"
+     ]
+    },
+    "cve_cross_check": {
+     "samba:samba": {
+      "debian_source": "samba",
+      "matched": [
+       "CVE-2023-42670",
+       "CVE-2022-38023"
+      ],
+      "tried": [
+       "CVE-2023-42670",
+       "CVE-2022-38023"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide."
+   ]
+  },
+  {
+   "names": [
+    "bind9",
+    "bind"
+   ],
+   "cpe": [
+    [
+     "isc",
+     "bind"
+    ]
+   ],
+   "basis": "ISC BIND 9",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/1",
+    "nvd_cpe_dictionary": {
+     "isc:bind": {
+      "total_results": 1929,
+      "sample": "cpe:2.3:a:isc:bind:9.14.10:*:*:*:-:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "bind9": [
+      "debian"
+     ],
+     "bind": [
+      "alpine",
+      "fedora"
+     ]
+    },
+    "cve_cross_check": {
+     "isc:bind": {
+      "debian_source": "bind9",
+      "matched": [
+       "CVE-2023-4236",
+       "CVE-2022-2795"
+      ],
+      "tried": [
+       "CVE-2024-12705",
+       "CVE-2023-4236",
+       "CVE-2022-2795"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide.",
+    "Debian prefixes the epoch 1: (removed by the rule)."
+   ]
+  },
+  {
+   "names": [
+    "postgresql"
+   ],
+   "cpe": [
+    [
+     "postgresql",
+     "postgresql"
+    ]
+   ],
+   "basis": "PostgreSQL server (versioned package names are not mapped)",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/1",
+    "nvd_cpe_dictionary": {
+     "postgresql:postgresql": {
+      "total_results": 600,
+      "sample": "cpe:2.3:a:postgresql:postgresql:-:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "postgresql": [
+      "debian",
+      "fedora"
+     ]
+    },
+    "cve_cross_check": {
+     "postgresql:postgresql": {
+      "debian_source": "postgresql-17",
+      "matched": [
+       "CVE-2024-10979",
+       "CVE-2024-10978"
+      ],
+      "tried": [
+       "CVE-2024-10979",
+       "CVE-2024-10978"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide.",
+    "Debian's 'postgresql' is a metapackage whose version is that of postgresql-common (e.g. 17+278), not the server's: results for it are at best the major version and need review; versioned server packages (postgresql-17) are not mapped."
+   ]
+  },
+  {
+   "names": [
+    "mariadb-server",
+    "mariadb"
+   ],
+   "cpe": [
+    [
+     "mariadb",
+     "mariadb"
+    ]
+   ],
+   "basis": "MariaDB server",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/1",
+    "nvd_cpe_dictionary": {
+     "mariadb:mariadb": {
+      "total_results": 541,
+      "sample": "cpe:2.3:a:mariadb:mariadb:10.0.16:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "mariadb-server": [
+      "debian",
+      "fedora"
+     ],
+     "mariadb": [
+      "alpine",
+      "debian",
+      "fedora"
+     ]
+    },
+    "cve_cross_check": {
+     "mariadb:mariadb": {
+      "debian_source": "mariadb",
+      "matched": [
+       "CVE-2023-22084",
+       "CVE-2022-47015"
+      ],
+      "tried": [
+       "CVE-2024-21096",
+       "CVE-2023-52971",
+       "CVE-2023-52970",
+       "CVE-2023-52969",
+       "CVE-2023-52968",
+       "CVE-2023-22084",
+       "CVE-2022-47015"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide."
+   ]
+  },
+  {
+   "names": [
+    "git"
+   ],
+   "cpe": [
+    [
+     "git-scm",
+     "git"
+    ]
+   ],
+   "basis": "Git",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/1",
+    "nvd_cpe_dictionary": {
+     "git-scm:git": {
+      "total_results": 1036,
+      "sample": "cpe:2.3:a:git-scm:git:0.10.0:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "git": [
+      "alpine",
+      "debian",
+      "fedora"
+     ]
+    },
+    "cve_cross_check": {
+     "git-scm:git": {
+      "debian_source": "git",
+      "matched": [
+       "CVE-2024-32021",
+       "CVE-2022-39260"
+      ],
+      "tried": [
+       "CVE-2024-52006",
+       "CVE-2024-32021",
+       "CVE-2023-25815",
+       "CVE-2022-39260"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide."
+   ]
+  },
+  {
+   "names": [
+    "vim"
+   ],
+   "cpe": [
+    [
+     "vim",
+     "vim"
+    ]
+   ],
+   "basis": "Vim",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/1",
+    "nvd_cpe_dictionary": {
+     "vim:vim": {
+      "total_results": 16561,
+      "sample": "cpe:2.3:a:vim:vim:5.6:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "vim": [
+      "alpine",
+      "debian"
+     ]
+    },
+    "cve_cross_check": {
+     "vim:vim": {
+      "debian_source": "vim",
+      "matched": [
+       "CVE-2024-47814",
+       "CVE-2023-5344"
+      ],
+      "tried": [
+       "CVE-2024-47814",
+       "CVE-2023-5344"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide."
+   ]
+  },
+  {
+   "names": [
+    "zlib",
+    "zlib1g"
+   ],
+   "cpe": [
+    [
+     "zlib",
+     "zlib"
+    ]
+   ],
+   "basis": "zlib (Debian binary zlib1g, source zlib)",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/1",
+    "nvd_cpe_dictionary": {
+     "zlib:zlib": {
+      "total_results": 84,
+      "sample": "cpe:2.3:a:zlib:zlib:0.3:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "zlib": [
+      "alpine",
+      "debian"
+     ],
+     "zlib1g": [
+      "debian"
+     ]
+    },
+    "cve_cross_check": {
+     "zlib:zlib": {
+      "debian_source": "zlib",
+      "matched": [
+       "CVE-2023-45853",
+       "CVE-2022-37434"
+      ],
+      "tried": [
+       "CVE-2023-45853",
+       "CVE-2022-37434"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide.",
+    "Bundled zlib copies inside applications are not seen."
+   ]
+  },
+  {
+   "names": [
+    "xz-utils",
+    "xz",
+    "liblzma5",
+    "xz-libs"
+   ],
+   "cpe": [
+    [
+     "tukaani",
+     "xz"
+    ]
+   ],
+   "basis": "XZ Utils",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/1",
+    "nvd_cpe_dictionary": {
+     "tukaani:xz": {
+      "total_results": 62,
+      "sample": "cpe:2.3:a:tukaani:xz:4.42.2:alpha:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "xz-utils": [
+      "debian"
+     ],
+     "xz": [
+      "alpine",
+      "fedora"
+     ],
+     "liblzma5": [
+      "debian"
+     ],
+     "xz-libs": [
+      "alpine",
+      "fedora"
+     ]
+    },
+    "cve_cross_check": {
+     "tukaani:xz": {
+      "debian_source": "xz-utils",
+      "matched": [
+       "CVE-2024-3094",
+       "CVE-2022-1271"
+      ],
+      "tried": [
+       "CVE-2024-47611",
+       "CVE-2024-3094",
+       "CVE-2022-1271"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide.",
+    "CVE-2024-3094 concerns upstream release tarballs 5.6.0/5.6.1 only."
+   ]
+  },
+  {
+   "names": [
+    "systemd"
+   ],
+   "cpe": [
+    [
+     "systemd_project",
+     "systemd"
+    ]
+   ],
+   "basis": "systemd",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/1",
+    "nvd_cpe_dictionary": {
+     "systemd_project:systemd": {
+      "total_results": 494,
+      "sample": "cpe:2.3:a:systemd_project:systemd:10:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "systemd": [
+      "debian",
+      "fedora"
+     ]
+    },
+    "cve_cross_check": {
+     "systemd_project:systemd": {
+      "debian_source": "systemd",
+      "matched": [
+       "CVE-2023-26604",
+       "CVE-2022-2526"
+      ],
+      "tried": [
+       "CVE-2023-50868",
+       "CVE-2023-26604",
+       "CVE-2022-2526"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide."
+   ]
+  },
+  {
+   "names": [
+    "sqlite3",
+    "libsqlite3-0",
+    "sqlite",
+    "sqlite-libs"
+   ],
+   "cpe": [
+    [
+     "sqlite",
+     "sqlite"
+    ]
+   ],
+   "basis": "Sprint 05.2 extension (sqlite3)",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/2",
+    "nvd_cpe_dictionary": {
+     "sqlite:sqlite": {
+      "total_results": 376,
+      "sample": "cpe:2.3:a:sqlite:sqlite:1.0.10:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "sqlite3": [
+      "debian"
+     ],
+     "libsqlite3-0": [
+      "debian"
+     ],
+     "sqlite": [
+      "alpine",
+      "fedora"
+     ],
+     "sqlite-libs": [
+      "alpine",
+      "fedora"
+     ]
+    },
+    "cve_cross_check": {
+     "sqlite:sqlite": {
+      "debian_source": "sqlite3",
+      "matched": [
+       "CVE-2024-0232",
+       "CVE-2021-36690"
+      ],
+      "tried": [
+       "CVE-2024-0232",
+       "CVE-2021-36690"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide.",
+    "Bundled SQLite copies inside applications are not seen."
+   ]
+  },
+  {
+   "names": [
+    "libxml2",
+    "libxml2-16"
+   ],
+   "cpe": [
+    [
+     "xmlsoft",
+     "libxml2"
+    ]
+   ],
+   "basis": "Sprint 05.2 extension (libxml2)",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/2",
+    "nvd_cpe_dictionary": {
+     "xmlsoft:libxml2": {
+      "total_results": 221,
+      "sample": "cpe:2.3:a:xmlsoft:libxml2:1.8.16:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "libxml2": [
+      "alpine",
+      "debian",
+      "fedora"
+     ],
+     "libxml2-16": [
+      "debian"
+     ]
+    },
+    "cve_cross_check": {
+     "xmlsoft:libxml2": {
+      "debian_source": "libxml2",
+      "matched": [
+       "CVE-2024-56171",
+       "CVE-2022-40304"
+      ],
+      "tried": [
+       "CVE-2024-56171",
+       "CVE-2022-40304"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide."
+   ]
+  },
+  {
+   "names": [
+    "expat",
+    "libexpat1"
+   ],
+   "cpe": [
+    [
+     "libexpat_project",
+     "libexpat"
+    ]
+   ],
+   "basis": "Sprint 05.2 extension (expat)",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/2",
+    "nvd_cpe_dictionary": {
+     "libexpat_project:libexpat": {
+      "total_results": 52,
+      "sample": "cpe:2.3:a:libexpat_project:libexpat:-:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "expat": [
+      "alpine",
+      "debian",
+      "fedora"
+     ],
+     "libexpat1": [
+      "debian"
+     ]
+    },
+    "cve_cross_check": {
+     "libexpat_project:libexpat": {
+      "debian_source": "expat",
+      "matched": [
+       "CVE-2024-50602",
+       "CVE-2024-28757"
+      ],
+      "tried": [
+       "CVE-2024-50602",
+       "CVE-2024-28757"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide."
+   ]
+  },
+  {
+   "names": [
+    "tar"
+   ],
+   "cpe": [
+    [
+     "gnu",
+     "tar"
+    ]
+   ],
+   "basis": "Sprint 05.2 extension (tar)",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/2",
+    "nvd_cpe_dictionary": {
+     "gnu:tar": {
+      "total_results": 43,
+      "sample": "cpe:2.3:a:gnu:tar:-:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "tar": [
+      "alpine",
+      "debian",
+      "fedora"
+     ]
+    },
+    "cve_cross_check": {
+     "gnu:tar": {
+      "debian_source": "tar",
+      "matched": [
+       "CVE-2023-39804",
+       "CVE-2022-48303"
+      ],
+      "tried": [
+       "CVE-2023-39804",
+       "CVE-2022-48303"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide."
+   ]
+  },
+  {
+   "names": [
+    "gnupg",
+    "gnupg2",
+    "gpg"
+   ],
+   "cpe": [
+    [
+     "gnupg",
+     "gnupg"
+    ]
+   ],
+   "basis": "Sprint 05.2 extension (gnupg2)",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/2",
+    "nvd_cpe_dictionary": {
+     "gnupg:gnupg": {
+      "total_results": 246,
+      "sample": "cpe:2.3:a:gnupg:gnupg:1.0.5:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "gnupg": [
+      "alpine",
+      "debian"
+     ],
+     "gnupg2": [
+      "debian",
+      "fedora"
+     ],
+     "gpg": [
+      "alpine",
+      "debian"
+     ]
+    },
+    "cve_cross_check": {
+     "gnupg:gnupg": {
+      "debian_source": "gnupg2",
+      "matched": [
+       "CVE-2022-34903",
+       "CVE-2022-3219"
+      ],
+      "tried": [
+       "CVE-2022-34903",
+       "CVE-2022-3219"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide."
+   ]
+  },
+  {
+   "names": [
+    "libgcrypt20",
+    "libgcrypt"
+   ],
+   "cpe": [
+    [
+     "gnupg",
+     "libgcrypt"
+    ]
+   ],
+   "basis": "Sprint 05.2 extension (libgcrypt20)",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/2",
+    "nvd_cpe_dictionary": {
+     "gnupg:libgcrypt": {
+      "total_results": 136,
+      "sample": "cpe:2.3:a:gnupg:libgcrypt:0.1.0:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "libgcrypt20": [
+      "debian"
+     ],
+     "libgcrypt": [
+      "alpine",
+      "fedora"
+     ]
+    },
+    "cve_cross_check": {
+     "gnupg:libgcrypt": {
+      "debian_source": "libgcrypt20",
+      "matched": [
+       "CVE-2021-40528",
+       "CVE-2021-3345"
+      ],
+      "tried": [
+       "CVE-2024-2236",
+       "CVE-2021-40528",
+       "CVE-2021-3345"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide."
+   ]
+  },
+  {
+   "names": [
+    "gnutls",
+    "libgnutls30",
+    "libgnutls30t64"
+   ],
+   "cpe": [
+    [
+     "gnu",
+     "gnutls"
+    ]
+   ],
+   "basis": "Sprint 05.2 extension (gnutls28)",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/2",
+    "nvd_cpe_dictionary": {
+     "gnu:gnutls": {
+      "total_results": 370,
+      "sample": "cpe:2.3:a:gnu:gnutls:-:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "gnutls": [
+      "alpine",
+      "fedora"
+     ],
+     "libgnutls30": [
+      "debian"
+     ],
+     "libgnutls30t64": [
+      "debian"
+     ]
+    },
+    "cve_cross_check": {
+     "gnu:gnutls": {
+      "debian_source": "gnutls28",
+      "matched": [
+       "CVE-2023-5981",
+       "CVE-2021-4209"
+      ],
+      "tried": [
+       "CVE-2024-28835",
+       "CVE-2023-5981",
+       "CVE-2021-4209"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide."
+   ]
+  },
+  {
+   "names": [
+    "krb5-libs",
+    "libkrb5-3"
+   ],
+   "cpe": [
+    [
+     "mit",
+     "kerberos_5"
+    ]
+   ],
+   "basis": "Sprint 05.2 extension (krb5)",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/2",
+    "nvd_cpe_dictionary": {
+     "mit:kerberos_5": {
+      "total_results": 151,
+      "sample": "cpe:2.3:a:mit:kerberos_5:-:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "krb5-libs": [
+      "alpine",
+      "fedora"
+     ],
+     "libkrb5-3": [
+      "debian"
+     ]
+    },
+    "cve_cross_check": {
+     "mit:kerberos_5": {
+      "debian_source": "krb5",
+      "matched": [
+       "CVE-2024-37371",
+       "CVE-2021-37750"
+      ],
+      "tried": [
+       "CVE-2024-37371",
+       "CVE-2021-37750"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide."
+   ]
+  },
+  {
+   "names": [
+    "polkit",
+    "polkitd",
+    "libpolkit-gobject-1-0"
+   ],
+   "cpe": [
+    [
+     "polkit_project",
+     "polkit"
+    ]
+   ],
+   "basis": "Sprint 05.2 extension (policykit-1)",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/2",
+    "nvd_cpe_dictionary": {
+     "polkit_project:polkit": {
+      "total_results": 39,
+      "sample": "cpe:2.3:a:polkit_project:polkit:-:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "polkit": [
+      "alpine",
+      "fedora"
+     ],
+     "polkitd": [
+      "debian"
+     ],
+     "libpolkit-gobject-1-0": [
+      "debian"
+     ]
+    },
+    "cve_cross_check": {
+     "polkit_project:polkit": {
+      "debian_source": "policykit-1",
+      "matched": [
+       "CVE-2021-4115",
+       "CVE-2021-4034"
+      ],
+      "tried": [
+       "CVE-2021-4115",
+       "CVE-2021-4034"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide."
+   ]
+  },
+  {
+   "names": [
+    "openldap",
+    "libldap2",
+    "libldap-2.5-0"
+   ],
+   "cpe": [
+    [
+     "openldap",
+     "openldap"
+    ]
+   ],
+   "basis": "Sprint 05.2 extension (openldap)",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/2",
+    "nvd_cpe_dictionary": {
+     "openldap:openldap": {
+      "total_results": 74,
+      "sample": "cpe:2.3:a:openldap:openldap:-:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "openldap": [
+      "alpine",
+      "debian",
+      "fedora"
+     ],
+     "libldap2": [
+      "debian"
+     ],
+     "libldap-2.5-0": [
+      "debian"
+     ]
+    },
+    "cve_cross_check": {
+     "openldap:openldap": {
+      "debian_source": "openldap",
+      "matched": [
+       "CVE-2023-2953",
+       "CVE-2020-36230"
+      ],
+      "tried": [
+       "CVE-2023-2953",
+       "CVE-2020-36230"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide."
+   ]
+  },
+  {
+   "names": [
+    "pcre2",
+    "libpcre2-8-0"
+   ],
+   "cpe": [
+    [
+     "pcre",
+     "pcre2"
+    ]
+   ],
+   "basis": "Sprint 05.2 extension (pcre2)",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/2",
+    "nvd_cpe_dictionary": {
+     "pcre:pcre2": {
+      "total_results": 25,
+      "sample": "cpe:2.3:a:pcre:pcre2:-:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "pcre2": [
+      "alpine",
+      "debian",
+      "fedora"
+     ],
+     "libpcre2-8-0": [
+      "debian"
+     ]
+    },
+    "cve_cross_check": {
+     "pcre:pcre2": {
+      "debian_source": "pcre2",
+      "matched": [
+       "CVE-2022-41409",
+       "CVE-2022-1587"
+      ],
+      "tried": [
+       "CVE-2022-41409",
+       "CVE-2022-1587"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide."
+   ]
+  },
+  {
+   "names": [
+    "wget"
+   ],
+   "cpe": [
+    [
+     "gnu",
+     "wget"
+    ]
+   ],
+   "basis": "Sprint 05.2 extension (wget)",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/2",
+    "nvd_cpe_dictionary": {
+     "gnu:wget": {
+      "total_results": 51,
+      "sample": "cpe:2.3:a:gnu:wget:-:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "wget": [
+      "alpine",
+      "debian"
+     ]
+    },
+    "cve_cross_check": {
+     "gnu:wget": {
+      "debian_source": "wget",
+      "matched": [
+       "CVE-2024-38428",
+       "CVE-2021-31879"
+      ],
+      "tried": [
+       "CVE-2024-38428",
+       "CVE-2024-10524",
+       "CVE-2021-31879"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide."
+   ]
+  },
+  {
+   "names": [
+    "rsync"
+   ],
+   "cpe": [
+    [
+     "samba",
+     "rsync"
+    ]
+   ],
+   "basis": "Sprint 05.2 extension (rsync)",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/2",
+    "nvd_cpe_dictionary": {
+     "samba:rsync": {
+      "total_results": 206,
+      "sample": "cpe:2.3:a:samba:rsync:1.6.4:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "rsync": [
+      "alpine",
+      "debian",
+      "fedora"
+     ]
+    },
+    "cve_cross_check": {
+     "samba:rsync": {
+      "debian_source": "rsync",
+      "matched": [
+       "CVE-2024-12087",
+       "CVE-2024-12085"
+      ],
+      "tried": [
+       "CVE-2024-12747",
+       "CVE-2024-12087",
+       "CVE-2024-12085"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide."
+   ]
+  },
+  {
+   "names": [
+    "less"
+   ],
+   "cpe": [
+    [
+     "gnu",
+     "less"
+    ]
+   ],
+   "basis": "Sprint 05.2 extension (less)",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/2",
+    "nvd_cpe_dictionary": {
+     "gnu:less": {
+      "total_results": 5,
+      "sample": "cpe:2.3:a:gnu:less:-:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "less": [
+      "alpine",
+      "debian",
+      "fedora"
+     ]
+    },
+    "cve_cross_check": {
+     "gnu:less": {
+      "debian_source": "less",
+      "matched": [
+       "CVE-2022-46663",
+       "CVE-2014-9488"
+      ],
+      "tried": [
+       "CVE-2024-32487",
+       "CVE-2022-48624",
+       "CVE-2022-46663",
+       "CVE-2014-9488"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide."
+   ]
+  },
+  {
+   "names": [
+    "perl",
+    "perl-base"
+   ],
+   "cpe": [
+    [
+     "perl",
+     "perl"
+    ]
+   ],
+   "basis": "Sprint 05.2 extension (perl)",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/2",
+    "nvd_cpe_dictionary": {
+     "perl:perl": {
+      "total_results": 626,
+      "sample": "cpe:2.3:a:perl:perl:5.10.0:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "perl": [
+      "alpine",
+      "debian",
+      "fedora"
+     ],
+     "perl-base": [
+      "debian",
+      "fedora"
+     ]
+    },
+    "cve_cross_check": {
+     "perl:perl": {
+      "debian_source": "perl",
+      "matched": [
+       "CVE-2024-56406",
+       "CVE-2022-48522"
+      ],
+      "tried": [
+       "CVE-2024-56406",
+       "CVE-2022-48522"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide."
+   ]
+  },
+  {
+   "names": [
+    "libtasn1",
+    "libtasn1-6"
+   ],
+   "cpe": [
+    [
+     "gnu",
+     "libtasn1"
+    ]
+   ],
+   "basis": "Sprint 05.2 extension (libtasn1-6)",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/2",
+    "nvd_cpe_dictionary": {
+     "gnu:libtasn1": {
+      "total_results": 84,
+      "sample": "cpe:2.3:a:gnu:libtasn1:0.2.10:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "libtasn1": [
+      "alpine",
+      "fedora"
+     ],
+     "libtasn1-6": [
+      "debian"
+     ]
+    },
+    "cve_cross_check": {
+     "gnu:libtasn1": {
+      "debian_source": "libtasn1-6",
+      "matched": [
+       "CVE-2021-46848",
+       "CVE-2018-1000654"
+      ],
+      "tried": [
+       "CVE-2024-12133",
+       "CVE-2021-46848",
+       "CVE-2018-1000654"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide."
+   ]
+  },
+  {
+   "names": [
+    "e2fsprogs"
+   ],
+   "cpe": [
+    [
+     "e2fsprogs_project",
+     "e2fsprogs"
+    ]
+   ],
+   "basis": "Sprint 05.2 extension (e2fsprogs)",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/2",
+    "nvd_cpe_dictionary": {
+     "e2fsprogs_project:e2fsprogs": {
+      "total_results": 109,
+      "sample": "cpe:2.3:a:e2fsprogs_project:e2fsprogs:0.3b:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "e2fsprogs": [
+      "alpine",
+      "debian",
+      "fedora"
+     ]
+    },
+    "cve_cross_check": {
+     "e2fsprogs_project:e2fsprogs": {
+      "debian_source": "e2fsprogs",
+      "matched": [
+       "CVE-2022-1304",
+       "CVE-2019-5188"
+      ],
+      "tried": [
+       "CVE-2022-1304",
+       "CVE-2019-5188"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide."
+   ]
+  },
+  {
+   "names": [
+    "util-linux"
+   ],
+   "cpe": [
+    [
+     "kernel",
+     "util-linux"
+    ]
+   ],
+   "basis": "Sprint 05.2 extension (util-linux)",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/2",
+    "nvd_cpe_dictionary": {
+     "kernel:util-linux": {
+      "total_results": 229,
+      "sample": "cpe:2.3:a:kernel:util-linux:-:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "util-linux": [
+      "alpine",
+      "debian",
+      "fedora"
+     ]
+    },
+    "cve_cross_check": {
+     "kernel:util-linux": {
+      "debian_source": "util-linux",
+      "matched": [
+       "CVE-2024-28085",
+       "CVE-2022-0563"
+      ],
+      "tried": [
+       "CVE-2024-28085",
+       "CVE-2022-0563"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide."
+   ]
+  },
+  {
+   "names": [
+    "libpng",
+    "libpng16-16",
+    "libpng16-16t64"
+   ],
+   "cpe": [
+    [
+     "libpng",
+     "libpng"
+    ]
+   ],
+   "basis": "Sprint 05.2 extension (libpng1.6)",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/2",
+    "nvd_cpe_dictionary": {
+     "libpng:libpng": {
+      "total_results": 1145,
+      "sample": "cpe:2.3:a:libpng:libpng:1.0.10:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "libpng": [
+      "alpine",
+      "fedora"
+     ],
+     "libpng16-16": [
+      "debian"
+     ],
+     "libpng16-16t64": [
+      "debian"
+     ]
+    },
+    "cve_cross_check": {
+     "libpng:libpng": {
+      "debian_source": "libpng1.6",
+      "matched": [
+       "CVE-2021-4214",
+       "CVE-2019-7317"
+      ],
+      "tried": [
+       "CVE-2021-4214",
+       "CVE-2019-7317"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide."
+   ]
+  },
+  {
+   "names": [
+    "dbus",
+    "dbus-daemon"
+   ],
+   "cpe": [
+    [
+     "freedesktop",
+     "dbus"
+    ]
+   ],
+   "basis": "Sprint 05.2 extension (dbus)",
+   "provenance": {
+    "status": "verified",
+    "verified_at": "2026-12-10",
+    "added_in": "distro-cpe-map/2",
+    "nvd_cpe_dictionary": {
+     "freedesktop:dbus": {
+      "total_results": 204,
+      "sample": "cpe:2.3:a:freedesktop:dbus:1.10.0:*:*:*:*:*:*:*"
+     }
+    },
+    "distribution_packages": {
+     "dbus": [
+      "alpine",
+      "debian",
+      "fedora"
+     ],
+     "dbus-daemon": [
+      "debian",
+      "fedora"
+     ]
+    },
+    "cve_cross_check": {
+     "freedesktop:dbus": {
+      "debian_source": "dbus",
+      "matched": [
+       "CVE-2023-34969",
+       "CVE-2022-42011"
+      ],
+      "tried": [
+       "CVE-2023-34969",
+       "CVE-2022-42011"
+      ]
+     }
+    }
+   },
+   "version_rules": [
+    "cpe-version-rule/2: upstream part of the distribution version (epoch, Debian/RPM revision and +/~ suffixes removed) is compared with NVD ranges; inside a range -> VERSION_AMBIGUOUS (the distribution may have backported the fix), outside every range -> NOT_AFFECTED with medium confidence, not comparable -> VERSION_AMBIGUOUS."
+   ],
+   "limits": [
+    "Distribution backports are not known to the platform: an upstream version inside a vulnerable range needs the distribution security tracker (DSA/RHSA/ALSA) to decide."
+   ]
+  }
+ ]
 }

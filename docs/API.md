@@ -410,3 +410,16 @@ Summary:
 Agent API: result envelopes of `inventory.packages` carry `collection` (id, batch,
 batches, status, sources, totals, `os_release`) and `packages`; the platform ignores any
 provenance field in them.
+
+## Sprint 05.2 — changes
+
+- `GET /vulnerabilities/risk-model/validation`: each scenario's `title`, `justification`
+  and `missing_information` are now localised objects `{"en": …, "ro": …}` (previously
+  English strings). Inputs, expected values, results and `all_match` are unchanged. The
+  numbers and codes are identical in both languages (tested).
+- No new endpoint. EPSS score history rows can no longer be modified or deleted by any
+  SQL path (database triggers, revision `0007`): an import that would rewrite history is
+  still reported as a history conflict, as in Sprint 05.1.
+- Collected packages ingested from now on record `distro-cpe-map/2` in
+  `evidence.mapping.version`; rows ingested earlier keep the `/1` they recorded.
+

@@ -326,3 +326,64 @@ sh infra/zap/zap-log-check.sh <zap-container> <key-file> http://127.0.0.1:8090
 ```
 
 The check fails if the key appears in the container logs or if ZAP answers without the key.
+
+## 9. Sprint 05.2 procedures
+
+**Agent validation on a Linux VM** (`apps/api/tests/test_vm_agent.py`, opt-in). The
+test starts the API, an nginx mTLS gateway (a temporary prefix: the directory is 0711
+and the `tls` and `secrets` subdirectories are 0700, so that nginx workers can buffer
+request bodies) and drives a VM over SSH. It covers:
+
+- `install.sh` from the wheel;
+- enrolment and mTLS heartbeat;
+- file permissions, process user and `systemd-analyze security`;
+- an inventory compared with `dpkg-query` / `rpm -qa` run on the VM;
+- an unreadable source (`partial`);
+- stop, start and restart;
+- a network cut through the QEMU monitor (offline, then reconnect);
+- reboot;
+- revocation (the agent exits with status 3 and does not restart);
+- `uninstall.sh`;
+- a canary check that no secret placed on the VM appears in the stored evidence.
+
+Environment:
+
+| Variable | Meaning |
+|---|---|
+| `CA_TEST_VM_SSH` | `user@host:port` of the VM (sudo without password) |
+| `CA_TEST_VM_KEY` | SSH private key |
+| `CA_TEST_VM_PLATFORM` | address of the test host as seen from the VM |
+| `CA_TEST_VM_WHEEL` | agent wheel to install |
+| `CA_TEST_VM_MONITOR` | QEMU monitor socket (network cut, optional) |
+| `CA_TEST_VM_PROXY`, `CA_TEST_VM_PROXY_CA` | HTTPS proxy for `pip` on the VM (optional) |
+| `CA_TEST_VM_EVIDENCE` | where to write the JSON evidence |
+
+The test changes the VM hostname for the run (the asset must be in the approved scope)
+and restores it at the end. Run it only against a disposable VM.
+
+**CVSS v3.1 FIRST comparison.** See `apps/api/scripts/first_cvss31/README.md`:
+
+1. Download `cvsscalc31.js` and check the pinned SHA-256.
+2. Generate the vectors and compute our scores.
+3. Run `node --permission --allow-fs-read=<dir> first_runner.mjs …`.
+4. Run `compare.py`. Any difference fails the run.
+
+CI runs these steps on every push.
+
+**CPE map maintenance.** Edit `CANDIDATES` in `scripts/verify_distro_cpe_map.py`, then
+run:
+
+```
+python scripts/verify_distro_cpe_map.py <cache-dir> > verification.json
+python scripts/build_distro_cpe_map.py verification.json > app/services/vuln/distro_cpe_map.json
+```
+
+Then increase `DISTRO_CPE_MAP_VERSION` in `app/core/vuln.py` and review the diff: an
+identity is only kept when the NVD dictionary and a CVE configuration confirm it. Never
+add an entry by hand.
+
+**EPSS history.** Rows of `vulnerability_epss_scores` cannot be modified or deleted, not
+even by a database operator using the application role. To correct a wrong file, import
+the corrected file (a new score date or a new run); the old rows remain as history. A
+migration that must change the table has to drop the triggers explicitly (reviewed DDL).
+

@@ -4,7 +4,10 @@
  "scenarios": [
   {
    "id": "S01",
-   "title": "Critical CVE on an internet-facing critical asset",
+   "title": {
+    "en": "Critical CVE on an internet-facing critical asset",
+    "ro": "CVE critic pe un activ critic expus la internet"
+   },
    "inputs": {
     "cve_id": "CVE-2099-0001",
     "cvss_version": "3.1",
@@ -39,7 +42,10 @@
     "compensating_control_verified": null,
     "match_status": "CONFIRMED"
    },
-   "justification": "Every factor raises the risk; the product 9.8*1.3*1.2*1.3 = 19.87 is capped at 10. Expected: CRITICAL, P1. v2 additionally reports that the cap was reached (saturated): scores at 10 are not ordered among themselves.",
+   "justification": {
+    "en": "Every factor raises the risk; the product 9.8*1.3*1.2*1.3 = 19.87 is capped at 10. Expected: CRITICAL, P1. v2 additionally reports that the cap was reached (saturated): scores at 10 are not ordered among themselves.",
+    "ro": "Toți factorii cresc riscul; produsul 9.8*1.3*1.2*1.3 = 19.87 este plafonat la 10. Așteptat: CRITICAL, P1. v2 raportează în plus că plafonul a fost atins (saturat): scorurile de 10 nu sunt ordonate între ele."
+   },
    "factors": [
     "cvss_base",
     "threat(epss>=0.5)",
@@ -47,7 +53,10 @@
     "asset_impact",
     "cap"
    ],
-   "missing_information": [],
+   "missing_information": {
+    "en": [],
+    "ro": []
+   },
    "expected": {
     "cyberaudit-risk/1": {
      "level": "CRITICAL",
@@ -84,7 +93,10 @@
   },
   {
    "id": "S02",
-   "title": "KEV-listed CVE on a critical internal asset",
+   "title": {
+    "en": "KEV-listed CVE on a critical internal asset",
+    "ro": "CVE listat în KEV pe un activ intern critic"
+   },
    "inputs": {
     "cve_id": "CVE-2099-0001",
     "cvss_version": "3.1",
@@ -119,7 +131,10 @@
     "compensating_control_verified": null,
     "match_status": "CONFIRMED"
    },
-   "justification": "Known exploitation (CISA KEV) on a critical asset: threat 1.5, impact 1.3 -> 7.5*1.5*1.3 = 14.6, capped. Expected CRITICAL, P1, due date = the KEV due date when earlier.",
+   "justification": {
+    "en": "Known exploitation (CISA KEV) on a critical asset: threat 1.5, impact 1.3 -> 7.5*1.5*1.3 = 14.6, capped. Expected CRITICAL, P1, due date = the KEV due date when earlier.",
+    "ro": "Exploatare cunoscută (CISA KEV) pe un activ critic: amenințare 1.5, impact 1.3 -> 7.5*1.5*1.3 = 14.6, plafonat. Așteptat CRITICAL, P1, termen = termenul KEV când este mai devreme."
+   },
    "factors": [
     "cvss_base",
     "threat(kev)",
@@ -127,7 +142,10 @@
     "kev_due_date",
     "cap"
    ],
-   "missing_information": [],
+   "missing_information": {
+    "en": [],
+    "ro": []
+   },
    "expected": {
     "cyberaudit-risk/1": {
      "level": "CRITICAL",
@@ -164,7 +182,10 @@
   },
   {
    "id": "S03",
-   "title": "KEV-listed CVE on an isolated low-criticality asset",
+   "title": {
+    "en": "KEV-listed CVE on an isolated low-criticality asset",
+    "ro": "CVE listat în KEV pe un activ izolat, de criticitate scăzută"
+   },
    "inputs": {
     "cve_id": "CVE-2099-0001",
     "cvss_version": "3.1",
@@ -199,14 +220,20 @@
     "compensating_control_verified": null,
     "match_status": "CONFIRMED"
    },
-   "justification": "Isolation and low impact lower the product (7.5*1.5*0.8*0.8 = 7.2) but the KEV floor keeps the level at least HIGH and the priority P1 (or_kev). Expected HIGH, P1.",
+   "justification": {
+    "en": "Isolation and low impact lower the product (7.5*1.5*0.8*0.8 = 7.2) but the KEV floor keeps the level at least HIGH and the priority P1 (or_kev). Expected HIGH, P1.",
+    "ro": "Izolarea și impactul scăzut micșorează produsul (7.5*1.5*0.8*0.8 = 7.2), dar pragul minim KEV menține nivelul cel puțin HIGH și prioritatea P1 (or_kev). Așteptat HIGH, P1."
+   },
    "factors": [
     "threat(kev)",
     "exposure(isolated)",
     "asset_impact(low)",
     "kev_floor"
    ],
-   "missing_information": [],
+   "missing_information": {
+    "en": [],
+    "ro": []
+   },
    "expected": {
     "cyberaudit-risk/1": {
      "level": "HIGH",
@@ -242,7 +269,10 @@
   },
   {
    "id": "S04",
-   "title": "High CVSS without version evidence",
+   "title": {
+    "en": "High CVSS without version evidence",
+    "ro": "CVSS ridicat fără dovada versiunii"
+   },
    "inputs": {
     "cve_id": "CVE-2099-0001",
     "cvss_version": "3.1",
@@ -277,14 +307,22 @@
     "compensating_control_verified": null,
     "match_status": "REQUIRES_REVIEW"
    },
-   "justification": "The product is known but its version is not: whether the CVE applies is unknown. v1 still produces a CRITICAL score and a P1 suggestion (only the confidence drops) — a distortion: the number looks as firm as a confirmed one. v2 keeps the computed value but marks it provisional, with no priority, until an auditor confirms the match.",
+   "justification": {
+    "en": "The product is known but its version is not: whether the CVE applies is unknown. v1 still produces a CRITICAL score and a P1 suggestion (only the confidence drops) — a distortion: the number looks as firm as a confirmed one. v2 keeps the computed value but marks it provisional, with no priority, until an auditor confirms the match.",
+    "ro": "Produsul este cunoscut, dar versiunea nu: nu se știe dacă CVE-ul se aplică. v1 produce totuși un scor CRITICAL și o sugestie P1 (scade doar încrederea) — o distorsiune: numărul pare la fel de ferm ca unul confirmat. v2 păstrează valoarea calculată, dar o marchează provizorie, fără prioritate, până când un auditor confirmă corespondența."
+   },
    "factors": [
     "match_confidence",
     "match_status"
    ],
-   "missing_information": [
-    "installed version"
-   ],
+   "missing_information": {
+    "en": [
+     "installed version"
+    ],
+    "ro": [
+     "versiunea instalată"
+    ]
+   },
    "expected": {
     "cyberaudit-risk/1": {
      "level": "CRITICAL",
@@ -321,7 +359,10 @@
   },
   {
    "id": "S05",
-   "title": "Medium CVSS with very high EPSS on an internet-facing asset",
+   "title": {
+    "en": "Medium CVSS with very high EPSS on an internet-facing asset",
+    "ro": "CVSS mediu cu EPSS foarte ridicat pe un activ expus la internet"
+   },
    "inputs": {
     "cve_id": "CVE-2099-0001",
     "cvss_version": "3.1",
@@ -356,13 +397,19 @@
     "compensating_control_verified": null,
     "match_status": "CONFIRMED"
    },
-   "justification": "Likely exploitation raises a medium CVE: 5.3*1.3*1.2*1.0 = 8.27 -> HIGH, P2. Shows that EPSS moves a medium CVE up without hiding the CVSS value (reported apart).",
+   "justification": {
+    "en": "Likely exploitation raises a medium CVE: 5.3*1.3*1.2*1.0 = 8.27 -> HIGH, P2. Shows that EPSS moves a medium CVE up without hiding the CVSS value (reported apart).",
+    "ro": "Exploatarea probabilă ridică un CVE mediu: 5.3*1.3*1.2*1.0 = 8.27 -> HIGH, P2. Arată că EPSS urcă un CVE mediu fără a ascunde valoarea CVSS (raportată separat)."
+   },
    "factors": [
     "cvss_base",
     "threat(epss>=0.5)",
     "exposure"
    ],
-   "missing_information": [],
+   "missing_information": {
+    "en": [],
+    "ro": []
+   },
    "expected": {
     "cyberaudit-risk/1": {
      "level": "HIGH",
@@ -398,7 +445,10 @@
   },
   {
    "id": "S06",
-   "title": "High CVSS with a published patch",
+   "title": {
+    "en": "High CVSS with a published patch",
+    "ro": "CVSS ridicat cu patch publicat"
+   },
    "inputs": {
     "cve_id": "CVE-2099-0001",
     "cvss_version": "3.1",
@@ -433,12 +483,18 @@
     "compensating_control_verified": null,
     "match_status": "CONFIRMED"
    },
-   "justification": "A published patch does not reduce the risk until it is applied and verified (retest). fix_reference is informative only (affects_score=false): 8.1*1.0*1.0*1.15 = 9.3 -> CRITICAL, P1 in both models.",
+   "justification": {
+    "en": "A published patch does not reduce the risk until it is applied and verified (retest). fix_reference is informative only (affects_score=false): 8.1*1.0*1.0*1.15 = 9.3 -> CRITICAL, P1 in both models.",
+    "ro": "Un patch publicat nu reduce riscul până nu este aplicat și verificat (retestare). fix_reference este doar informativ (affects_score=false): 8.1*1.0*1.0*1.15 = 9.3 -> CRITICAL, P1 în ambele modele."
+   },
    "factors": [
     "fix_reference(informative)",
     "asset_impact(high)"
    ],
-   "missing_information": [],
+   "missing_information": {
+    "en": [],
+    "ro": []
+   },
    "expected": {
     "cyberaudit-risk/1": {
      "level": "CRITICAL",
@@ -474,7 +530,10 @@
   },
   {
    "id": "S07",
-   "title": "Distribution package with a possible backport",
+   "title": {
+    "en": "Distribution package with a possible backport",
+    "ro": "Pachet de distribuție cu posibil backport"
+   },
    "inputs": {
     "cve_id": "CVE-2099-0001",
     "cvss_version": "3.1",
@@ -509,14 +568,22 @@
     "compensating_control_verified": null,
     "match_status": "REQUIRES_REVIEW"
    },
-   "justification": "Rule cpe-version-rule/2 found the upstream part of the distribution version inside the vulnerable range; the distribution may have backported the fix. v1 scores it like any match (HIGH 7.5 with low confidence) and suggests P2 — a distortion. v2: provisional, no priority, until an auditor checks the distribution security tracker.",
+   "justification": {
+    "en": "Rule cpe-version-rule/2 found the upstream part of the distribution version inside the vulnerable range; the distribution may have backported the fix. v1 scores it like any match (HIGH 7.5 with low confidence) and suggests P2 — a distortion. v2: provisional, no priority, until an auditor checks the distribution security tracker.",
+    "ro": "Regula cpe-version-rule/2 a găsit partea upstream a versiunii de distribuție în intervalul vulnerabil; distribuția poate să fi preluat corecția (backport). v1 o punctează ca pe orice corespondență (HIGH 7.5 cu încredere scăzută) și sugerează P2 — o distorsiune. v2: provizoriu, fără prioritate, până când un auditor verifică trackerul de securitate al distribuției."
+   },
    "factors": [
     "match_class",
     "match_status"
    ],
-   "missing_information": [
-    "distribution security advisory / changelog"
-   ],
+   "missing_information": {
+    "en": [
+     "distribution security advisory / changelog"
+    ],
+    "ro": [
+     "aviz de securitate / changelog al distribuției"
+    ]
+   },
    "expected": {
     "cyberaudit-risk/1": {
      "level": "HIGH",
@@ -553,7 +620,10 @@
   },
   {
    "id": "S08",
-   "title": "Unknown exposure and business impact (criticality label only)",
+   "title": {
+    "en": "Unknown exposure and business impact (criticality label only)",
+    "ro": "Expunere și impact de business necunoscute (doar eticheta de criticitate)"
+   },
    "inputs": {
     "cve_id": "CVE-2099-0001",
     "cvss_version": "3.1",
@@ -588,15 +658,24 @@
     "compensating_control_verified": null,
     "match_status": "CONFIRMED"
    },
-   "justification": "Only the declared criticality label is known. v1 counts two missing context factors (not above max_missing_context=2) and produces a score: the organisational part of the result is a default, not knowledge. v2: INSUFFICIENT_DATA, the provisional value stays visible in the factors.",
+   "justification": {
+    "en": "Only the declared criticality label is known. v1 counts two missing context factors (not above max_missing_context=2) and produces a score: the organisational part of the result is a default, not knowledge. v2: INSUFFICIENT_DATA, the provisional value stays visible in the factors.",
+    "ro": "Se cunoaște doar eticheta de criticitate declarată. v1 numără doi factori de context lipsă (nu peste max_missing_context=2) și produce un scor: partea organizațională a rezultatului este o valoare implicită, nu cunoaștere. v2: INSUFFICIENT_DATA, valoarea provizorie rămâne vizibilă în factori."
+   },
    "factors": [
     "exposure(unknown)",
     "business_impact(unknown)"
    ],
-   "missing_information": [
-    "exposure",
-    "business impact"
-   ],
+   "missing_information": {
+    "en": [
+     "exposure",
+     "business impact"
+    ],
+    "ro": [
+     "expunerea",
+     "impactul de business"
+    ]
+   },
    "expected": {
     "cyberaudit-risk/1": {
      "level": "HIGH",
@@ -641,7 +720,10 @@
   },
   {
    "id": "S09",
-   "title": "Compensating control declared by the client, not verified",
+   "title": {
+    "en": "Compensating control declared by the client, not verified",
+    "ro": "Control compensatoriu declarat de client, neverificat"
+   },
    "inputs": {
     "cve_id": "CVE-2099-0001",
     "cvss_version": "3.1",
@@ -676,13 +758,21 @@
     "compensating_control_verified": false,
     "match_status": "CONFIRMED"
    },
-   "justification": "The client documented a control and the exception was approved, but nobody verified the control. v1 applies the 0.8 reduction (7.5 -> 6.0, MEDIUM, P3) — a distortion. v2 does not reduce the risk (7.5, HIGH, P2) and says why.",
+   "justification": {
+    "en": "The client documented a control and the exception was approved, but nobody verified the control. v1 applies the 0.8 reduction (7.5 -> 6.0, MEDIUM, P3) — a distortion. v2 does not reduce the risk (7.5, HIGH, P2) and says why.",
+    "ro": "Clientul a documentat un control și excepția a fost aprobată, dar nimeni nu a verificat controlul. v1 aplică reducerea 0.8 (7.5 -> 6.0, MEDIUM, P3) — o distorsiune. v2 nu reduce riscul (7.5, HIGH, P2) și explică de ce."
+   },
    "factors": [
     "compensating_control(unverified)"
    ],
-   "missing_information": [
-    "auditor verification of the control"
-   ],
+   "missing_information": {
+    "en": [
+     "auditor verification of the control"
+    ],
+    "ro": [
+     "verificarea controlului de către auditor"
+    ]
+   },
    "expected": {
     "cyberaudit-risk/1": {
      "level": "MEDIUM",
@@ -720,7 +810,10 @@
   },
   {
    "id": "S10",
-   "title": "Compensating control verified by an auditor",
+   "title": {
+    "en": "Compensating control verified by an auditor",
+    "ro": "Control compensatoriu verificat de un auditor"
+   },
    "inputs": {
     "cve_id": "CVE-2099-0001",
     "cvss_version": "3.1",
@@ -755,11 +848,17 @@
     "compensating_control_verified": true,
     "match_status": "CONFIRMED"
    },
-   "justification": "Verified control: both models apply the documented 0.8 factor (7.5*0.8 = 6.0, MEDIUM, P3).",
+   "justification": {
+    "en": "Verified control: both models apply the documented 0.8 factor (7.5*0.8 = 6.0, MEDIUM, P3).",
+    "ro": "Control verificat: ambele modele aplică factorul documentat 0.8 (7.5*0.8 = 6.0, MEDIUM, P3)."
+   },
    "factors": [
     "compensating_control(verified)"
    ],
-   "missing_information": [],
+   "missing_information": {
+    "en": [],
+    "ro": []
+   },
    "expected": {
     "cyberaudit-risk/1": {
      "level": "MEDIUM",
@@ -797,7 +896,10 @@
   },
   {
    "id": "S11",
-   "title": "Outdated EPSS (60 days old, very high)",
+   "title": {
+    "en": "Outdated EPSS (60 days old, very high)",
+    "ro": "EPSS învechit (60 de zile, foarte ridicat)"
+   },
    "inputs": {
     "cve_id": "CVE-2099-0001",
     "cvss_version": "3.1",
@@ -832,14 +934,22 @@
     "compensating_control_verified": null,
     "match_status": "CONFIRMED"
    },
-   "justification": "v1 still uses the 60-day-old 0.95 (threat 1.3: 7.5*1.3 = 9.75, rounded 9.8, CRITICAL, P1) and only lowers the confidence. v2 does not use a stale probability: threat default, EPSS counted as missing (7.5, HIGH, P2). The feed must be refreshed (offline import available).",
+   "justification": {
+    "en": "v1 still uses the 60-day-old 0.95 (threat 1.3: 7.5*1.3 = 9.75, rounded 9.8, CRITICAL, P1) and only lowers the confidence. v2 does not use a stale probability: threat default, EPSS counted as missing (7.5, HIGH, P2). The feed must be refreshed (offline import available).",
+    "ro": "v1 folosește încă valoarea 0.95 veche de 60 de zile (amenințare 1.3: 7.5*1.3 = 9.75, rotunjit 9.8, CRITICAL, P1) și doar scade încrederea. v2 nu folosește o probabilitate învechită: amenințare implicită, EPSS numărat ca lipsă (7.5, HIGH, P2). Fluxul trebuie actualizat (importul offline este disponibil)."
+   },
    "factors": [
     "threat",
     "epss_age"
    ],
-   "missing_information": [
-    "current EPSS"
-   ],
+   "missing_information": {
+    "en": [
+     "current EPSS"
+    ],
+    "ro": [
+     "EPSS curent"
+    ]
+   },
    "expected": {
     "cyberaudit-risk/1": {
      "level": "CRITICAL",
@@ -879,7 +989,10 @@
   },
   {
    "id": "S12",
-   "title": "Missing CVSS",
+   "title": {
+    "en": "Missing CVSS",
+    "ro": "CVSS lipsă"
+   },
    "inputs": {
     "cve_id": "CVE-2099-0001",
     "cvss_version": null,
@@ -914,13 +1027,21 @@
     "compensating_control_verified": null,
     "match_status": "CONFIRMED"
    },
-   "justification": "No CVSS: no score is invented and the level is UNKNOWN (never 0) in both models.",
+   "justification": {
+    "en": "No CVSS: no score is invented and the level is UNKNOWN (never 0) in both models.",
+    "ro": "Fără CVSS: nu se inventează niciun scor, iar nivelul este UNKNOWN (niciodată 0) în ambele modele."
+   },
    "factors": [
     "cvss_base(missing)"
    ],
-   "missing_information": [
-    "CVSS base vector"
-   ],
+   "missing_information": {
+    "en": [
+     "CVSS base vector"
+    ],
+    "ro": [
+     "vectorul de bază CVSS"
+    ]
+   },
    "expected": {
     "cyberaudit-risk/1": {
      "level": "UNKNOWN",
@@ -962,7 +1083,10 @@
   },
   {
    "id": "S13",
-   "title": "Ambiguous correlation (non-comparable version string)",
+   "title": {
+    "en": "Ambiguous correlation (non-comparable version string)",
+    "ro": "Corelare ambiguă (șir de versiune necomparabil)"
+   },
    "inputs": {
     "cve_id": "CVE-2099-0001",
     "cvss_version": "3.1",
@@ -997,15 +1121,24 @@
     "compensating_control_verified": null,
     "match_status": "REQUIRES_REVIEW"
    },
-   "justification": "Version '2.4.x-custom' cannot be compared and the evidence is 400 days old. v1 gives a HIGH score with low confidence and a P2 suggestion; v2 marks it provisional with no priority.",
+   "justification": {
+    "en": "Version '2.4.x-custom' cannot be compared and the evidence is 400 days old. v1 gives a HIGH score with low confidence and a P2 suggestion; v2 marks it provisional with no priority.",
+    "ro": "Versiunea '2.4.x-custom' nu poate fi comparată, iar dovada are 400 de zile. v1 dă un scor HIGH cu încredere scăzută și o sugestie P2; v2 o marchează provizorie, fără prioritate."
+   },
    "factors": [
     "match_class",
     "evidence_age"
    ],
-   "missing_information": [
-    "comparable version",
-    "recent evidence"
-   ],
+   "missing_information": {
+    "en": [
+     "comparable version",
+     "recent evidence"
+    ],
+    "ro": [
+     "versiune comparabilă",
+     "dovadă recentă"
+    ]
+   },
    "expected": {
     "cyberaudit-risk/1": {
      "level": "HIGH",

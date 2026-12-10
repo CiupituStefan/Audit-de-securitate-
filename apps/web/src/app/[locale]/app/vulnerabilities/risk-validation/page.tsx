@@ -77,7 +77,6 @@ export default async function RiskValidationPage({ params }: PageProps<"/[locale
                   </li>
                 ))}
               </ul>
-              <p className="text-xs text-muted-foreground">{t("rvEnglishNote")}</p>
             </CardContent>
           </Card>
           <Card>
@@ -98,7 +97,7 @@ export default async function RiskValidationPage({ params }: PageProps<"/[locale
                 <Card data-testid={`rv-${s.id}`}>
                   <CardHeader>
                     <CardTitle className="text-base">
-                      {s.id} · {s.title}
+                      {s.id} · {s.title[locale]}
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="flex flex-col gap-3 text-sm">
@@ -138,11 +137,11 @@ export default async function RiskValidationPage({ params }: PageProps<"/[locale
                     </div>
                     <p className="text-xs">
                       <span className="font-medium">{t("rvExplanation")}: </span>
-                      {s.justification}
+                      {s.justification[locale]}
                     </p>
-                    {s.missing_information.length ? (
+                    {s.missing_information[locale].length ? (
                       <p className="text-xs text-warning">
-                        {t("rvMissingInfo")}: {s.missing_information.join("; ")}
+                        {t("rvMissingInfo")}: {s.missing_information[locale].join("; ")}
                       </p>
                     ) : null}
                   </CardContent>

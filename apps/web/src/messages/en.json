@@ -1894,7 +1894,6 @@
     "rvMismatch": "At least one result differs from the reviewed expectation",
     "rvActive": "active",
     "rvInactive": "inactive (not used for new assessments)",
-    "rvEnglishNote": "Scenario titles and explanations are methodology data and are documented in English.",
     "rvLimitsTitle": "Known limits",
     "rvLimit": {
       "not_calibrated": "The model is not calibrated: weights are not fitted to incident data.",
