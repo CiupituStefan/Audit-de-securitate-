@@ -265,6 +265,12 @@ def test_apk_database(tmp_path: Path) -> None:
     assert "@" not in json.dumps(results[0].raw)
 
 
+def _run(cmd: list[str]) -> None:
+    """Run a fixture-building command; on failure show its output (not only the code)."""
+    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    assert proc.returncode == 0, f"{cmd[0]} exit {proc.returncode}: {proc.stdout}{proc.stderr}"
+
+
 def _real_rpm_root(tmp_path: Path) -> Path:
     top = tmp_path / "rpmbuild"
     (top / "SPECS").mkdir(parents=True)
@@ -273,21 +279,13 @@ def _real_rpm_root(tmp_path: Path) -> Path:
         "Summary: fixture\nLicense: MIT\nVendor: Example Vendor\nPackager: P <p@example.org>\n"
         "BuildArch: noarch\n%description\nfixture\n%files\n"
     )
-    subprocess.run(
-        ["rpmbuild", "-bb", "--define", f"_topdir {top}", str(top / "SPECS/fixture.spec")],
-        check=True,
-        capture_output=True,
-    )
+    _run(["rpmbuild", "-bb", "--define", f"_topdir {top}", str(top / "SPECS/fixture.spec")])
     root = make_root(tmp_path)
     rpm = next((top / "RPMS/noarch").glob("*.rpm"))
     base = ["rpm", "--root", str(root), "--dbpath", "/var/lib/rpm"]
     (root / "var/lib/rpm").mkdir(parents=True)
-    subprocess.run([*base, "--initdb"], check=True, capture_output=True)
-    subprocess.run(
-        [*base, "-i", "--nodeps", "--justdb", "--noscripts", str(rpm)],
-        check=True,
-        capture_output=True,
-    )
+    _run([*base, "--initdb"])
+    _run([*base, "-i", "--nodeps", "--justdb", "--noscripts", str(rpm)])
     return root
 
 
