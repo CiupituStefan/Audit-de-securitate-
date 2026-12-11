@@ -155,6 +155,12 @@ Module catalogue (controlled update):
 | Web `vitest` | 28 passed |
 | Web Playwright e2e (full, production build) | 48 passed (38 earlier + 10 new) |
 
+CI on `0f833bb`: API, Agent, Web and the Docker image build passed. E2E: 47 passed and
+1 failed (`auth.spec.ts`, MFA enrolment). The cause was a race in the test: it navigated
+to the login page while the asynchronous sign-out redirect was still pending. The test
+now waits for the redirect, as the other sign-out step in the same file already did. No
+test was skipped or disabled.
+
 ## 6. Checks not run
 
 - The Docker image was not rebuilt locally because no Docker daemon was available.

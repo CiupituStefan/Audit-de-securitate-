@@ -89,6 +89,9 @@ test.describe("authentication", () => {
 
     // Next sign-in requires the TOTP code (a later time-step, replay-protected).
     await page.getByRole("button", { name: "Deconectare" }).click();
+    // Sign-out is asynchronous (API call, then client redirect): wait for it to finish,
+    // otherwise the next navigation can race the redirect.
+    await expect(page).toHaveURL(/\/ro\/login$/);
     await signIn(page, "lead.auditor@provider.example.com");
     await expect(page.getByRole("heading", { name: "Verificare în doi pași" })).toBeVisible();
     await page.getByLabel("Cod de verificare").fill(totp(secret, 1));
