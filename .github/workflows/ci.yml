@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
         env:
           POSTGRES_USER: cyberaudit
           POSTGRES_PASSWORD: cyberaudit_ci
@@ -28,7 +28,7 @@ jobs:
           --health-cmd "pg_isready -U cyberaudit" --health-interval 5s --health-timeout 3s --health-retries 20
       # Sprint 03: the real ClamAV engine (the tests also cover the EICAR-only test double).
       clamav:
-        image: clamav/clamav:1.4
+        image: clamav/clamav:1.4@sha256:918b668d446b43590ab99ed418b987b38dd8785a938a8d6e15f6836961458a83
         ports: ["3310:3310"]
         options: >-
           --health-cmd "clamdcheck.sh" --health-interval 15s --health-timeout 10s --health-retries 40 --health-start-period 120s
@@ -61,9 +61,13 @@ jobs:
           echo "::add-mask::$secret"
           echo "CA_TEST_S3_ACCESS_KEY=$access" >> "$GITHUB_ENV"
           echo "CA_TEST_S3_SECRET_KEY=$secret" >> "$GITHUB_ENV"
+          # Sprint 06.2: pinned by digest (infra/ci/IMAGES.md); retries and a digest-checked
+          # fallback to mirror.gcr.io when Docker Hub's token service fails.
+          image="$("$GITHUB_WORKSPACE/infra/ci/pull-pinned.sh" chrislusf/seaweedfs \
+            sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f)"
           docker run -d --name seaweed -p 8333:8333 \
             -e AWS_ACCESS_KEY_ID="$access" -e AWS_SECRET_ACCESS_KEY="$secret" \
-            chrislusf/seaweedfs:4.57 server -dir=/data -s3 -s3.port=8333
+            "$image" server -dir=/data -s3 -s3.port=8333
           for i in $(seq 1 60); do
             code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8333/ || true)
             [ "$code" != "000" ] && exit 0
@@ -174,7 +178,9 @@ jobs:
             -e ZAP_API_ADDR_NAME=127.0.0.1 -e ZAP_API_ADDR_REGEX=false \
             -v "$RUNNER_TEMP/zap/zap_api_key:/run/secrets/zap_api_key:ro" \
             -v "$PWD/infra/zap:/zap/cyberaudit:ro" \
-            --entrypoint /bin/sh ghcr.io/zaproxy/zaproxy:2.17.1 /zap/cyberaudit/start-zap.sh
+            --entrypoint /bin/sh \
+            ghcr.io/zaproxy/zaproxy:2.17.1@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c \
+            /zap/cyberaudit/start-zap.sh
           for i in $(seq 1 90); do
             if curl -fs -H "X-ZAP-API-Key: $key" http://127.0.0.1:8090/JSON/core/view/version/; then
               echo; exit 0
@@ -235,7 +241,7 @@ jobs:
     needs: [api, web]
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
         env:
           POSTGRES_USER: cyberaudit
           POSTGRES_PASSWORD: cyberaudit_ci
@@ -244,7 +250,7 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U cyberaudit" --health-interval 5s --health-timeout 3s --health-retries 20
       clamav:
-        image: clamav/clamav:1.4
+        image: clamav/clamav:1.4@sha256:918b668d446b43590ab99ed418b987b38dd8785a938a8d6e15f6836961458a83
         ports: ["3310:3310"]
         options: >-
           --health-cmd "clamdcheck.sh" --health-interval 15s --health-timeout 10s --health-retries 40 --health-start-period 120s
