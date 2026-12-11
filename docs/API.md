@@ -423,3 +423,56 @@ provenance field in them.
 - Collected packages ingested from now on record `distro-cpe-map/2` in
   `evidence.mapping.version`; rows ingested earlier keep the `/1` they recorded.
 
+
+## Sprint 06 — audit reporting and compliance assessments
+
+All paths are under `/api/v1`. Every audit-scoped endpoint resolves the audit with
+`load_audit_access`: an unrelated user gets **404**, and so does a report or version id
+that belongs to another audit. Permissions are checked on every request. A refusal
+answers 403 and records `authz.denied`. Mutations need the CSRF header, as everywhere.
+
+The **client** side sees only `PUBLISHED` versions. For them it gets metadata, render,
+snapshot and verify, never events, decisions or draft text.
+
+### Reports (`/audits/{audit_id}`)
+
+| Method and path | Permission | Notes |
+|---|---|---|
+| `GET /reports` | audit read | provider: every report; client: only reports with a published version |
+| `POST /reports` `{kind}` | `report:manage` | kind: `executive`, `technical`, `compliance`, `evidence_annex`. The response includes `available_sections` and `mandatory_sections` |
+| `GET /reports/{rid}` | audit read | |
+| `GET /reports/{rid}/versions` | audit read | client: published only |
+| `POST /reports/{rid}/versions` `{language, sections?, reason?}` | `report:manage` | builds and stores a snapshot. 409 `report.audit_not_ready`, `report.signature_in_progress`, `report.correction_reason_required` (after a signed or published version), `report.concurrent_generation`; 422 `report.unknown_section`. The previous version becomes SUPERSEDED or INVALIDATED |
+| `GET /reports/{rid}/versions/{vid}` | audit read | detail: metadata, texts, events, decisions and signatures (provider) |
+| `PATCH /reports/{rid}/versions/{vid}` `{executive_summary?, auditor_conclusion?, recommendations?, limitations_note?}` | `report:manage` | DRAFT only (409 `report.not_editable`). Each text is at most 20 000 characters. The editor is recorded |
+| `GET /reports/{rid}/versions/{vid}/items` | provider | findings, matches and evidence in the snapshot, with category and current decision |
+| `POST /reports/{rid}/versions/{vid}/decisions` `{item_type, item_id, decision, justification}` | `report:manage` | DRAFT or AUDITOR_REVIEW. 409 `report.confirm_requires_source_confirmation` when CONFIRM is used on an unconfirmed item; 404 `report.item_not_in_snapshot` |
+| `POST /reports/{rid}/versions/{vid}/transition` `{action, note?}` | see below | `submit` (DRAFT → AUDITOR_REVIEW), `complete_review` (→ REVIEWER_APPROVAL; 409 `report.undecided_items`), `return` (→ DRAFT; note of 10 or more characters required), `approve` (`audit:review` plus four-eyes; the audit must be in REVIEW or COMPLETED; renders and stores the final HTML and PDF), `publish` (SIGNED → PUBLISHED). Every action except `approve` needs `report:manage` |
+| `POST /reports/{rid}/versions/{vid}/signature` | `report:manage` | APPROVED or SIGNATURE_FAILED → SIGNATURE_PENDING → SIGNED or SIGNATURE_FAILED. 409 `report.signature_unavailable` when no provider is configured (the default) |
+| `GET /reports/{rid}/versions/{vid}/verify` | audit read | `{snapshot_hash_ok, final, artifacts_stored_ok, reproducible, signature_ok}` |
+| `GET /reports/{rid}/versions/{vid}/render?format=html\|pdf` | audit read | drafts are rendered on demand with a watermark; final versions serve the stored artifact after an integrity check (409 `report.artifact_unavailable`). Download rate limit. Headers: `Content-Disposition: attachment`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `X-Content-SHA256`, and for HTML `Content-Security-Policy: sandbox; default-src 'none'; style-src 'unsafe-inline'` |
+| `GET /reports/{rid}/versions/{vid}/snapshot` | audit read | the canonical JSON snapshot, with the same headers and limit |
+
+A four-eyes refusal answers 403 `report.four_eyes` with the role (author, editor,
+auditor_review or item_decisions) and is written to the audit log as `report.approve`,
+outcome `denied`.
+
+### Compliance
+
+| Method and path | Permission | Notes |
+|---|---|---|
+| `GET /compliance/catalog` | authenticated | catalogue `control-catalog/1`: frameworks, versions, sources, completeness, notes, controls |
+| `GET /audits/{audit_id}/compliance/assessments` | provider | the full history, newest first |
+| `POST /audits/{audit_id}/compliance/assessments` | `compliance:assess` | `{framework, control_id, applicable, status, justification, recommendation?, evidence_refs[], finding_refs[]}`. The framework must be in the approved scope and the control in the catalogue; NOT_APPLICABLE ⇔ `applicable=false`; references must belong to the audit. Never computed automatically |
+
+### Dashboard
+
+`GET /reports/dashboard` returns `{in_work, in_review, approved, signed, published,
+signature: {available, provider, qualified, legal_effect}}`.
+
+- It counts the latest version of each report the caller may see.
+- Client members count only published reports.
+
+### Audit permissions
+
+`GET /audits/{id}` → `permissions` gains `manage_reports` and `assess_compliance`.

@@ -935,3 +935,10 @@ def test_categories_never_promote_unconfirmed_items() -> None:
     for s in (VulnStatus.POTENTIAL_MATCH, VulnStatus.REQUIRES_REVIEW, VulnStatus.DETECTED):
         assert match_category(s) == "unconfirmed"
     assert evidence_category(EvidenceValidation.RECEIVED) == "unconfirmed"
+
+
+def test_every_report_label_exists_in_both_languages() -> None:
+    from app.services.reports.i18n import TEXT
+
+    missing = [k for k, v in TEXT.items() if not v.get("ro") or not v.get("en")]
+    assert missing == []

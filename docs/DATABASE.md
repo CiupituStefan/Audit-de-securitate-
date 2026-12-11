@@ -339,3 +339,80 @@ downgrade to `0006` removes the triggers and an upgrade restores them. Negative 
 with the upgrade made a no-op, 8 of the 10 tests fail (the 2 import-path tests do not
 depend on the triggers). `alembic upgrade head → check → downgrade 0006 → upgrade head →
 check` is clean on a separate database.
+
+## Tables added in revision `0008` (Sprint 06)
+
+Migration `20261211_0008_sprint_06_audit_reporting.py` (down revision `0007`). All
+foreign keys to users are `ON DELETE RESTRICT`. Report history is never deleted.
+
+| Table | Contents | Protection |
+|---|---|---|
+| `reports` | audit, client organisation, provider organisation, `kind` (executive / technical / compliance / evidence_annex), `language` (ro / en), title, creator, time | append-only (`vuln_append_only_guard`): no UPDATE, DELETE or TRUNCATE; `UNIQUE(id, organization_id)` |
+| `report_versions` | see below | trigger `report_versions_guard` (BEFORE UPDATE OR DELETE), `report_versions_no_truncate`, CHECK constraints |
+| `report_version_events` | version, kind, from/to status, actor, note, details (JSONB), time | append-only |
+| `report_item_decisions` | version, `item_type` (finding / vulnerability / evidence), item id, decision (CONFIRM / REJECT / INSUFFICIENT_EVIDENCE), justification (≥ 10 characters), `source_status`, decider, time | append-only; insert trigger: same organisation as the version, and the version must be in `DRAFT` or `AUDITOR_REVIEW` |
+| `report_signatures` | version, provider and its version, status (PENDING / SIGNED / FAILED), `artifact_sha256`, request reference, signature, algorithm, certificate (JSONB), `qualified`, `legal_effect`, error code, requester, requested and completed times | update trigger: only once, `PENDING → SIGNED/FAILED`, with only the result columns changing; no DELETE; no TRUNCATE; insert trigger: same organisation, version in `SIGNATURE_PENDING`, status `PENDING`, `artifact_sha256` equal to the version's PDF hash; CHECK: SIGNED has a signature and a completion time |
+| `compliance_assessments` | audit, organisation, catalogue version, framework and framework version, control id, `applicable`, status (COMPLIANT, PARTIALLY_COMPLIANT, NON_COMPLIANT, NOT_ASSESSED, NOT_APPLICABLE, INSUFFICIENT_EVIDENCE), justification, recommendation, evidence and finding references (JSONB), assessor, time | append-only (the latest row per control counts); CHECK: `NOT_APPLICABLE ⇔ NOT applicable`; justification ≥ 10 characters |
+
+### `report_versions`
+
+Columns:
+
+- **identity and lineage**: `report_id`, `organization_id`, `audit_id`, `number`,
+  `previous_version_id`, `reason`;
+- **template and sections**: `template_key`, `template_version`, `language`, `sections`
+  (JSONB);
+- **data**: `risk_model_version`, `snapshot_schema`, `snapshot` (canonical JSON stored
+  as TEXT), `snapshot_sha256`, `dataset` (JSONB: counts and feed freshness);
+- **generation**: `generated_at`, `generated_by_user_id`;
+- **workflow**: `status` (DRAFT, AUDITOR_REVIEW, REVIEWER_APPROVAL, APPROVED,
+  SIGNATURE_PENDING, SIGNED, SIGNATURE_FAILED, PUBLISHED, SUPERSEDED, INVALIDATED),
+  `status_changed_at`;
+- **human text**: `executive_summary`, `auditor_conclusion`, `recommendations`,
+  `limitations_note`, `editor_user_ids` (uuid[]);
+- **review and approval**: `submitted_by_user_id`, `auditor_reviewed_by_user_id`,
+  `approved_by_user_id`, `approved_at`;
+- **final artifacts**: `artifact_html_sha256`, `artifact_html_key`,
+  `artifact_pdf_sha256`, `artifact_pdf_key`, `artifact_pdf_size`;
+- **publication**: `published_by_user_id`, `published_at`.
+
+CHECK constraints:
+
+- `snapshot_hash_matches`: `snapshot_sha256 = sha256(snapshot)`, computed by PostgreSQL;
+- `four_eyes`: the approver is not the author, not the auditor reviewer and not an
+  editor;
+- `final_has_approval_and_artifacts`: APPROVED and later statuses need an approver, an
+  approval time and both artifact hashes;
+- `published_has_time`;
+- `previous_iff_not_first`: version 1 has no previous version, later ones have one;
+- `number_positive`.
+
+Unique constraints: `(report_id, number)` and `previous_version_id`, so the lineage is
+linear and two concurrent generations cannot both succeed.
+
+`report_versions_guard` (PL/pgSQL):
+
+1. Refuses DELETE.
+2. Refuses a change to any column outside `MUTABLE_COLUMNS` (identity, snapshot,
+   template, data set and generation stay frozen).
+3. Allows a status change only along `TRANSITION_PAIRS`. This is a frozen copy of
+   `VERSION_TRANSITIONS`, and `test_transition_list_matches_migration` keeps the two
+   equal.
+4. Allows human text and editors to change only while the version is `DRAFT`.
+5. Writes approval and artifact columns once, on `REVIEWER_APPROVAL → APPROVED`.
+6. Changes review markers only together with a review transition.
+7. Writes publication columns once, on `SIGNED → PUBLISHED`.
+8. Allows `→ SIGNED` only if `report_signatures` holds a SIGNED row whose
+   `artifact_sha256` equals the version's `artifact_pdf_sha256`.
+
+Consequence: SIGNED and PUBLISHED versions cannot be changed by any SQL statement
+issued by the application role. `test_published_version_is_immutable_in_db` runs 11
+statements, and `test_truncate_blocked` and `test_snapshot_tamper_is_rejected_by_hash_check`
+cover the rest. A database superuser or the table owner can still disable triggers
+(R27).
+
+Downgrade drops the triggers, the functions `report_versions_guard`,
+`report_signatures_guard`, `report_item_decisions_insert_guard` and
+`report_signatures_insert_guard`, and the six tables. The shared
+`vuln_append_only_guard` from `0005` is kept. `alembic downgrade 0007 → upgrade head →
+check` is clean on a separate database.

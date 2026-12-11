@@ -49,7 +49,9 @@ template (key@version) ─► document model (blocks) ─► HTML renderer (esca
 - **Templates**: `services/reports/templates.py`. Each template has a key and an
   integer version: `executive`, `technical`, `compliance` and `evidence_annex`, all at
   version 1. Templates are append-only: a template change is a new version, so a stored
-  version re-renders to the same bytes. A test pins the HTML hash of a fixed snapshot.
+  version re-renders to the same bytes. `GET …/verify` re-renders a final version and
+  compares the bytes with the stored hashes, and a test checks that the PDF is
+  byte-for-byte reproducible in RO and EN.
 - **Rendering**:
   - HTML: Jinja2 `SandboxedEnvironment` with autoescape. User text is data, never
     template source.
@@ -99,6 +101,12 @@ The tables are `reports`, `report_versions`, `report_version_events`,
 `report_item_decisions`, `report_signatures` and `compliance_assessments`. Details
 are in `docs/DATABASE.md`.
 
+- The snapshot is stored as TEXT, so the exact bytes are kept. A CHECK constraint
+  recomputes its SHA-256 in PostgreSQL.
+- Insert guards are one PL/pgSQL function per table (`report_item_decisions_insert_guard`,
+  `report_signatures_insert_guard`). PL/pgSQL does not short-circuit, so one shared
+  function could not read `NEW.status` on a table that has no such column.
+
 ## 3. Rules carried from Sprint 05
 
 - CVSS, EPSS and the internal risk score are shown in separate columns, with their
@@ -111,6 +119,53 @@ are in `docs/DATABASE.md`.
 - Unmapped packages are counted in the limitations.
 - "No finding" is never presented as "no vulnerability".
 
-## 4. Status
+## 4. Status per requirement
 
-Filled in at the end of the sprint (§5–§8 below).
+| § | Requirement | Status | Notes and tests |
+|---|---|---|---|
+| 1A | Executive template | **PASS** | `executive@1`: all requested sections (`test_full_workflow_to_publication`, `test_unknown_section_rejected_and_mandatory_kept`) |
+| 1B | Technical template | **PASS** | `technical@1`: CVSS, EPSS and internal score in separate columns; unconfirmed items and false positives in their own sections (`test_draft_render_is_marked_and_english`, e2e) |
+| 1C | Compliance template | **PASS** (template) / **INCOMPLETE** (catalogue) | the template is complete. The catalogue lists identifiers only for licensed standards, and NIST CSF, ASVS, GDPR and NIS2 are partial (R25) |
+| 1D | Evidence annex | **PASS** | every requested column (`test_evidence_annex_shows_provenance`, 400-row test) |
+| 2 | Sprint 05 rules | **PASS** | categories derived only from source status (`test_categories_never_promote_unconfirmed_items`). CONFIRM refused on unconfirmed items. UNKNOWN and INSUFFICIENT_DATA shown. Stale EPSS and unmapped CPE listed in the limitations. Exceptions shown next to the unchanged risk. Decision history kept |
+| 3 | Compliance frameworks and statuses | **PASS** / **INCOMPLETE** | six statuses, applicability from the approved scope, references validated, append-only history (`test_compliance_assessment_rules`, `test_catalog_endpoint`). Catalogue completeness: R25 |
+| 4 | Workflow, four-eyes, immutability | **PASS** | service and database (`test_four_eyes_*`, `test_db_four_eyes_constraint`, `test_change_after_approval_invalidates_unsigned_version`, `test_published_version_is_immutable_in_db`, `test_db_refuses_skipping_review_and_fake_signature`, `test_truncate_blocked`) |
+| 5 | Version metadata and reproducibility | **PASS** | metadata in the row and in "Document control". `verify` → `reproducible: true` (`test_full_workflow_to_publication`). The snapshot is never recalculated (`test_snapshot_is_never_recalculated`) |
+| 6 | PDF/HTML | **PASS** | TOC, page X of Y, header and footer, id and version, DRAFT/FINAL, RO/EN, diacritics, long tables, annexes (`test_large_annex_malicious_filenames_and_determinism`). Not validated as PDF/A or PDF/UA (R29) |
+| 7 | Signature | **INCOMPLETE** | interface plus the `sandbox` provider (tests only, refused in production, `qualified: false`). Separate states APPROVED, SIGNATURE_PENDING, SIGNED, SIGNATURE_FAILED (`test_signature_unavailable_without_provider`, `test_failed_signature_is_a_separate_state`, `test_sandbox_signature_refused_outside_test`). **No qualified provider**, so publication is impossible in production (R24) |
+| 8 | Web pages and dashboard RO/EN | **PASS** | generation, preview (sandboxed iframe), sections, texts, decisions, approval, history, verification, PDF download, signature status, compliance page, dashboard. The client sees only published versions (`reports.spec.ts`, 10 tests) |
+| 9 | Security tests | **PASS** | tenant 404, ids from other audits, revocation, client 403, XSS and template injection, PDF metadata, logs, four-eyes, direct SQL, TRUNCATE, snapshot tampering, fake signature |
+| 10 | Tests and docs | **PASS** | this file, `REPORTING_ARCHITECTURE.md`, `REPORT_TEMPLATES.md`, `EVIDENCE_MODEL.md`, `RISK_REGISTER.md` (R24–R29), `API.md`, `DATABASE.md`, `SECURITY.md`, `CHANGELOG.md` |
+
+Module catalogue (controlled update):
+
+- "Compliance" and "Reports" move from planned to **limited**;
+- "Electronic signature" stays **planned**, because no qualified provider is integrated.
+
+## 5. Test results (local, 2026-12-11)
+
+| Suite | Result |
+|---|---|
+| API `pytest` (full) | see the final report: 495 passed, 9 skipped before the last test was added. The skips are opt-in S3, VM and live-feed tests |
+| API `tests/test_reports.py` | 44 passed |
+| Agent `pytest` | 131 passed, 8 skipped (opt-in ZAP and live tests); the agent was not changed |
+| API `ruff check`, `ruff format --check`, `mypy app` | clean |
+| Alembic `downgrade 0007 → upgrade head → check` (separate database) | clean |
+| Web `tsc --noEmit`, `eslint src tests` | clean |
+| Web `vitest` | 28 passed |
+| Web Playwright e2e (full, production build) | 48 passed (38 earlier + 10 new) |
+
+## 6. Checks not run
+
+- The Docker image was not rebuilt locally because no Docker daemon was available.
+  `COPY app ./app` includes the fonts and the catalogue, which are tracked by git and
+  not excluded by `.dockerignore`. CI builds the images.
+- No qualified signature integration (none is available). No PDF/A or PDF/UA
+  validation.
+- No parallel load test of concurrent approvals or generations (R28).
+- No review of the catalogue against licensed copies of ISO/IEC or CIS (R25).
+
+## 7. Limits and residual risks
+
+R24–R29 in `docs/RISK_REGISTER.md`. The product is **not production-ready**, and
+Sprint 07 was not started.

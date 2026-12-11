@@ -4,6 +4,63 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.0] — 2026-12-11 — Sprint 06: audit reporting, evidence consolidation & human approval
+
+### Added
+- Migration `0008`: `reports`, `report_versions`, `report_version_events`,
+  `report_item_decisions`, `report_signatures`, `compliance_assessments`. Database
+  triggers and CHECK constraints protect the report history:
+  - state machine;
+  - frozen snapshot and template;
+  - one-time approval, artifacts and publication;
+  - four-eyes;
+  - snapshot hash recomputed by PostgreSQL;
+  - append-only history;
+  - no DELETE or TRUNCATE.
+- Report engine (`app/services/reports/`):
+  - deterministic data snapshot (canonical JSON, SHA-256);
+  - templates `executive@1`, `technical@1`, `compliance@1`, `evidence_annex@1` in
+    Romanian and English;
+  - HTML (sandboxed, escaped) and PDF (reportlab, DejaVu fonts, table of contents,
+    page X of Y, header and footer, DRAFT watermark or FINAL marking, reproducible
+    bytes).
+- Workflow:
+  - DRAFT → AUDITOR_REVIEW → REVIEWER_APPROVAL → APPROVED → SIGNATURE_PENDING → SIGNED
+    → PUBLISHED, plus SIGNATURE_FAILED, SUPERSEDED and INVALIDATED;
+  - justified auditor decisions per item;
+  - four-eyes approval;
+  - final artifacts stored once, at approval;
+  - verification endpoint (hash, storage, reproducibility, signature).
+- `SignatureProvider` interface with a `disabled` default and a `sandbox` provider for
+  tests (refused in staging and production).
+- Compliance catalogue `control-catalog/1`: ISO/IEC 27001/27002, NIST CSF 2.0, CIS
+  Controls v8.1, OWASP ASVS 4.0.3, OWASP Top 10 2021, GDPR, NIS2, each with its
+  completeness. Append-only auditor assessments with six statuses.
+- API: report, version, decision, transition, signature, verify, render, snapshot,
+  compliance and dashboard endpoints (`docs/API.md`). New permissions `report:manage`
+  and `compliance:assess`.
+- Web (RO/EN):
+  - reports list, report and version pages (preview in a sandboxed iframe, sections,
+    texts, decisions, approval, history, verification, PDF download, signature
+    status);
+  - compliance assessment page;
+  - reports dashboard (in work, in review, approved, signed, published).
+- Tests: 44 API tests (`tests/test_reports.py`) and 10 e2e tests
+  (`tests/e2e/reports.spec.ts`).
+- Docs: `docs/sprints/SPRINT_06.md`, `docs/REPORTING_ARCHITECTURE.md`,
+  `docs/REPORT_TEMPLATES.md`, `docs/EVIDENCE_MODEL.md`; risks R24–R29.
+
+### Changed
+- Module catalogue: "Compliance" and "Reports" move from planned to **limited**. "Electronic
+  signature" stays **planned**.
+- The web API proxy forwards `X-Content-SHA256`.
+- `Framework` gains `owasp_top10`.
+
+### Not changed
+- No stored report, risk assessment or EPSS history is recalculated. No existing control
+  was removed. No qualified signature, no certification and no legal compliance
+  statement. Sprint 07 not started. The product is not production-ready.
+
 ## [0.5.2] — 2026-12-10 — Sprint 05.2: independent agent validation, FIRST verification & intelligence integrity
 
 ### Added

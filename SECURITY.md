@@ -332,3 +332,69 @@ recorded in the audit log:
   command, no package modification; Windows inventory NOT IMPLEMENTED. The product is
   **not production-ready** (R1 HSM/KMS and R8 production deployment remain open).
 
+
+## Sprint 06 — audit reporting and human approval
+
+Details are in `docs/REPORTING_ARCHITECTURE.md`, `docs/EVIDENCE_MODEL.md` and
+`docs/DATABASE.md` (revision `0008`).
+
+- **Authorization on every access.** Every report, version, render, snapshot,
+  verification and compliance endpoint goes through `load_audit_access` and checks
+  permissions again.
+  - Unrelated organisations get 404, including for a report id taken from another
+    audit.
+  - Revoked or ended links are read-only.
+  - The client sees only PUBLISHED versions and can never modify anything.
+- **No public or permanent URLs.** Documents are downloaded only through the
+  authenticated same-origin proxy, with these properties:
+  - a download rate limit;
+  - `attachment`, `no-store` and `nosniff`;
+  - for HTML, a sandbox CSP (`sandbox; default-src 'none'`);
+  - an `X-Content-SHA256` header.
+
+  The web preview shows the HTML in an `<iframe sandbox>` with no permissions.
+- **Four-eyes.**
+  - Approval needs `audit:review`, which only a team reviewer holds and never the lead
+    auditor.
+  - The approver must differ from the author, from every editor, from the auditor who
+    completed the review and from everyone who recorded an item decision.
+  - The service checks this, and a database CHECK enforces it. A refusal is logged.
+- **Immutability in the database, not only in the API** (triggers and CHECKs):
+  - versions are never deleted;
+  - identity, snapshot and template are frozen;
+  - transitions follow the workflow;
+  - text changes only in DRAFT;
+  - approval, artifacts and publication are written once;
+  - SIGNED needs a completed signature over the approved PDF hash;
+  - history tables are append-only, and TRUNCATE is blocked;
+  - the snapshot hash is recomputed by PostgreSQL.
+
+  Tests run direct SQL against published versions. Historical reports are never
+  recalculated when CVE, EPSS or the risk model change.
+- **Injection-safe rendering.**
+  - HTML uses a sandboxed Jinja2 environment with autoescape. User text is data, never
+    template source.
+  - The PDF is built from escaped paragraphs.
+  - Tests show that `{{7*7}}`, `<script>` and `<img onerror>` stay inert in titles,
+    texts and file names.
+- **No sensitive data in metadata or logs.**
+  - The PDF metadata is generic, with no client or person names.
+  - Generation logs carry ids, statuses and hashes, never report text or e-mail
+    addresses. Both are tested.
+  - Uploaded file content is never embedded in reports.
+- **No automatic conclusions.**
+  - DETECTED and POTENTIAL_MATCH never become confirmed.
+  - Exceptions do not reduce scores.
+  - Missing evidence is not presented as the absence of vulnerabilities.
+  - Compliance is the auditor's assessment, never an ISO certification or a GDPR or
+    NIS2 compliance statement.
+- **Signature: INCOMPLETE.**
+  - No qualified signature is simulated.
+  - The `sandbox` provider (Ed25519, per-process key, `qualified: false`,
+    `legal_effect: none`) exists only for tests and is refused in staging and
+    production.
+  - Publication requires SIGNED, so nothing can be published in production until a
+    qualified provider is integrated (R24).
+- **Residual risks**: R24–R29 in `docs/RISK_REGISTER.md`. For example, the triggers
+  do not stop a database superuser or the table owner (R27). The product is **not
+  production-ready**.
