@@ -24,6 +24,8 @@ const fakeClamd = process.env.E2E_CLAMD_HOST
 
 const apiEnv = {
   CA_ENVIRONMENT: "test",
+  // Sprint 06: test-only Ed25519 report signer (no legal effect); refused outside test/dev.
+  CA_REPORT_SIGNATURE_PROVIDER: "sandbox",
   CA_DATABASE_URL: DB,
   CA_COOKIE_SECURE: "false",
   CA_RATE_LIMIT_BACKEND: "memory",

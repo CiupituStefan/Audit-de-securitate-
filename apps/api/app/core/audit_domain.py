@@ -99,6 +99,7 @@ class Framework(StrEnum):
     NIST_CSF = "nist_csf"
     CIS_CONTROLS = "cis_controls"
     OWASP_ASVS = "owasp_asvs"
+    OWASP_TOP10 = "owasp_top10"  # Sprint 06
 
 
 class AssetType(StrEnum):

@@ -33,6 +33,9 @@ x-api-env: &api-env
   CA_AGENT_GATEWAY_SECRET: ${CA_AGENT_GATEWAY_SECRET:-dev-insecure-change-me}
   # Feature flags (off by default). Greenbone stays off: the integration is INCOMPLETE.
   CA_ZAP_ENABLED: ${CA_ZAP_ENABLED:-false}
+  # Sprint 06: report signatures. No qualified provider is integrated (INCOMPLETE);
+  # "sandbox" is a test-only signer without legal effect, refused in staging/production.
+  CA_REPORT_SIGNATURE_PROVIDER: ${CA_REPORT_SIGNATURE_PROVIDER:-disabled}
 
 services:
   postgres:

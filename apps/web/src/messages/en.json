@@ -450,7 +450,8 @@
     "soc2": "SOC 2",
     "nist_csf": "NIST CSF",
     "cis_controls": "CIS Controls",
-    "owasp_asvs": "OWASP ASVS"
+    "owasp_asvs": "OWASP ASVS",
+    "owasp_top10": "OWASP Top 10"
   },
   "Scope": {
     "title": "Audit scope",

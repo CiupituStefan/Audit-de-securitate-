@@ -62,6 +62,10 @@ class Permission(StrEnum):
     # finding:review; feed synchronisation and risk models are platform-admin only.
     VULN_REMEDIATE = "vuln:remediate"  # remediation progress, evidence, exception requests
     VULN_EXCEPTION_APPROVE = "vuln:exception_approve"  # approve/reject exceptions (four-eyes)
+    # Sprint 06 — reporting and compliance (provider side, team-gated). Approving a report
+    # reuses audit:review (team reviewer, never the lead, never the author).
+    REPORT_MANAGE = "report:manage"  # generate versions, edit drafts, submit, sign, publish
+    COMPLIANCE_ASSESS = "compliance:assess"  # record control assessments
 
 
 ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
@@ -83,6 +87,8 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.TECHNICAL_EXECUTE,
             Permission.FINDING_REVIEW,
             Permission.TECHNICAL_STOP,
+            Permission.REPORT_MANAGE,
+            Permission.COMPLIANCE_ASSESS,
         }
     ),
     Role.AUDITOR: frozenset(
@@ -199,10 +205,21 @@ TEAM_ROLE_PERMISSIONS: dict[TeamRole, frozenset[Permission]] = {
             Permission.TECHNICAL_EXECUTE,
             Permission.FINDING_REVIEW,
             Permission.TECHNICAL_STOP,
+            Permission.REPORT_MANAGE,
+            Permission.COMPLIANCE_ASSESS,
         }
     ),
-    TeamRole.AUDITOR: frozenset({Permission.SCOPE_MANAGE, Permission.FINDING_REVIEW}),
-    TeamRole.COMPLIANCE_SPECIALIST: frozenset({Permission.SCOPE_MANAGE}),
+    TeamRole.AUDITOR: frozenset(
+        {
+            Permission.SCOPE_MANAGE,
+            Permission.FINDING_REVIEW,
+            Permission.REPORT_MANAGE,
+            Permission.COMPLIANCE_ASSESS,
+        }
+    ),
+    TeamRole.COMPLIANCE_SPECIALIST: frozenset(
+        {Permission.SCOPE_MANAGE, Permission.COMPLIANCE_ASSESS}
+    ),
     # Technical verification of assets comes from the organisation role (asset:verify);
     # Sprint 04: the technical specialist runs authorized checks and triages findings.
     TeamRole.TECHNICAL_SPECIALIST: frozenset(

@@ -161,6 +161,9 @@ class Settings(BaseSettings):
     zap_enabled: bool = False
     # Greenbone/OpenVAS is INCOMPLETE (integration boundary only): enabling it is refused.
     greenbone_enabled: bool = False
+    # Sprint 06: report signatures. No qualified (eIDAS) provider is integrated; "sandbox"
+    # is a test-only Ed25519 signer without legal effect, refused in staging/production.
+    report_signature_provider: Literal["disabled", "sandbox"] = "disabled"
 
     # Sprint 05 — vulnerability intelligence feeds (official sources only).
     # Scheduled synchronisation runs only when enabled; manual sync (platform admin)
@@ -224,6 +227,10 @@ class Settings(BaseSettings):
             gateway = self.agent_gateway_secret.get_secret_value()
             if gateway == _DEV_PLACEHOLDER or len(gateway) < 32:
                 raise ValueError("CA_AGENT_GATEWAY_SECRET must be at least 32 characters")
+            if self.report_signature_provider == "sandbox":
+                raise ValueError(
+                    "CA_REPORT_SIGNATURE_PROVIDER=sandbox is for test environments only"
+                )
             if self.technical_test_public_cidrs:
                 raise ValueError("CA_TECHNICAL_TEST_PUBLIC_CIDRS is for test environments only")
             # Sprint 04.2: public dev keys, key/cert mismatch, expired CA, reused secrets.

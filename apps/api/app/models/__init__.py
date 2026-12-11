@@ -13,6 +13,14 @@ from app.models.audit import (
 from app.models.audit_event import AuditEvent
 from app.models.notification import Notification, NotificationPreference
 from app.models.organization import Membership, Organization
+from app.models.report import (
+    ComplianceAssessment,
+    Report,
+    ReportItemDecision,
+    ReportSignature,
+    ReportVersion,
+    ReportVersionEvent,
+)
 from app.models.technical import (
     Agent,
     AgentRegistrationToken,
@@ -66,6 +74,7 @@ __all__ = [
     "AuditTeamMember",
     "AuthorizationAsset",
     "AuthorizationDocument",
+    "ComplianceAssessment",
     "CvssContextAssessment",
     "DomainVerification",
     "DomainVerificationCheck",
@@ -80,6 +89,11 @@ __all__ = [
     "ProfileConsent",
     "ProviderClientLink",
     "Remediation",
+    "Report",
+    "ReportItemDecision",
+    "ReportSignature",
+    "ReportVersion",
+    "ReportVersionEvent",
     "RiskAssessment",
     "RiskModel",
     "SoftwareInventoryCollection",

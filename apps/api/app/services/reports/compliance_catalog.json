@@ -1,0 +1,1407 @@
+{
+ "frameworks": [
+  {
+   "completeness": "INCOMPLETE",
+   "completeness_note": {
+    "en": "Licensed standard: control identifiers only; the control text is not reproduced. The auditor must work from a licensed copy of the standard.",
+    "ro": "Standard licențiat: doar identificatorii controalelor; textul nu este reprodus. Auditorul trebuie să lucreze cu un exemplar licențiat al standardului."
+   },
+   "controls": [
+    {
+     "id": "A.5.1",
+     "title": null
+    },
+    {
+     "id": "A.5.2",
+     "title": null
+    },
+    {
+     "id": "A.5.3",
+     "title": null
+    },
+    {
+     "id": "A.5.4",
+     "title": null
+    },
+    {
+     "id": "A.5.5",
+     "title": null
+    },
+    {
+     "id": "A.5.6",
+     "title": null
+    },
+    {
+     "id": "A.5.7",
+     "title": null
+    },
+    {
+     "id": "A.5.8",
+     "title": null
+    },
+    {
+     "id": "A.5.9",
+     "title": null
+    },
+    {
+     "id": "A.5.10",
+     "title": null
+    },
+    {
+     "id": "A.5.11",
+     "title": null
+    },
+    {
+     "id": "A.5.12",
+     "title": null
+    },
+    {
+     "id": "A.5.13",
+     "title": null
+    },
+    {
+     "id": "A.5.14",
+     "title": null
+    },
+    {
+     "id": "A.5.15",
+     "title": null
+    },
+    {
+     "id": "A.5.16",
+     "title": null
+    },
+    {
+     "id": "A.5.17",
+     "title": null
+    },
+    {
+     "id": "A.5.18",
+     "title": null
+    },
+    {
+     "id": "A.5.19",
+     "title": null
+    },
+    {
+     "id": "A.5.20",
+     "title": null
+    },
+    {
+     "id": "A.5.21",
+     "title": null
+    },
+    {
+     "id": "A.5.22",
+     "title": null
+    },
+    {
+     "id": "A.5.23",
+     "title": null
+    },
+    {
+     "id": "A.5.24",
+     "title": null
+    },
+    {
+     "id": "A.5.25",
+     "title": null
+    },
+    {
+     "id": "A.5.26",
+     "title": null
+    },
+    {
+     "id": "A.5.27",
+     "title": null
+    },
+    {
+     "id": "A.5.28",
+     "title": null
+    },
+    {
+     "id": "A.5.29",
+     "title": null
+    },
+    {
+     "id": "A.5.30",
+     "title": null
+    },
+    {
+     "id": "A.5.31",
+     "title": null
+    },
+    {
+     "id": "A.5.32",
+     "title": null
+    },
+    {
+     "id": "A.5.33",
+     "title": null
+    },
+    {
+     "id": "A.5.34",
+     "title": null
+    },
+    {
+     "id": "A.5.35",
+     "title": null
+    },
+    {
+     "id": "A.5.36",
+     "title": null
+    },
+    {
+     "id": "A.5.37",
+     "title": null
+    },
+    {
+     "id": "A.6.1",
+     "title": null
+    },
+    {
+     "id": "A.6.2",
+     "title": null
+    },
+    {
+     "id": "A.6.3",
+     "title": null
+    },
+    {
+     "id": "A.6.4",
+     "title": null
+    },
+    {
+     "id": "A.6.5",
+     "title": null
+    },
+    {
+     "id": "A.6.6",
+     "title": null
+    },
+    {
+     "id": "A.6.7",
+     "title": null
+    },
+    {
+     "id": "A.6.8",
+     "title": null
+    },
+    {
+     "id": "A.7.1",
+     "title": null
+    },
+    {
+     "id": "A.7.2",
+     "title": null
+    },
+    {
+     "id": "A.7.3",
+     "title": null
+    },
+    {
+     "id": "A.7.4",
+     "title": null
+    },
+    {
+     "id": "A.7.5",
+     "title": null
+    },
+    {
+     "id": "A.7.6",
+     "title": null
+    },
+    {
+     "id": "A.7.7",
+     "title": null
+    },
+    {
+     "id": "A.7.8",
+     "title": null
+    },
+    {
+     "id": "A.7.9",
+     "title": null
+    },
+    {
+     "id": "A.7.10",
+     "title": null
+    },
+    {
+     "id": "A.7.11",
+     "title": null
+    },
+    {
+     "id": "A.7.12",
+     "title": null
+    },
+    {
+     "id": "A.7.13",
+     "title": null
+    },
+    {
+     "id": "A.7.14",
+     "title": null
+    },
+    {
+     "id": "A.8.1",
+     "title": null
+    },
+    {
+     "id": "A.8.2",
+     "title": null
+    },
+    {
+     "id": "A.8.3",
+     "title": null
+    },
+    {
+     "id": "A.8.4",
+     "title": null
+    },
+    {
+     "id": "A.8.5",
+     "title": null
+    },
+    {
+     "id": "A.8.6",
+     "title": null
+    },
+    {
+     "id": "A.8.7",
+     "title": null
+    },
+    {
+     "id": "A.8.8",
+     "title": null
+    },
+    {
+     "id": "A.8.9",
+     "title": null
+    },
+    {
+     "id": "A.8.10",
+     "title": null
+    },
+    {
+     "id": "A.8.11",
+     "title": null
+    },
+    {
+     "id": "A.8.12",
+     "title": null
+    },
+    {
+     "id": "A.8.13",
+     "title": null
+    },
+    {
+     "id": "A.8.14",
+     "title": null
+    },
+    {
+     "id": "A.8.15",
+     "title": null
+    },
+    {
+     "id": "A.8.16",
+     "title": null
+    },
+    {
+     "id": "A.8.17",
+     "title": null
+    },
+    {
+     "id": "A.8.18",
+     "title": null
+    },
+    {
+     "id": "A.8.19",
+     "title": null
+    },
+    {
+     "id": "A.8.20",
+     "title": null
+    },
+    {
+     "id": "A.8.21",
+     "title": null
+    },
+    {
+     "id": "A.8.22",
+     "title": null
+    },
+    {
+     "id": "A.8.23",
+     "title": null
+    },
+    {
+     "id": "A.8.24",
+     "title": null
+    },
+    {
+     "id": "A.8.25",
+     "title": null
+    },
+    {
+     "id": "A.8.26",
+     "title": null
+    },
+    {
+     "id": "A.8.27",
+     "title": null
+    },
+    {
+     "id": "A.8.28",
+     "title": null
+    },
+    {
+     "id": "A.8.29",
+     "title": null
+    },
+    {
+     "id": "A.8.30",
+     "title": null
+    },
+    {
+     "id": "A.8.31",
+     "title": null
+    },
+    {
+     "id": "A.8.32",
+     "title": null
+    },
+    {
+     "id": "A.8.33",
+     "title": null
+    },
+    {
+     "id": "A.8.34",
+     "title": null
+    }
+   ],
+   "key": "iso_27001",
+   "name": "ISO/IEC 27001",
+   "requires_human_interpretation": true,
+   "source": "https://www.iso.org/standard/27001",
+   "version": "2022 (Annex A)"
+  },
+  {
+   "completeness": "INCOMPLETE",
+   "completeness_note": {
+    "en": "Licensed guidance for the same 93 controls: identifiers only, text not reproduced.",
+    "ro": "Ghid licențiat pentru aceleași 93 de controale: doar identificatori, textul nu este reprodus."
+   },
+   "controls": [
+    {
+     "id": "5.1",
+     "title": null
+    },
+    {
+     "id": "5.2",
+     "title": null
+    },
+    {
+     "id": "5.3",
+     "title": null
+    },
+    {
+     "id": "5.4",
+     "title": null
+    },
+    {
+     "id": "5.5",
+     "title": null
+    },
+    {
+     "id": "5.6",
+     "title": null
+    },
+    {
+     "id": "5.7",
+     "title": null
+    },
+    {
+     "id": "5.8",
+     "title": null
+    },
+    {
+     "id": "5.9",
+     "title": null
+    },
+    {
+     "id": "5.10",
+     "title": null
+    },
+    {
+     "id": "5.11",
+     "title": null
+    },
+    {
+     "id": "5.12",
+     "title": null
+    },
+    {
+     "id": "5.13",
+     "title": null
+    },
+    {
+     "id": "5.14",
+     "title": null
+    },
+    {
+     "id": "5.15",
+     "title": null
+    },
+    {
+     "id": "5.16",
+     "title": null
+    },
+    {
+     "id": "5.17",
+     "title": null
+    },
+    {
+     "id": "5.18",
+     "title": null
+    },
+    {
+     "id": "5.19",
+     "title": null
+    },
+    {
+     "id": "5.20",
+     "title": null
+    },
+    {
+     "id": "5.21",
+     "title": null
+    },
+    {
+     "id": "5.22",
+     "title": null
+    },
+    {
+     "id": "5.23",
+     "title": null
+    },
+    {
+     "id": "5.24",
+     "title": null
+    },
+    {
+     "id": "5.25",
+     "title": null
+    },
+    {
+     "id": "5.26",
+     "title": null
+    },
+    {
+     "id": "5.27",
+     "title": null
+    },
+    {
+     "id": "5.28",
+     "title": null
+    },
+    {
+     "id": "5.29",
+     "title": null
+    },
+    {
+     "id": "5.30",
+     "title": null
+    },
+    {
+     "id": "5.31",
+     "title": null
+    },
+    {
+     "id": "5.32",
+     "title": null
+    },
+    {
+     "id": "5.33",
+     "title": null
+    },
+    {
+     "id": "5.34",
+     "title": null
+    },
+    {
+     "id": "5.35",
+     "title": null
+    },
+    {
+     "id": "5.36",
+     "title": null
+    },
+    {
+     "id": "5.37",
+     "title": null
+    },
+    {
+     "id": "6.1",
+     "title": null
+    },
+    {
+     "id": "6.2",
+     "title": null
+    },
+    {
+     "id": "6.3",
+     "title": null
+    },
+    {
+     "id": "6.4",
+     "title": null
+    },
+    {
+     "id": "6.5",
+     "title": null
+    },
+    {
+     "id": "6.6",
+     "title": null
+    },
+    {
+     "id": "6.7",
+     "title": null
+    },
+    {
+     "id": "6.8",
+     "title": null
+    },
+    {
+     "id": "7.1",
+     "title": null
+    },
+    {
+     "id": "7.2",
+     "title": null
+    },
+    {
+     "id": "7.3",
+     "title": null
+    },
+    {
+     "id": "7.4",
+     "title": null
+    },
+    {
+     "id": "7.5",
+     "title": null
+    },
+    {
+     "id": "7.6",
+     "title": null
+    },
+    {
+     "id": "7.7",
+     "title": null
+    },
+    {
+     "id": "7.8",
+     "title": null
+    },
+    {
+     "id": "7.9",
+     "title": null
+    },
+    {
+     "id": "7.10",
+     "title": null
+    },
+    {
+     "id": "7.11",
+     "title": null
+    },
+    {
+     "id": "7.12",
+     "title": null
+    },
+    {
+     "id": "7.13",
+     "title": null
+    },
+    {
+     "id": "7.14",
+     "title": null
+    },
+    {
+     "id": "8.1",
+     "title": null
+    },
+    {
+     "id": "8.2",
+     "title": null
+    },
+    {
+     "id": "8.3",
+     "title": null
+    },
+    {
+     "id": "8.4",
+     "title": null
+    },
+    {
+     "id": "8.5",
+     "title": null
+    },
+    {
+     "id": "8.6",
+     "title": null
+    },
+    {
+     "id": "8.7",
+     "title": null
+    },
+    {
+     "id": "8.8",
+     "title": null
+    },
+    {
+     "id": "8.9",
+     "title": null
+    },
+    {
+     "id": "8.10",
+     "title": null
+    },
+    {
+     "id": "8.11",
+     "title": null
+    },
+    {
+     "id": "8.12",
+     "title": null
+    },
+    {
+     "id": "8.13",
+     "title": null
+    },
+    {
+     "id": "8.14",
+     "title": null
+    },
+    {
+     "id": "8.15",
+     "title": null
+    },
+    {
+     "id": "8.16",
+     "title": null
+    },
+    {
+     "id": "8.17",
+     "title": null
+    },
+    {
+     "id": "8.18",
+     "title": null
+    },
+    {
+     "id": "8.19",
+     "title": null
+    },
+    {
+     "id": "8.20",
+     "title": null
+    },
+    {
+     "id": "8.21",
+     "title": null
+    },
+    {
+     "id": "8.22",
+     "title": null
+    },
+    {
+     "id": "8.23",
+     "title": null
+    },
+    {
+     "id": "8.24",
+     "title": null
+    },
+    {
+     "id": "8.25",
+     "title": null
+    },
+    {
+     "id": "8.26",
+     "title": null
+    },
+    {
+     "id": "8.27",
+     "title": null
+    },
+    {
+     "id": "8.28",
+     "title": null
+    },
+    {
+     "id": "8.29",
+     "title": null
+    },
+    {
+     "id": "8.30",
+     "title": null
+    },
+    {
+     "id": "8.31",
+     "title": null
+    },
+    {
+     "id": "8.32",
+     "title": null
+    },
+    {
+     "id": "8.33",
+     "title": null
+    },
+    {
+     "id": "8.34",
+     "title": null
+    }
+   ],
+   "key": "iso_27002",
+   "name": "ISO/IEC 27002",
+   "requires_human_interpretation": true,
+   "source": "https://www.iso.org/standard/75652.html",
+   "version": "2022"
+  },
+  {
+   "completeness": "INCOMPLETE",
+   "completeness_note": {
+    "en": "Category level (22 categories); subcategories are not loaded.",
+    "ro": "Nivel de categorie (22 de categorii); subcategoriile nu sunt încărcate."
+   },
+   "controls": [
+    {
+     "id": "GV.OC",
+     "title": {
+      "en": "Organizational Context",
+      "ro": "Contextul organizațional"
+     }
+    },
+    {
+     "id": "GV.RM",
+     "title": {
+      "en": "Risk Management Strategy",
+      "ro": "Strategia de management al riscului"
+     }
+    },
+    {
+     "id": "GV.RR",
+     "title": {
+      "en": "Roles, Responsibilities, and Authorities",
+      "ro": "Roluri, responsabilități și autorități"
+     }
+    },
+    {
+     "id": "GV.PO",
+     "title": {
+      "en": "Policy",
+      "ro": "Politici"
+     }
+    },
+    {
+     "id": "GV.OV",
+     "title": {
+      "en": "Oversight",
+      "ro": "Supraveghere"
+     }
+    },
+    {
+     "id": "GV.SC",
+     "title": {
+      "en": "Cybersecurity Supply Chain Risk Management",
+      "ro": "Managementul riscului de securitate cibernetică în lanțul de aprovizionare"
+     }
+    },
+    {
+     "id": "ID.AM",
+     "title": {
+      "en": "Asset Management",
+      "ro": "Managementul activelor"
+     }
+    },
+    {
+     "id": "ID.RA",
+     "title": {
+      "en": "Risk Assessment",
+      "ro": "Evaluarea riscului"
+     }
+    },
+    {
+     "id": "ID.IM",
+     "title": {
+      "en": "Improvement",
+      "ro": "Îmbunătățire"
+     }
+    },
+    {
+     "id": "PR.AA",
+     "title": {
+      "en": "Identity Management, Authentication, and Access Control",
+      "ro": "Managementul identităților, autentificare și controlul accesului"
+     }
+    },
+    {
+     "id": "PR.AT",
+     "title": {
+      "en": "Awareness and Training",
+      "ro": "Conștientizare și instruire"
+     }
+    },
+    {
+     "id": "PR.DS",
+     "title": {
+      "en": "Data Security",
+      "ro": "Securitatea datelor"
+     }
+    },
+    {
+     "id": "PR.PS",
+     "title": {
+      "en": "Platform Security",
+      "ro": "Securitatea platformelor"
+     }
+    },
+    {
+     "id": "PR.IR",
+     "title": {
+      "en": "Technology Infrastructure Resilience",
+      "ro": "Reziliența infrastructurii tehnologice"
+     }
+    },
+    {
+     "id": "DE.CM",
+     "title": {
+      "en": "Continuous Monitoring",
+      "ro": "Monitorizare continuă"
+     }
+    },
+    {
+     "id": "DE.AE",
+     "title": {
+      "en": "Adverse Event Analysis",
+      "ro": "Analiza evenimentelor adverse"
+     }
+    },
+    {
+     "id": "RS.MA",
+     "title": {
+      "en": "Incident Management",
+      "ro": "Managementul incidentelor"
+     }
+    },
+    {
+     "id": "RS.AN",
+     "title": {
+      "en": "Incident Analysis",
+      "ro": "Analiza incidentelor"
+     }
+    },
+    {
+     "id": "RS.CO",
+     "title": {
+      "en": "Incident Response Reporting and Communication",
+      "ro": "Raportarea și comunicarea răspunsului la incidente"
+     }
+    },
+    {
+     "id": "RS.MI",
+     "title": {
+      "en": "Incident Mitigation",
+      "ro": "Atenuarea incidentelor"
+     }
+    },
+    {
+     "id": "RC.RP",
+     "title": {
+      "en": "Incident Recovery Plan Execution",
+      "ro": "Executarea planului de recuperare după incidente"
+     }
+    },
+    {
+     "id": "RC.CO",
+     "title": {
+      "en": "Incident Recovery Communication",
+      "ro": "Comunicarea recuperării după incidente"
+     }
+    }
+   ],
+   "key": "nist_csf",
+   "name": "NIST Cybersecurity Framework",
+   "requires_human_interpretation": false,
+   "source": "https://doi.org/10.6028/NIST.CSWP.29",
+   "version": "2.0 (categories)"
+  },
+  {
+   "completeness": "INCOMPLETE",
+   "completeness_note": {
+    "en": "Licence (CC BY-NC-ND) does not allow reproduction in a commercial product: control numbers only.",
+    "ro": "Licența (CC BY-NC-ND) nu permite reproducerea într-un produs comercial: doar numerele controalelor."
+   },
+   "controls": [
+    {
+     "id": "CIS 1",
+     "title": null
+    },
+    {
+     "id": "CIS 2",
+     "title": null
+    },
+    {
+     "id": "CIS 3",
+     "title": null
+    },
+    {
+     "id": "CIS 4",
+     "title": null
+    },
+    {
+     "id": "CIS 5",
+     "title": null
+    },
+    {
+     "id": "CIS 6",
+     "title": null
+    },
+    {
+     "id": "CIS 7",
+     "title": null
+    },
+    {
+     "id": "CIS 8",
+     "title": null
+    },
+    {
+     "id": "CIS 9",
+     "title": null
+    },
+    {
+     "id": "CIS 10",
+     "title": null
+    },
+    {
+     "id": "CIS 11",
+     "title": null
+    },
+    {
+     "id": "CIS 12",
+     "title": null
+    },
+    {
+     "id": "CIS 13",
+     "title": null
+    },
+    {
+     "id": "CIS 14",
+     "title": null
+    },
+    {
+     "id": "CIS 15",
+     "title": null
+    },
+    {
+     "id": "CIS 16",
+     "title": null
+    },
+    {
+     "id": "CIS 17",
+     "title": null
+    },
+    {
+     "id": "CIS 18",
+     "title": null
+    }
+   ],
+   "key": "cis_controls",
+   "name": "CIS Critical Security Controls",
+   "requires_human_interpretation": false,
+   "source": "https://www.cisecurity.org/controls",
+   "version": "8.1"
+  },
+  {
+   "completeness": "INCOMPLETE",
+   "completeness_note": {
+    "en": "Chapter level (V1–V14); individual requirements are not loaded.",
+    "ro": "Nivel de capitol (V1–V14); cerințele individuale nu sunt încărcate."
+   },
+   "controls": [
+    {
+     "id": "V1",
+     "title": {
+      "en": "Architecture, Design and Threat Modeling",
+      "ro": "Arhitectură, design și modelarea amenințărilor"
+     }
+    },
+    {
+     "id": "V2",
+     "title": {
+      "en": "Authentication",
+      "ro": "Autentificare"
+     }
+    },
+    {
+     "id": "V3",
+     "title": {
+      "en": "Session Management",
+      "ro": "Managementul sesiunilor"
+     }
+    },
+    {
+     "id": "V4",
+     "title": {
+      "en": "Access Control",
+      "ro": "Controlul accesului"
+     }
+    },
+    {
+     "id": "V5",
+     "title": {
+      "en": "Validation, Sanitization and Encoding",
+      "ro": "Validare, sanitizare și codificare"
+     }
+    },
+    {
+     "id": "V6",
+     "title": {
+      "en": "Stored Cryptography",
+      "ro": "Criptografia datelor stocate"
+     }
+    },
+    {
+     "id": "V7",
+     "title": {
+      "en": "Error Handling and Logging",
+      "ro": "Tratarea erorilor și jurnalizare"
+     }
+    },
+    {
+     "id": "V8",
+     "title": {
+      "en": "Data Protection",
+      "ro": "Protecția datelor"
+     }
+    },
+    {
+     "id": "V9",
+     "title": {
+      "en": "Communication",
+      "ro": "Comunicații"
+     }
+    },
+    {
+     "id": "V10",
+     "title": {
+      "en": "Malicious Code",
+      "ro": "Cod malițios"
+     }
+    },
+    {
+     "id": "V11",
+     "title": {
+      "en": "Business Logic",
+      "ro": "Logica de business"
+     }
+    },
+    {
+     "id": "V12",
+     "title": {
+      "en": "Files and Resources",
+      "ro": "Fișiere și resurse"
+     }
+    },
+    {
+     "id": "V13",
+     "title": {
+      "en": "API and Web Service",
+      "ro": "API și servicii web"
+     }
+    },
+    {
+     "id": "V14",
+     "title": {
+      "en": "Configuration",
+      "ro": "Configurare"
+     }
+    }
+   ],
+   "key": "owasp_asvs",
+   "name": "OWASP Application Security Verification Standard",
+   "requires_human_interpretation": false,
+   "source": "https://owasp.org/www-project-application-security-verification-standard/",
+   "version": "4.0.3 (chapters)"
+  },
+  {
+   "completeness": "COMPLETE",
+   "completeness_note": {
+    "en": "All ten categories of the 2021 edition.",
+    "ro": "Toate cele zece categorii ale ediției 2021."
+   },
+   "controls": [
+    {
+     "id": "A01:2021",
+     "title": {
+      "en": "Broken Access Control",
+      "ro": "Control defectuos al accesului"
+     }
+    },
+    {
+     "id": "A02:2021",
+     "title": {
+      "en": "Cryptographic Failures",
+      "ro": "Defecte criptografice"
+     }
+    },
+    {
+     "id": "A03:2021",
+     "title": {
+      "en": "Injection",
+      "ro": "Injecție"
+     }
+    },
+    {
+     "id": "A04:2021",
+     "title": {
+      "en": "Insecure Design",
+      "ro": "Design nesigur"
+     }
+    },
+    {
+     "id": "A05:2021",
+     "title": {
+      "en": "Security Misconfiguration",
+      "ro": "Configurare de securitate greșită"
+     }
+    },
+    {
+     "id": "A06:2021",
+     "title": {
+      "en": "Vulnerable and Outdated Components",
+      "ro": "Componente vulnerabile și învechite"
+     }
+    },
+    {
+     "id": "A07:2021",
+     "title": {
+      "en": "Identification and Authentication Failures",
+      "ro": "Defecte de identificare și autentificare"
+     }
+    },
+    {
+     "id": "A08:2021",
+     "title": {
+      "en": "Software and Data Integrity Failures",
+      "ro": "Defecte de integritate a software-ului și a datelor"
+     }
+    },
+    {
+     "id": "A09:2021",
+     "title": {
+      "en": "Security Logging and Monitoring Failures",
+      "ro": "Defecte de jurnalizare și monitorizare a securității"
+     }
+    },
+    {
+     "id": "A10:2021",
+     "title": {
+      "en": "Server-Side Request Forgery (SSRF)",
+      "ro": "Falsificarea cererilor pe partea de server (SSRF)"
+     }
+    }
+   ],
+   "key": "owasp_top10",
+   "name": "OWASP Top 10",
+   "requires_human_interpretation": false,
+   "source": "https://owasp.org/Top10/",
+   "version": "2021"
+  },
+  {
+   "completeness": "INCOMPLETE",
+   "completeness_note": {
+    "en": "Selected articles relevant to security audits. Legal requirements: an auditor's evaluation, never a legal opinion.",
+    "ro": "Articole selectate, relevante pentru auditul de securitate. Cerințe juridice: evaluarea unui auditor, niciodată o opinie juridică."
+   },
+   "controls": [
+    {
+     "id": "Art. 5",
+     "title": {
+      "en": "Principles relating to processing of personal data",
+      "ro": "Principii legate de prelucrarea datelor cu caracter personal"
+     }
+    },
+    {
+     "id": "Art. 24",
+     "title": {
+      "en": "Responsibility of the controller",
+      "ro": "Responsabilitatea operatorului"
+     }
+    },
+    {
+     "id": "Art. 25",
+     "title": {
+      "en": "Data protection by design and by default",
+      "ro": "Asigurarea protecției datelor începând cu momentul conceperii și în mod implicit"
+     }
+    },
+    {
+     "id": "Art. 28",
+     "title": {
+      "en": "Processor",
+      "ro": "Persoana împuternicită de operator"
+     }
+    },
+    {
+     "id": "Art. 30",
+     "title": {
+      "en": "Records of processing activities",
+      "ro": "Evidențele activităților de prelucrare"
+     }
+    },
+    {
+     "id": "Art. 32",
+     "title": {
+      "en": "Security of processing",
+      "ro": "Securitatea prelucrării"
+     }
+    },
+    {
+     "id": "Art. 33",
+     "title": {
+      "en": "Notification of a personal data breach to the supervisory authority",
+      "ro": "Notificarea autorității de supraveghere în cazul încălcării securității datelor"
+     }
+    },
+    {
+     "id": "Art. 34",
+     "title": {
+      "en": "Communication of a personal data breach to the data subject",
+      "ro": "Informarea persoanei vizate cu privire la încălcarea securității datelor"
+     }
+    },
+    {
+     "id": "Art. 35",
+     "title": {
+      "en": "Data protection impact assessment",
+      "ro": "Evaluarea impactului asupra protecției datelor"
+     }
+    },
+    {
+     "id": "Art. 37",
+     "title": {
+      "en": "Designation of the data protection officer",
+      "ro": "Desemnarea responsabilului cu protecția datelor"
+     }
+    }
+   ],
+   "key": "gdpr",
+   "name": "GDPR — Regulation (EU) 2016/679",
+   "requires_human_interpretation": true,
+   "source": "https://eur-lex.europa.eu/eli/reg/2016/679/oj",
+   "version": "OJ L 119, 4.5.2016"
+  },
+  {
+   "completeness": "INCOMPLETE",
+   "completeness_note": {
+    "en": "Article 21(2) measures and Article 23 at directive level; national transposition and implementing acts are not loaded. Never a statement of NIS2 compliance.",
+    "ro": "Măsurile de la articolul 21 alineatul (2) și articolul 23, la nivelul directivei; transpunerea națională și actele de punere în aplicare nu sunt încărcate. Niciodată o declarație de conformitate NIS2."
+   },
+   "controls": [
+    {
+     "id": "Art. 21(2)(a)",
+     "title": {
+      "en": "Policies on risk analysis and information system security",
+      "ro": "Politici privind analiza riscurilor și securitatea sistemelor informatice"
+     }
+    },
+    {
+     "id": "Art. 21(2)(b)",
+     "title": {
+      "en": "Incident handling",
+      "ro": "Gestionarea incidentelor"
+     }
+    },
+    {
+     "id": "Art. 21(2)(c)",
+     "title": {
+      "en": "Business continuity, backup management, disaster recovery and crisis management",
+      "ro": "Continuitatea activității, gestionarea copiilor de siguranță, recuperarea în caz de dezastru și gestionarea crizelor"
+     }
+    },
+    {
+     "id": "Art. 21(2)(d)",
+     "title": {
+      "en": "Supply chain security",
+      "ro": "Securitatea lanțului de aprovizionare"
+     }
+    },
+    {
+     "id": "Art. 21(2)(e)",
+     "title": {
+      "en": "Security in network and information systems acquisition, development and maintenance, including vulnerability handling and disclosure",
+      "ro": "Securitatea achiziției, dezvoltării și întreținerii rețelelor și sistemelor informatice, inclusiv gestionarea și divulgarea vulnerabilităților"
+     }
+    },
+    {
+     "id": "Art. 21(2)(f)",
+     "title": {
+      "en": "Policies and procedures to assess the effectiveness of cybersecurity risk-management measures",
+      "ro": "Politici și proceduri de evaluare a eficacității măsurilor de gestionare a riscurilor de securitate cibernetică"
+     }
+    },
+    {
+     "id": "Art. 21(2)(g)",
+     "title": {
+      "en": "Basic cyber hygiene practices and cybersecurity training",
+      "ro": "Practici de bază de igienă cibernetică și formare în domeniul securității cibernetice"
+     }
+    },
+    {
+     "id": "Art. 21(2)(h)",
+     "title": {
+      "en": "Policies and procedures regarding the use of cryptography and, where appropriate, encryption",
+      "ro": "Politici și proceduri privind utilizarea criptografiei și, după caz, a criptării"
+     }
+    },
+    {
+     "id": "Art. 21(2)(i)",
+     "title": {
+      "en": "Human resources security, access control policies and asset management",
+      "ro": "Securitatea resurselor umane, politicile de control al accesului și gestionarea activelor"
+     }
+    },
+    {
+     "id": "Art. 21(2)(j)",
+     "title": {
+      "en": "Multi-factor or continuous authentication, secured communications and secured emergency communication systems",
+      "ro": "Autentificare multifactor sau continuă, comunicații securizate și sisteme securizate de comunicații de urgență"
+     }
+    },
+    {
+     "id": "Art. 23",
+     "title": {
+      "en": "Reporting obligations",
+      "ro": "Obligații de raportare"
+     }
+    }
+   ],
+   "key": "nis2",
+   "name": "NIS2 — Directive (EU) 2022/2555",
+   "requires_human_interpretation": true,
+   "source": "https://eur-lex.europa.eu/eli/dir/2022/2555/oj",
+   "version": "OJ L 333, 27.12.2022"
+  }
+ ],
+ "notice": {
+  "en": "Identifiers and titles reproduced only where the source licence allows it. Romanian titles of non-Romanian sources are unofficial translations. An assessment in this platform is an auditor's evaluation; it is never a certification or a legal compliance opinion.",
+  "ro": "Identificatorii și titlurile sunt reproduse doar unde licența sursei o permite. Titlurile în română ale surselor care nu sunt în limba română sunt traduceri neoficiale. O evaluare în această platformă este evaluarea unui auditor; nu este niciodată o certificare sau o opinie juridică privind conformitatea."
+ },
+ "verified_at": "2026-12-11",
+ "version": "control-catalog/1"
+}

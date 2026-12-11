@@ -103,6 +103,7 @@ export const FRAMEWORKS = [
   "nist_csf",
   "cis_controls",
   "owasp_asvs",
+  "owasp_top10",
 ] as const;
 export type Framework = (typeof FRAMEWORKS)[number];
 

@@ -173,6 +173,8 @@ TEAM_GATED: frozenset[Permission] = frozenset(
         Permission.TECHNICAL_EXECUTE,
         Permission.FINDING_REVIEW,
         Permission.TECHNICAL_STOP,
+        Permission.REPORT_MANAGE,
+        Permission.COMPLIANCE_ASSESS,
     }
 )
 

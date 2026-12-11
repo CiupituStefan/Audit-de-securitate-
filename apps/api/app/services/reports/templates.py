@@ -1,0 +1,1047 @@
+"""Versioned report templates (Sprint 06).
+
+A template turns (snapshot, human text, auditor decisions, version metadata) into a
+neutral *document model*: a list of blocks (headings, paragraphs, key/value lists,
+tables). Renderers (``render.py``) turn the document model into HTML or PDF and escape
+every value; templates never produce markup.
+
+Templates are append-only: ``TEMPLATES[(key, version)]``. Changing what a template
+produces requires a new version number, so that a stored report version re-renders to
+the same bytes (pinned by a test).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any
+
+from app.core.reports import ReportKind
+from app.services.reports.i18n import t
+
+Block = dict[str, Any]
+Decisions = dict[tuple[str, str], dict[str, Any]]
+
+
+@dataclass
+class Document:
+    title: str
+    subtitle: str
+    final: bool
+    lang: str
+    header: str
+    blocks: list[Block] = field(default_factory=list)
+
+
+@dataclass
+class Context:
+    snapshot: dict[str, Any]
+    meta: dict[str, Any]  # version metadata (ids, status, author, approver, ...)
+    texts: dict[str, str | None]  # human-authored fields
+    decisions: Decisions
+    lang: str
+    final: bool
+
+    def t(self, key: str, **params: Any) -> str:
+        return t(self.lang, key, **params)
+
+    def v(self, value: Any) -> str:
+        if value is None or value == "" or value == []:
+            return t(self.lang, "none")
+        if isinstance(value, bool):
+            return t(self.lang, "yes" if value else "no")
+        if isinstance(value, list):
+            return ", ".join(str(x) for x in value)
+        return str(value)
+
+    def decision(self, item_type: str, item_id: str) -> dict[str, Any] | None:
+        return self.decisions.get((item_type, item_id))
+
+
+# --- helpers ---------------------------------------------------------------------------
+
+
+def h(level: int, text: str) -> Block:
+    return {"t": f"h{level}", "text": text}
+
+
+def p(text: str, style: str = "normal") -> Block:
+    return {"t": "p", "text": text, "style": style}
+
+
+def kv(rows: list[tuple[str, str]]) -> Block:
+    return {"t": "kv", "rows": [[a, b] for a, b in rows]}
+
+
+def table(head: list[str], rows: list[list[str]], widths: list[float] | None = None) -> Block:
+    return {"t": "table", "head": head, "rows": rows, "widths": widths}
+
+
+def bullets(items: list[str]) -> Block:
+    return {"t": "ul", "items": items}
+
+
+RISK_ORDER = ["CRITICAL", "HIGH", "MEDIUM", "LOW", "NONE"]
+
+
+def _included(c: Context, item_type: str, item: dict[str, Any]) -> bool:
+    """A confirmed item stays in the confirmed sections unless the auditor rejected it."""
+    d = c.decision(item_type, item["id"])
+    return item["category"] == "confirmed" and not (d and d["decision"] == "REJECT")
+
+
+def _excluded(c: Context, item_type: str, item: dict[str, Any]) -> bool:
+    d = c.decision(item_type, item["id"])
+    return item["category"] == "confirmed" and bool(d and d["decision"] == "REJECT")
+
+
+def _decision_text(c: Context, item_type: str, item_id: str) -> tuple[str, str]:
+    d = c.decision(item_type, item_id)
+    if d is None:
+        return c.t("decision.none"), c.t("none")
+    return c.t(f"decision.{d['decision']}"), d["justification"]
+
+
+def _risk(c: Context, m: dict[str, Any]) -> str:
+    r = m.get("risk")
+    if r is None:
+        return c.t("risk.none")
+    score = r["score"] if r["score"] is not None else c.t("none")
+    return f"{r['level']} ({score}; v{r['model_version']})"
+
+
+def _cvss(c: Context, m: dict[str, Any]) -> str:
+    cv = m["cvss"]
+    if cv["base_score"] is None:
+        return "UNKNOWN"
+    return f"{cv['base_score']} ({cv['version']})"
+
+
+def _epss(c: Context, m: dict[str, Any]) -> str:
+    e = m["epss"]
+    if e["score"] is None:
+        return c.t("none")
+    out = f"{e['score']} ({e['date']})"
+    return f"{out} — {c.t('epss.stale')}" if e["stale"] else out
+
+
+def _finding_label(f: dict[str, Any]) -> str:
+    return str(f["title"] or f["rule_id"])
+
+
+# --- shared sections --------------------------------------------------------------------
+
+
+def sec_control(c: Context) -> list[Block]:
+    m = c.meta
+    rows = [
+        (c.t("ctl.report_id"), m["report_id"]),
+        (c.t("ctl.version"), str(m["number"])),
+        (c.t("ctl.version_id"), m["version_id"]),
+        (c.t("ctl.previous"), c.v(m.get("previous_version_id"))),
+        (c.t("ctl.reason"), c.v(m.get("reason"))),
+        (c.t("ctl.status"), m["status"]),
+        (c.t("ctl.audit"), f"{c.snapshot['audit']['reference']} ({c.snapshot['audit']['id']})"),
+        (c.t("ctl.template"), f"{m['template_key']}@{m['template_version']}"),
+        (c.t("ctl.risk_model"), c.v(m.get("risk_model_version"))),
+        (c.t("ctl.generated"), m["generated_at"]),
+        (c.t("ctl.dataset"), m["snapshot_sha256"]),
+        (c.t("ctl.author"), c.v(m.get("author"))),
+        (c.t("ctl.auditor_review"), c.v(m.get("auditor_reviewer"))),
+        (c.t("ctl.approver"), c.v(m.get("approver"))),
+        (c.t("ctl.language"), c.lang.upper()),
+    ]
+    blocks = [h(1, c.t("sec.control")), kv(rows)]
+    if not c.final:
+        blocks.append(p(c.t("ctl.draft_notice"), "warning"))
+    return blocks
+
+
+def sec_identification(c: Context) -> list[Block]:
+    a = c.snapshot["audit"]
+    period = f"{c.v(a['start_date'])} \u2013 {c.v(a['end_date'])}"
+    return [
+        h(1, c.t("sec.identification")),
+        kv(
+            [
+                (c.t("id.reference"), a["reference"]),
+                (c.t("id.title"), a["title"]),
+                (c.t("id.client"), c.v(a["client"])),
+                (c.t("id.provider"), c.v(a["provider"])),
+                (c.t("id.lead"), c.v(a["lead_auditor"])),
+                (c.t("id.period"), period),
+                (c.t("id.audit_status"), a["status"]),
+            ]
+        ),
+    ]
+
+
+def sec_scope(c: Context) -> list[Block]:
+    s = c.snapshot["scope"]
+    blocks: list[Block] = [h(1, c.t("sec.scope"))]
+    if s is None:
+        return [*blocks, p(c.t("scope.none"), "warning")]
+    blocks.append(
+        kv(
+            [
+                (c.t("scope.version"), str(s["version"])),
+                (c.t("scope.objectives"), c.v(s["objectives"])),
+                (c.t("scope.systems"), c.v(s["systems"])),
+                (c.t("scope.domains"), c.v(s["domains"])),
+                (c.t("scope.networks"), c.v(s["networks"])),
+                (c.t("scope.cloud"), c.v(s["cloud_services"])),
+                (c.t("scope.exclusions"), c.v(s["exclusions"])),
+                (c.t("scope.frameworks"), c.v(s["frameworks"])),
+                (c.t("scope.approved"), f"{c.v(s['approved_by'])} ({c.v(s['approved_at'])})"),
+            ]
+        )
+    )
+    auths = c.snapshot["authorizations"]
+    if auths:
+        blocks.append(h(2, c.t("scope.authorizations")))
+        blocks.append(
+            table(
+                [c.t("col.version"), c.t("ctl.status"), c.t("col.valid"), c.t("ctl.approver")],
+                [
+                    [
+                        str(x["version"]),
+                        x["status"],
+                        f"{x['valid_from']} \u2013 {x['valid_until']}",
+                        c.v(x["approved_by"]),
+                    ]
+                    for x in auths
+                ],
+            )
+        )
+    return blocks
+
+
+def limitation_items(c: Context, *, technical: bool) -> list[str]:
+    s = c.snapshot
+    items = [c.t("lim.absence"), c.t("lim.model"), c.t("lim.exceptions")]
+    for f in s["feeds"]:
+        if f["freshness"] != "fresh":
+            items.append(c.t("lim.feed", source=f["source"], freshness=f["freshness"]))
+    stale = sum(1 for m in s["vulnerabilities"] if m["epss"]["stale"])
+    if stale:
+        items.append(c.t("lim.epss_stale", n=stale))
+    inv = s["inventory"]
+    if inv["collected_unmapped"] or inv["manual_without_cpe"]:
+        items.append(
+            c.t(
+                "lim.unmapped",
+                n=inv["collected_unmapped"],
+                m=inv["manual_without_cpe"],
+                map=inv["map_version"],
+            )
+        )
+    unconfirmed = sum(1 for x in s["findings"] if x["category"] == "unconfirmed") + sum(
+        1 for x in s["vulnerabilities"] if x["category"] == "unconfirmed"
+    )
+    if unconfirmed:
+        items.append(c.t("lim.unconfirmed", n=unconfirmed))
+    incomplete = sum(1 for e in s["evidence"] if e["outcome"] != "success")
+    if incomplete and technical:
+        items.append(c.t("lim.evidence_incomplete", n=incomplete))
+    for fw in s["compliance"]["frameworks"]:
+        if fw["completeness"] != "COMPLETE":
+            items.append(
+                c.t(
+                    "lim.compliance_incomplete",
+                    name=fw["name"],
+                    note=fw["completeness_note"][c.lang],
+                )
+            )
+    scope = s["scope"]
+    if scope and scope["limitations"]:
+        items.append(c.t("lim.scope_text", text=scope["limitations"]))
+    if scope and scope["exclusions"]:
+        items.append(c.t("lim.exclusions", items=", ".join(scope["exclusions"])))
+    if c.texts.get("limitations_note"):
+        items.append(c.t("lim.auditor", text=c.texts["limitations_note"]))
+    return items
+
+
+def sec_limitations(c: Context) -> list[Block]:
+    return [h(1, c.t("sec.limitations")), bullets(limitation_items(c, technical=False))]
+
+
+def sec_tech_limitations(c: Context) -> list[Block]:
+    return [h(1, c.t("sec.tech_limitations")), bullets(limitation_items(c, technical=True))]
+
+
+def sec_conclusion(c: Context) -> list[Block]:
+    text = c.texts.get("auditor_conclusion")
+    return [
+        h(1, c.t("sec.conclusion")),
+        p(text, "quote") if text else p(c.t("conclusion.missing"), "warning"),
+    ]
+
+
+def sec_annex(c: Context) -> list[Block]:
+    ev = c.snapshot["evidence"]
+    blocks: list[Block] = [h(1, c.t("sec.annex"))]
+    if not ev:
+        return [*blocks, p(c.t("annex.none"))]
+    rows = []
+    for e in ev:
+        d, _just = _decision_text(c, "evidence", e["id"])
+        rows.append(
+            [
+                e["id"],
+                f"{e['check_type']} — {e['target']}",
+                c.v(e["asset"]),
+                f"{c.snapshot['audit']['reference']}",
+                e["collected_at"],
+                e["source"],
+                e["sha256"],
+                f"{e['scanner']} {e['scanner_version']}",
+                f"{e['profile']} / task {e['task_id']}"
+                + (f" / agent {e['executor_id']}" if e["executor_id"] else ""),
+                f"{e['validation']} ({c.v(e['reviewed_by'])}); {d}",
+                c.v(e["findings"]),
+            ]
+        )
+    blocks.append(
+        table(
+            [
+                c.t("col.id"),
+                c.t("col.check"),
+                c.t("col.asset"),
+                c.t("ctl.audit"),
+                c.t("col.collected"),
+                c.t("col.source"),
+                c.t("col.sha256"),
+                c.t("col.tool_version"),
+                c.t("col.collector"),
+                c.t("col.verification"),
+                c.t("col.linked"),
+            ],
+            rows,
+            widths=[1.0, 1.4, 0.9, 0.7, 1.0, 0.6, 1.6, 0.9, 1.3, 1.1, 1.0],
+        )
+    )
+    return blocks
+
+
+def sec_documents(c: Context) -> list[Block]:
+    docs = c.snapshot["documents"]
+    blocks: list[Block] = [h(1, c.t("sec.documents")), p(c.t("documents.note"), "muted")]
+    if not docs:
+        return [*blocks, p(c.t("documents.none"))]
+    blocks.append(
+        table(
+            [
+                c.t("col.file"),
+                c.t("col.type"),
+                c.t("col.sha256"),
+                c.t("col.antivirus"),
+                c.t("col.author"),
+            ],
+            [
+                [d["filename"], d["kind"], d["sha256"], d["scan_status"], c.v(d["uploaded_by"])]
+                for d in docs
+            ],
+            widths=[2.0, 1.4, 2.6, 0.9, 1.3],
+        )
+    )
+    return blocks
+
+
+# --- executive ---------------------------------------------------------------------------
+
+
+def _confirmed_vulns(c: Context) -> list[dict[str, Any]]:
+    return [m for m in c.snapshot["vulnerabilities"] if _included(c, "vulnerability", m)]
+
+
+def sec_summary(c: Context) -> list[Block]:
+    text = c.texts.get("executive_summary")
+    return [
+        h(1, c.t("sec.summary")),
+        p(text, "quote") if text else p(c.t("summary.missing"), "warning"),
+    ]
+
+
+def sec_overall(c: Context) -> list[Block]:
+    vulns = _confirmed_vulns(c)
+    levels = [m["risk"]["level"] for m in vulns if m.get("risk")]
+    known = [lv for lv in levels if lv in RISK_ORDER]
+    unknown = len(vulns) - len(known)
+    blocks: list[Block] = [h(1, c.t("sec.overall"))]
+    if known:
+        top = min(known, key=RISK_ORDER.index)
+        blocks.append(p(c.t("overall.level", level=top), "strong"))
+    else:
+        blocks.append(p(c.t("overall.none"), "warning"))
+    if unknown:
+        blocks.append(p(c.t("overall.unknown", n=unknown), "warning"))
+    model = c.snapshot.get("risk_model") or {}
+    blocks.append(p(c.t("overall.method", version=c.v(model.get("version")))))
+    dist: dict[str, int] = {}
+    for m in vulns:
+        lv = m["risk"]["level"] if m.get("risk") else c.t("risk.none")
+        dist[lv] = dist.get(lv, 0) + 1
+    if dist:
+        order = [*RISK_ORDER, "UNKNOWN", "INSUFFICIENT_DATA", c.t("risk.none")]
+        blocks.append(h(2, c.t("overall.distribution")))
+        blocks.append(
+            table(
+                [c.t("col.level"), c.t("col.count")],
+                [[lv, str(dist[lv])] for lv in order if lv in dist],
+            )
+        )
+    return blocks
+
+
+def _vuln_rows(c: Context, items: list[dict[str, Any]]) -> list[list[str]]:
+    return [
+        [
+            m["cve"],
+            c.v(m["asset"]),
+            f"{m['product']} {c.v(m['version'])}",
+            _cvss(c, m),
+            _epss(c, m),
+            _risk(c, m),
+            c.v(m["kev"]["listed"]),
+        ]
+        for m in items
+    ]
+
+
+def _vuln_head(c: Context) -> list[str]:
+    return [
+        c.t("col.cve"),
+        c.t("col.asset"),
+        c.t("col.product"),
+        c.t("col.cvss"),
+        c.t("col.epss"),
+        c.t("col.risk"),
+        c.t("col.kev"),
+    ]
+
+
+def sec_critical(c: Context) -> list[Block]:
+    items = [
+        m
+        for m in _confirmed_vulns(c)
+        if m.get("risk") and m["risk"]["level"] in ("CRITICAL", "HIGH")
+    ]
+    blocks: list[Block] = [h(1, c.t("sec.critical"))]
+    if not items:
+        return [*blocks, p(c.t("critical.none"))]
+    items.sort(key=lambda m: (RISK_ORDER.index(m["risk"]["level"]), m["cve"], m["id"]))
+    return [
+        *blocks,
+        p(c.t("vulns.scores_note"), "muted"),
+        table(_vuln_head(c), _vuln_rows(c, items)),
+    ]
+
+
+def sec_deficiencies(c: Context) -> list[Block]:
+    finds = [
+        f
+        for f in c.snapshot["findings"]
+        if _included(c, "finding", f) and f["severity"] in ("high", "critical")
+    ]
+    controls = [
+        (fw["name"], ctl)
+        for fw in c.snapshot["compliance"]["frameworks"]
+        for ctl in fw["controls"]
+        if ctl["status"] == "NON_COMPLIANT"
+    ]
+    blocks: list[Block] = [h(1, c.t("sec.deficiencies"))]
+    if not finds and not controls:
+        return [*blocks, p(c.t("deficiencies.none"))]
+    if finds:
+        blocks.append(
+            table(
+                [c.t("col.finding"), c.t("col.severity"), c.t("col.asset"), c.t("col.target")],
+                [[_finding_label(f), f["severity"], c.v(f["asset"]), f["target"]] for f in finds],
+            )
+        )
+    if controls:
+        blocks.append(
+            table(
+                [c.t("col.framework"), c.t("col.control"), c.t("ctl.status")],
+                [[fw, ctl["id"], ctl["status"]] for fw, ctl in controls],
+            )
+        )
+    return blocks
+
+
+def _remediation_rows(c: Context) -> list[list[str]]:
+    rows = []
+    for m in _confirmed_vulns(c):
+        for r in m["remediation"]:
+            rows.append(
+                [
+                    r["priority"],
+                    m["cve"],
+                    c.v(m["asset"]),
+                    r["recommendation"],
+                    c.v(r["due_date"]),
+                    r["status"],
+                ]
+            )
+    order = {"P1": 0, "P2": 1, "P3": 2, "P4": 3, "UNSET": 4}
+    rows.sort(key=lambda r: (order.get(r[0], 9), r[1], r[2]))
+    return rows
+
+
+def sec_recommendations(c: Context) -> list[Block]:
+    blocks: list[Block] = [h(1, c.t("sec.recommendations"))]
+    if c.texts.get("recommendations"):
+        blocks += [
+            h(2, c.t("recommendations.auditor")),
+            p(str(c.texts["recommendations"]), "quote"),
+        ]
+    rows = _remediation_rows(c)
+    if rows:
+        blocks.append(
+            table(
+                [
+                    c.t("col.priority"),
+                    c.t("col.cve"),
+                    c.t("col.asset"),
+                    c.t("col.recommendation"),
+                    c.t("col.due"),
+                    c.t("ctl.status"),
+                ],
+                rows,
+                widths=[0.6, 1.1, 1.0, 3.2, 0.8, 1.0],
+            )
+        )
+    elif not c.texts.get("recommendations"):
+        blocks.append(p(c.t("recommendations.none")))
+    return blocks
+
+
+# --- technical ---------------------------------------------------------------------------
+
+
+def sec_assets(c: Context) -> list[Block]:
+    assets = c.snapshot["assets"]
+    blocks: list[Block] = [h(1, c.t("sec.assets"))]
+    if not assets:
+        return [*blocks, p(c.t("assets.none"))]
+    return [
+        *blocks,
+        table(
+            [
+                c.t("col.asset"),
+                c.t("col.type"),
+                c.t("col.environment"),
+                c.t("col.criticality"),
+                c.t("col.exposure"),
+                c.t("col.verification"),
+            ],
+            [
+                [
+                    a["name"] + (f" ({a['hostname']})" if a["hostname"] else ""),
+                    a["type"],
+                    a["environment"],
+                    a["criticality"],
+                    a["exposure"],
+                    f"{a['verification_status']} / {a['source']}",
+                ]
+                for a in assets
+            ],
+        ),
+    ]
+
+
+def sec_methods(c: Context) -> list[Block]:
+    methods = c.snapshot["methods"]
+    blocks: list[Block] = [h(1, c.t("sec.methods"))]
+    scope = c.snapshot["scope"]
+    if scope and scope["methodology"]:
+        blocks.append(p(scope["methodology"]))
+    if not methods:
+        return [*blocks, p(c.t("methods.none"))]
+    return [
+        *blocks,
+        table(
+            [
+                c.t("col.check"),
+                c.t("col.profile"),
+                c.t("col.tool"),
+                c.t("col.tool_version"),
+                c.t("col.source"),
+            ],
+            [list(m) for m in methods],
+        ),
+    ]
+
+
+def sec_results(c: Context) -> list[Block]:
+    finds = [f for f in c.snapshot["findings"] if _included(c, "finding", f)]
+    blocks: list[Block] = [h(1, c.t("sec.results"))]
+    if not finds:
+        return [*blocks, p(c.t("results.none"))]
+    return [
+        *blocks,
+        table(
+            [
+                c.t("col.finding"),
+                c.t("col.severity"),
+                c.t("col.confidence"),
+                c.t("col.status"),
+                c.t("col.asset"),
+                c.t("col.target"),
+                c.t("col.reviewed_by"),
+                c.t("col.evidence"),
+            ],
+            [
+                [
+                    _finding_label(f),
+                    f["severity"],
+                    f["confidence"],
+                    f["status"],
+                    c.v(f["asset"]),
+                    f["target"],
+                    c.v(f["reviewed_by"]),
+                    str(len(f["evidence"])),
+                ]
+                for f in finds
+            ],
+        ),
+    ]
+
+
+def sec_vulns(c: Context) -> list[Block]:
+    vulns = _confirmed_vulns(c)
+    blocks: list[Block] = [h(1, c.t("sec.vulns")), p(c.t("vulns.scores_note"), "muted")]
+    if not vulns:
+        return [*blocks, p(c.t("vulns.none"))]
+    blocks.append(table(_vuln_head(c), _vuln_rows(c, vulns)))
+    hist = []
+    for m in vulns:
+        for e in m["history"]:
+            if e["to"] or e["note"]:
+                hist.append(
+                    [
+                        m["cve"],
+                        e["at"],
+                        f"{c.v(e['from'])} → {c.v(e['to'])}",
+                        c.v(e["by"]),
+                        c.v(e["note"]),
+                    ]
+                )
+    if hist:
+        blocks.append(h(2, c.t("col.history")))
+        blocks.append(
+            table(
+                [
+                    c.t("col.cve"),
+                    c.t("col.date"),
+                    c.t("ctl.status"),
+                    c.t("col.reviewed_by"),
+                    c.t("col.justification"),
+                ],
+                hist,
+            )
+        )
+    return blocks
+
+
+def sec_unconfirmed(c: Context) -> list[Block]:
+    blocks: list[Block] = [h(1, c.t("sec.unconfirmed")), p(c.t("unconfirmed.note"), "warning")]
+    rows = []
+    for f in c.snapshot["findings"]:
+        if f["category"] == "unconfirmed":
+            d, just = _decision_text(c, "finding", f["id"])
+            rows.append([_finding_label(f), f["status"], c.v(f["asset"]), d, just])
+    for m in c.snapshot["vulnerabilities"]:
+        if m["category"] == "unconfirmed":
+            d, just = _decision_text(c, "vulnerability", m["id"])
+            rows.append(
+                [
+                    f"{m['cve']} — {m['product']} {c.v(m['version'])}",
+                    f"{m['status']} / {m['match_class']}",
+                    c.v(m["asset"]),
+                    d,
+                    just,
+                ]
+            )
+    if not rows:
+        return [*blocks, p(c.t("unconfirmed.none"))]
+    return [
+        *blocks,
+        table(
+            [
+                c.t("col.finding"),
+                c.t("col.status"),
+                c.t("col.asset"),
+                c.t("col.decision"),
+                c.t("col.justification"),
+            ],
+            rows,
+            widths=[2.2, 1.6, 1.0, 1.0, 2.2],
+        ),
+    ]
+
+
+def sec_false_positives(c: Context) -> list[Block]:
+    blocks: list[Block] = [h(1, c.t("sec.false_positives"))]
+    rows = [
+        [_finding_label(f), f["status"], c.v(f["asset"]), c.v(f["review_note"])]
+        for f in c.snapshot["findings"]
+        if f["category"] == "false_positive"
+    ]
+    rows += [
+        [m["cve"], m["status"], c.v(m["asset"]), c.v(m["decision_note"])]
+        for m in c.snapshot["vulnerabilities"]
+        if m["category"] == "false_positive"
+    ]
+    if rows:
+        blocks.append(
+            table(
+                [c.t("col.finding"), c.t("col.status"), c.t("col.asset"), c.t("col.justification")],
+                rows,
+            )
+        )
+    else:
+        blocks.append(p(c.t("fp.none")))
+    excluded = []
+    for item_type, items, label in (
+        ("finding", c.snapshot["findings"], _finding_label),
+        ("vulnerability", c.snapshot["vulnerabilities"], lambda m: m["cve"]),
+    ):
+        for it in items:
+            if _excluded(c, item_type, it):
+                _d, just = _decision_text(c, item_type, it["id"])
+                excluded.append([label(it), it["status"], c.v(it["asset"]), just])
+    if excluded:
+        blocks += [
+            h(2, c.t("excluded.title")),
+            table(
+                [c.t("col.finding"), c.t("col.status"), c.t("col.asset"), c.t("col.justification")],
+                excluded,
+            ),
+        ]
+    exc = [
+        [
+            m["cve"],
+            x["kind"],
+            x["status"],
+            f"{x['starts_on']} \u2013 {x['expires_on']}",
+            _risk(c, m),
+        ]
+        for m in c.snapshot["vulnerabilities"]
+        for x in m["exceptions"]
+    ]
+    blocks.append(h(2, c.t("exc.title")))
+    if exc:
+        blocks.append(
+            table(
+                [
+                    c.t("col.cve"),
+                    c.t("col.exception"),
+                    c.t("ctl.status"),
+                    c.t("col.valid"),
+                    c.t("col.risk"),
+                ],
+                exc,
+            )
+        )
+    else:
+        blocks.append(p(c.t("exc.none")))
+    return blocks
+
+
+def sec_evidence(c: Context) -> list[Block]:
+    ev = c.snapshot["evidence"]
+    blocks: list[Block] = [h(1, c.t("sec.evidence")), p(c.t("evidence.summary", n=len(ev)))]
+    counts: dict[tuple[str, str], int] = {}
+    for e in ev:
+        counts[(e["outcome"], e["validation"])] = counts.get((e["outcome"], e["validation"]), 0) + 1
+    if counts:
+        blocks.append(
+            table(
+                [c.t("col.outcome"), c.t("col.verification"), c.t("col.count")],
+                [[o, v, str(n)] for (o, v), n in sorted(counts.items())],
+            )
+        )
+    return blocks
+
+
+def sec_tech_recommendations(c: Context) -> list[Block]:
+    blocks = sec_recommendations(c)
+    blocks[0] = h(1, c.t("sec.tech_recommendations"))
+    return blocks
+
+
+def sec_remediation(c: Context) -> list[Block]:
+    rows = []
+    for m in c.snapshot["vulnerabilities"]:
+        if m["category"] != "confirmed":
+            continue
+        last = m["retests"][-1] if m["retests"] else None
+        for r in m["remediation"] or [None]:
+            if r is None and last is None:
+                continue
+            rows.append(
+                [
+                    m["cve"],
+                    c.v(m["asset"]),
+                    r["status"] if r else c.t("none"),
+                    f"{last['result']} ({last['method']}, {last['performed_at']})"
+                    if last
+                    else c.t("none"),
+                ]
+            )
+    blocks: list[Block] = [h(1, c.t("sec.remediation"))]
+    if not rows:
+        return [*blocks, p(c.t("remediation.none"))]
+    return [
+        *blocks,
+        table([c.t("col.cve"), c.t("col.asset"), c.t("ctl.status"), c.t("col.retest")], rows),
+    ]
+
+
+# --- compliance ---------------------------------------------------------------------------
+
+
+def _frameworks(c: Context) -> list[dict[str, Any]]:
+    fws: list[dict[str, Any]] = c.snapshot["compliance"]["frameworks"]
+    return fws
+
+
+def _ctl_title(c: Context, ctl: dict[str, Any]) -> str:
+    title = ctl.get("title")
+    return title[c.lang] if title else c.t("title.not_reproduced")
+
+
+def sec_frameworks(c: Context) -> list[Block]:
+    blocks: list[Block] = [h(1, c.t("sec.frameworks")), p(c.t("compliance.disclaimer"), "warning")]
+    fws = _frameworks(c)
+    if not fws:
+        return [*blocks, p(c.t("frameworks.none"))]
+    return [
+        *blocks,
+        table(
+            [c.t("col.framework"), c.t("col.version"), c.t("col.completeness"), c.t("col.source")],
+            [[f["name"], f["version"], f["completeness"], f["source"]] for f in fws],
+        ),
+    ]
+
+
+def sec_controls(c: Context) -> list[Block]:
+    blocks: list[Block] = [h(1, c.t("sec.controls"))]
+    for fw in _frameworks(c):
+        blocks.append(h(2, f"{fw['name']} {fw['version']}"))
+        blocks.append(
+            table(
+                [
+                    c.t("col.control"),
+                    c.t("col.title"),
+                    c.t("ctl.status"),
+                    c.t("col.justification"),
+                    c.t("col.evidence"),
+                    c.t("col.assessor"),
+                    c.t("col.date"),
+                ],
+                [
+                    [
+                        ctl["id"],
+                        _ctl_title(c, ctl),
+                        ctl["status"],
+                        c.v(ctl["justification"]),
+                        str(len(ctl["evidence_refs"]) + len(ctl["finding_refs"])),
+                        c.v(ctl["assessed_by"]),
+                        c.v(ctl["assessed_at"]),
+                    ]
+                    for ctl in fw["controls"]
+                ],
+                widths=[0.8, 2.0, 1.2, 2.4, 0.6, 1.0, 1.0],
+            )
+        )
+    if len(blocks) == 1:
+        blocks.append(p(c.t("frameworks.none")))
+    return blocks
+
+
+def sec_compliance_deficiencies(c: Context) -> list[Block]:
+    bad = ("NON_COMPLIANT", "PARTIALLY_COMPLIANT", "INSUFFICIENT_EVIDENCE")
+    rows = [
+        [fw["name"], ctl["id"], ctl["status"], c.v(ctl["justification"])]
+        for fw in _frameworks(c)
+        for ctl in fw["controls"]
+        if ctl["status"] in bad
+    ]
+    blocks: list[Block] = [h(1, c.t("sec.compliance_deficiencies"))]
+    if not rows:
+        return [*blocks, p(c.t("compliance.no_deficiencies"))]
+    return [
+        *blocks,
+        table(
+            [c.t("col.framework"), c.t("col.control"), c.t("ctl.status"), c.t("col.justification")],
+            rows,
+        ),
+    ]
+
+
+def sec_compliance_recommendations(c: Context) -> list[Block]:
+    rows = [
+        [fw["name"], ctl["id"], ctl["recommendation"]]
+        for fw in _frameworks(c)
+        for ctl in fw["controls"]
+        if ctl["recommendation"]
+    ]
+    blocks: list[Block] = [h(1, c.t("sec.compliance_recommendations"))]
+    if not rows:
+        return [*blocks, p(c.t("recommendations.none"))]
+    return [
+        *blocks,
+        table([c.t("col.framework"), c.t("col.control"), c.t("col.recommendation")], rows),
+    ]
+
+
+def sec_not_applicable(c: Context) -> list[Block]:
+    rows = [
+        [fw["name"], ctl["id"], c.v(ctl["justification"])]
+        for fw in _frameworks(c)
+        for ctl in fw["controls"]
+        if ctl["status"] == "NOT_APPLICABLE"
+    ]
+    blocks: list[Block] = [h(1, c.t("sec.not_applicable"))]
+    if not rows:
+        return [*blocks, p(c.t("na.none"))]
+    return [
+        *blocks,
+        table([c.t("col.framework"), c.t("col.control"), c.t("col.justification")], rows),
+    ]
+
+
+def sec_interpretation(c: Context) -> list[Block]:
+    items = [
+        c.t("interpretation.text", name=fw["name"])
+        for fw in _frameworks(c)
+        if fw["requires_human_interpretation"]
+    ]
+    blocks: list[Block] = [h(1, c.t("sec.interpretation"))]
+    return [*blocks, bullets(items) if items else p(c.t("interpretation.none"))]
+
+
+# --- registry ------------------------------------------------------------------------------
+
+Section = Callable[[Context], list[Block]]
+
+
+@dataclass(frozen=True)
+class Template:
+    key: str
+    version: int
+    sections: tuple[tuple[str, Section], ...]
+    mandatory: frozenset[str]
+
+    def section_keys(self) -> list[str]:
+        return [k for k, _ in self.sections]
+
+
+TEMPLATES: dict[tuple[str, int], Template] = {
+    ("executive", 1): Template(
+        "executive",
+        1,
+        (
+            ("identification", sec_identification),
+            ("scope", sec_scope),
+            ("summary", sec_summary),
+            ("overall", sec_overall),
+            ("critical", sec_critical),
+            ("deficiencies", sec_deficiencies),
+            ("recommendations", sec_recommendations),
+            ("limitations", sec_limitations),
+            ("conclusion", sec_conclusion),
+            ("annex", sec_annex),
+        ),
+        frozenset({"identification", "overall", "limitations", "conclusion"}),
+    ),
+    ("technical", 1): Template(
+        "technical",
+        1,
+        (
+            ("identification", sec_identification),
+            ("scope", sec_scope),
+            ("assets", sec_assets),
+            ("methods", sec_methods),
+            ("results", sec_results),
+            ("vulns", sec_vulns),
+            ("unconfirmed", sec_unconfirmed),
+            ("false_positives", sec_false_positives),
+            ("evidence", sec_evidence),
+            ("tech_recommendations", sec_tech_recommendations),
+            ("remediation", sec_remediation),
+            ("tech_limitations", sec_tech_limitations),
+            ("conclusion", sec_conclusion),
+            ("annex", sec_annex),
+            ("documents", sec_documents),
+        ),
+        frozenset({"identification", "unconfirmed", "tech_limitations"}),
+    ),
+    ("compliance", 1): Template(
+        "compliance",
+        1,
+        (
+            ("identification", sec_identification),
+            ("scope", sec_scope),
+            ("frameworks", sec_frameworks),
+            ("controls", sec_controls),
+            ("compliance_deficiencies", sec_compliance_deficiencies),
+            ("compliance_recommendations", sec_compliance_recommendations),
+            ("not_applicable", sec_not_applicable),
+            ("interpretation", sec_interpretation),
+            ("limitations", sec_limitations),
+            ("conclusion", sec_conclusion),
+            ("annex", sec_annex),
+        ),
+        frozenset({"identification", "frameworks", "interpretation", "limitations"}),
+    ),
+    ("evidence_annex", 1): Template(
+        "evidence_annex",
+        1,
+        (
+            ("identification", sec_identification),
+            ("annex", sec_annex),
+            ("documents", sec_documents),
+        ),
+        frozenset({"identification", "annex"}),
+    ),
+}
+
+CURRENT_TEMPLATE: dict[ReportKind, tuple[str, int]] = {
+    ReportKind.EXECUTIVE: ("executive", 1),
+    ReportKind.TECHNICAL: ("technical", 1),
+    ReportKind.COMPLIANCE: ("compliance", 1),
+    ReportKind.EVIDENCE_ANNEX: ("evidence_annex", 1),
+}
+
+
+def resolve_sections(template: Template, requested: list[str] | None) -> list[str]:
+    """Keep the template order; mandatory sections cannot be removed."""
+    keys = template.section_keys()
+    if requested is None:
+        return keys
+    unknown = set(requested) - set(keys)
+    if unknown:
+        raise ValueError(sorted(unknown))
+    chosen = set(requested) | template.mandatory
+    return [k for k in keys if k in chosen]
+
+
+def build(template: Template, ctx: Context, sections: list[str]) -> Document:
+    kind_title = t(ctx.lang, f"kind.{template.key}")
+    audit = ctx.snapshot["audit"]
+    doc = Document(
+        title=kind_title,
+        subtitle=f"{audit['reference']} — {audit['title']}",
+        final=ctx.final,
+        lang=ctx.lang,
+        header=f"{kind_title} · {ctx.meta['report_id'][:8]} v{ctx.meta['number']}",
+    )
+    doc.blocks.extend(sec_control(ctx))
+    funcs = dict(template.sections)
+    for key in sections:
+        doc.blocks.extend(funcs[key](ctx))
+    return doc
