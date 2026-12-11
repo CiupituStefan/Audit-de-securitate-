@@ -458,9 +458,9 @@ machine, not a production sizing.
 Notes for sizing:
 
 - The jobs measured were drafts. An approval adds the PDF/A conversion and a veraPDF
-  run, which starts a JVM per final PDF. In `tests/test_report_pdfa.py` that run took a
-  few seconds for a document of more than 10 pages. Plan an approval at several times
-  the cost of a draft.
+  run, which starts a JVM per final PDF. On the same machine one veraPDF run on a
+  15-page PDF took 1.39–1.49 s (3 runs, while the test suite was also running). Plan an
+  approval at roughly twice the cost of a draft of the same report.
 - Large reports render proportionally longer.
 - Each render may use up to `CA_REPORT_RENDER_MEMORY_MB` (1536 MB by default), so
   provision memory per worker concurrency accordingly.
