@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -11,6 +13,17 @@ from app.api.router import api_router
 from app.core.config import get_settings
 from app.core.errors import install_error_handlers
 from app.core.middleware import RequestContextMiddleware
+
+
+@asynccontextmanager
+async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
+    if get_settings().enforce_db_privilege_check:
+        # Sprint 06.1 (R27): never serve with a database role that could alter the
+        # integrity mechanisms (owner, superuser, DDL, TRUNCATE, history changes).
+        from app.db.session import assert_runtime_privileges
+
+        assert_runtime_privileges("api")
+    yield
 
 
 def create_app() -> FastAPI:
@@ -23,6 +36,7 @@ def create_app() -> FastAPI:
         openapi_url=f"{settings.api_prefix}/openapi.json" if docs else None,
         docs_url=f"{settings.api_prefix}/docs" if docs else None,
         redoc_url=None,
+        lifespan=_lifespan,
     )
     app.add_middleware(
         CORSMiddleware,

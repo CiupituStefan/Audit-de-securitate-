@@ -24,6 +24,7 @@ from app.db.session import get_engine
 from app.models.vulnerability import FeedSyncRun, VulnerabilityEpssScore
 from app.services.vuln import epss_import
 from app.services.vuln.feeds import FileImportError
+from tests.conftest import owner_role
 from tests.test_vuln_epss_import import CSV, TODAY, history, variant, vuln
 from tests.test_vuln_workflow import ingest as ingest_feeds
 
@@ -34,12 +35,18 @@ TRIGGERS = {
 
 
 def refused(db: Session, sql: str, **params: object) -> str:
-    """Run ``sql`` in a savepoint and return the database error (it must fail)."""
-    nested = db.begin_nested()
-    with pytest.raises(DBAPIError) as exc:
-        db.execute(text(sql), params)
-        db.flush()
-    nested.rollback()
+    """Run ``sql`` in a savepoint and return the database error (it must fail).
+
+    Sprint 06.1: the statement runs as the owner role, so this file tests the trigger
+    itself. The runtime role is refused earlier, by a missing privilege
+    (``tests/test_db_roles.py``).
+    """
+    with owner_role(db):
+        nested = db.begin_nested()
+        with pytest.raises(DBAPIError) as exc:
+            db.execute(text(sql), params)
+            db.flush()
+        nested.rollback()
     return str(exc.value.orig)
 
 

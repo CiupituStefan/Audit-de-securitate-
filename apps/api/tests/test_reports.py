@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.rbac import Role
 from app.models import AuditEvent, ReportVersion
-from tests.conftest import API, LoggedIn
+from tests.conftest import API, LoggedIn, owner_role
 from tests.technical_helpers import AgentClient, raw_result, ready_engagement
 from tests.test_audits import Engagement, eng, link, privileged, transition  # noqa: F401
 from tests.test_technical import cloud, create_task, run_cloud_task  # noqa: F401
@@ -437,14 +437,11 @@ def test_four_eyes_author_and_editor_cannot_approve(rep: Rep, privileged, db: Se
 
 def test_db_four_eyes_constraint(rep: Rep, db: Session) -> None:
     _rid, v = approved(rep)
-    with pytest.raises(DBAPIError), db.begin_nested():
-        db.execute(
-            text(
-                "UPDATE report_versions SET approved_by_user_id = generated_by_user_id "
-                "WHERE id = :id"
-            ),
-            {"id": v["id"]},
-        )
+    _trigger_refuses(
+        db,
+        "UPDATE report_versions SET approved_by_user_id = generated_by_user_id WHERE id = :id",
+        id=v["id"],
+    )
 
 
 # --------------------------------------------------------------------------- versioning
@@ -518,6 +515,17 @@ def test_signature_pending_blocks_new_version(rep: Rep, db: Session) -> None:
 # --------------------------------------------------------------------------- DB integrity
 
 
+def _trigger_refuses(db: Session, statement: str, **params: Any) -> None:
+    """The statement fails because of a trigger or CHECK, not a missing privilege.
+
+    Sprint 06.1: it runs as the owner role. The runtime role is stopped earlier by its
+    grants, which ``tests/test_db_roles.py`` checks with a real runtime login.
+    """
+    with owner_role(db), pytest.raises(DBAPIError) as exc, db.begin_nested():
+        db.execute(text(statement), params)
+    assert "permission denied" not in str(exc.value.orig)
+
+
 def _published(rep: Rep, sandbox_on: Any) -> tuple[str, dict[str, Any]]:
     rid, v = approved(rep)
     rep.e.lead.post(f"{rep.base}/{rid}/versions/{v['id']}/signature")
@@ -547,26 +555,22 @@ def test_published_version_is_immutable_in_db(
     rep: Rep, sandbox: None, db: Session, statement: str
 ) -> None:
     _rid, v = _published(rep, sandbox)
-    with pytest.raises(DBAPIError), db.begin_nested():
-        db.execute(text(statement), {"id": v["id"]})
+    _trigger_refuses(db, statement, id=v["id"])
 
 
 @pytest.mark.parametrize("table", ["report_versions", "report_signatures", "report_item_decisions"])
 def test_truncate_blocked(rep: Rep, db: Session, table: str) -> None:
     new_report(rep)
-    with pytest.raises(DBAPIError), db.begin_nested():
-        db.execute(text(f"TRUNCATE {table} CASCADE"))
+    _trigger_refuses(db, f"TRUNCATE {table} CASCADE")
 
 
 def test_snapshot_tamper_is_rejected_by_hash_check(rep: Rep, db: Session) -> None:
     rid = new_report(rep)
     v = generate(rep, rid)
     # Even a draft: the snapshot is immutable and must match its hash.
-    with pytest.raises(DBAPIError), db.begin_nested():
-        db.execute(
-            text("UPDATE report_versions SET snapshot = snapshot || ' ' WHERE id = :id"),
-            {"id": v["id"]},
-        )
+    _trigger_refuses(
+        db, "UPDATE report_versions SET snapshot = snapshot || ' ' WHERE id = :id", id=v["id"]
+    )
 
 
 def test_db_refuses_skipping_review_and_fake_signature(rep: Rep, db: Session) -> None:
@@ -576,31 +580,25 @@ def test_db_refuses_skipping_review_and_fake_signature(rep: Rep, db: Session) ->
         "UPDATE report_versions SET status = 'APPROVED' WHERE id = :id",
         "UPDATE report_versions SET status = 'PUBLISHED' WHERE id = :id",
     ):
-        with pytest.raises(DBAPIError), db.begin_nested():
-            db.execute(text(stmt), {"id": v["id"]})
+        _trigger_refuses(db, stmt, id=v["id"])
     _rid2, a = approved(rep, rid)
     # SIGNATURE_PENDING -> SIGNED without a completed signature row is refused.
     db.execute(
         text("UPDATE report_versions SET status = 'SIGNATURE_PENDING' WHERE id = :id"),
         {"id": a["id"]},
     )
-    with pytest.raises(DBAPIError), db.begin_nested():
-        db.execute(
-            text("UPDATE report_versions SET status = 'SIGNED' WHERE id = :id"), {"id": a["id"]}
-        )
+    _trigger_refuses(db, "UPDATE report_versions SET status = 'SIGNED' WHERE id = :id", id=a["id"])
     # Decisions after approval are refused by the database as well.
-    with pytest.raises(DBAPIError), db.begin_nested():
-        db.execute(
-            text(
-                "INSERT INTO report_item_decisions (id, version_id, organization_id, "
-                "item_type, item_id, decision, justification, source_status, "
-                "decided_by_user_id, decided_at) SELECT gen_random_uuid(), id, "
-                "organization_id, 'finding', gen_random_uuid(), 'REJECT', "
-                "'late decision text', 'DETECTED', generated_by_user_id, now() "
-                "FROM report_versions WHERE id = :id"
-            ),
-            {"id": a["id"]},
-        )
+    _trigger_refuses(
+        db,
+        "INSERT INTO report_item_decisions (id, version_id, organization_id, "
+        "item_type, item_id, decision, justification, source_status, "
+        "decided_by_user_id, decided_at) SELECT gen_random_uuid(), id, "
+        "organization_id, 'finding', gen_random_uuid(), 'REJECT', "
+        "'late decision text', 'DETECTED', generated_by_user_id, now() "
+        "FROM report_versions WHERE id = :id",
+        id=a["id"],
+    )
 
 
 # --------------------------------------------------------------------------- tenancy / access

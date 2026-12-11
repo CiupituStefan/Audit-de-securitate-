@@ -28,7 +28,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import status
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -72,6 +72,14 @@ ITEM_TYPES = {"finding": "findings", "vulnerability": "vulnerabilities", "eviden
 
 def _err(code: str, http: int = status.HTTP_409_CONFLICT, **params: object) -> AppError:
     return AppError(code, http, None, **{k: str(v) for k, v in params.items()})
+
+
+def lock_report(db: Session, report_id: uuid.UUID) -> None:
+    """Serialise state changes of one report (released at commit / rollback)."""
+    db.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"),
+        {"k": f"report:{report_id}"},
+    )
 
 
 def _iso(value: datetime) -> str:
@@ -160,7 +168,9 @@ def generate_version(
 
     # Serialise generation per report: concurrent requests wait here, then see the
     # version created by the first one (UNIQUE(report_id, number) is the backstop).
-    db.execute(select(Report.id).where(Report.id == report.id).with_for_update())
+    # A transaction-scoped advisory lock, because ``reports`` is append-only and the
+    # runtime role has no UPDATE privilege on it (row locks need UPDATE).
+    lock_report(db, report.id)
     previous = latest_version(db, report)
     if previous is not None:
         if previous.status in BLOCKING_STATUSES:

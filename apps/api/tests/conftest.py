@@ -4,6 +4,18 @@ Tests run against a real PostgreSQL database (``CA_TEST_DATABASE_URL``), migrate
 with Alembic once per session. Each test runs inside an outer transaction that is
 rolled back afterwards, so application commits become SAVEPOINT releases and tests
 stay isolated (the append-only audit log could not be truncated otherwise).
+
+Sprint 06.1 (R27): the database is set up with the production role layout
+(``app/db/roles.py``):
+
+* the roles are bootstrapped and the migrations run as the owner role;
+* the grants are applied;
+* every application connection then runs ``SET ROLE <runtime role>``.
+
+So the whole suite exercises the runtime role's privileges, not the login role's.
+Tests that check a database trigger itself switch to the owner with
+:func:`owner_role`. ``tests/test_db_roles.py`` logs in as the real runtime role on a
+separate database.
 """
 
 from __future__ import annotations
@@ -15,6 +27,14 @@ os.environ.setdefault(
     "postgresql+psycopg://cyberaudit:cyberaudit_dev@localhost:5432/cyberaudit_test",
 )
 os.environ["CA_DATABASE_URL"] = os.environ["CA_TEST_DATABASE_URL"]
+# Sprint 06.1 (R27): role names used by the test database (cluster-wide roles).
+TEST_ROLES = {
+    "CA_DB_OWNER_ROLE": "ca_test_owner",
+    "CA_DB_MIGRATOR_ROLE": "ca_test_migrator",
+    "CA_DB_RUNTIME_ROLE": "ca_test_runtime",
+    "CA_DB_WORKER_ROLE": "ca_test_worker",
+}
+os.environ.update(TEST_ROLES)
 os.environ["CA_ENVIRONMENT"] = "test"
 os.environ["CA_RATE_LIMIT_BACKEND"] = "memory"
 os.environ["CA_COOKIE_SECURE"] = "false"
@@ -42,13 +62,14 @@ else:
 
 import uuid
 from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 import pyotp
 import pytest
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import Connection, text
+from sqlalchemy import Connection, event, text
 from sqlalchemy.orm import Session
 
 from alembic import command
@@ -63,17 +84,99 @@ PASSWORD = "Correct-Horse-42!"
 API = "/api/v1"
 
 
+OWNER = TEST_ROLES["CA_DB_OWNER_ROLE"]
+RUNTIME = TEST_ROLES["CA_DB_RUNTIME_ROLE"]
+
+
+def test_role_names():  # type: ignore[no-untyped-def]
+    from app.db.roles import RoleNames
+
+    return RoleNames(
+        owner=OWNER,
+        migrator=TEST_ROLES["CA_DB_MIGRATOR_ROLE"],
+        runtime=RUNTIME,
+        worker=TEST_ROLES["CA_DB_WORKER_ROLE"],
+    )
+
+
+test_role_names.__test__ = False  # type: ignore[attr-defined]
+
+
+def prepare_database(engine, roles) -> None:  # type: ignore[no-untyped-def]
+    """Empty the schema, bootstrap the roles, migrate as the owner and apply the grants.
+
+    The login role of ``engine`` acts as the administrator (database owner with
+    CREATEROLE, or a superuser in CI) and becomes a member of the owner and runtime
+    roles with SET only, so it can switch to them explicitly.
+    """
+    from app.db.roles import apply_grants, bootstrap_roles, ident
+
+    with engine.begin() as conn:
+        login = conn.scalar(text("SELECT current_user"))
+        for name in roles.all():
+            if not conn.scalar(text("SELECT 1 FROM pg_roles WHERE rolname = :n"), {"n": name}):
+                conn.execute(text(f"CREATE ROLE {ident(name)} NOLOGIN"))
+        for name in (roles.owner, roles.runtime, roles.worker):
+            conn.execute(
+                text(f"GRANT {ident(name)} TO {ident(login)} WITH INHERIT FALSE, SET TRUE")
+            )
+        # After the first run the owner role owns the database and the schema.
+        db_owner = conn.scalar(
+            text(
+                "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = current_database()"
+            )
+        )
+        if db_owner == roles.owner:
+            conn.execute(text(f"SET ROLE {ident(roles.owner)}"))
+        conn.execute(text("DROP SCHEMA IF EXISTS public CASCADE"))
+        conn.execute(text(f"CREATE SCHEMA public AUTHORIZATION {ident(roles.owner)}"))
+        conn.execute(text("RESET ROLE"))
+        bootstrap_roles(conn, engine.url.database, roles, passwords={})
+        # The test administrator keeps CONNECT (a superuser would not need it).
+        conn.execute(text(f"SET ROLE {ident(roles.owner)}"))
+        conn.execute(
+            text(f"GRANT CONNECT ON DATABASE {ident(engine.url.database)} TO {ident(login)}")
+        )
+        conn.execute(text("RESET ROLE"))
+    cfg = Config(os.path.join(os.path.dirname(__file__), "..", "alembic.ini"))
+    cfg.attributes["database_url"] = engine.url.render_as_string(hide_password=False)
+    command.upgrade(cfg, "head")
+    with engine.begin() as conn:
+        apply_grants(conn, roles)
+
+
 @pytest.fixture(scope="session", autouse=True)
 def _migrate() -> Iterator[None]:
     # Safety: the schema is dropped below, so only ever run against a *_test database.
-    db_name = get_engine().url.database or ""
+    engine = get_engine()
+    db_name = engine.url.database or ""
     if not db_name.endswith("_test"):
         pytest.exit(f"Refusing to run tests against non-test database {db_name!r}", returncode=2)
-    cfg = Config(os.path.join(os.path.dirname(__file__), "..", "alembic.ini"))
-    with get_engine().begin() as conn:
-        conn.execute(text("DROP SCHEMA public CASCADE; CREATE SCHEMA public;"))
-    command.upgrade(cfg, "head")
+    prepare_database(engine, test_role_names())
+    # From here on every application connection works with the runtime privileges.
+    engine.dispose()
+    event.listen(engine, "connect", _set_runtime_role)
     yield
+
+
+def _set_runtime_role(dbapi_conn, _record) -> None:  # type: ignore[no-untyped-def]
+    with dbapi_conn.cursor() as cur:
+        cur.execute(f'SET ROLE "{RUNTIME}"')
+    dbapi_conn.commit()
+
+
+@contextmanager
+def owner_role(db: Session) -> Iterator[None]:
+    """Run statements as the owner role (to test a trigger itself, not the grants).
+
+    A trigger protects the data even from the owner; the runtime role is already stopped
+    earlier, by a missing privilege.
+    """
+    db.execute(text(f'SET ROLE "{OWNER}"'))
+    try:
+        yield
+    finally:
+        db.execute(text(f'SET ROLE "{RUNTIME}"'))
 
 
 @pytest.fixture

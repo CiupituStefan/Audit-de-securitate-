@@ -165,6 +165,17 @@ class Settings(BaseSettings):
     # is a test-only Ed25519 signer without legal effect, refused in staging/production.
     report_signature_provider: Literal["disabled", "sandbox"] = "disabled"
 
+    # Sprint 06.1 (R27): PostgreSQL role separation (app/db/roles.py). When
+    # CA_DB_OWNER_ROLE is set, migrations run "SET ROLE <owner>" and the API / workers
+    # connect with roles that own nothing. Required in staging/production, where the
+    # API and the workers also refuse to start if their own role has more privileges
+    # than normal operation needs.
+    db_owner_role: str = ""
+    db_migrator_role: str = "cyberaudit_migrator"
+    db_runtime_role: str = "cyberaudit_runtime"
+    db_worker_role: str = "cyberaudit_worker"
+    db_privilege_check: bool = False
+
     # Sprint 05 — vulnerability intelligence feeds (official sources only).
     # Scheduled synchronisation runs only when enabled; manual sync (platform admin)
     # works regardless. Feeds are read-only public data; no scan is ever started.
@@ -233,6 +244,8 @@ class Settings(BaseSettings):
                 )
             if self.technical_test_public_cidrs:
                 raise ValueError("CA_TECHNICAL_TEST_PUBLIC_CIDRS is for test environments only")
+            if not self.db_owner_role:
+                raise ValueError("CA_DB_OWNER_ROLE must be set in staging/production (R27)")
             # Sprint 04.2: public dev keys, key/cert mismatch, expired CA, reused secrets.
             from app.core.keys import validate_production_key_material
 
@@ -244,6 +257,10 @@ class Settings(BaseSettings):
             ):
                 raise ValueError("Only explicit https origins are allowed in staging/production")
         return self
+
+    @property
+    def enforce_db_privilege_check(self) -> bool:
+        return self.db_privilege_check or self.environment in ("staging", "production")
 
     @property
     def is_dev_like(self) -> bool:

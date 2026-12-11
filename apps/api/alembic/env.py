@@ -13,7 +13,10 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-config.set_main_option("sqlalchemy.url", get_settings().database_url.replace("%", "%%"))
+# An explicit URL (config.attributes["database_url"], used by tests that migrate a
+# second database) wins over the settings.
+_url = config.attributes.get("database_url") or get_settings().database_url
+config.set_main_option("sqlalchemy.url", _url.replace("%", "%%"))
 target_metadata = Base.metadata
 
 
@@ -34,7 +37,17 @@ def run_migrations_online() -> None:
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )
+    owner = get_settings().db_owner_role
     with connectable.connect() as connection:
+        if owner:
+            # Sprint 06.1 (R27): the migrator is a member of the owner role without
+            # inheriting it; every object a migration creates belongs to the owner.
+            from sqlalchemy import text
+
+            from app.db.roles import ident
+
+            connection.execute(text(f"SET ROLE {ident(owner)}"))
+            connection.commit()
         context.configure(connection=connection, target_metadata=target_metadata, compare_type=True)
         with context.begin_transaction():
             context.run_migrations()

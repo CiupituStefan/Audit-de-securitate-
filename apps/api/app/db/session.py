@@ -27,3 +27,18 @@ def get_db() -> Iterator[Session]:
         yield db
     finally:
         db.close()
+
+
+def assert_runtime_privileges(component: str) -> None:
+    """Refuse to start when the connected role exceeds the runtime privileges (R27)."""
+    import logging
+
+    from app.db.roles import privilege_problems
+
+    with get_engine().connect() as conn:
+        problems = privilege_problems(conn)
+    if problems:
+        logging.getLogger("cyberaudit.db").error(
+            "database role check failed component=%s problems=%s", component, problems
+        )
+        raise RuntimeError(f"{component}: database role has excessive privileges: {problems}")

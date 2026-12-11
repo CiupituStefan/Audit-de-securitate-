@@ -4,6 +4,9 @@
     python -m app.cli seed-dev        # development/test environments only
     python -m app.cli technical-keys-init --out-dir /secure/dir   # Sprint 04 key material
     python -m app.cli technical-keys-check     # validate keys, print public fingerprints
+    python -m app.cli db-roles-bootstrap --database cyberaudit   # Sprint 06.1, admin once
+    python -m app.cli db-grants                # after every migration (as the migrator)
+    python -m app.cli db-check-privileges      # the connected role's excess privileges
 
 Passwords are read interactively or from the CA_BOOTSTRAP_PASSWORD environment
 variable; they are never accepted as command-line arguments (shell history leak).
@@ -216,6 +219,75 @@ def vuln_import(source: str, path: str) -> None:
         db.close()
 
 
+def _read_secret_file(env: str) -> str | None:
+    path = os.environ.get(env)
+    if not path:
+        return None
+    with open(path, encoding="utf-8") as fh:
+        value = fh.readline().strip()
+    if len(value) < 24:
+        sys.exit(f"{env}: the password must be at least 24 characters")
+    return value
+
+
+def db_roles_bootstrap(database: str) -> None:
+    """Create / align the owner, migrator, runtime and worker roles (R27).
+
+    Runs once per database with an administrator connection read from CA_DB_ADMIN_URL
+    (never a command-line argument). Login passwords come from the files named by
+    CA_DB_MIGRATOR_PASSWORD_FILE, CA_DB_RUNTIME_PASSWORD_FILE and
+    CA_DB_WORKER_PASSWORD_FILE; a missing variable leaves that password unchanged.
+    """
+    from sqlalchemy import create_engine
+
+    from app.db.roles import bootstrap_roles, roles_from_settings
+
+    admin_url = os.environ.get("CA_DB_ADMIN_URL")
+    if not admin_url:
+        sys.exit("CA_DB_ADMIN_URL is required")
+    roles = roles_from_settings(get_settings())
+    if roles is None:
+        sys.exit("CA_DB_OWNER_ROLE is required")
+    passwords = {
+        roles.migrator: _read_secret_file("CA_DB_MIGRATOR_PASSWORD_FILE"),
+        roles.runtime: _read_secret_file("CA_DB_RUNTIME_PASSWORD_FILE"),
+        roles.worker: _read_secret_file("CA_DB_WORKER_PASSWORD_FILE"),
+    }
+    engine = create_engine(admin_url)
+    try:
+        with engine.begin() as conn:
+            for line in bootstrap_roles(conn, database, roles, passwords):
+                print(line)
+    finally:
+        engine.dispose()
+
+
+def db_grants() -> None:
+    """Reset the runtime and worker privileges to the table classes (as the owner)."""
+    from app.db.roles import apply_grants, roles_from_settings
+    from app.db.session import get_engine
+
+    roles = roles_from_settings(get_settings())
+    if roles is None:
+        sys.exit("CA_DB_OWNER_ROLE is required")
+    with get_engine().begin() as conn:
+        for line in apply_grants(conn, roles):
+            print(line)
+
+
+def db_check_privileges() -> None:
+    from app.db.roles import privilege_problems
+    from app.db.session import get_engine
+
+    with get_engine().connect() as conn:
+        problems = privilege_problems(conn)
+    for p in problems:
+        print(f"PROBLEM {p}")
+    if problems:
+        sys.exit(1)
+    print("OK: the connected role has runtime privileges only")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -229,6 +301,10 @@ def main(argv: list[str] | None = None) -> None:
     vimp = sub.add_parser("vuln-import")
     vimp.add_argument("--source", choices=["nvd", "kev", "epss"], required=True)
     vimp.add_argument("--file", required=True)
+    boot = sub.add_parser("db-roles-bootstrap")
+    boot.add_argument("--database", required=True)
+    sub.add_parser("db-grants")
+    sub.add_parser("db-check-privileges")
     args = parser.parse_args(argv)
     if args.command == "create-platform-admin":
         create_platform_admin(args.email, args.name)
@@ -240,6 +316,12 @@ def main(argv: list[str] | None = None) -> None:
         technical_keys_check()
     elif args.command == "vuln-import":
         vuln_import(args.source, args.file)
+    elif args.command == "db-roles-bootstrap":
+        db_roles_bootstrap(args.database)
+    elif args.command == "db-grants":
+        db_grants()
+    elif args.command == "db-check-privileges":
+        db_check_privileges()
 
 
 if __name__ == "__main__":

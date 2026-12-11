@@ -1,0 +1,424 @@
+"""PostgreSQL role separation (Sprint 06.1, risk R27).
+
+Four roles, none of them a superuser:
+
+* ``owner``: ``NOLOGIN``. Owns the database, the ``public`` schema and every table,
+  sequence, function and trigger. Only it can run DDL or ``ALTER TABLE … DISABLE
+  TRIGGER``.
+* ``migrator``: ``LOGIN``. Member of ``owner`` with ``INHERIT FALSE`` and ``SET TRUE``,
+  so it has no owner privileges until it runs ``SET ROLE owner``. Alembic does that
+  (``CA_DB_MIGRATION_ROLE``), and so does ``python -m app.cli db-grants``.
+* ``runtime`` (the API) and ``worker`` (Celery worker and beat): ``LOGIN``. They own
+  nothing, have no ``CREATE`` on the schema and no ``TEMP``, and are not members of
+  ``owner``. They get the per-table DML privileges listed in :data:`TABLE_CLASSES` and
+  nothing else: never ``TRUNCATE``, ``TRIGGER`` or ``REFERENCES``.
+
+Every table must have a class. :func:`apply_grants` refuses to run while a table is
+unclassified, so a new table never receives privileges by accident. The tests check
+that the classification matches the schema.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from typing import Any
+
+from sqlalchemy import Connection, text
+
+# --- privilege classes --------------------------------------------------------------------
+
+APPEND_ONLY = "append_only"  # history: rows are added, never changed (SELECT, INSERT)
+NO_DELETE = "no_delete"  # workflow rows that change state but are never removed
+READ_ONLY = "read_only"  # written by migrations only
+DML = "dml"  # ordinary application data
+
+CLASS_PRIVILEGES: dict[str, tuple[str, ...]] = {
+    APPEND_ONLY: ("SELECT", "INSERT"),
+    NO_DELETE: ("SELECT", "INSERT", "UPDATE"),
+    READ_ONLY: ("SELECT",),
+    DML: ("SELECT", "INSERT", "UPDATE", "DELETE"),
+}
+
+# Every table of the schema, explicitly. A database trigger also protects every
+# APPEND_ONLY table and the report tables, so a missing privilege and a trigger are two
+# independent barriers.
+TABLE_CLASSES: dict[str, str] = {
+    # history and evidence of decisions
+    "audit_events": APPEND_ONLY,
+    "risk_assessments": APPEND_ONLY,
+    "vulnerability_match_events": APPEND_ONLY,
+    "vulnerability_epss_scores": APPEND_ONLY,
+    "cvss_context_assessments": APPEND_ONLY,
+    "compliance_assessments": APPEND_ONLY,
+    "reports": APPEND_ONLY,
+    "report_version_events": APPEND_ONLY,
+    "report_item_decisions": APPEND_ONLY,
+    "report_render_job_events": APPEND_ONLY,
+    "report_signature_events": APPEND_ONLY,
+    "compliance_catalogs": APPEND_ONLY,
+    "compliance_catalog_controls": APPEND_ONLY,
+    "compliance_catalog_events": APPEND_ONLY,
+    "compliance_mappings": APPEND_ONLY,
+    # state machines guarded by triggers: updated, never deleted
+    "report_versions": NO_DELETE,
+    "report_signatures": NO_DELETE,
+    "report_render_jobs": NO_DELETE,
+    # written by migrations only
+    "alembic_version": READ_ONLY,
+    "risk_models": NO_DELETE,  # created and activated by platform admins; trigger-frozen
+    # ordinary application data
+    "agent_registration_tokens": DML,
+    "agent_request_nonces": DML,
+    "agents": DML,
+    "asset_criticality_history": DML,
+    "asset_software": DML,
+    "assets": DML,
+    "audit_authorizations": DML,
+    "audit_scope_versions": DML,
+    "audit_team_members": DML,
+    "audits": DML,
+    "authorization_assets": DML,
+    "authorization_documents": DML,
+    "domain_verification_checks": DML,
+    "domain_verifications": DML,
+    "emergency_stops": DML,
+    "feed_sync_runs": DML,
+    "ip_range_attestations": DML,
+    "memberships": DML,
+    "mfa_recovery_codes": DML,
+    "notification_preferences": DML,
+    "notifications": DML,
+    "organizations": DML,
+    "profile_consents": DML,
+    "provider_client_links": DML,
+    "remediations": DML,
+    "software_inventory_collections": DML,
+    "technical_evidence": DML,
+    "technical_finding_evidence": DML,
+    "technical_findings": DML,
+    "technical_task_events": DML,
+    "technical_tasks": DML,
+    "user_sessions": DML,
+    "user_tokens": DML,
+    "users": DML,
+    "vulnerabilities": DML,
+    "vulnerability_cpe_ranges": DML,
+    "vulnerability_cvss_metrics": DML,
+    "vulnerability_documents": DML,
+    "vulnerability_exceptions": DML,
+    "vulnerability_history": DML,
+    "vulnerability_match_findings": DML,
+    "vulnerability_matches": DML,
+    "vulnerability_retests": DML,
+}
+
+_IDENT = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
+
+
+def ident(name: str) -> str:
+    """Validate a role or database name and quote it (names come from configuration)."""
+    if not _IDENT.match(name):
+        raise ValueError(f"invalid PostgreSQL identifier: {name!r}")
+    return f'"{name}"'
+
+
+@dataclass(frozen=True)
+class RoleNames:
+    owner: str
+    migrator: str
+    runtime: str
+    worker: str
+
+    def all(self) -> tuple[str, str, str, str]:
+        return (self.owner, self.migrator, self.runtime, self.worker)
+
+    def login_roles(self) -> tuple[str, str, str]:
+        return (self.migrator, self.runtime, self.worker)
+
+
+def _role_exists(conn: Connection, name: str) -> bool:
+    return bool(conn.scalar(text("SELECT 1 FROM pg_roles WHERE rolname = :n"), {"n": name}))
+
+
+def _quote_literal(conn: Connection, value: str) -> str:
+    return str(conn.scalar(text("SELECT quote_literal(:v)"), {"v": value}))
+
+
+def bootstrap_roles(
+    admin: Connection,
+    database: str,
+    roles: RoleNames,
+    passwords: dict[str, str | None],
+) -> list[str]:
+    """Create or align the roles and the database ownership (admin connection to ``database``).
+
+    Idempotent. ``passwords`` maps login role names to a password, or to ``None`` to leave
+    the current password unchanged. Returns the statements that were run, with passwords
+    masked, for the operator's log.
+    """
+    done: list[str] = []
+
+    def run(sql: str, shown: str | None = None) -> None:
+        admin.execute(text(sql))
+        done.append(shown or sql)
+
+    if roles.owner in roles.login_roles() or len(set(roles.all())) != 4:
+        raise ValueError("the four roles must be distinct")
+    for name in roles.all():
+        q = ident(name)
+        login = name != roles.owner
+        if not _role_exists(admin, name):
+            # Defaults: NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS.
+            run(f"CREATE ROLE {q} {'LOGIN' if login else 'NOLOGIN'} NOINHERIT")
+        flags = admin.execute(
+            text(
+                "SELECT rolcanlogin, rolinherit, rolsuper, rolcreatedb, rolcreaterole, "
+                "rolreplication, rolbypassrls FROM pg_roles WHERE rolname = :n"
+            ),
+            {"n": name},
+        ).one()
+        fix = [
+            kw
+            for cond, kw in (
+                (flags.rolcanlogin != login, "LOGIN" if login else "NOLOGIN"),
+                (flags.rolinherit, "NOINHERIT"),
+                (flags.rolsuper, "NOSUPERUSER"),
+                (flags.rolcreatedb, "NOCREATEDB"),
+                (flags.rolcreaterole, "NOCREATEROLE"),
+                (flags.rolreplication, "NOREPLICATION"),
+                (flags.rolbypassrls, "NOBYPASSRLS"),
+            )
+            if cond
+        ]
+        if fix:
+            run(f"ALTER ROLE {q} {' '.join(fix)}")
+        password = passwords.get(name)
+        if password and name != roles.owner:
+            run(
+                f"ALTER ROLE {q} PASSWORD {_quote_literal(admin, password)}",
+                f"ALTER ROLE {q} PASSWORD '***'",
+            )
+    owner, migrator = ident(roles.owner), ident(roles.migrator)
+    runtime, worker = ident(roles.runtime), ident(roles.worker)
+    # The migrator may become the owner, explicitly; it inherits nothing.
+    run(f"GRANT {owner} TO {migrator} WITH INHERIT FALSE, SET TRUE")
+    # The runtime roles must never be able to become the owner or each other.
+    for member in (roles.runtime, roles.worker):
+        for target in (roles.owner, roles.migrator):
+            if admin.scalar(
+                text(
+                    "SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid "
+                    "JOIN pg_roles u ON u.oid = m.member WHERE r.rolname = :t AND u.rolname = :m"
+                ),
+                {"t": target, "m": member},
+            ):
+                run(f"REVOKE {ident(target)} FROM {ident(member)}")
+    # Ownership first, as the administrator; then the grants, as the owner (grantor =
+    # owner, and it also works for a non-superuser administrator in development/tests).
+    db = ident(database)
+    done.extend(reassign_objects(admin, roles.owner))
+    run(f"ALTER SCHEMA public OWNER TO {owner}")
+    run(f"ALTER DATABASE {db} OWNER TO {owner}")
+    run(f"SET ROLE {owner}")
+    run("REVOKE ALL ON SCHEMA public FROM PUBLIC")
+    run(f"GRANT USAGE ON SCHEMA public TO {runtime}, {worker}")
+    run(f"REVOKE ALL ON DATABASE {db} FROM PUBLIC")
+    run(f"GRANT CONNECT ON DATABASE {db} TO {migrator}, {runtime}, {worker}")
+    run("RESET ROLE")
+    return done
+
+
+def reassign_objects(conn: Connection, owner: str) -> list[str]:
+    """Give every object of the ``public`` schema to ``owner`` (upgrade from one role)."""
+    rows = conn.execute(
+        text(
+            """
+            SELECT CASE c.relkind WHEN 'S' THEN 'SEQUENCE' WHEN 'v' THEN 'VIEW'
+                   WHEN 'm' THEN 'MATERIALIZED VIEW' ELSE 'TABLE' END,
+                   quote_ident(c.relname)
+            FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'S', 'v', 'm')
+              AND pg_get_userbyid(c.relowner) <> :o
+              AND NOT (c.relkind = 'S' AND EXISTS (
+                  SELECT 1 FROM pg_depend d WHERE d.objid = c.oid AND d.deptype IN ('a', 'i')))
+            UNION ALL
+            SELECT 'FUNCTION', p.oid::regprocedure::text
+            FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+            WHERE n.nspname = 'public' AND pg_get_userbyid(p.proowner) <> :o
+            UNION ALL
+            SELECT 'TYPE', quote_ident(t.typname)
+            FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace
+            WHERE n.nspname = 'public' AND t.typtype IN ('e', 'd')
+              AND pg_get_userbyid(t.typowner) <> :o
+            """
+        ),
+        {"o": owner},
+    ).all()
+    done = []
+    for kind, name in rows:
+        sql = f"ALTER {kind} public.{name} OWNER TO {ident(owner)}"
+        if kind == "FUNCTION":
+            sql = f"ALTER FUNCTION {name} OWNER TO {ident(owner)}"
+        conn.execute(text(sql))
+        done.append(sql)
+    return done
+
+
+def schema_tables(conn: Connection) -> set[str]:
+    return set(
+        conn.scalars(
+            text(
+                "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+                "WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')"
+            )
+        )
+    )
+
+
+def unclassified_tables(conn: Connection) -> set[str]:
+    return schema_tables(conn) - set(TABLE_CLASSES)
+
+
+def apply_grants(conn: Connection, roles: RoleNames) -> list[str]:
+    """Reset the runtime and worker privileges to exactly what :data:`TABLE_CLASSES` says.
+
+    Runs as the owner (``SET ROLE owner`` first). Idempotent; call it after every
+    migration.
+    """
+    missing = unclassified_tables(conn)
+    if missing:
+        raise RuntimeError(f"tables without a privilege class: {sorted(missing)}")
+    owner = ident(roles.owner)
+    current = conn.scalar(text("SELECT current_user"))
+    if current != roles.owner:
+        conn.execute(text(f"SET ROLE {owner}"))
+    grantees = f"{ident(roles.runtime)}, {ident(roles.worker)}"
+    done = [
+        f"REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC, {grantees}",
+        f"REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM PUBLIC, {grantees}",
+        f"REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC, {grantees}",
+        f"REVOKE CREATE ON SCHEMA public FROM PUBLIC, {grantees}",
+    ]
+    present = schema_tables(conn)
+    for table, cls in sorted(TABLE_CLASSES.items()):
+        if table not in present:
+            continue
+        privileges = ", ".join(CLASS_PRIVILEGES[cls])
+        done.append(f"GRANT {privileges} ON TABLE public.{ident(table)} TO {grantees}")
+    # Sequences behind serial / identity columns (nextval needs USAGE).
+    done.append(f"GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO {grantees}")
+    for sql in done:
+        conn.execute(text(sql))
+    if current != roles.owner:
+        conn.execute(text("RESET ROLE"))
+    return done
+
+
+def harden_functions(conn: Connection) -> list[str]:
+    """Pin ``search_path`` on every function of the schema (no hijacking through objects
+    created earlier in the path). Migrations call this; it is idempotent."""
+    rows = conn.scalars(
+        text(
+            "SELECT p.oid::regprocedure::text FROM pg_proc p "
+            "JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public'"
+        )
+    ).all()
+    done = []
+    for sig in rows:
+        sql = f"ALTER FUNCTION {sig} SET search_path = pg_catalog, public"
+        conn.execute(text(sql))
+        done.append(sql)
+    return done
+
+
+# --- self-check ---------------------------------------------------------------------------
+
+
+def privilege_problems(conn: Connection) -> list[str]:
+    """What the role of this connection could do beyond normal operation.
+
+    An empty list means: not a superuser, owns nothing in the database, cannot create
+    objects, cannot become another role with more privileges, holds no TRUNCATE / TRIGGER
+    / REFERENCES privilege and cannot change protected history.
+    """
+    problems: list[str] = []
+    me: dict[str, Any] = dict(
+        conn.execute(
+            text(
+                "SELECT rolname, rolsuper, rolcreaterole, rolcreatedb, rolreplication, "
+                "rolbypassrls FROM pg_roles WHERE rolname = current_user"
+            )
+        )
+        .mappings()
+        .one()
+    )
+    for flag in ("rolsuper", "rolcreaterole", "rolcreatedb", "rolreplication", "rolbypassrls"):
+        if me[flag]:
+            problems.append(f"role attribute {flag}")
+    owned = conn.scalar(
+        text(
+            "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+            "WHERE n.nspname = 'public' AND pg_has_role(current_user, c.relowner, 'USAGE')"
+        )
+    )
+    if owned:
+        problems.append(f"owns or inherits ownership of {owned} relations")
+    if conn.scalar(
+        text(
+            "SELECT pg_has_role(current_user, nspowner, 'USAGE') "
+            "FROM pg_namespace WHERE nspname = 'public'"
+        )
+    ):
+        problems.append("owns the public schema")
+    if conn.scalar(text("SELECT has_schema_privilege('public', 'CREATE')")):
+        problems.append("CREATE on schema public")
+    if conn.scalar(text("SELECT has_database_privilege(current_database(), 'CREATE')")):
+        problems.append("CREATE on the database")
+    if conn.scalar(text("SELECT has_database_privilege(current_database(), 'TEMP')")):
+        problems.append("TEMP on the database")
+    if conn.scalar(
+        text(
+            "SELECT pg_has_role(current_user, datdba, 'USAGE') FROM pg_database "
+            "WHERE datname = current_database()"
+        )
+    ):
+        problems.append("owns the database")
+    # Membership in any role that may SET to a more privileged role.
+    others = conn.scalars(
+        text(
+            "SELECT r.rolname FROM pg_roles r WHERE r.rolname <> current_user "
+            "AND r.rolname NOT LIKE 'pg\\_%' AND pg_has_role(current_user, r.oid, 'MEMBER')"
+        )
+    ).all()
+    if others:
+        problems.append(f"member of roles {sorted(others)}")
+    for table in sorted(schema_tables(conn)):
+        for privilege in ("TRUNCATE", "TRIGGER", "REFERENCES"):
+            if conn.scalar(
+                text("SELECT has_table_privilege(:t, :p)"), {"t": f"public.{table}", "p": privilege}
+            ):
+                problems.append(f"{privilege} on {table}")
+        cls = TABLE_CLASSES.get(table)
+        if cls is None:
+            problems.append(f"unclassified table {table}")
+            continue
+        allowed = set(CLASS_PRIVILEGES[cls])
+        for privilege in ("SELECT", "INSERT", "UPDATE", "DELETE"):
+            has = conn.scalar(
+                text("SELECT has_table_privilege(:t, :p)"), {"t": f"public.{table}", "p": privilege}
+            )
+            if has and privilege not in allowed:
+                problems.append(f"{privilege} on {table} (class {cls})")
+    return problems
+
+
+def roles_from_settings(settings: Any) -> RoleNames | None:
+    if not settings.db_owner_role:
+        return None
+    return RoleNames(
+        owner=settings.db_owner_role,
+        migrator=settings.db_migrator_role,
+        runtime=settings.db_runtime_role,
+        worker=settings.db_worker_role,
+    )
