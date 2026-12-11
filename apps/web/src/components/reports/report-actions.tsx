@@ -1,9 +1,8 @@
 "use client";
 
-import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
+import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Alert } from "@/components/ui/alert";
 import { ActionForm, type FieldSpec } from "@/components/vuln/action-form";
 import {
   COMPLIANCE_STATUSES,
@@ -142,6 +141,7 @@ export function TransitionForm({
 }) {
   const t = useTranslations("Reports");
   const withNote = action === "return" || action === "approve" || action === "complete_review";
+  const [idemKey] = useState(() => `approve-${crypto.randomUUID()}`);
   return (
     <ActionForm
       testId={`action-${action}`}
@@ -149,7 +149,8 @@ export function TransitionForm({
       submitLabel={t(`action.${action}`)}
       variant={variant}
       fields={withNote ? [{ name: "note", label: noteRequired ? t("noteRequired") : t("note"), kind: "textarea", required: noteRequired }] : []}
-      build={(v) => ({ action, note: v.note || null })}
+      // A retried approval (double click, network retry) is the same request: one job.
+      build={(v) => ({ action, note: v.note || null, ...(action === "approve" ? { idempotency_key: idemKey } : {}) })}
     />
   );
 }
@@ -176,30 +177,6 @@ export function DecisionForm({ path, item }: { path: string; item: ReviewItem })
       build={(v) => ({ item_type: item.item_type, item_id: item.id, decision: v.decision, justification: v.justification })}
     />
   );
-}
-
-/** Draft/final HTML shown in a fully sandboxed frame (no scripts, no same-origin). */
-export function ReportPreview({ path }: { path: string }) {
-  const t = useTranslations("Reports");
-  const locale = useLocale();
-  const [html, setHtml] = useState<string | null>(null);
-  const [error, setError] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    fetch(`/api/v1${path}/render?format=html`, { credentials: "same-origin", cache: "no-store", headers: { "Accept-Language": locale } })
-      .then(async (r) => {
-        if (!r.ok) throw new Error(String(r.status));
-        const text = await r.text();
-        if (!cancelled) setHtml(text);
-      })
-      .catch(() => !cancelled && setError(true));
-    return () => {
-      cancelled = true;
-    };
-  }, [path, locale]);
-  if (error) return <Alert variant="error">{t("previewError")}</Alert>;
-  if (html === null) return <p className="text-sm text-muted-foreground">{t("previewLoading")}</p>;
-  return <iframe title={t("preview")} sandbox="" srcDoc={html} className="h-[70vh] w-full rounded-md border bg-white" data-testid="report-preview" />;
 }
 
 export function AssessmentForm({ auditId, frameworks, locale }: { auditId: string; frameworks: CatalogFramework[]; locale: "ro" | "en" }) {

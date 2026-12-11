@@ -10,7 +10,19 @@ FROM base AS deps
 COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev --no-install-project
 
+# Sprint 06.1: veraPDF (PDF/A-2b validation of approved reports), pinned version and
+# SHA-256 (infra/verapdf/install.sh). Production refuses to start without a validator.
+FROM base AS verapdf
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      openjdk-21-jre-headless curl unzip ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+COPY infra/verapdf /tmp/verapdf-install
+RUN /tmp/verapdf-install/install.sh /opt/verapdf && rm -rf /tmp/verapdf-install
+
 FROM base AS runtime
+RUN apt-get update && apt-get install -y --no-install-recommends openjdk-21-jre-headless \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=verapdf /opt/verapdf /opt/verapdf
 RUN groupadd --system --gid 10001 app && useradd --system --uid 10001 --gid app --no-create-home app
 COPY --from=deps /opt/venv /opt/venv
 COPY --chown=app:app alembic.ini ./

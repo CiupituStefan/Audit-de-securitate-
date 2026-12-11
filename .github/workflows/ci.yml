@@ -84,7 +84,28 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy app
+      # Sprint 06.1: veraPDF (pinned version and SHA-256) for the PDF/A-2b tests. With
+      # CA_REQUIRE_VERAPDF=1 a missing validator fails the tests instead of skipping them.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install veraPDF 1.30.4
+        run: |
+          infra/verapdf/install.sh "$RUNNER_TEMP/verapdf"
+          echo "CA_REPORT_PDFA_VALIDATOR_PATH=$RUNNER_TEMP/verapdf/verapdf" >> "$GITHUB_ENV"
+          echo "CA_REQUIRE_VERAPDF=1" >> "$GITHUB_ENV"
       - run: uv run pytest --cov=app --cov-report=term-missing
+      # Sprint 06.1 (R28): committed-data concurrency on real PostgreSQL (threads with
+      # their own connections, worker processes, a killed worker, a lost connection) and
+      # the controlled load test. Own pytest session: the schema is recreated first.
+      - name: Concurrency and load (PostgreSQL)
+        env:
+          CA_RUN_CONCURRENCY: "1"
+          CA_CONCURRENCY_REPORT: ${{ runner.temp }}/concurrency.json
+        run: |
+          uv run pytest tests/test_report_concurrency.py --no-cov -q
+          cat "$CA_CONCURRENCY_REPORT"
       - name: Migrations match models
         env:
           CA_DATABASE_URL: postgresql+psycopg://cyberaudit:cyberaudit_ci@localhost:5432/cyberaudit_test
@@ -250,6 +271,15 @@ jobs:
           enable-cache: true
       - run: uv sync --frozen
         working-directory: apps/api
+      # Sprint 06.1: the approved report is validated as PDF/A-2b in the e2e flow too.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install veraPDF 1.30.4
+        run: |
+          apps/api/infra/verapdf/install.sh "$RUNNER_TEMP/verapdf"
+          echo "E2E_VERAPDF_PATH=$RUNNER_TEMP/verapdf/verapdf" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -286,6 +316,7 @@ jobs:
         run: |
           docker run --rm cyberaudit-api python -c "import app.main, app.worker, kombu.transport.redis, boto3, python_multipart, dns.resolver"
           docker run --rm cyberaudit-api celery -A app.worker.celery_app inspect --help > /dev/null
+          docker run --rm cyberaudit-api /opt/verapdf/verapdf --version
       - run: docker build -t cyberaudit-web apps/web
       - run: docker build -t cyberaudit-scanner apps/agent
       - name: Smoke-test the cloud scanner image (non-root, nmap present)

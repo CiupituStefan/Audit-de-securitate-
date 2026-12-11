@@ -61,6 +61,42 @@ export interface VersionSummary {
   artifact_pdf_sha256: string | null;
   artifact_html_sha256: string | null;
   artifact_pdf_size: number | null;
+  /** Sprint 06.1: "pdfa-2b/1" for versions approved since; null for older versions. */
+  artifact_profile: string | null;
+  artifact_validation: PdfaValidation | null;
+}
+
+export interface PdfaValidation {
+  status: "PASSED" | "FAILED" | "NOT_EXECUTED" | "ERROR";
+  profile: string;
+  flavour: string;
+  validator: string | null;
+  validator_version?: string;
+  failed_rules?: { clause: string; test: number; failed_checks: number; description: string }[];
+  pdf_ua: "NOT_CLAIMED";
+}
+
+export type RenderJobStatus = "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED" | "CANCELLED";
+
+export interface RenderJob {
+  id: string;
+  version_id: string;
+  kind: "approval" | "draft";
+  output_format: "pdf" | "html" | "both";
+  status: RenderJobStatus;
+  attempts: number;
+  max_attempts: number;
+  error_code: string | null;
+  requested_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  cancel_requested_at: string | null;
+  result_pdf_sha256: string | null;
+  result_html_sha256: string | null;
+  artifact_profile: string | null;
+  pdfa_validation: PdfaValidation | null;
+  expires_at: string | null;
+  purged_at: string | null;
 }
 
 export interface VersionEvent {
@@ -98,6 +134,12 @@ export interface Signature {
   error_code: string | null;
   requested_at: string;
   completed_at: string | null;
+  policy: string | null;
+  provider_status: string | null;
+  /** The platform's own validation of the signed document (never the provider's word). */
+  validation: { result?: string; qualified?: boolean; checks?: Record<string, string>; reason?: string };
+  validated_at: string | null;
+  signed_document_sha256: string | null;
 }
 
 export interface VersionDetail extends VersionSummary {
@@ -125,6 +167,7 @@ export interface VersionDetail extends VersionSummary {
   events: VersionEvent[];
   decisions: Decision[];
   signatures: Signature[];
+  render_jobs: RenderJob[];
 }
 
 export interface Report {
@@ -155,6 +198,8 @@ export interface VerifyResult {
   artifacts_stored_ok: boolean | null;
   reproducible: boolean | null;
   signature_ok: boolean | null;
+  artifact_profile: string | null;
+  pdfa_status: string | null;
 }
 
 export interface SignatureProviderStatus {

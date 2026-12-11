@@ -278,6 +278,10 @@ def request_draft(
     if fmt not in ("pdf", "html"):
         raise _err("report.render_format", status.HTTP_422_UNPROCESSABLE_CONTENT)
     key = _check_key(idempotency_key or f"draft-{uuid.uuid4().hex}")
+    # Serialise requests for one report (R28): two concurrent requests would otherwise
+    # both see no active job and collide on the unique index (an error, not a retry).
+    wf.lock_report(db, report.id)
+    db.refresh(v)  # the status as it is now, under the lock
     existing = _existing(db, actor, key, v)
     if existing is not None:
         return existing

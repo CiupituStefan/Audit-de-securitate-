@@ -1965,7 +1965,8 @@
       "approved": "Aprobată",
       "snapshot": "SHA-256 set de date",
       "pdf": "SHA-256 PDF final",
-      "reason": "Motiv"
+      "reason": "Motiv",
+      "pdfa": "Format de arhivare (PDF/A)"
     },
     "none": "nespecificat",
     "datasetLine": "Set de date: {assets} active, {evidence} dovezi; constatări confirmate {fc}, neconfirmate {fu}; vulnerabilități confirmate {vc}, neconfirmate {vu}.",
@@ -1979,7 +1980,8 @@
       "snapshot": "Hash-ul setului de date",
       "stored": "Documentele finale stocate",
       "reproducible": "Reproductibil din setul de date",
-      "signature": "Semnătura"
+      "signature": "Semnătura",
+      "pdfa": "Validare PDF/A (rezultat stocat)"
     },
     "signatureTitle": "Semnătură",
     "signatureNotice": "Nu este integrată nicio semnătură electronică calificată. Semnătura de test (sandbox) nu are efect juridic și nu modifică documentul.",
@@ -2126,6 +2128,32 @@
       "not_applicable": "Controale neaplicabile",
       "interpretation": "Cerințe care necesită interpretare umană"
     },
-    "controlField": "Control"
+    "controlField": "Control",
+    "pdfa": {
+      "PASSED": "PDF/A-2b: valid (veraPDF)",
+      "FAILED": "PDF/A-2b: nevalid",
+      "NOT_EXECUTED": "PDF/A: nevalidat (mediu de test)",
+      "ERROR": "PDF/A: eroare de validare",
+      "none": "PDF/A: nu se aplică",
+      "legacyProfile": "aprobat înainte de PDF/A (format Sprint 06)"
+    },
+    "sigValidation": "Validarea de către platformă a documentului semnat: {result}",
+    "job": {
+      "title": "Joburi de generare",
+      "note": "Generarea rulează într-un worker separat. O aprobare produce efecte doar după ce generarea s-a încheiat, a fost validată (PDF/A) și stocată; PDF/A este un format de arhivare, nu o semnătură.",
+      "QUEUED": "În coadă",
+      "RUNNING": "Se generează",
+      "COMPLETED": "Finalizat",
+      "FAILED": "Eșuat",
+      "CANCELLED": "Anulat",
+      "kind": {
+        "approval": "Aprobare (document final)",
+        "draft": "Ciornă"
+      },
+      "attempts": "încercarea {n} din {max}",
+      "error": "Eroare: {code}",
+      "download": "Descarcă ciorna",
+      "cancel": "Anulează"
+    }
   }
 }

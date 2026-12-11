@@ -8,11 +8,11 @@ import { AuditHeader } from "@/components/audits/audit-header";
 import {
   DecisionForm,
   EditTextForm,
-  ReportPreview,
   SignForm,
   TransitionForm,
   VersionStatusBadge,
 } from "@/components/reports/report-actions";
+import { DraftDownload, PdfaBadge, RenderJobsPanel, ReportPreview } from "@/components/reports/render-jobs";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -127,6 +127,18 @@ export default async function VersionPage({ params, searchParams }: Params) {
                 </dd>
               </div>
             ) : null}
+            {v.artifact_pdf_sha256 ? (
+              <div className="sm:col-span-2">
+                <dt className="text-xs text-muted-foreground">{t("meta.pdfa")}</dt>
+                <dd className="flex flex-wrap items-center gap-2">
+                  <PdfaBadge validation={v.artifact_validation} />
+                  <span className="text-xs text-muted-foreground">
+                    {v.artifact_profile ?? t("pdfa.legacyProfile")}
+                    {v.artifact_validation?.validator_version ? ` · ${v.artifact_validation.validator_version}` : ""}
+                  </span>
+                </dd>
+              </div>
+            ) : null}
             {v.reason ? (
               <div className="sm:col-span-2">
                 <dt className="text-xs text-muted-foreground">{t("meta.reason")}</dt>
@@ -145,12 +157,21 @@ export default async function VersionPage({ params, searchParams }: Params) {
             })}
           </p>
           <div className="mt-3 flex flex-wrap gap-3 text-sm">
-            <a href={`/api/v1${path}/render?format=pdf`} className="text-primary hover:underline" data-testid="download-pdf">
-              {final ? t("downloadPdf") : t("downloadDraftPdf")}
-            </a>
-            <a href={`/api/v1${path}/render?format=html`} className="text-primary hover:underline">
-              {final ? t("downloadHtml") : t("downloadDraftHtml")}
-            </a>
+            {final ? (
+              <>
+                <a href={`/api/v1${path}/render?format=pdf`} className="text-primary hover:underline" data-testid="download-pdf">
+                  {t("downloadPdf")}
+                </a>
+                <a href={`/api/v1${path}/render?format=html`} className="text-primary hover:underline">
+                  {t("downloadHtml")}
+                </a>
+              </>
+            ) : isProvider && !["SUPERSEDED", "INVALIDATED"].includes(v.status) ? (
+              <>
+                <DraftDownload path={path} format="pdf" label={t("downloadDraftPdf")} />
+                <DraftDownload path={path} format="html" label={t("downloadDraftHtml")} />
+              </>
+            ) : null}
             {isProvider ? (
               <a href={`/api/v1${path}/snapshot`} className="text-primary hover:underline">
                 {t("downloadSnapshot")}
@@ -166,6 +187,10 @@ export default async function VersionPage({ params, searchParams }: Params) {
               <Check ok={verify.data.artifacts_stored_ok} label={t("check.stored")} />
               <Check ok={verify.data.reproducible} label={t("check.reproducible")} />
               <Check ok={verify.data.signature_ok} label={t("check.signature")} />
+              <li className="flex items-center justify-between gap-3 py-1.5 text-sm">
+                <span>{t("check.pdfa")}</span>
+                <Badge variant="neutral">{verify.data.pdfa_status ?? "—"}</Badge>
+              </li>
             </ul>
           ) : null}
         </CardContent>
@@ -198,6 +223,12 @@ export default async function VersionPage({ params, searchParams }: Params) {
                     {t("legalEffect")}: {s.legal_effect} · {s.signature_algorithm ?? "—"} · {s.error_code ?? ""}
                   </p>
                   <p className="font-mono text-xs break-all">{s.artifact_sha256}</p>
+                  {s.validation?.result ? (
+                    <p className="mt-1 text-xs" data-testid="sig-validation" data-result={s.validation.result}>
+                      {t("sigValidation", { result: s.validation.result })}
+                      {s.validated_at ? ` · ${dt(s.validated_at)}` : ""}
+                    </p>
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -205,6 +236,18 @@ export default async function VersionPage({ params, searchParams }: Params) {
           {can("sign") ? <SignForm path={path} /> : null}
         </CardContent>
       </Card>
+
+      {isProvider && v.render_jobs.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("job.title")}</CardTitle>
+            <p className="text-xs text-muted-foreground">{t("job.note")}</p>
+          </CardHeader>
+          <CardContent>
+            <RenderJobsPanel path={path} jobs={v.render_jobs} canCancel={isProvider} />
+          </CardContent>
+        </Card>
+      ) : null}
 
       {isProvider && v.allowed_actions.length > 0 ? (
         <Card>
@@ -304,14 +347,16 @@ export default async function VersionPage({ params, searchParams }: Params) {
         </Card>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("preview")}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ReportPreview path={path} />
-        </CardContent>
-      </Card>
+      {final || (isProvider && !["SUPERSEDED", "INVALIDATED"].includes(v.status)) ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("preview")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ReportPreview path={path} final={final} />
+          </CardContent>
+        </Card>
+      ) : null}
 
       {isProvider && v.events.length > 0 ? (
         <Card>

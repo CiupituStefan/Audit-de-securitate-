@@ -175,6 +175,9 @@ test.describe.serial("Sprint 06 — audit reporting", () => {
     const frame = lead.getByTestId("report-preview");
     await expect(frame).toHaveAttribute("sandbox", "");
     await expect(lead.frameLocator('[data-testid="report-preview"]').getByText("CIORNĂ").first()).toBeVisible();
+    // Sprint 06.1: the draft was rendered by a render job, listed on the page.
+    await lead.reload();
+    await expect(lead.locator('[data-testid="render-job"][data-kind="draft"]').first()).toHaveAttribute("data-status", "COMPLETED");
   });
 
   test("auditor text and review; the lead auditor cannot approve", async () => {
@@ -200,6 +203,10 @@ test.describe.serial("Sprint 06 — audit reporting", () => {
     await reviewer.getByTestId("action-approve").getByRole("button").click();
     await expect(reviewer.getByTestId("version-status")).toHaveText("Aprobată");
     await expect(reviewer.getByTestId("pdf-sha")).toHaveText(/^[0-9a-f]{64}$/);
+    // Sprint 06.1: the approval was a render job; the final PDF passed PDF/A-2b validation.
+    await expect(reviewer.locator('[data-testid="render-job"][data-kind="approval"]')).toHaveAttribute("data-status", "COMPLETED");
+    const pdfa = process.env.E2E_PDFA_VALIDATION === "off" ? "NOT_EXECUTED" : "PASSED";
+    await expect(reviewer.getByTestId("version-meta").getByTestId("pdfa-status")).toHaveAttribute("data-status", pdfa);
     const sha = (await reviewer.getByTestId("pdf-sha").textContent())!.trim();
     const pdf = await reviewer.request.get(await reviewer.getByTestId("download-pdf").getAttribute("href").then((h) => h!));
     expect(pdf.status()).toBe(200);

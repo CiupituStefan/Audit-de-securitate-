@@ -26,6 +26,13 @@ const apiEnv = {
   CA_ENVIRONMENT: "test",
   // Sprint 06: test-only Ed25519 report signer (no legal effect); refused outside test/dev.
   CA_REPORT_SIGNATURE_PROVIDER: "sandbox",
+  // Sprint 06.1: rendering goes through the real render-job task (Celery, eager here),
+  // in a resource-limited child process; the approved PDF is validated as PDF/A-2b by
+  // veraPDF (installed in CI). E2E_PDFA_VALIDATION=off only where veraPDF is missing.
+  CA_REPORT_RENDER_MODE: "worker",
+  CA_REPORT_RENDER_ISOLATION: "subprocess",
+  CA_REPORT_PDFA_VALIDATION: process.env.E2E_PDFA_VALIDATION ?? "verapdf",
+  ...(process.env.E2E_VERAPDF_PATH ? { CA_REPORT_PDFA_VALIDATOR_PATH: process.env.E2E_VERAPDF_PATH } : {}),
   CA_DATABASE_URL: DB,
   CA_COOKIE_SECURE: "false",
   CA_RATE_LIMIT_BACKEND: "memory",

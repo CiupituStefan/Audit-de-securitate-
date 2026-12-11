@@ -1965,7 +1965,8 @@
       "approved": "Approved",
       "snapshot": "Data set SHA-256",
       "pdf": "Final PDF SHA-256",
-      "reason": "Reason"
+      "reason": "Reason",
+      "pdfa": "Archival format (PDF/A)"
     },
     "none": "not specified",
     "datasetLine": "Data set: {assets} assets, {evidence} evidence items; findings confirmed {fc}, unconfirmed {fu}; vulnerabilities confirmed {vc}, unconfirmed {vu}.",
@@ -1979,7 +1980,8 @@
       "snapshot": "Data set hash",
       "stored": "Stored final documents",
       "reproducible": "Reproducible from the data set",
-      "signature": "Signature"
+      "signature": "Signature",
+      "pdfa": "PDF/A validation (stored result)"
     },
     "signatureTitle": "Signature",
     "signatureNotice": "No qualified electronic signature is integrated. The test (sandbox) signature has no legal effect and does not modify the document.",
@@ -2126,6 +2128,32 @@
       "not_applicable": "Controls not applicable",
       "interpretation": "Requirements needing human interpretation"
     },
-    "controlField": "Control"
+    "controlField": "Control",
+    "pdfa": {
+      "PASSED": "PDF/A-2b: valid (veraPDF)",
+      "FAILED": "PDF/A-2b: not valid",
+      "NOT_EXECUTED": "PDF/A: not validated (test environment)",
+      "ERROR": "PDF/A: validation error",
+      "none": "PDF/A: not applicable",
+      "legacyProfile": "approved before PDF/A (Sprint 06 format)"
+    },
+    "sigValidation": "Platform validation of the signed document: {result}",
+    "job": {
+      "title": "Rendering jobs",
+      "note": "Rendering runs in a separate worker. An approval takes effect only when its rendering has completed, been validated (PDF/A) and stored; PDF/A is an archival format, not a signature.",
+      "QUEUED": "Queued",
+      "RUNNING": "Rendering",
+      "COMPLETED": "Completed",
+      "FAILED": "Failed",
+      "CANCELLED": "Cancelled",
+      "kind": {
+        "approval": "Approval (final document)",
+        "draft": "Draft"
+      },
+      "attempts": "attempt {n} of {max}",
+      "error": "Error: {code}",
+      "download": "Download draft",
+      "cancel": "Cancel"
+    }
   }
 }

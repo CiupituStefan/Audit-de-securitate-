@@ -36,7 +36,7 @@ def verapdf(monkeypatch: pytest.MonkeyPatch) -> str:
     if path is None:
         if os.environ.get("CA_REQUIRE_VERAPDF") == "1":
             pytest.fail("veraPDF is required (CA_REQUIRE_VERAPDF=1) but was not found")
-        pytest.skip("veraPDF is not installed (see infra/verapdf/install.sh)")
+        pytest.skip("veraPDF is not installed (see apps/api/infra/verapdf/install.sh)")
     monkeypatch.setattr(get_settings(), "report_pdfa_validation", "verapdf")
     return path
 
