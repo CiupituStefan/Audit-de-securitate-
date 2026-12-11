@@ -146,7 +146,7 @@ Module catalogue (controlled update):
 
 | Suite | Result |
 |---|---|
-| API `pytest` (full) | see the final report: 495 passed, 9 skipped before the last test was added. The skips are opt-in S3, VM and live-feed tests |
+| API `pytest` (full) | 496 passed, 9 skipped (opt-in S3, VM and live-feed tests) |
 | API `tests/test_reports.py` | 44 passed |
 | Agent `pytest` | 131 passed, 8 skipped (opt-in ZAP and live tests); the agent was not changed |
 | API `ruff check`, `ruff format --check`, `mypy app` | clean |
