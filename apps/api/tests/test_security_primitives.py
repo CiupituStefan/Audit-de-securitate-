@@ -70,6 +70,12 @@ def _prod_settings(**overrides: object) -> Settings:
         "agent_ca_key": _CA_KEY,
         "agent_ca_certificate": _CA_CERT,
         "agent_gateway_secret": base64.urlsafe_b64encode(os.urandom(36)).decode(),
+        # Sprint 06.1: the test process sets test-only report settings in its environment
+        # (tests/conftest.py); a production configuration uses the real values.
+        "report_pdfa_validation": "verapdf",
+        "report_render_mode": "worker",
+        "report_render_isolation": "subprocess",
+        "db_owner_role": "cyberaudit_owner",
     }
     return Settings(**{**base, **overrides})  # type: ignore[arg-type]
 

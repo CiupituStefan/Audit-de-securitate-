@@ -32,6 +32,16 @@ from app.services.technical import pki
 from tests.test_security_primitives import _CA_CERT, _CA_KEY, _prod_settings
 
 
+@pytest.fixture(autouse=True)
+def _real_report_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests build Settings for development and production. tests/conftest.py puts
+    test-only report settings in the process environment (Sprint 06.1), which those
+    environments rightly refuse; use the real defaults instead."""
+    monkeypatch.setenv("CA_REPORT_PDFA_VALIDATION", "verapdf")
+    monkeypatch.setenv("CA_REPORT_RENDER_MODE", "worker")
+    monkeypatch.setenv("CA_REPORT_RENDER_ISOLATION", "subprocess")
+
+
 def _pem_key(key: ec.EllipticCurvePrivateKey) -> str:
     return key.private_bytes(
         serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
