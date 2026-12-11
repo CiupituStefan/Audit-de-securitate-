@@ -414,6 +414,10 @@ def render_isolated(
             err = (proc.stderr.read() if proc.stderr else b"")[-400:].decode("utf-8", "replace")
             logger.warning("render child exited with %s: %s", proc.returncode, err)
             raise RenderFailedError(f"render_exit_{proc.returncode}", retry=True)
+        # A short render can finish before the first periodic check: a cancellation
+        # requested meanwhile still wins, and the output is discarded.
+        if cancelled():
+            raise RenderCancelledError
         return wf.Artifacts(
             html=(work / "report.html").read_bytes(), pdf=(work / "report.pdf").read_bytes()
         )

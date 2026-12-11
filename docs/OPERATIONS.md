@@ -450,9 +450,9 @@ machine, not a production sizing.
 
 | Measurement | Value |
 |---|---|
-| Admission: 16 simultaneous draft-render requests (8 versions × PDF and HTML) for one organisation | 4 accepted (202); 12 refused with 429 `report.render_busy`; request p50 0.357 s |
-| Throughput: the same 16 draft jobs, 4 worker processes, subprocess isolation | 7.76 s in total, **2.06 jobs/s** |
-| Render time per job (test audit report, draft, no PDF/A step) | p50 1.393 s, p95 1.621 s, max 2.604 s |
+| Admission: 16 simultaneous draft-render requests (8 versions × PDF and HTML) for one organisation | 4 accepted (202); 12 refused with 429 `report.render_busy`; request p50 0.357 s (second run: 0.366 s) |
+| Throughput: the same 16 draft jobs, 4 worker processes, subprocess isolation | 7.76 s in total, **2.06 jobs/s** (second run: 7.38 s, 2.17 jobs/s) |
+| Render time per job (test audit report, draft, no PDF/A step) | p50 1.393 s, p95 1.621 s, max 2.604 s (second run: 1.393 / 1.524 / 1.628 s) |
 | Deadlocks / 5xx under mixed load | 0 / 0 |
 
 Notes for sizing:
