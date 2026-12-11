@@ -156,7 +156,7 @@ def generate_version(
     try:
         chosen = tpl.resolve_sections(template, sections)
     except ValueError:
-        raise _err("report.unknown_section", status.HTTP_422_UNPROCESSABLE_ENTITY) from None
+        raise _err("report.unknown_section", status.HTTP_422_UNPROCESSABLE_CONTENT) from None
 
     # Serialise generation per report: concurrent requests wait here, then see the
     # version created by the first one (UNIQUE(report_id, number) is the backstop).
@@ -166,7 +166,7 @@ def generate_version(
         if previous.status in BLOCKING_STATUSES:
             raise _err("report.signature_in_progress")
         if previous.status in (VersionStatus.SIGNED, VersionStatus.PUBLISHED) and not reason:
-            raise _err("report.correction_reason_required", status.HTTP_422_UNPROCESSABLE_ENTITY)
+            raise _err("report.correction_reason_required", status.HTTP_422_UNPROCESSABLE_CONTENT)
         if previous.status not in KEPT_ON_REPLACE:
             target = (
                 VersionStatus.INVALIDATED
@@ -235,7 +235,7 @@ def edit_version(
         if f not in TEXT_FIELDS:
             continue
         if value is not None and len(value) > MAX_TEXT:
-            raise _err("report.text_too_long", status.HTTP_422_UNPROCESSABLE_ENTITY)
+            raise _err("report.text_too_long", status.HTTP_422_UNPROCESSABLE_CONTENT)
         if getattr(v, f) != value:
             setattr(v, f, value)
             changed.append(f)
@@ -308,10 +308,11 @@ def decide(
     item = find_item(snapshot_of(v), item_type, str(item_id))
     if item is None:
         raise _err("report.item_not_in_snapshot", status.HTTP_404_NOT_FOUND)
+    source_status = str(item["validation"] if item_type == "evidence" else item["status"])
     if decision == ItemDecision.CONFIRM and item["category"] != "confirmed":
         # DETECTED never becomes CONFIRMED here: confirmation is the source workflow's
         # (finding review, vulnerability decision, evidence review), then a new version.
-        raise _err("report.confirm_requires_source_confirmation", source_status=item["status"])
+        raise _err("report.confirm_requires_source_confirmation", source_status=source_status)
     row = ReportItemDecision(
         version_id=v.id,
         organization_id=v.organization_id,
@@ -319,7 +320,7 @@ def decide(
         item_id=item_id,
         decision=decision,
         justification=justification,
-        source_status=str(item["status"]),
+        source_status=source_status,
         decided_by_user_id=actor.id,
     )
     db.add(row)

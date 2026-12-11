@@ -42,13 +42,16 @@ describe("module registry", () => {
   // vulnerabilities and risk to "planned" although they ship with tests (Sprints 04-05.1).
   // They are now LIMITED (usable, partial scope) — never AVAILABLE — and the engines
   // that do not exist yet must still be PLANNED.
+  // Sprint 06 — controlled update: report generation and compliance assessment ship with
+  // tests and become LIMITED. The signature stays PLANNED: only a test-only sandbox signer
+  // exists, no qualified provider is integrated.
   it("never claims the unbuilt audit engines exist", () => {
-    const engines = ["compliance", "aiAnalysis", "reports", "signature", "questionnaires"];
+    const engines = ["aiAnalysis", "signature", "questionnaires"];
     for (const key of engines) expect(PLATFORM_MODULES.find((m) => m.key === key)?.status).toBe("planned");
   });
 
   it("shows the partially built engines as limited, never available", () => {
-    for (const key of ["technicalAudit", "vulnerabilities", "risk"]) {
+    for (const key of ["technicalAudit", "vulnerabilities", "risk", "reports", "compliance"]) {
       expect(PLATFORM_MODULES.find((m) => m.key === key)?.status).toBe("limited");
     }
   });
@@ -57,6 +60,6 @@ describe("module registry", () => {
     for (const m of PLATFORM_MODULES) expect(["available", "limited", "planned"]).toContain(m.status);
     expect(effectiveStatus("technicalAudit", "limited", { technicalEngine: false })).toBe("disabled");
     expect(effectiveStatus("technicalAudit", "limited", { technicalEngine: true })).toBe("limited");
-    expect(effectiveStatus("compliance", "planned", { technicalEngine: false })).toBe("planned");
+    expect(effectiveStatus("signature", "planned", { technicalEngine: false })).toBe("planned");
   });
 });

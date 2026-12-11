@@ -108,6 +108,8 @@ def _detail(db: DB, access: AuditAccess) -> AuditDetail:
             technical_stop=access.can(Permission.TECHNICAL_STOP),
             technical_consent=access.can(Permission.TECHNICAL_CONSENT),
             review_findings=access.can(Permission.FINDING_REVIEW),
+            manage_reports=access.can(Permission.REPORT_MANAGE),
+            assess_compliance=access.can(Permission.COMPLIANCE_ASSESS),
         ),
         allowed_transitions=svc.allowed_transitions(db, access),
         progress=list(AUDIT_PROGRESS),

@@ -126,8 +126,10 @@ test.describe.serial("Sprint 05.1 — inventory, EPSS import, risk validation, c
     await expect(badge("vulnerabilities")).toHaveText("Limitat");
     await expect(badge("risk")).toHaveText("Limitat");
     await expect(badge("technicalAudit")).toHaveText("Limitat");
-    await expect(badge("compliance")).toHaveText("Planificat");
-    await expect(badge("reports")).toHaveText("Planificat");
+    // Sprint 06 — controlled update: reports and compliance are LIMITED, signature PLANNED.
+    await expect(badge("compliance")).toHaveText("Limitat");
+    await expect(badge("reports")).toHaveText("Limitat");
+    await expect(badge("signature")).toHaveText("Planificat");
     await expect(badge("auth")).toHaveText("Disponibil");
     await lead.goto("/en/app/auditor");
     await expect(badge("vulnerabilities")).toHaveText("Limited");

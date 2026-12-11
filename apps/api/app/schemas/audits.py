@@ -116,6 +116,9 @@ class AuditPermissions(ApiModel):
     technical_stop: bool = False
     technical_consent: bool = False
     review_findings: bool = False
+    # Sprint 06 — UI hints only; every report endpoint re-checks server-side.
+    manage_reports: bool = False
+    assess_compliance: bool = False
 
 
 class AuditOut(ApiModel):

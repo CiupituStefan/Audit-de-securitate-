@@ -14,6 +14,7 @@ from app.api.routes import (
     notifications,
     organizations,
     ownership,
+    reports,
     technical,
     users,
     vuln_intel,
@@ -41,3 +42,5 @@ api_router.include_router(vuln_intel.admin_router)
 api_router.include_router(asset_software.router)
 api_router.include_router(vulnerabilities.router)
 api_router.include_router(vulnerabilities.org_router)
+api_router.include_router(reports.global_router)
+api_router.include_router(reports.router)

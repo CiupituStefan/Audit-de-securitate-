@@ -33,6 +33,7 @@ export default async function AppLayout({ children, params }: LayoutProps<"/[loc
     // Sprint 04: technical audit engine (every endpoint re-checks access server-side).
     ...(user.memberships.length > 0 || user.is_platform_admin ? [{ href: "/app/technical", label: "technical" } as const] : []),
     ...(user.memberships.length > 0 || user.is_platform_admin ? [{ href: "/app/vulnerabilities", label: "vulnerabilities" } as const] : []),
+    ...(user.memberships.length > 0 || user.is_platform_admin ? [{ href: "/app/reports", label: "reports" } as const] : []),
     // Proof of asset control lives on client organisations (own or linked).
     ...(user.memberships.length > 0 ? [{ href: "/app/ownership", label: "ownership" } as const] : []),
     ...(user.memberships.some((m) => MEMBERS_READ_ROLES.includes(m.role)) ? [{ href: "/app/members", label: "members" } as const] : []),

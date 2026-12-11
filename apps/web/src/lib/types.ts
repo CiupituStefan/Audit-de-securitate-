@@ -176,6 +176,8 @@ export interface AuditPermissions {
   technical_stop: boolean;
   technical_consent: boolean;
   review_findings: boolean;
+  manage_reports: boolean;
+  assess_compliance: boolean;
 }
 
 export interface AuditDetail extends Audit {

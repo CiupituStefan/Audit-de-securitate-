@@ -12,6 +12,7 @@ const TABS = [
   { key: "team", suffix: "/team" },
   { key: "technical", suffix: "/technical" },
   { key: "vulnerabilities", suffix: "/vulnerabilities" },
+  { key: "reports", suffix: "/reports" },
 ] as const;
 
 export function AuditTabs({ auditId }: { auditId: string }) {
@@ -22,7 +23,7 @@ export function AuditTabs({ auditId }: { auditId: string }) {
     <nav aria-label={t("tabsLabel")} className="-mb-px flex gap-1 overflow-x-auto border-b">
       {TABS.map((tab) => {
         const href = `${base}${tab.suffix}`;
-        const active = pathname === href || ((tab.key === "technical" || tab.key === "vulnerabilities") && pathname.startsWith(`${href}/`));
+        const active = pathname === href || ((tab.key === "technical" || tab.key === "vulnerabilities" || tab.key === "reports") && pathname.startsWith(`${href}/`));
         return (
           <Link
             key={tab.key}

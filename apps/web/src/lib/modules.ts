@@ -24,13 +24,17 @@ export const PLATFORM_MODULES: { key: string; status: Exclude<ModuleStatus, "dis
   { key: "documents", status: "limited", phase: 4 },
   // Passive profiles and read-only inventory only; ZAP off by default, Greenbone disabled.
   { key: "technicalAudit", status: "limited", phase: 6 },
-  { key: "compliance", status: "planned", phase: 5 },
+  // Sprint 06: manual control assessments against a control catalog (identifiers only for
+  // licensed standards); never a certification or legal opinion.
+  { key: "compliance", status: "limited", phase: 5 },
   // CVE correlation, review workflow, exceptions, remediation and retest; agent inventory.
   { key: "vulnerabilities", status: "limited", phase: 6 },
   // Risk of vulnerabilities only (internal model, methodologically validated, not calibrated).
   { key: "risk", status: "limited", phase: 5 },
   { key: "aiAnalysis", status: "planned", phase: 7 },
-  { key: "reports", status: "planned", phase: 7 },
+  // Sprint 06: versioned reports with human review and four-eyes approval (PDF/HTML).
+  { key: "reports", status: "limited", phase: 7 },
+  // Only a test-only sandbox signer exists; no qualified (eIDAS) provider is integrated.
   { key: "signature", status: "planned", phase: 8 },
   { key: "notifications", status: "limited", phase: 2 },
   { key: "monitoring", status: "limited", phase: 2 },

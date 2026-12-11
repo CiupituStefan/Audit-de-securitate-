@@ -13,7 +13,16 @@ export const dynamic = "force-dynamic";
 
 const REQUEST_HEADERS = ["accept", "accept-language", "content-type", "cookie", "origin", "user-agent", "x-csrf-token", "x-request-id"];
 // content-disposition / content-security-policy: document downloads (attachment + sandbox).
-const RESPONSE_HEADERS = ["content-type", "retry-after", "x-request-id", "cache-control", "content-disposition", "content-security-policy"];
+// x-content-sha256: integrity hash of a final report artifact (not sensitive).
+const RESPONSE_HEADERS = [
+  "content-type",
+  "retry-after",
+  "x-request-id",
+  "cache-control",
+  "content-disposition",
+  "content-security-policy",
+  "x-content-sha256",
+];
 
 function upstream(): string {
   return process.env.API_INTERNAL_URL ?? "http://localhost:8000";
