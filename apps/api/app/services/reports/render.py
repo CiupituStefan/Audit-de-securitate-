@@ -288,7 +288,10 @@ def _make_canvas(doc: Document) -> type[rl_canvas.Canvas]:
 
 
 class _DocTemplate(BaseDocTemplate):  # type: ignore[misc]
-    def __init__(self, buf: io.BytesIO) -> None:
+    def __init__(self, buf: io.BytesIO, profile: str | None = None) -> None:
+        # With a profile the canvas starts in the embedded font: reportlab otherwise
+        # opens every page in Helvetica (not embedded), even though no text uses it.
+        extra = {"initialFontName": _fonts()[0]} if profile else {}
         super().__init__(
             buf,
             pagesize=A4,
@@ -302,6 +305,7 @@ class _DocTemplate(BaseDocTemplate):  # type: ignore[misc]
             creator="CYBERAUDIT PRO",
             keywords="",
             invariant=1,
+            **extra,
         )
         frame = Frame(self.leftMargin, self.bottomMargin, self.width, self.height, id="body")
         self.addPageTemplates([PageTemplate(id="page", frames=[frame])])
@@ -313,7 +317,9 @@ class _DocTemplate(BaseDocTemplate):  # type: ignore[misc]
             self.notify("TOCEntry", (0, _x(flowable.toc_text), self.page, flowable.toc_key))
 
 
-def _table(block: dict[str, Any], width: float, st: dict[str, ParagraphStyle]) -> LongTable:
+def _table(
+    block: dict[str, Any], width: float, st: dict[str, ParagraphStyle], profile: str | None
+) -> LongTable:
     head = [Paragraph(_x(c), st["head"]) for c in block["head"]]
     rows = [[Paragraph(_x(c), st["cell"]) for c in r] for r in block["rows"]]
     weights = block.get("widths") or [1.0] * len(head)
@@ -332,10 +338,12 @@ def _table(block: dict[str, Any], width: float, st: dict[str, ParagraphStyle]) -
             ]
         )
     )
-    return tbl
+    return _embedded_cell_font(tbl, profile)
 
 
-def _kv(block: dict[str, Any], width: float, st: dict[str, ParagraphStyle]) -> LongTable:
+def _kv(
+    block: dict[str, Any], width: float, st: dict[str, ParagraphStyle], profile: str | None
+) -> LongTable:
     rows = [
         [Paragraph(_x(a), st["kvkey"]), Paragraph(_x(b), st["kvval"])] for a, b in block["rows"]
     ]
@@ -349,6 +357,15 @@ def _kv(block: dict[str, Any], width: float, st: dict[str, ParagraphStyle]) -> L
             ]
         )
     )
+    return _embedded_cell_font(tbl, profile)
+
+
+def _embedded_cell_font(tbl: LongTable, profile: str | None) -> LongTable:
+    """PDF/A: reportlab selects the cell font (Helvetica by default, not embedded) for
+    every cell, even when the cell holds a Paragraph with its own font. Only for a
+    profile, so the Sprint 06 output stays byte-identical."""
+    if profile is not None:
+        tbl.setStyle(TableStyle([("FONTNAME", (0, 0), (-1, -1), _fonts()[0])]))
     return tbl
 
 
@@ -357,7 +374,7 @@ def render_pdf(doc: Document, profile: str | None = None) -> bytes:
     before Sprint 06.1); a profile (``pdfa.PROFILE``) gives the input of ``to_pdfa``."""
     st = _styles(profile)
     buf = io.BytesIO()
-    tpl = _DocTemplate(buf)
+    tpl = _DocTemplate(buf, profile)
     width = tpl.width
     mark = t(doc.lang, "mark.final" if doc.final else "mark.draft")
     story: list[Flowable] = [
@@ -372,6 +389,10 @@ def render_pdf(doc: Document, profile: str | None = None) -> bytes:
     ]
     toc = TableOfContents()
     toc.levelStyles = [st["toc1"]]
+    if profile is not None:  # PDF/A: the TOC table's cell font must be embedded too
+        toc.tableStyle = TableStyle(
+            [*toc.tableStyle.getCommands(), ("FONTNAME", (0, 0), (-1, -1), _fonts()[0])]
+        )
     story += [toc, PageBreak()]
     n = 0
     for b in doc.blocks:
@@ -389,9 +410,9 @@ def render_pdf(doc: Document, profile: str | None = None) -> bytes:
                 story.append(Paragraph(_x(item), st["bullet"], bulletText="•"))
             story.append(Spacer(1, 2 * mm))
         elif kind == "kv":
-            story += [_kv(b, width, st), Spacer(1, 3 * mm)]
+            story += [_kv(b, width, st, profile), Spacer(1, 3 * mm)]
         elif kind == "table":
-            story += [_table(b, width, st), Spacer(1, 3 * mm)]
+            story += [_table(b, width, st, profile), Spacer(1, 3 * mm)]
     tpl.multiBuild(story, canvasmaker=_make_canvas(doc))
     return buf.getvalue()
 
