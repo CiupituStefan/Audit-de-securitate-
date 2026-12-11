@@ -708,7 +708,7 @@ def transition(
         {"from": before.value, "to": v.status.value, **({"job_id": str(job.id)} if job else {})},
     )
     db.commit()
-    if job is not None and job.status.value == "QUEUED":
+    if job is not None and jobs.created_now(job):
         jobs.dispatch(job.id, db)
         db.refresh(v)
     return _detail(db, access, report, v)
@@ -886,7 +886,7 @@ def create_render_job(
         {"version_id": str(v.id), "kind": job.kind, "format": job.output_format},
     )
     db.commit()
-    if job.status.value == "QUEUED":
+    if jobs.created_now(job):
         jobs.dispatch(job.id, db)
         db.refresh(job)
     return _job_out(job)

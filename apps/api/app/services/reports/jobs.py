@@ -225,7 +225,13 @@ def _new_job(
     db.add(job)
     db.flush()
     _event(db, job, "requested", actor=actor.id, details={"kind": job.kind, "format": fmt})
+    job.created_now = True  # type: ignore[attr-defined]
     return job
+
+
+def created_now(job: ReportRenderJob) -> bool:
+    """Whether this request created the job (only then is it dispatched)."""
+    return bool(getattr(job, "created_now", False))
 
 
 def request_approval(
