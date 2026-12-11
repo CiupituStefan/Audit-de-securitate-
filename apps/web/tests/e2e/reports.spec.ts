@@ -201,7 +201,9 @@ test.describe.serial("Sprint 06 — audit reporting", () => {
     for (const to of ["EVIDENCE_COLLECTION", "REVIEW"]) await call(lead, "POST", `audits/${auditId}/transitions`, { to_status: to });
     await reviewer.reload();
     await reviewer.getByTestId("action-approve").getByRole("button").click();
-    await expect(reviewer.getByTestId("version-status")).toHaveText("Aprobată");
+    // Sprint 06.1: approval renders, converts to PDF/A and runs veraPDF in a render job;
+    // the version becomes APPROVED only when that job completes (seconds, not instant).
+    await expect(reviewer.getByTestId("version-status")).toHaveText("Aprobată", { timeout: 30_000 });
     await expect(reviewer.getByTestId("pdf-sha")).toHaveText(/^[0-9a-f]{64}$/);
     // Sprint 06.1: the approval was a render job; the final PDF passed PDF/A-2b validation.
     await expect(reviewer.locator('[data-testid="render-job"][data-kind="approval"]')).toHaveAttribute("data-status", "COMPLETED");
