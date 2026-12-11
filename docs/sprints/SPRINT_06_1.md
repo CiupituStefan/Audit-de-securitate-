@@ -147,3 +147,12 @@ The 20 skipped API tests are:
 - `docs/API.md`: Sprint 06.1.
 - `docs/RISK_REGISTER.md`: R24–R29.
 - `SECURITY.md`: Sprint 06.1.
+
+### 2.5 CI (GitHub Actions)
+
+| Commit | Result |
+|---|---|
+| `b48cf8d` | API: 17 failed (the configuration tests in 2.2, item 1). Web, Agent and Docker: success |
+| `934f3c4` | API: 1 failed (`test_child_process_limits_and_timeout`, item 3), 608 passed. Web, Agent and Docker: success. The concurrency step and e2e did not run, because they depend on the failed step |
+| `c9cfe50` | API: failure **before pytest**, because Docker Hub returned 500/504 on the token request while pulling the SeaweedFS and ClamAV images (infrastructure). Web, Agent and Docker images (including veraPDF in the API image): success |
+| this commit | see the final report |
