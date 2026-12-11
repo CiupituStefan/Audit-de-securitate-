@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import time
 from dataclasses import dataclass, field
@@ -23,13 +24,24 @@ import pytest
 from pydantic import ValidationError
 
 from app.core.config import Settings, get_settings
+from app.core.rbac import Role
 from app.services.reports import pdfa
 from app.services.reports import render as rnd
 from app.services.reports import signature as sig
+from app.services.reports import workflow as wf
 from app.services.reports.templates import Document
 from tests import pki
 from tests.conftest import API
-from tests.test_reports import Rep, act, approved, cloud, eng, privileged, rep  # noqa: F401
+from tests.test_reports import (  # noqa: F401
+    Rep,
+    act,
+    approved,
+    cloud,
+    confirm,
+    eng,
+    privileged,
+    rep,
+)
 
 SECRET = b"s" * 40
 
@@ -212,10 +224,59 @@ class FakeRemoteProvider:
         return sig.validate_pades(original, signed, anchors)
 
 
+class FakeDss:
+    """Tests only: stands in for the independent DSS validator (``apps/validator``),
+    which needs the EU trusted lists; a test PKI is not on them. The real tool is
+    exercised in ``test_signing_flow.py`` (opt-in) and against real documents."""
+
+    def __init__(self) -> None:
+        self.indication = "TOTAL_PASSED"
+        self.qualification = "QESig"
+        self.calls = 0
+
+    def __call__(self, signed: bytes) -> tuple[dict[str, Any], dict[str, bytes]]:
+        self.calls += 1
+        return (
+            {
+                "validator": "fake-dss (tests)",
+                "indication": self.indication,
+                "qualification": self.qualification,
+                "document_sha256": hashlib.sha256(signed).hexdigest(),
+            },
+            {"etsi-validation-report.xml": b"<ValidationReport/>"},
+        )
+
+
+def register_profile(
+    rep: Rep,
+    privileged: Any,
+    user: Any,
+    provider: str = "fake_qtsp",
+    identifier: str = "PNORO-1900101000000",
+) -> Any:
+    admin = privileged(rep.e.provider, Role.ORG_ADMIN)
+    r = admin.post(
+        f"/organizations/{rep.e.provider.id}/signing/profiles",
+        json={"user_id": str(user.id), "provider": provider, "certificate_identifier": identifier},
+    )
+    assert r.status_code == 201, r.text
+    return admin
+
+
 @pytest.fixture
-def fake(monkeypatch: pytest.MonkeyPatch, good: pki.TestPki) -> FakeRemoteProvider:
+def dss(monkeypatch: pytest.MonkeyPatch) -> FakeDss:
+    fake_dss = FakeDss()
+    monkeypatch.setattr(wf.independent_validator, "validate", fake_dss)
+    return fake_dss
+
+
+@pytest.fixture
+def fake(
+    monkeypatch: pytest.MonkeyPatch, good: pki.TestPki, rep: Rep, privileged: Any, dss: FakeDss
+) -> FakeRemoteProvider:  # noqa: F811
     provider = FakeRemoteProvider(pki=good)
     monkeypatch.setattr(sig, "get_provider", lambda: provider)
+    register_profile(rep, privileged, rep.e.lead.user)
     return provider
 
 
@@ -239,15 +300,15 @@ def test_async_qualified_flow_and_publication(
     rid, v = approved(rep)
     vid = v["id"]
     url = f"{rep.base}/{rid}/versions/{vid}/signature"
-    r = rep.e.lead.post(url, json={"idempotency_key": "sign-key-0001"})
+    r = rep.e.lead.post(url, json=confirm(rep, rid, vid, idempotency_key="sign-key-0001"))
     assert r.status_code == 200 and r.json()["status"] == "SIGNATURE_PENDING"
     s = r.json()["signatures"][0]
     assert s["status"] == "PENDING" and s["qualified"] is False
     # Idempotent: the same key returns the same request, no second initiation.
-    again = rep.e.lead.post(url, json={"idempotency_key": "sign-key-0001"})
+    again = rep.e.lead.post(url, json=confirm(rep, rid, vid, idempotency_key="sign-key-0001"))
     assert len(again.json()["signatures"]) == 1 and fake.initiated == 1
     # A second request while one is pending is refused.
-    other = rep.e.lead.post(url, json={"idempotency_key": "sign-key-0002"})
+    other = rep.e.lead.post(url, json=confirm(rep, rid, vid, idempotency_key="sign-key-0002"))
     assert other.status_code == 409
     # Publication is impossible while pending.
     assert act(rep, rep.e.lead, rid, vid, "publish").status_code == 409
@@ -287,7 +348,7 @@ def test_valid_but_not_qualified_cannot_be_published(
     fake.anchors_qualified = False
     rid, v = approved(rep)
     vid = v["id"]
-    rep.e.lead.post(f"{rep.base}/{rid}/versions/{vid}/signature", json={})
+    rep.e.lead.post(f"{rep.base}/{rid}/versions/{vid}/signature", json=confirm(rep, rid, vid))
     ref = next(iter(fake.requests))
     fake.finish(ref)
     assert _callback(client, fake, ref, "evt-nq").status_code == 204
@@ -303,7 +364,7 @@ def test_tampered_signed_document_fails_the_signature(
 ) -> None:  # noqa: F811
     rid, v = approved(rep)
     vid = v["id"]
-    rep.e.lead.post(f"{rep.base}/{rid}/versions/{vid}/signature", json={})
+    rep.e.lead.post(f"{rep.base}/{rid}/versions/{vid}/signature", json=confirm(rep, rid, vid))
     ref = next(iter(fake.requests))
     fake.finish(ref, tamper=True)
     assert _callback(client, fake, ref, "evt-t").status_code == 204
@@ -338,7 +399,23 @@ def test_no_real_provider_means_signing_unavailable(monkeypatch: pytest.MonkeyPa
 
 
 def test_publication_policy_needs_qualified_validation() -> None:
-    assert sig.publication_allowed("x", {"result": "PASSED", "qualified": True}, True)
-    assert not sig.publication_allowed("x", {"result": "PASSED", "qualified": False}, True)
-    assert not sig.publication_allowed("x", {"result": "PASSED", "qualified": True}, False)
-    assert not sig.publication_allowed("x", {"result": "FAILED", "qualified": True}, True)
+    ok = {"result": "PASSED", "qualified": True}
+    dss = {"indication": "TOTAL_PASSED", "qualification": "QESig", "document_sha256": "a" * 64}
+    assert sig.publication_allowed("x", ok, True, dss, "a" * 64)
+    assert not sig.publication_allowed(
+        "x", {"result": "PASSED", "qualified": False}, True, dss, "a" * 64
+    )
+    assert not sig.publication_allowed("x", ok, False, dss, "a" * 64)
+    assert not sig.publication_allowed(
+        "x", {"result": "FAILED", "qualified": True}, True, dss, "a" * 64
+    )
+    # Sprint 06.2: the platform's own validation alone is not enough.
+    assert not sig.publication_allowed("x", ok, True)
+    assert not sig.publication_allowed(
+        "x", ok, True, {**dss, "indication": "INDETERMINATE"}, "a" * 64
+    )
+    assert not sig.publication_allowed(
+        "x", ok, True, {**dss, "qualification": "AdESig-QC"}, "a" * 64
+    )
+    # The independent result must be about exactly the stored signed document.
+    assert not sig.publication_allowed("x", ok, True, dss, "b" * 64)

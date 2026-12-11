@@ -36,7 +36,7 @@ import io
 import json
 import time
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal, Protocol
@@ -54,7 +54,13 @@ QC_STATEMENTS_OID = "1.3.6.1.5.5.7.1.3"
 QC_COMPLIANCE = "0.4.0.1862.1.1"  # ETSI EN 319 412-5: EU qualified certificate
 QC_SSCD = "0.4.0.1862.1.4"  # private key on a qualified signature creation device
 
-ProviderState = Literal["PENDING", "COMPLETED", "FAILED", "EXPIRED"]
+# PENDING / AUTHORIZATION: the provider waits for the signer to authenticate and
+# authorise the signature (strong authentication with the QTSP); PROCESSING: the
+# signature is being created; CANCELLED: the signer declined or the request was
+# withdrawn (Sprint 06.2).
+ProviderState = Literal[
+    "PENDING", "AUTHORIZATION", "PROCESSING", "COMPLETED", "FAILED", "EXPIRED", "CANCELLED"
+]
 
 
 class SignatureUnavailableError(Exception):
@@ -113,6 +119,8 @@ class SignatureProvider(Protocol):
 
     def validate(self, original: bytes, signed: bytes) -> dict[str, Any]: ...
 
+    def cancel(self, external_ref: str) -> None: ...
+
 
 def verify_callback_hmac(
     secret: bytes, headers: dict[str, str], body: bytes, *, max_skew: int, now: float | None = None
@@ -157,6 +165,29 @@ class TrustAnchors:
     crls: list[bytes] = field(default_factory=list)
     allow_fetching: bool = False
     sources: list[str] = field(default_factory=list)
+    # Sprint 06.2: when set (``from_trusted_lists``), "qualified" is decided from the
+    # verified EU trusted lists (service status at signing time), not from a marking.
+    lookup: Any = None
+
+    @classmethod
+    def from_trusted_lists(cls, db: Any, extra: TrustAnchors | None = None) -> TrustAnchors:
+        """Anchors = the CA/QC service certificates of the accepted national trusted
+        lists still in force (``app/services/trust``); ``extra`` adds intermediates,
+        CRLs and the fetching switch of an operator file, never qualified markings."""
+        from asn1crypto import x509 as asn1_x509
+
+        from app.services.trust.qualified import TrustedListLookup
+
+        lookup = TrustedListLookup(db)
+        return cls(
+            roots=[asn1_x509.Certificate.load(der) for der in lookup.anchor_certificates()],
+            qualified_fingerprints=frozenset(),
+            intermediates=list(extra.intermediates) if extra else [],
+            crls=list(extra.crls) if extra else [],
+            allow_fetching=extra.allow_fetching if extra else True,
+            sources=lookup.sources,
+            lookup=lookup,
+        )
 
     @classmethod
     def from_json(cls, data: dict[str, Any]) -> TrustAnchors:
@@ -221,6 +252,7 @@ def validate_pades(
     *,
     moment: datetime | None = None,
     expected_signer: dict[str, str] | None = None,
+    expected_identifier_sha256: str | None = None,
 ) -> dict[str, Any]:
     """The platform's own validation of a PAdES-signed copy of ``original``."""
     from pyhanko.pdf_utils.reader import PdfFileReader
@@ -269,23 +301,34 @@ def validate_pades(
     checks["cryptographically_valid"] = bool(status.valid)
     checks["chain_trusted_and_not_revoked"] = bool(status.trusted) and not bool(status.revoked)
     checks["coverage"] = status.coverage.name if status.coverage else None
+    # Sprint 06.2: the signature must cover the whole file. A signature that covers
+    # only an earlier revision (content appended after signing) fails.
+    checks["covers_whole_file"] = checks["coverage"] == "ENTIRE_FILE"
     ts = status.timestamp_validity
     checks["timestamp_trusted"] = bool(ts is not None and ts.intact and ts.valid and ts.trusted)
     cert = status.signing_cert
     validity = cert["tbs_certificate"]["validity"]
     out["signer"] = {
-        "subject": cert.subject.human_friendly,
+        "subject": _masked_subject(cert.subject),
         "issuer": cert.issuer.human_friendly,
         "serial": str(cert.serial_number),
         "not_before": validity["not_before"].native.isoformat(),
         "not_after": validity["not_after"].native.isoformat(),
         "fingerprint_sha256": hashlib.sha256(cert.dump()).hexdigest(),
+        # The subject serialNumber (natural person identifier) only as a hash.
+        "identifier_sha256": identifier_sha256(cert.subject.native.get("serial_number")),
     }
     if ts is not None:
         out["timestamp"] = ts.timestamp.isoformat()
     if expected_signer:
         subject = cert.subject.native
         checks["signer_identity"] = all(subject.get(k) == v for k, v in expected_signer.items())
+    elif expected_identifier_sha256:
+        checks["signer_identity"] = out["signer"][
+            "identifier_sha256"
+        ] is not None and hmac.compare_digest(
+            out["signer"]["identifier_sha256"], expected_identifier_sha256
+        )
     else:
         checks["signer_identity"] = "NOT_CONFIGURED"
     qc = _qc_statements(cert)
@@ -301,6 +344,7 @@ def validate_pades(
         "original_preserved",
         "single_signature",
         "covers_original",
+        "covers_whole_file",
         "intact",
         "cryptographically_valid",
         "chain_trusted_and_not_revoked",
@@ -309,18 +353,40 @@ def validate_pades(
     )
     passed = all(checks.get(k) is True for k in required) and checks["signer_identity"] is not False
     out["result"] = "PASSED" if passed else "FAILED"
-    out["qualified"] = bool(
-        passed
-        and QC_COMPLIANCE in qc
-        and QC_SSCD in qc
-        and chain_roots & anchors.qualified_fingerprints
-    )
+    if anchors.lookup is not None:
+        signing_time = ts.timestamp if ts is not None else (moment or datetime.now(UTC))
+        tl = [anchors.lookup.qualification(fp, signing_time) for fp in sorted(chain_roots)]
+        qualified_anchor = any(r.get("qualified") for r in tl)
+        out["trusted_list"] = tl
+        out["qualification_source"] = "eu_trusted_lists"
+    else:
+        qualified_anchor = bool(chain_roots & anchors.qualified_fingerprints)
+        out["qualification_source"] = "operator_anchor_file"
+    out["qualified"] = bool(passed and QC_COMPLIANCE in qc and QC_SSCD in qc and qualified_anchor)
     out["qualified_basis"] = {
         "qc_compliance": QC_COMPLIANCE in qc,
         "qc_sscd": QC_SSCD in qc,
-        "qualified_anchor": bool(chain_roots & anchors.qualified_fingerprints),
+        "qualified_anchor": qualified_anchor,
     }
     return out
+
+
+def _masked_subject(name: Any) -> str:
+    """The subject for display and storage, with the serialNumber (a natural person's
+    national identifier for QES certificates) masked to its last four characters."""
+    serial = name.native.get("serial_number")
+    text = str(name.human_friendly)
+    if serial:
+        text = text.replace(str(serial), "…" + str(serial)[-4:])
+    return text
+
+
+def identifier_sha256(value: str | None) -> str | None:
+    """SHA-256 of a certificate subject serialNumber (ETSI EN 319 412-1 semantics
+    identifier such as ``PNORO-...``), normalised: trimmed, upper case."""
+    if not value:
+        return None
+    return hashlib.sha256(value.strip().upper().encode()).hexdigest()
 
 
 # --- sandbox (tests only) -----------------------------------------------------------------
@@ -369,6 +435,9 @@ class SandboxSignatureProvider:
 
     def parse_callback(self, headers: dict[str, str], body: bytes) -> CallbackEvent:
         raise CallbackRejectedError("the sandbox does not call back")
+
+    def cancel(self, external_ref: str) -> None:
+        return None  # synchronous: nothing in flight
 
     def validate(self, original: bytes, signed: bytes) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -428,14 +497,30 @@ def get_provider() -> SignatureProvider:
     raise SignatureUnavailableError("no signature provider is configured")
 
 
-def publication_allowed(provider_name: str, validation: dict[str, Any], qualified: bool) -> bool:
-    """Publication policy: a passed validation and a qualified signature; the sandbox is
-    accepted in the test environment only."""
+def publication_allowed(
+    provider_name: str,
+    validation: dict[str, Any],
+    qualified: bool,
+    independent: dict[str, Any] | None = None,
+    signed_sha256: str | None = None,
+) -> bool:
+    """Publication policy: the platform's validation passed (re-run before publishing)
+    and, except for the test-only sandbox, the signature is qualified according to both
+    that validation and the independent DSS validation (TOTAL_PASSED, QESig) of exactly
+    the stored signed document."""
     if validation.get("result") != "PASSED":
         return False
     if provider_name == "sandbox":
         return get_settings().environment == "test"
-    return qualified and validation.get("qualified") is True
+    independent = independent or {}
+    return (
+        qualified
+        and validation.get("qualified") is True
+        and independent.get("indication") == "TOTAL_PASSED"
+        and independent.get("qualification") == "QESig"
+        and signed_sha256 is not None
+        and independent.get("document_sha256") == signed_sha256
+    )
 
 
 def provider_status() -> dict[str, Any]:

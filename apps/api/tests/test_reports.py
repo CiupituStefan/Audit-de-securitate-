@@ -143,6 +143,12 @@ def approved(r: Rep, rid: str | None = None, **body: Any) -> tuple[str, dict[str
     return rid, resp.json()
 
 
+def confirm(r: Rep, rid: str, vid: str, **extra: Any) -> dict[str, Any]:
+    """The signer confirms the exact approved PDF (Sprint 06.2): its SHA-256."""
+    v = r.e.lead.get(f"{r.base}/{rid}/versions/{vid}").json()
+    return {"document_sha256": v["artifact_pdf_sha256"] or "0" * 64, **extra}
+
+
 def remove_member(r: Rep, user_id: Any) -> None:
     team = r.e.lead.get(f"/audits/{r.audit_id}/team").json()
     member = next(m for m in team if m["user"]["id"] == str(user_id))
@@ -274,7 +280,7 @@ def test_full_workflow_to_publication(rep: Rep, sandbox: None, db: Session) -> N
     assert rep.e.client_admin.get(f"{rep.base}/{rid}/versions/{vid}/render").status_code == 404
 
     assert act(rep, rep.e.lead, rid, vid, "publish").status_code == 409  # not signed
-    r = rep.e.lead.post(f"{rep.base}/{rid}/versions/{vid}/signature")
+    r = rep.e.lead.post(f"{rep.base}/{rid}/versions/{vid}/signature", json=confirm(rep, rid, vid))
     assert r.status_code == 200, r.text
     signed = r.json()
     assert signed["status"] == "SIGNED"
@@ -340,7 +346,9 @@ def test_full_workflow_to_publication(rep: Rep, sandbox: None, db: Session) -> N
 
 def test_signature_unavailable_without_provider(rep: Rep) -> None:
     rid, v = approved(rep)
-    r = rep.e.lead.post(f"{rep.base}/{rid}/versions/{v['id']}/signature")
+    r = rep.e.lead.post(
+        f"{rep.base}/{rid}/versions/{v['id']}/signature", json=confirm(rep, rid, v["id"])
+    )
     assert r.status_code == 409 and r.json()["error"]["code"] == "report.signature_unavailable"
     assert rep.e.lead.get(f"{rep.base}/{rid}/versions/{v['id']}").json()["status"] == "APPROVED"
     dash = rep.e.lead.get("/reports/dashboard").json()
@@ -371,14 +379,14 @@ def test_failed_signature_is_a_separate_state(rep: Rep, sandbox: None, monkeypat
         raise RuntimeError("provider down")
 
     monkeypatch.setattr(sig.SandboxSignatureProvider, "initiate", broken)
-    r = rep.e.lead.post(f"{rep.base}/{rid}/versions/{vid}/signature")
+    r = rep.e.lead.post(f"{rep.base}/{rid}/versions/{vid}/signature", json=confirm(rep, rid, vid))
     assert r.status_code == 200
     assert r.json()["status"] == "SIGNATURE_FAILED"
     assert r.json()["signatures"][0]["error_code"] == "provider_error"
     assert act(rep, rep.e.lead, rid, vid, "publish").status_code == 409
     monkeypatch.undo()
     monkeypatch.setattr(get_settings(), "report_signature_provider", "sandbox")
-    r = rep.e.lead.post(f"{rep.base}/{rid}/versions/{vid}/signature")
+    r = rep.e.lead.post(f"{rep.base}/{rid}/versions/{vid}/signature", json=confirm(rep, rid, vid))
     assert r.json()["status"] == "SIGNED" and len(r.json()["signatures"]) == 2
 
 
@@ -468,7 +476,9 @@ def test_change_after_approval_invalidates_unsigned_version(rep: Rep) -> None:
     assert old["status"] == "INVALIDATED"
     # The invalidated version keeps its artifact hashes but can no longer be signed.
     assert old["artifact_pdf_sha256"] == v["artifact_pdf_sha256"]
-    r = rep.e.lead.post(f"{rep.base}/{rid}/versions/{v['id']}/signature")
+    r = rep.e.lead.post(
+        f"{rep.base}/{rid}/versions/{v['id']}/signature", json=confirm(rep, rid, v["id"])
+    )
     assert r.status_code == 409
     # And can no longer be rendered at all (neither FINAL nor as a draft).
     pdf = rep.e.lead.get(f"{rep.base}/{rid}/versions/{v['id']}/render?format=pdf")
@@ -543,7 +553,9 @@ def _trigger_refuses(db: Session, statement: str, **params: Any) -> None:
 
 def _published(rep: Rep, sandbox_on: Any) -> tuple[str, dict[str, Any]]:
     rid, v = approved(rep)
-    rep.e.lead.post(f"{rep.base}/{rid}/versions/{v['id']}/signature")
+    rep.e.lead.post(
+        f"{rep.base}/{rid}/versions/{v['id']}/signature", json=confirm(rep, rid, v["id"])
+    )
     r = act(rep, rep.e.lead, rid, v["id"], "publish")
     assert r.status_code == 200, r.text
     return rid, r.json()

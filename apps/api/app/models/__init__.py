@@ -27,6 +27,8 @@ from app.models.report import (
     ReportRenderJobEvent,
     ReportSignature,
     ReportSignatureEvent,
+    ReportSignerProfile,
+    ReportSigningPolicy,
     ReportVersion,
     ReportVersionEvent,
 )
@@ -41,6 +43,7 @@ from app.models.technical import (
     TechnicalTask,
     TechnicalTaskEvent,
 )
+from app.models.trust import DbIntegrityBaseline, TrustedListService, TrustedListSnapshot
 from app.models.user import MfaRecoveryCode, User, UserSession, UserToken
 from app.models.verification import (
     DomainVerification,
@@ -89,6 +92,7 @@ __all__ = [
     "ComplianceCatalogEvent",
     "ComplianceMapping",
     "CvssContextAssessment",
+    "DbIntegrityBaseline",
     "DomainVerification",
     "DomainVerificationCheck",
     "EmergencyStop",
@@ -108,6 +112,8 @@ __all__ = [
     "ReportRenderJobEvent",
     "ReportSignature",
     "ReportSignatureEvent",
+    "ReportSignerProfile",
+    "ReportSigningPolicy",
     "ReportVersion",
     "ReportVersionEvent",
     "RiskAssessment",
@@ -117,6 +123,8 @@ __all__ = [
     "TechnicalFinding",
     "TechnicalTask",
     "TechnicalTaskEvent",
+    "TrustedListService",
+    "TrustedListSnapshot",
     "User",
     "UserSession",
     "UserToken",

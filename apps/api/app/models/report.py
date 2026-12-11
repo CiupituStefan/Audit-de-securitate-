@@ -254,6 +254,11 @@ class ReportSignature(UUIDPrimaryKey, Base):
             postgresql_where=text("status = 'PENDING'"),
         ),
         UniqueConstraint("idempotency_key", name="uq_report_signatures_idempotency"),
+        CheckConstraint(
+            "stage IN ('REQUESTED', 'PROVIDER_AUTHORIZATION', 'SIGNATURE_PROCESSING', "
+            "'SIGNED', 'FAILED', 'CANCELLED')",
+            name="stage_values",
+        ),
     )
 
     version_id: Mapped[uuid.UUID] = mapped_column(
@@ -296,6 +301,106 @@ class ReportSignature(UUIDPrimaryKey, Base):
         JSONB, default=dict, server_default=text("'{}'"), nullable=False
     )
     validated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Sprint 06.2: the signing stages, the document the requester confirmed, the signer
+    # (the requesting user, bound to a signer profile) and the independent validation.
+    stage: Mapped[str] = mapped_column(
+        String(30), default="REQUESTED", server_default=text("'REQUESTED'"), nullable=False
+    )
+    confirmed_document_sha256: Mapped[str | None] = mapped_column(String(64))
+    signer_profile_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("report_signer_profiles.id", ondelete="RESTRICT")
+    )
+    signing_policy: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, default=dict, server_default=text("'{}'"), nullable=False
+    )
+    independent_validation: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, default=dict, server_default=text("'{}'"), nullable=False
+    )
+    independent_validated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancelled_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT")
+    )
+
+
+SIGNATURE_STAGES = (
+    "REQUESTED",
+    "PROVIDER_AUTHORIZATION",
+    "SIGNATURE_PROCESSING",
+    "SIGNED",
+    "FAILED",
+    "CANCELLED",
+)
+SIGNER_RULES = ("ANY_REPORT_MANAGER", "APPROVER", "NOT_APPROVER")
+
+
+class ReportSignerProfile(UUIDPrimaryKey, Base):
+    """A person allowed to sign reports of an organisation with a given provider.
+
+    Registered by an organisation administrator, never by the signer. The identifier
+    in the signer's qualified certificate (subject ``serialNumber``, ETSI EN 319 412-1
+    semantics, e.g. ``PNORO-...``) is kept only as a SHA-256 and a short hint
+    (data minimisation): validation compares the hash of the certificate's value.
+    Profiles are revoked, never deleted.
+    """
+
+    __tablename__ = "report_signer_profiles"
+    __table_args__ = (
+        CheckConstraint("identifier_sha256 ~ '^[0-9a-f]{64}$'", name="identifier_format"),
+        CheckConstraint("registered_by_user_id <> user_id", name="not_self_registered"),
+        Index(
+            "uq_report_signer_profiles_active",
+            "organization_id",
+            "user_id",
+            "provider",
+            unique=True,
+            postgresql_where=text("revoked_at IS NULL"),
+        ),
+    )
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    provider: Mapped[str] = mapped_column(String(40), nullable=False)
+    identifier_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    identifier_hint: Mapped[str] = mapped_column(String(20), nullable=False)
+    registered_by_user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    registered_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, server_default=text("now()"), nullable=False
+    )
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT")
+    )
+
+
+class ReportSigningPolicy(Base):
+    """The signing policy of an audit provider organisation (one row; absent = the
+    default: any report manager, signer profile required for a real provider)."""
+
+    __tablename__ = "report_signing_policies"
+    __table_args__ = (
+        CheckConstraint(
+            "signer_rule IN ('ANY_REPORT_MANAGER', 'APPROVER', 'NOT_APPROVER')",
+            name="signer_rule_values",
+        ),
+    )
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), primary_key=True
+    )
+    signer_rule: Mapped[str] = mapped_column(String(30), nullable=False)
+    require_signer_profile: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    updated_by_user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, server_default=text("now()"), nullable=False
+    )
 
 
 class ReportSignatureEvent(UUIDPrimaryKey, Base):

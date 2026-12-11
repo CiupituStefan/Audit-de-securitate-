@@ -37,6 +37,7 @@ from app.core.reports import (
     DASHBOARD_BUCKETS,
     FINAL_STATUSES,
     ComplianceStatus,
+    SignatureStatus,
     VersionStatus,
 )
 from app.db.base import utcnow
@@ -381,6 +382,13 @@ def _signature_out(s: ReportSignature) -> SignatureOut:
         validation=s.validation,
         validated_at=s.validated_at,
         signed_document_sha256=s.signed_document_sha256,
+        stage=s.stage,
+        confirmed_document_sha256=s.confirmed_document_sha256,
+        signer_profile_id=s.signer_profile_id,
+        signing_policy=s.signing_policy,
+        independent_validation=s.independent_validation,
+        independent_validated_at=s.independent_validated_at,
+        cancelled_by_user_id=s.cancelled_by_user_id,
     )
 
 
@@ -723,14 +731,32 @@ def request_signature(
     auth: CurrentAuth,
     db: DB,
     ctx: Ctx,
-    body: SignatureRequestIn | None = None,
+    body: SignatureRequestIn,
 ) -> VersionDetail:
     access = load_audit_access(db, auth, audit_id)
     access.require(Permission.REPORT_MANAGE, db, ctx)
     report = _report(db, access, report_id)
     wf.lock_report(db, report.id)
     v = _locked(db, _version(db, access, report, version_id))
-    row = wf.request_signature(db, v, auth.user, body.idempotency_key if body else None)
+    try:
+        row = wf.request_signature(
+            db, v, auth.user, body.idempotency_key, document_sha256=body.document_sha256
+        )
+    except AppError as exc:
+        if exc.code in ("report.signer_policy", "report.signer_profile_required"):
+            db.rollback()
+            _log(
+                db,
+                access,
+                ctx,
+                "report.signature",
+                "report_version",
+                version_id,
+                {"reason": exc.code},
+                outcome="denied",
+            )
+            db.commit()
+        raise
     db.commit()
     if row.status.value == "PENDING" and row.external_ref is None:
         row = wf.initiate_signature(db, row)
@@ -747,6 +773,46 @@ def request_signature(
         outcome="failure" if row.status.value == "FAILED" else "success",
     )
     db.commit()
+    return _detail(db, access, report, v)
+
+
+@router.post(
+    "/reports/{report_id}/versions/{version_id}/signature/cancel", response_model=VersionDetail
+)
+def cancel_signature(
+    audit_id: uuid.UUID,
+    report_id: uuid.UUID,
+    version_id: uuid.UUID,
+    auth: CurrentAuth,
+    db: DB,
+    ctx: Ctx,
+) -> VersionDetail:
+    """Withdraw a pending signature request (Sprint 06.2). Audited."""
+    access = load_audit_access(db, auth, audit_id)
+    access.require(Permission.REPORT_MANAGE, db, ctx)
+    report = _report(db, access, report_id)
+    wf.lock_report(db, report.id)
+    v = _locked(db, _version(db, access, report, version_id))
+    row = db.scalar(
+        select(ReportSignature).where(
+            ReportSignature.version_id == v.id,
+            ReportSignature.status == SignatureStatus.PENDING,
+        )
+    )
+    if row is None:
+        raise AppError("report.signature_not_pending", status.HTTP_409_CONFLICT)
+    row = wf.cancel_signature(db, row, auth.user)
+    _log(
+        db,
+        access,
+        ctx,
+        "report.signature_cancel",
+        "report_version",
+        v.id,
+        {"signature_id": str(row.id), "stage": row.stage},
+    )
+    db.commit()
+    db.refresh(v)
     return _detail(db, access, report, v)
 
 

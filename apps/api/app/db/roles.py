@@ -61,12 +61,18 @@ TABLE_CLASSES: dict[str, str] = {
     "compliance_catalog_controls": APPEND_ONLY,
     "compliance_catalog_events": APPEND_ONLY,
     "compliance_mappings": APPEND_ONLY,
+    "trusted_list_snapshots": APPEND_ONLY,
+    "trusted_list_services": APPEND_ONLY,
     # state machines guarded by triggers: updated, never deleted
     "report_versions": NO_DELETE,
     "report_signatures": NO_DELETE,
     "report_render_jobs": NO_DELETE,
+    "report_signer_profiles": NO_DELETE,  # revoked once, never deleted (trigger)
     # written by migrations only
     "alembic_version": READ_ONLY,
+    # R27 watchdog baselines: recorded by the migrator (db-grants), never by the
+    # application, so application credentials cannot rewrite what is compared against.
+    "db_integrity_baselines": READ_ONLY,
     "risk_models": NO_DELETE,  # created and activated by platform admins; trigger-frozen
     # ordinary application data
     "agent_registration_tokens": DML,
@@ -94,6 +100,7 @@ TABLE_CLASSES: dict[str, str] = {
     "profile_consents": DML,
     "provider_client_links": DML,
     "remediations": DML,
+    "report_signing_policies": DML,
     "software_inventory_collections": DML,
     "technical_evidence": DML,
     "technical_finding_evidence": DML,

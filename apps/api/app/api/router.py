@@ -16,6 +16,7 @@ from app.api.routes import (
     organizations,
     ownership,
     reports,
+    signing,
     technical,
     users,
     vuln_intel,
@@ -46,3 +47,5 @@ api_router.include_router(vulnerabilities.org_router)
 api_router.include_router(compliance.router)
 api_router.include_router(reports.global_router)
 api_router.include_router(reports.router)
+api_router.include_router(signing.router)
+api_router.include_router(signing.admin_router)

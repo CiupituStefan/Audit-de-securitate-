@@ -1,0 +1,14 @@
+#!/bin/sh
+# Launcher for the independent PAdES validator (EU DSS). The jar is built from
+# apps/validator (mvn package) and installed next to this script as
+# ../lib/cyberaudit-validator.jar, or pointed to by CYBERAUDIT_VALIDATOR_JAR.
+set -eu
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+jar=${CYBERAUDIT_VALIDATOR_JAR:-}
+if [ -z "$jar" ]; then
+  for candidate in "$here/../lib/cyberaudit-validator.jar" "$here/../target/cyberaudit-validator.jar"; do
+    if [ -f "$candidate" ]; then jar=$candidate; break; fi
+  done
+fi
+[ -n "$jar" ] && [ -f "$jar" ] || { echo '{"result":"ERROR","error":"jar_not_found"}'; exit 2; }
+exec java ${CYBERAUDIT_VALIDATOR_JAVA_OPTS:--Xmx1g} -jar "$jar" "$@"

@@ -52,6 +52,8 @@ class TransitionIn(ApiModel):
 
 class SignatureRequestIn(ApiModel):
     idempotency_key: str | None = Field(default=None, max_length=100)
+    # Sprint 06.2: the SHA-256 of the approved PDF the signer was shown and confirms.
+    document_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
 class RenderJobIn(ApiModel):
@@ -132,6 +134,13 @@ class SignatureOut(ApiModel):
     validation: dict[str, Any] = Field(default_factory=dict)
     validated_at: datetime | None = None
     signed_document_sha256: str | None = None
+    stage: str | None = None
+    confirmed_document_sha256: str | None = None
+    signer_profile_id: uuid.UUID | None = None
+    signing_policy: dict[str, Any] = Field(default_factory=dict)
+    independent_validation: dict[str, Any] = Field(default_factory=dict)
+    independent_validated_at: datetime | None = None
+    cancelled_by_user_id: uuid.UUID | None = None
 
 
 class VersionSummary(ApiModel):

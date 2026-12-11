@@ -194,6 +194,23 @@ class Settings(BaseSettings):
     report_render_max_active_total: int = Field(default=16, ge=1, le=1000)
     report_draft_ttl_minutes: int = Field(default=60, ge=5, le=24 * 60)
 
+    # Sprint 06.2: EU trusted lists. The LOTL is accepted only if signed by a
+    # certificate published in the Official Journal (pinned in app/services/trust/
+    # anchors); each national list only if signed by a certificate the verified LOTL
+    # announces for it. Scheduled sync runs when enabled; the CLI works regardless.
+    trust_lists_enabled: bool = False
+    trust_lotl_url: str = "https://ec.europa.eu/tools/lotl/eu-lotl.xml"
+    trust_territories: str = "RO"
+    trust_timeout_seconds: float = Field(default=60, gt=0, le=300)
+    trust_max_list_bytes: int = Field(default=32 * 1024 * 1024, ge=1024, le=128 * 1024**2)
+    # Sprint 06.2: independent PAdES validation with the EU DSS library
+    # (apps/validator). Required for every signature of a real provider; "off" is for
+    # the test suite only (a real provider's signature then cannot complete).
+    report_independent_validator: Literal["dss", "off"] = "dss"
+    report_dss_validator_cmd: str = "/opt/cyberaudit-validator/bin/cyberaudit-validator"
+    report_dss_timeout_seconds: int = Field(default=300, ge=10, le=1800)
+    report_dss_cache_dir: str = "/var/lib/cyberaudit/dss-cache"
+
     # Sprint 06.1 (R27): PostgreSQL role separation (app/db/roles.py). When
     # CA_DB_OWNER_ROLE is set, migrations run "SET ROLE <owner>" and the API / workers
     # connect with roles that own nothing. Required in staging/production, where the
@@ -298,6 +315,8 @@ class Settings(BaseSettings):
                 raise ValueError("CA_REPORT_SIGNATURE_PROVIDER=sandbox is for tests only (R26)")
             if self.report_pdfa_validation == "off":
                 raise ValueError("CA_REPORT_PDFA_VALIDATION=off is for tests only")
+            if self.report_independent_validator == "off":
+                raise ValueError("CA_REPORT_INDEPENDENT_VALIDATOR=off is for tests only")
             if self.report_render_isolation == "in_process":
                 raise ValueError("CA_REPORT_RENDER_ISOLATION=in_process is for tests only")
         if self.environment not in ("development", "test") and self.report_render_mode != "worker":

@@ -46,14 +46,15 @@ def qc_statements_der(oids: list[str]) -> bytes:
     return _seq(b"".join(_seq(_der_oid(o)) for o in oids))
 
 
-def _name(cn: str) -> x509.Name:
-    return x509.Name(
-        [
-            x509.NameAttribute(NameOID.COUNTRY_NAME, "RO"),
-            x509.NameAttribute(NameOID.ORGANIZATION_NAME, "CyberAudit Test PKI"),
-            x509.NameAttribute(NameOID.COMMON_NAME, cn),
-        ]
-    )
+def _name(cn: str, serial_number: str | None = None) -> x509.Name:
+    attrs = [
+        x509.NameAttribute(NameOID.COUNTRY_NAME, "RO"),
+        x509.NameAttribute(NameOID.ORGANIZATION_NAME, "CyberAudit Test PKI"),
+        x509.NameAttribute(NameOID.COMMON_NAME, cn),
+    ]
+    if serial_number:
+        attrs.append(x509.NameAttribute(NameOID.SERIAL_NUMBER, serial_number))
+    return x509.Name(attrs)
 
 
 @dataclass
@@ -90,6 +91,7 @@ def _issue(
     not_before: datetime | None = None,
     days: int = 365,
     rsa_key: bool = False,
+    serial_number: str | None = None,
 ) -> Issued:
     key: Any = (
         rsa.generate_private_key(public_exponent=65537, key_size=3072)
@@ -99,7 +101,7 @@ def _issue(
     now = not_before or datetime.now(UTC) - timedelta(days=1)
     builder = (
         x509.CertificateBuilder()
-        .subject_name(_name(cn))
+        .subject_name(_name(cn, serial_number))
         .issuer_name(issuer.cert.subject if issuer else _name(cn))
         .public_key(key.public_key())
         .serial_number(x509.random_serial_number())
@@ -159,9 +161,16 @@ class TestPki:
     signer: Issued
     tsa: Issued
     crl_der: bytes
+    intermediate: Issued | None = None
+    ship_intermediate: bool = True
 
     def anchors_json(self, *, qualified: bool = True) -> dict[str, Any]:
         return {
+            "intermediates": (
+                [self.intermediate.pem]
+                if self.intermediate is not None and self.ship_intermediate
+                else []
+            ),
             "anchors": [
                 {
                     "pem": self.root.pem,
@@ -180,7 +189,10 @@ class TestPki:
         from pyhanko_certvalidator.registry import SimpleCertificateStore
 
         who = signer or self.signer
-        store = SimpleCertificateStore.from_certs([self.root.asn1])
+        chain = [self.root.asn1]
+        if self.intermediate is not None and self.ship_intermediate:
+            chain.append(self.intermediate.asn1)
+        store = SimpleCertificateStore.from_certs(chain)
         simple = signers.SimpleSigner(
             signing_cert=who.asn1, signing_key=who.asn1_key, cert_registry=store
         )
@@ -200,16 +212,35 @@ class TestPki:
 QC_ALL = ["0.4.0.1862.1.1", "0.4.0.1862.1.4"]
 
 
-def build(*, qc: list[str] | None = None, revoke_signer: bool = False) -> TestPki:
+def build(
+    *,
+    qc: list[str] | None = None,
+    revoke_signer: bool = False,
+    serial_number: str | None = "PNORO-1900101000000",
+    expired_signer: bool = False,
+    untrusted_tsa: bool = False,
+    intermediate: bool = False,
+    ship_intermediate: bool = True,
+) -> TestPki:
+    """A throw-away PKI. Options produce the failure cases of Sprint 06.2 §3: an expired
+    signer certificate, a time-stamping authority outside the trusted chain, a chain
+    with an intermediate CA that is not provided (incomplete chain)."""
     root = _issue("Test Root CA", None, ca=True, days=3650)
+    inter = _issue("Test Issuing CA", root, ca=True, days=1800) if intermediate else None
     signer = _issue(
         "Test Signer",
-        root,
+        inter or root,
         ca=False,
         qc=QC_ALL if qc is None else qc,
+        serial_number=serial_number,
+        not_before=(datetime.now(UTC) - timedelta(days=40)) if expired_signer else None,
+        days=30 if expired_signer else 365,
     )
     # pyHanko's test time-stamping authority supports RSA keys only.
-    tsa = _issue("Test TSA", root, ca=False, eku=[ExtendedKeyUsageOID.TIME_STAMPING], rsa_key=True)
+    tsa_issuer = _issue("Other Root CA", None, ca=True, days=3650) if untrusted_tsa else root
+    tsa = _issue(
+        "Test TSA", tsa_issuer, ca=False, eku=[ExtendedKeyUsageOID.TIME_STAMPING], rsa_key=True
+    )
     now = datetime.now(UTC)
     crl = (
         x509.CertificateRevocationListBuilder()
@@ -229,4 +260,11 @@ def build(*, qc: list[str] | None = None, revoke_signer: bool = False) -> TestPk
             .build()
         )
     crl_der = crl.sign(root.key, hashes.SHA384()).public_bytes(serialization.Encoding.DER)
-    return TestPki(root=root, signer=signer, tsa=tsa, crl_der=crl_der)
+    return TestPki(
+        root=root,
+        signer=signer,
+        tsa=tsa,
+        crl_der=crl_der,
+        intermediate=inter,
+        ship_intermediate=ship_intermediate,
+    )

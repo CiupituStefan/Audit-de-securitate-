@@ -308,7 +308,11 @@ def test_parallel_signature_requests_and_publication(rep: Rep, db: Session) -> N
     results = race(
         [
             lambda s=twin(rep.e.lead), i=i: s.post(
-                f"{base}/signature", json={"idempotency_key": f"sig-{i}-{uuid.uuid4().hex[:6]}"}
+                f"{base}/signature",
+                json={
+                    "idempotency_key": f"sig-{i}-{uuid.uuid4().hex[:6]}",
+                    "document_sha256": v["artifact_pdf_sha256"],
+                },
             )
             for i in range(8)
         ]
@@ -341,7 +345,12 @@ def test_publish_never_overtakes_signing(
     calls: list[Callable[[], Any]] = [
         lambda s=twin(rep.e.lead): act(rep, s, rid, v["id"], "publish") for _ in range(6)
     ]
-    calls.insert(3, lambda s=twin(rep.e.lead): s.post(f"{base}/signature", json={}))
+    calls.insert(
+        3,
+        lambda s=twin(rep.e.lead): s.post(
+            f"{base}/signature", json={"document_sha256": v["artifact_pdf_sha256"]}
+        ),
+    )
     results = race(calls)
     codes(results)
     path = valid_history(db, uuid.UUID(v["id"]))

@@ -39,6 +39,7 @@ from tests.test_reports import (  # noqa: F401
     Rep,
     approved,
     cloud,
+    confirm,
     eng,
     generate,
     new_report,
@@ -298,7 +299,7 @@ def test_report_workflow_runs_as_runtime_and_history_is_protected(
     ):
         assert "permission denied" not in refused(runtime, sql, id=vid)
     # Signed: still frozen, and the signature cannot be forged or removed.
-    r = rep.e.lead.post(f"{rep.base}/{rid}/versions/{vid}/signature")
+    r = rep.e.lead.post(f"{rep.base}/{rid}/versions/{vid}/signature", json=confirm(rep, rid, vid))
     assert r.status_code == 200 and r.json()["status"] == "SIGNED", r.text
     for sql in (
         "UPDATE report_versions SET status = 'APPROVED' WHERE id = :id",

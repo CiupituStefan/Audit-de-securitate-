@@ -1,0 +1,38 @@
+{
+  "publication": "Official Journal of the European Union, C series, C/2026/1944 (15.4.2026): Information related to data on Member States' trusted lists as notified under Commission Implementing Decision (EU) 2015/1505 as amended by Commission Implementing Decision (EU) 2025/2164",
+  "eli": "http://data.europa.eu/eli/C/2026/1944/oj",
+  "oj_url": "https://eur-lex.europa.eu/eli/C/2026/1944/oj",
+  "cellar_id": "681be70b-3864-11f1-be39-01aa75ed71a1",
+  "retrieved_from": "https://op.europa.eu/o/opportal-service/download-handler?identifier=681be70b-3864-11f1-be39-01aa75ed71a1&format=PDF&language=EN&productionSystem=cellar&part=",
+  "publication_pdf_sha256": "2967665e36dc68b6f62ba9dc680eab914b0ded18969024b76504b7fd2612eec0",
+  "retrieved_at": "2026-12-11",
+  "lotl_location": "https://ec.europa.eu/tools/lotl/eu-lotl.xml",
+  "replaces": "OJ C 276, 16.8.2019",
+  "method": "Certificates extracted from the annex of the publication (PEM text); each SHA-256 compared with the digest printed next to it in the same annex.",
+  "certificates": [
+    {
+      "file": "lotl-signer-1.der",
+      "sha256": "c0641c4f7d56c431b1c924742db7fce9c1eef7d7fd212113a2768486b3abcdc5"
+    },
+    {
+      "file": "lotl-signer-2.der",
+      "sha256": "e0a620fbb6747362bb933ac44169d676a553444716cf5f31605f12a22b8396b1"
+    },
+    {
+      "file": "lotl-signer-3.der",
+      "sha256": "df7e29360c34b2b8d6d5f40325c1d4d12c9922cecd33b7407674a74b2b3ca1e5"
+    },
+    {
+      "file": "lotl-signer-4.der",
+      "sha256": "b63d416744e7098bf9ec2caa596a93bc2468e37f8284ba65ecc061711bcbaa18"
+    },
+    {
+      "file": "lotl-signer-5.der",
+      "sha256": "236103f03a8031ae8f47f9059bf8de38564cdbfebedde4a597d50f8980aa653b"
+    },
+    {
+      "file": "lotl-signer-6.der",
+      "sha256": "d2064fdd70f6982dcc516b86d9d5c56aea939417c624b2e478c0b29de54f8474"
+    }
+  ]
+}
