@@ -387,3 +387,155 @@ even by a database operator using the application role. To correct a wrong file,
 the corrected file (a new score date or a new run); the old rows remain as history. A
 migration that must change the table has to drop the triggers explicitly (reviewed DDL).
 
+
+## 10. Sprint 06.1 procedures
+
+### 10.1 PostgreSQL roles (R27)
+
+The procedure is in `docs/DATABASE.md`, under "PostgreSQL roles". In short:
+
+1. Run `db-roles-bootstrap` once per database, with the administrator.
+2. On every deployment, as the migrator, run in order:
+   - `alembic upgrade head`
+   - `db-grants`
+   - `compliance-seed`
+3. Point the API at the runtime role, and the worker and beat at the worker role.
+
+Docker Compose does this through the `db-roles` and `migrate` services. Add
+`CA_DB_MIGRATOR_PASSWORD`, `CA_DB_RUNTIME_PASSWORD` and `CA_DB_WORKER_PASSWORD` to
+`.env` (see `.env.example`).
+
+**Upgrading an existing Compose volume** (one created before Sprint 06.1):
+
+1. Set the three passwords.
+2. Run `docker compose up db-roles migrate`. The bootstrap gives every existing object
+   to `cyberaudit_owner`.
+3. Start the other services.
+
+In staging and production, `CA_DB_OWNER_ROLE` is required, and the services refuse to
+start with an over-privileged role. If one does:
+
+1. Run `python -m app.cli db-check-privileges` with the same URL; it lists the problems.
+2. Fix the role with the bootstrap, never by hand-granting ownership.
+
+### 10.2 Report rendering workers (R29)
+
+- Rendering needs a Celery worker on the `default` queue. Without one:
+  - approval jobs stay QUEUED;
+  - the version stays `REVIEWER_APPROVAL`;
+  - nothing is lost.
+- Beat runs `app.worker.report_render_maintenance` every minute. It:
+  - requeues jobs whose lease expired (a lost worker) until `max_attempts`;
+  - fails them after that;
+  - purges draft outputs older than `CA_REPORT_DRAFT_TTL_MINUTES`.
+- Settings (defaults in brackets): `CA_REPORT_RENDER_MODE` (`worker`),
+  `CA_REPORT_RENDER_ISOLATION` (`subprocess`), `CA_REPORT_RENDER_TIMEOUT_SECONDS`
+  (300), `CA_REPORT_RENDER_MEMORY_MB` (1536), `CA_REPORT_RENDER_CPU_SECONDS` (240),
+  `CA_REPORT_RENDER_MAX_ATTEMPTS` (3), `CA_REPORT_RENDER_MAX_ACTIVE_PER_ORG` (4),
+  `CA_REPORT_RENDER_MAX_ACTIVE_TOTAL` (16), `CA_REPORT_DRAFT_TTL_MINUTES` (60).
+- A FAILED approval job shows its error code on the version page. Common codes:
+  - `pdfa.not_compliant`: a rendering defect; report it with the failed rules;
+  - `pdfa.validator_unavailable` or `pdfa.validator_timeout`: check veraPDF on the
+    worker. These are retried;
+  - `timeout` (the wall-clock limit), or `render_exit_<code>` (the child process was
+    killed, for example by the memory or CPU limit): raise the limit or split the
+    report;
+  - `version_changed` or `snapshot_mismatch`: the version moved on;
+  - `attempts_exhausted` or `lease_expired`: the worker was lost too often.
+  The approver can request approval again.
+
+**Measured limits.** These come from `tests/test_report_concurrency.py::test_load`, run
+on 2026-12-11 on PostgreSQL 16, 4 CPUs, development container. They describe this
+machine, not a production sizing.
+
+| Measurement | Value |
+|---|---|
+| Admission: 16 simultaneous draft-render requests (8 versions × PDF and HTML) for one organisation | 4 accepted (202); 12 refused with 429 `report.render_busy`; request p50 0.357 s |
+| Throughput: the same 16 draft jobs, 4 worker processes, subprocess isolation | 7.76 s in total, **2.06 jobs/s** |
+| Render time per job (test audit report, draft, no PDF/A step) | p50 1.393 s, p95 1.621 s, max 2.604 s |
+| Deadlocks / 5xx under mixed load | 0 / 0 |
+
+Notes for sizing:
+
+- The jobs measured were drafts. An approval adds the PDF/A conversion and a veraPDF
+  run, which starts a JVM per final PDF. In `tests/test_report_pdfa.py` that run took a
+  few seconds for a document of more than 10 pages. Plan an approval at several times
+  the cost of a draft.
+- Large reports render proportionally longer.
+- Each render may use up to `CA_REPORT_RENDER_MEMORY_MB` (1536 MB by default), so
+  provision memory per worker concurrency accordingly.
+- Repeat the measurement on the target hardware:
+
+  ```bash
+  CA_RUN_CONCURRENCY=1 CA_CONCURRENCY_REPORT=out.json pytest tests/test_report_concurrency.py -k load
+  ```
+
+### 10.3 veraPDF
+
+- The API image installs veraPDF 1.30.4 in `/opt/verapdf`, using
+  `apps/api/infra/verapdf/install.sh`. The installer's SHA-256 is pinned and checked.
+- The installer needs Java 21: the image ships `openjdk-21-jre-headless`.
+- On another host, run the same script, then set `CA_REPORT_PDFA_VALIDATOR_PATH`.
+- `CA_REPORT_PDFA_VALIDATION=off` is accepted only in the test environment. The stored
+  result then says `NOT_EXECUTED`, and such a version is never presented as PDF/A
+  validated.
+- To upgrade veraPDF:
+  1. change `VERSION` and `SHA256` together, after reading the release notes;
+  2. run `tests/test_report_pdfa.py` with `CA_REQUIRE_VERAPDF=1`.
+
+### 10.4 PDF verification procedure (for a recipient or an auditor)
+
+1. **Integrity of the download.** Download the final PDF from the version page, then
+   compute its SHA-256 (`sha256sum report.pdf`). It must equal:
+   - the "PDF SHA-256" shown on the version page;
+   - the `X-Content-SHA256` header of the download;
+   - the `result_pdf_sha256` of the approval render job.
+2. **Platform check.** `GET /api/v1/audits/{a}/reports/{r}/versions/{v}/verify` must
+   return:
+   - `snapshot_hash_ok: true` (the stored snapshot still has its hash);
+   - `artifacts_stored_ok: true` (the stored bytes match the hashes in the database);
+   - `reproducible: true` (re-rendering the snapshot gives the same bytes);
+   - `artifact_profile: pdfa-2b/1` and `pdfa_status: PASSED`.
+   Versions approved before Sprint 06.1 have no profile and are plain PDFs.
+3. **Independent PDF/A check.** Run:
+   `verapdf --flavour 2b --format text report.pdf`
+   It must answer `PASS`. The result stored by the platform contains the validator
+   version and the SHA-256 of the full veraPDF report.
+4. **Signature.**
+   - PDF/A is **not** a signature.
+   - Until a qualified provider is integrated (R24, INCOMPLETE), outside tests no
+     report carries a signature with legal effect.
+   - Once one is integrated, validate the signed PDF independently, for example with
+     the European Commission's DSS demonstration validator or the signing QTSP's
+     validator. Check that:
+     - the signature is a qualified electronic signature;
+     - the signer is the approving auditor;
+     - the signed revision is byte-identical to the approved PDF (step 1 hash).
+   - A `sandbox` signature has no legal effect and exists only in test environments.
+
+### 10.5 Compliance catalogues (R25)
+
+- `compliance-seed` (run by `migrate`) loads the committed official bundle. It is
+  idempotent and append-only:
+  - unchanged content is skipped;
+  - changed content becomes a new revision that supersedes the old one;
+  - nothing is ever updated in place.
+- To refresh the bundle from the official sources:
+  1. download the source documents listed in `SOURCES` of
+     `apps/api/infra/compliance/build_official_bundle.py`;
+  2. run the builder (`--sources DIR --retrieved-at …`);
+  3. review the diff;
+  4. run it again with `--check`;
+  5. commit;
+  6. deploy, so that `compliance-seed` loads the new revision.
+  If any identifier or title is missing from a source, the builder stops and writes
+  nothing.
+- **Licensed standards.** ISO/IEC 27001/27002 and CIS Controls text may be imported
+  only by an organisation that holds a licence:
+  - use `POST /organizations/{org}/compliance/catalogs` with content class `LICENSED`
+    and a licence attestation;
+  - the catalogue is visible to that organisation only;
+  - it starts `UNVERIFIED`.
+  Never put licensed text into the global bundle.
+- Review (`POST /compliance/catalogs/{id}/review`) records VERIFIED or REJECTED with a
+  note, as an event. VERIFIED requires a recorded source hash.

@@ -93,3 +93,82 @@ The auditor records, per version, a decision on each item: `CONFIRM`, `REJECT` o
 - PDF metadata is generic.
 - Generation logs record ids, statuses and hashes only, never report text or names.
   `test_generation_logs_carry_no_report_content` covers this.
+
+## 7. Compliance catalogues: provenance and licence (Sprint 06.1, R25)
+
+A compliance assessment refers to a control **of a specific catalogue revision**
+(`compliance_assessments.catalog_id`). Each catalogue in the database
+(`compliance_catalogs`, append-only) records:
+
+- framework, version, revision and `supersedes_id`;
+- **content class**:
+  - `OFFICIAL`: the publisher's own document;
+  - `LICENSED`: licensed text, imported by one organisation;
+  - `CLIENT_PROVIDED`;
+  - `INTERNAL_MAPPING`;
+  - `PLATFORM_GENERATED`;
+- the organisation (NULL means global);
+- the publisher, **licence** and **usage rights**;
+- `text_included`;
+- the source URL and the **SHA-256 of the retrieved source document**, with its
+  retrieval time;
+- import time and importer;
+- language;
+- `content_sha256` (the canonical hash of the catalogue content);
+- completeness: `COMPLETE`, `PARTIAL` or `IDENTIFIERS_ONLY`.
+
+The verification status is the latest `reviewed` event in `compliance_catalog_events`.
+It is never stored in place.
+
+### Global catalogues (bundle `app/services/compliance/official_catalogs.json`)
+
+Checked against the official documents on 2026-12-11 with
+`apps/api/infra/compliance/build_official_bundle.py`. Every control identifier and
+English title was found in the source text. For GDPR and NIS2 the Romanian titles were
+found in the Romanian Official Journal text, and the exact text of NIS2 Art. 21(2)(a)–(j)
+was taken in English and Romanian.
+
+| Framework | Version | Source (SHA-256 prefix) | Licence | Text | Status | Completeness |
+|---|---|---|---|---|---|---|
+| NIST CSF | 2.0 (NIST CSWP 29) | NIST PDF (`3c31f46f…`) | U.S. Government work, not subject to copyright | function and category titles | VERIFIED | PARTIAL (22 categories, no subcategories) |
+| OWASP ASVS | 4.0.3 | OWASP PDF (`31f7755e…`) | CC BY-SA 4.0 | chapter titles | VERIFIED | PARTIAL (14 chapters) |
+| OWASP Top 10 | 2021 | OWASP index (`ebb4e2df…`) | CC BY-SA 4.0 | titles | VERIFIED | COMPLETE (10) |
+| GDPR | Regulation (EU) 2016/679, OJ L 119 | EUR-Lex/Cellar EN (`bd84e63f…`) and RO (`a78355b0…`) | © European Union, reuse authorised (Decision 2011/833/EU) | article titles EN/RO | VERIFIED | PARTIAL (10 selected articles) |
+| NIS2 | Directive (EU) 2022/2555, OJ L 333 | EUR-Lex/Cellar EN (`20d29e9c…`) and RO (`bc8e4bd0…`) | © European Union, reuse authorised | Art. 21(2)(a)–(j) text EN/RO, other titles | VERIFIED | PARTIAL (11; no national transposition) |
+| ISO/IEC 27001 | 2022, Annex A | not retrieved (licensed) | proprietary, © ISO/IEC, not reproduced | **identifiers only** | UNVERIFIED | IDENTIFIERS_ONLY (93) |
+| ISO/IEC 27002 | 2022 | not retrieved (licensed) | proprietary, © ISO/IEC, not reproduced | **identifiers only** | UNVERIFIED | IDENTIFIERS_ONLY (93) |
+| CIS Controls | 8.1 | not retrieved (licensed) | proprietary, © CIS, not reproduced | **identifiers only** | UNVERIFIED | IDENTIFIERS_ONLY (18) |
+
+Notes:
+
+- Newer editions exist and are **not** loaded: OWASP ASVS 5.0.0 (May 2025) and OWASP
+  Top 10:2025. The builder records this.
+- The bundle contains no title or text of ISO/IEC or CIS controls. The database refuses
+  a title or text in any catalogue with `text_included = false`, and the loader refuses
+  a bundle that carries one (`compliance.licensed_text`).
+
+### Organisation catalogues
+
+`POST /organizations/{org}/compliance/catalogs` (ORG_ADMIN or CLIENT_ADMIN) imports:
+
+- **`LICENSED`** catalogues, for example the full ISO/IEC 27002 text. These require a
+  licence attestation of at least 20 characters, stating who holds the licence and on
+  what terms;
+- **`CLIENT_PROVIDED`** catalogues.
+
+Rules:
+
+- Both are visible only to that organisation, never to another tenant or to the global
+  list.
+- Both start `UNVERIFIED`.
+- Review is a separate event, by the organisation admin or by a platform admin for
+  global catalogues. `VERIFIED` requires a recorded source hash, and every review
+  requires a note.
+
+### Mappings and assessments
+
+- `compliance_mappings` links controls of two catalogue revisions. A mapping always
+  carries `requires_interpretation: true`: it is a hint for the auditor, not an
+  equivalence.
+- No compliance status is ever computed automatically. Every assessment is a human
+  decision with a justification, and the report says so.

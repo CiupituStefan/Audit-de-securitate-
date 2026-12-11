@@ -1,4 +1,4 @@
-# Reporting architecture (Sprint 06)
+# Reporting architecture (Sprint 06, hardened in Sprint 06.1)
 
 This document describes how CYBERAUDIT PRO builds, reviews, approves, signs and
 publishes audit reports. Every report version must be **reproducible**, **traceable**
@@ -208,16 +208,211 @@ The tests are in `apps/api/tests/test_reports.py` (43 tests) and
 - a 400-row annex with a malicious file name, rendered byte-reproducibly in RO and EN;
 - categories that never promote an unconfirmed item.
 
-## 9. Known limits
+## 9. Known limits (updated in Sprint 06.1)
 
-- No qualified signature provider; publication is blocked outside tests (R24).
-- The compliance catalogue is incomplete: licensed standards list identifiers only (R25).
-- The sandbox key lives per process, so its signatures cannot be verified as
-  trustworthy (R26).
-- The database triggers stop the application role. They do not stop a database
-  superuser or the table owner, who can disable triggers (R27).
-- Concurrency is controlled by `SELECT … FOR UPDATE` on the report row and by the UNIQUE
-  constraints. It was tested with sequential requests and the constraint, not under load
-  (R28).
-- The PDF follows the structure of PDF/UA but was not validated as PDF/A or PDF/UA
-  (R29).
+| Risk | State after Sprint 06.1 |
+|---|---|
+| R24 | Asynchronous qualified-signature architecture and independent validator: done and tested with a test PKI. **No real QTSP is integrated (INCOMPLETE)**, so publication stays impossible outside tests (§11) |
+| R25 | Versioned catalogues with provenance and licence (§12). ISO/IEC 27001/27002 and CIS are still identifiers only, and no licensed text was imported. NIS2 national transposition is not included |
+| R26 | Unchanged: the sandbox is for tests only. Configuration validation, `get_provider` and the publication policy each refuse it outside `test`. The database trigger cannot know the environment, so it accepts a validated `sandbox` signature for publication; outside tests the application never creates one |
+| R27 | Separate owner, migrator, runtime and worker roles (`docs/DATABASE.md`). Administrator and owner credentials can still disable triggers |
+| R28 | Tested on real PostgreSQL with parallel committed transactions and worker processes, plus a measured load test (§10.4) |
+| R29 | Rendering runs in workers (§10). PDF/A-2b is validated with veraPDF. PDF/UA is not claimed |
+
+## 10. Asynchronous rendering (Sprint 06.1, R29)
+
+### 10.1 Jobs
+
+- `report_render_jobs` (see `docs/DATABASE.md`, revision `0009`) has two kinds:
+  - **draft**: a watermarked preview of a non-final version, kept for
+    `CA_REPORT_DRAFT_TTL_MINUTES` and then purged;
+  - **approval**: the final HTML and PDF of a version waiting for approval.
+- `POST …/transition {action: approve}`:
+  - checks the four-eyes rules;
+  - creates an approval job (with an idempotency key; the web UI sends one per form)
+    and answers with the version still in `REVIEWER_APPROVAL`.
+- The worker then:
+  1. renders the HTML and PDF from the stored snapshot;
+  2. converts the PDF to PDF/A-2b;
+  3. validates it with veraPDF;
+  4. re-reads the version with `FOR UPDATE`;
+  5. checks the state and the four-eyes rules again;
+  6. stores the artifacts, hashes and validation;
+  7. applies `REVIEWER_APPROVAL → APPROVED`.
+- Any failure leaves the version in `REVIEWER_APPROVAL`, including a non-compliant
+  PDF/A (`pdfa.not_compliant`), a missing validator, a timeout or a state that has
+  changed. The job is then FAILED with an error code, and nothing is half-written.
+- A job is handed to Celery only when the request created it (`jobs.created_now`). An
+  idempotent repeat never dispatches it twice.
+- Every job is claimed with a lease (`SELECT … FOR UPDATE SKIP LOCKED` plus a status
+  check). A worker that dies leaves a RUNNING job whose lease expires. The job is then
+  requeued until `max_attempts`, and after that it is FAILED.
+- Cancellation (`POST …/render-jobs/{id}/cancel`) is honoured:
+  - before the job starts;
+  - during the render: the worker polls the request and stops the child process;
+  - before the result is written.
+  A cancelled approval never changes the version.
+
+### 10.2 Isolation and limits
+
+`CA_REPORT_RENDER_ISOLATION=subprocess`, the default and the only value accepted in
+staging and production, runs each render in a child process
+(`app/services/reports/render_child.py`) with:
+
+- `RLIMIT_AS` = `CA_REPORT_RENDER_MEMORY_MB` (default 1536 MB);
+- `RLIMIT_CPU` = `CA_REPORT_RENDER_CPU_SECONDS` (240 s);
+- a wall-clock timeout of `CA_REPORT_RENDER_TIMEOUT_SECONDS` (300 s).
+
+The child gets only the snapshot and returns only the bytes.
+
+Admission control:
+
+- at most `CA_REPORT_RENDER_MAX_ACTIVE_PER_ORG` (4) active jobs per organisation;
+- at most `CA_REPORT_RENDER_MAX_ACTIVE_TOTAL` (16) active jobs overall;
+- above either limit: 429 `report.render_busy`.
+
+`CA_REPORT_RENDER_MODE=inline` is allowed only in development and test.
+
+### 10.3 PDF/A
+
+See `docs/REPORT_TEMPLATES.md` (Rendering) and `docs/OPERATIONS.md` (PDF verification
+procedure).
+
+- **PDF/A is an archival format. It is not an electronic signature**, and the
+  interface never presents it as one.
+- The stored validation result is shown on the version page and returned by `verify`
+  (`artifact_profile`, `pdfa_status`).
+
+### 10.4 Concurrency and load (R28)
+
+`tests/test_report_concurrency.py` runs on real PostgreSQL. It uses committed
+transactions, a separate connection per thread and separate worker processes, and is
+enabled with `CA_RUN_CONCURRENCY=1` (a separate CI step).
+
+**Scenarios:**
+
+- simultaneous version generation;
+- parallel approvals, including by the author;
+- an edit during approval;
+- parallel signature requests and publication;
+- 6 worker processes claiming one job;
+- cancellation during a render in a worker process;
+- a SIGKILLed worker;
+- a dropped database connection while a lock is held;
+- mixed load with no deadlocks and no 5xx.
+
+The suite found one bug, now fixed: concurrent draft requests could fail with an
+IntegrityError (500). `request_draft` now locks the report first.
+
+**Measured limits:** see `docs/OPERATIONS.md` §10.
+
+## 11. Qualified electronic signature (Sprint 06.1, R24)
+
+### 11.1 What exists
+
+- **An asynchronous provider interface** (`SignatureProvider` in
+  `app/services/reports/signature.py`):
+  - `initiate(request)` returns an external reference and a redirect URL, if any;
+  - `status(ref)`;
+  - `fetch_signed(ref)`;
+  - `parse_callback(headers, body)`;
+  - `validate(original, signed)`.
+- **A callback endpoint**: `POST /api/v1/reports/signature-callbacks/{provider}`.
+  - Authenticated with an HMAC-SHA256 of the timestamp and the body
+    (`CA_REPORT_QES_CALLBACK_SECRET`, at least 32 characters).
+  - The timestamp skew must be at most `CA_REPORT_SIGNATURE_CALLBACK_MAX_SKEW_SECONDS`.
+  - The body is limited in size.
+  - Each provider event id is accepted once.
+  - The callback only says "look again": the platform then fetches the status and the
+    signed document from the provider itself.
+- **An independent validator** (`validate_pades`, pyHanko). It is used for every
+  provider result, and never trusts what the provider says. It checks:
+  - that the signed PDF covers exactly the approved PDF bytes (incremental update over
+    the original; a signed copy of another document fails);
+  - the signature integrity;
+  - the chain to an operator-supplied trust anchor;
+  - revocation (CRL, or OCSP when fetching is allowed);
+  - the timestamp;
+  - the certificate's QC statements (`QcCompliance` and `QcSSCD`/QSCD).
+- **Qualification** is decided only by the validator:
+  - the signing certificate must chain to an anchor that the operator marked
+    `qualified: true` when loading it from the EU trusted lists;
+  - the certificate must carry `QcCompliance` and `QcSSCD`.
+  - A `qualified` field sent by a provider is ignored.
+  - Valid but not qualified gives `SIGNED` with `qualified: false`. That **cannot be
+    published**: it is refused by the service (`publication_allowed`) and by the
+    database trigger.
+- **The database**:
+  - SIGNED requires a PASSED validation;
+  - `qualified` can be set only together with such a validation;
+  - `report_signature_events` is append-only;
+  - publication requires a SIGNED signature of the approved PDF that is qualified (or
+    `sandbox`, test only).
+- **The provider never sees a private key the platform holds**, because the platform
+  holds none. Only the approved PDF hash, or the document, goes to the QTSP. The signing
+  key stays with the QTSP or in the signer's QSCD.
+- **Tests:** `tests/test_report_signature_qes.py` uses a test PKI (`tests/pki.py`).
+  These certificates are generated for the tests and are not qualified:
+  - qualified pass;
+  - no QC statements gives valid but not qualified;
+  - QC without SSCD gives not qualified;
+  - an anchor not marked qualified;
+  - an unknown anchor;
+  - a revoked signer;
+  - a signed copy of another document;
+  - a tampered document;
+  - garbage input;
+  - callback HMAC, skew and replay;
+  - the full asynchronous flow with a fake remote provider, up to publication;
+  - valid but not qualified cannot be published;
+  - the sandbox refused outside tests.
+
+### 11.2 What is missing: real QTSP integration (INCOMPLETE)
+
+- **No contract with a qualified trust service provider exists.** No adapter for a real
+  QTSP API was written: inventing one would mean guessing an interface.
+  `CA_REPORT_SIGNATURE_PROVIDER=remote_qes` is accepted only so the settings can be
+  prepared, and `get_provider` still answers "no qualified trust service provider is
+  integrated".
+- **Information and accreditations needed before integration:**
+  1. **A QTSP on the EU trusted list** (for Romania, the national trusted list published
+     by ADR; for other member states, through the EU Trusted List Browser) for the
+     service "qualified electronic signature / remote QSCD". Check its status on the
+     trusted list itself, not only in the provider's statement.
+  2. **A contract and the integration documentation**:
+     - the signing API (for example, a Cloud Signature Consortium API profile or the
+       provider's own);
+     - the sandbox and production endpoints;
+     - authentication (OAuth client credentials or mTLS);
+     - the signature format offered (PAdES-B-LT or B-LTA) and timestamping (a
+       qualified TSA);
+     - the callback or polling model, with its authentication.
+  3. **Credentials**: client id and secret or mTLS certificate, and a callback secret.
+     Keep them in the secret manager only (`CA_REPORT_QES_CLIENT_SECRET`,
+     `CA_REPORT_QES_CALLBACK_SECRET`). Never commit or log them.
+  4. **Signer identity**: how the auditor who signs is identified and enrolled with the
+     QTSP (identity proofing, a qualified certificate in the auditor's name), and how
+     that identity maps to the platform user who approved. The validator should then
+     check the signing certificate's subject against the approver. That check is
+     **NOT IMPLEMENTED** until the mapping is defined.
+  5. **Trust anchors**: the CA/QC certificates of the chosen QTSP, taken from the
+     signed EU trusted list. Record the source URL and retrieval date in
+     `CA_REPORT_QES_TRUST_ANCHORS_FILE`.
+     - Today the operator marks the anchors by hand.
+     - Automatic download and signature verification of the trusted lists (LOTL/TSL)
+       is **NOT IMPLEMENTED**.
+  6. **A public callback URL** reachable by the QTSP over TLS, if callbacks are used.
+  7. **A legal review** of what the signature attests (the auditor's approval of this
+     exact report version), and of the retention of signed documents and validation
+     evidence.
+- **Until then:**
+  - `report_signature_provider` stays `disabled` in staging and production;
+  - signing answers 409 `report.signature_unavailable`;
+  - no report can be published there.
+
+## 12. Compliance catalogues (Sprint 06.1, R25)
+
+See `docs/EVIDENCE_MODEL.md` §7 for provenance, licence and the procedure. Every
+compliance assessment records the catalogue revision it used (`catalog_id`). Mappings
+between frameworks always carry `requires_interpretation: true`, and no compliance
+status is ever computed automatically.

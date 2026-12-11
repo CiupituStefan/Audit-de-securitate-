@@ -6,7 +6,10 @@ name: cyberaudit
 
 x-api-env: &api-env
   CA_ENVIRONMENT: ${CA_ENVIRONMENT:-development}
-  CA_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-cyberaudit}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-cyberaudit}
+  # Sprint 06.1 (R27): the API connects as the runtime role, which owns nothing. The
+  # migrator / worker services override this URL with their own role (see db-roles).
+  CA_DATABASE_URL: postgresql+psycopg://cyberaudit_runtime:${CA_DB_RUNTIME_PASSWORD:?set CA_DB_RUNTIME_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-cyberaudit}
+  CA_DB_OWNER_ROLE: cyberaudit_owner
   CA_REDIS_URL: redis://redis:6379/0
   CA_ENCRYPTION_KEY: ${CA_ENCRYPTION_KEY:?set CA_ENCRYPTION_KEY in .env}
   CA_COOKIE_SECURE: ${CA_COOKIE_SECURE:-false}
@@ -93,13 +96,36 @@ services:
     image: axllent/mailpit:latest
     ports: ["127.0.0.1:8025:8025"]
 
-  migrate:
+  # Sprint 06.1 (R27): creates / aligns the owner, migrator, runtime and worker roles
+  # with the PostgreSQL administrator account (idempotent). Passwords are handed over
+  # as secret files, never as arguments. See docs/DATABASE.md ("PostgreSQL roles").
+  db-roles:
     image: cyberaudit-api:local
     build: ./apps/api
-    command: ["alembic", "upgrade", "head"]
-    environment: *api-env
+    command: ["python", "-m", "app.cli", "db-roles-bootstrap", "--database", "${POSTGRES_DB:-cyberaudit}"]
+    environment:
+      <<: *api-env
+      CA_DB_ADMIN_URL: postgresql+psycopg://${POSTGRES_USER:-cyberaudit}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-cyberaudit}
+      CA_DB_MIGRATOR_PASSWORD_FILE: /run/secrets/db_migrator_password
+      CA_DB_RUNTIME_PASSWORD_FILE: /run/secrets/db_runtime_password
+      CA_DB_WORKER_PASSWORD_FILE: /run/secrets/db_worker_password
+    secrets: [db_migrator_password, db_runtime_password, db_worker_password]
     depends_on:
       postgres: { condition: service_healthy }
+
+  # Migrations as the migrator (SET ROLE owner), then the runtime/worker grants and the
+  # official compliance catalogue bundle (both idempotent).
+  migrate:
+    image: cyberaudit-api:local
+    command:
+      - sh
+      - -c
+      - alembic upgrade head && python -m app.cli db-grants && python -m app.cli compliance-seed
+    environment:
+      <<: *api-env
+      CA_DATABASE_URL: postgresql+psycopg://cyberaudit_migrator:${CA_DB_MIGRATOR_PASSWORD:?set CA_DB_MIGRATOR_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-cyberaudit}
+    depends_on:
+      db-roles: { condition: service_completed_successfully }
 
   api:
     image: cyberaudit-api:local
@@ -115,7 +141,9 @@ services:
   worker:
     image: cyberaudit-api:local
     command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=INFO", "-Q", "default"]
-    environment: *api-env
+    environment:
+      <<: *api-env
+      CA_DATABASE_URL: postgresql+psycopg://cyberaudit_worker:${CA_DB_WORKER_PASSWORD:?set CA_DB_WORKER_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-cyberaudit}
     healthcheck: # the image's default healthcheck probes HTTP, which the worker does not serve
       test: ["CMD-SHELL", "celery -A app.worker.celery_app inspect ping -d celery@$$HOSTNAME -t 5"]
       interval: 30s
@@ -132,7 +160,9 @@ services:
   beat:
     image: cyberaudit-api:local
     command: ["celery", "-A", "app.worker.celery_app", "beat", "--loglevel=INFO", "-s", "/tmp/celerybeat-schedule"]
-    environment: *api-env
+    environment:
+      <<: *api-env
+      CA_DATABASE_URL: postgresql+psycopg://cyberaudit_worker:${CA_DB_WORKER_PASSWORD:?set CA_DB_WORKER_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-cyberaudit}
     healthcheck:
       disable: true
     depends_on:
@@ -246,6 +276,13 @@ secrets:
   # the container as a file (/run/secrets/zap_api_key).
   zap_api_key:
     environment: ZAP_API_KEY
+  # Sprint 06.1 (R27): database role passwords (read by db-roles only).
+  db_migrator_password:
+    environment: CA_DB_MIGRATOR_PASSWORD
+  db_runtime_password:
+    environment: CA_DB_RUNTIME_PASSWORD
+  db_worker_password:
+    environment: CA_DB_WORKER_PASSWORD
 
 volumes:
   pgdata:

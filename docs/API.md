@@ -476,3 +476,79 @@ signature: {available, provider, qualified, legal_effect}}`.
 ### Audit permissions
 
 `GET /audits/{id}` → `permissions` gains `manage_reports` and `assess_compliance`.
+
+## Sprint 06.1 — production hardening of reporting
+
+All paths are under `/api/v1`. The Sprint 06 rules apply: 404 for anything outside the
+caller's audits or organisations, and the CSRF header on mutations.
+
+### Changed
+
+- **`POST /audits/{a}/reports/{r}/versions/{v}/transition`**
+  - `{action: "approve", note?, idempotency_key?}` no longer renders inside the request.
+  - It checks the four-eyes rules and creates an **approval render job**. The answer is
+    the version, still in `REVIEWER_APPROVAL`, and its `render_jobs` lists the job.
+  - The worker applies `→ APPROVED` after rendering and validating PDF/A.
+  - Repeating the call with the same `idempotency_key` returns the same job and never
+    dispatches it twice.
+  - Errors:
+    - 409 `report.approval_in_progress`;
+    - 429 `report.render_busy`;
+    - 422 `report.idempotency_key_reused` (the same key on another version);
+    - 403 `report.four_eyes`, as before.
+- **`GET …/versions/{v}`** adds:
+  - `artifact_profile` (`pdfa-2b/1` or null);
+  - `artifact_validation` (the stored veraPDF result: `status` PASSED, FAILED or
+    NOT_EXECUTED, `validator_version`, `failed_rules`, `pdf_sha256`, `report_sha256`,
+    `pdf_ua: NOT_CLAIMED`);
+  - `render_jobs`;
+  - per signature: `policy`, `provider_status`, `validation`, `validated_at`,
+    `signed_document_sha256`.
+- **`GET …/versions/{v}/verify`** adds `artifact_profile` and `pdfa_status`.
+- **`GET …/versions/{v}/render`** serves final artifacts only.
+  - For a non-final version: 404. Request a draft render job instead.
+- **`POST …/versions/{v}/signature`** `{idempotency_key?}`:
+  - asynchronous providers answer with the signature `PENDING` and `provider_status`;
+  - 409 `report.signature_unavailable` when no provider is configured, which is the
+    default and the only state outside tests (R24 INCOMPLETE).
+- **`POST /audits/{a}/compliance/assessments`** stores `catalog_id`: the latest
+  non-rejected catalogue revision visible to the organisation that contains the
+  control. `catalog_id` is also returned in the assessment.
+
+### Render jobs (provider members with audit read)
+
+| Method and path | Notes |
+|---|---|
+| `POST …/versions/{v}/render-jobs` `{format: pdf\|html, idempotency_key?}` | 202 with the job. Draft render of a non-final version (watermarked). An active job for the same version and format is returned again. 429 `report.render_busy` above the per-organisation or global limit; 409 `report.draft_render_not_allowed` unless the version is DRAFT, AUDITOR_REVIEW or REVIEWER_APPROVAL |
+| `GET …/versions/{v}/render-jobs/{job}` | the job: `status` QUEUED, RUNNING, COMPLETED, FAILED or CANCELLED; `attempts`, `max_attempts`, `error_code`, timestamps, result hashes |
+| `POST …/versions/{v}/render-jobs/{job}/cancel` | requests cancellation (`report:manage`). Honoured before start, during the render and before the result is written. 409 `report.render_finished` |
+| `GET …/versions/{v}/render-jobs/{job}/download` | the draft output of a COMPLETED draft job, until it expires: `DRAFT-…` file name, `Cache-Control: no-store`, `X-Content-SHA256`, download rate limit. 409 `report.render_not_available` otherwise |
+
+### Signature provider callbacks (R24)
+
+`POST /reports/signature-callbacks/{provider}` is unauthenticated by session. It is
+authenticated instead by `X-CA-Timestamp` and `X-CA-Signature`: an HMAC-SHA256 over
+`<timestamp>.<body>` with `CA_REPORT_QES_CALLBACK_SECRET`.
+
+- Bounded clock skew and body size.
+- Each provider `event_id` is accepted once; a replay answers 409
+  `report.callback_replayed`.
+- The answer is 204. The callback content is never trusted: the platform then reads
+  the status and the signed document from the provider and validates the document
+  itself.
+- A rejected callback answers 401 `report.callback_rejected` (bad signature or skew)
+  or 413 (body too large).
+- No real provider is integrated, so outside tests every provider name is unknown.
+
+### Compliance catalogues (R25)
+
+| Method and path | Permission | Notes |
+|---|---|---|
+| `GET /compliance/catalogs?framework=` | authenticated | the global catalogues plus those of the caller's organisations, with provenance, licence, usage rights, `text_included`, completeness, source SHA-256, revision and current verification status |
+| `GET /compliance/catalogs/{id}` | visible catalogue (404 otherwise) | adds the controls and the event history |
+| `POST /organizations/{org}/compliance/catalogs` | ORG_ADMIN or CLIENT_ADMIN of `org` (404 otherwise) | imports a `LICENSED` or `CLIENT_PROVIDED` catalogue, visible to `org` only and always `UNVERIFIED`. `LICENSED` needs `licence_attestation` (at least 20 characters). The same framework and version with changed content becomes a new revision. 422 `compliance.*` on a rule violation |
+| `POST /compliance/catalogs/{id}/review` `{status: VERIFIED\|REJECTED\|UNVERIFIED, note}` | platform admin (global catalogues), org admin (own) | appends a `reviewed` event. VERIFIED needs a recorded source hash; the note must be at least 10 characters |
+| `GET /compliance/mappings?catalog_id=` | authenticated | visible mappings |
+| `POST /compliance/mappings` `{organization_id?, from_catalog_id, from_control_id, to_catalog_id, to_control_id, relation, rationale}` | platform admin (global, `organization_id` null) or org admin | `requires_interpretation` is always true. The catalogues must be visible to the organisation, and the controls must exist |
+
+`GET /compliance/catalog` (Sprint 06, `control-catalog/1`) is kept for compatibility.

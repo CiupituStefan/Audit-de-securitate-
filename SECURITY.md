@@ -398,3 +398,75 @@ Details are in `docs/REPORTING_ARCHITECTURE.md`, `docs/EVIDENCE_MODEL.md` and
 - **Residual risks**: R24–R29 in `docs/RISK_REGISTER.md`. For example, the triggers
   do not stop a database superuser or the table owner (R27). The product is **not
   production-ready**.
+
+## Sprint 06.1 — production hardening and trust integration
+
+The product is **not production-ready**. Sprint 06.1 closes or narrows the following
+risks; `docs/RISK_REGISTER.md` has the current state of each.
+
+- **Database privileges (R27).**
+  - The API and the workers connect with roles that own nothing (runtime and worker).
+    They have no DDL, no `TRUNCATE`, `TRIGGER` or `REFERENCES`, no `CREATE` on the
+    schema and no `TEMP`, and get explicit per-table DML by class.
+  - Migrations run as a separate migrator that must `SET ROLE` to the NOLOGIN owner.
+  - Every function has a fixed `search_path`, and none is `SECURITY DEFINER`.
+  - Staging and production refuse to start with an over-privileged role.
+  - `tests/test_db_roles.py` logs in as the real roles. It tries 24 forbidden DDL and
+    role statements, plus UPDATE, DELETE and TRUNCATE on every append-only table. The
+    statements include `DISABLE TRIGGER`, `SET session_replication_role`, `SET ROLE`
+    to the owner and `DROP FUNCTION`.
+  - The whole API suite runs with runtime privileges.
+  - Setup: `docs/DATABASE.md`.
+- **Report rendering (R29).**
+  - Rendering moved out of the request into workers.
+  - Each render runs in a child process with memory, CPU and time limits, and receives
+    only the snapshot.
+  - Admission limits apply per organisation and overall.
+  - Jobs are idempotent and leased; a lost worker is recovered.
+  - The worker re-checks the state and the four-eyes rules before it approves.
+  - The database guard (`report_render_jobs_guard`) enforces the job state machine and
+    ties an approval to a COMPLETED job of the same approver with the stored hashes.
+- **Concurrency (R28)** was tested on real PostgreSQL, with parallel committed
+  transactions and worker processes. One real defect was found and fixed: concurrent
+  draft requests caused a 500.
+- **PDF/A-2b.**
+  - Final PDFs are converted and then validated with veraPDF. The installer's SHA-256
+    is pinned.
+  - A non-compliant file cannot be approved.
+  - PDF/A is an archival format, **not an electronic signature**.
+  - PDF/UA is not claimed.
+- **Signatures (R24, R26).**
+  - An asynchronous provider interface, with authenticated callbacks (HMAC, skew,
+    replay protection).
+  - An independent PAdES validator: byte coverage of the approved PDF, chain to
+    operator-supplied anchors, revocation, timestamp, QC statements and QSCD.
+  - A provider's own "qualified" flag is ignored.
+  - Valid but not qualified cannot be published. The service and the database both
+    enforce this.
+  - The platform stores no signing private key.
+  - **No real QTSP is integrated (INCOMPLETE).** Outside tests, signing answers 409
+    and nothing can be published.
+  - The sandbox remains test-only, refused by configuration, at run time and by the
+    publication policy.
+  - What a real integration needs is listed in `docs/REPORTING_ARCHITECTURE.md` §11.2.
+- **Compliance catalogues (R25).**
+  - Versioned, append-only catalogues with source hash, licence and usage rights.
+  - Licensed standards (ISO/IEC, CIS) are identifiers only in the global bundle. Their
+    text can be imported only by an organisation with a licence attestation, and only
+    for itself.
+  - No compliance status is computed automatically.
+- **Secrets.**
+  - Database role passwords are handed to the bootstrap as files (Compose secrets),
+    not as arguments.
+  - The QTSP client secret and callback secret are `SecretStr` settings, never logged.
+  - The administrator URL is read from the environment of the one-shot bootstrap only.
+
+Known limits that remain:
+
+- The administrator, owner and migrator credentials can still disable triggers.
+- No real qualified signature, and no automatic EU trusted-list loading.
+- No signer-identity check against the approver.
+- PDF/UA is not validated.
+- No national NIS2 transposition in the catalogue.
+- The local Docker image build was not run in the development container (proxy TLS);
+  CI builds it.

@@ -124,6 +124,37 @@ Long tables are split across PDF pages and the header row repeats. A test checks
   - `invariant=1`, so the same input gives the same bytes.
 - Draft renders are never stored. Final renders are stored once, at approval.
 
+### Sprint 06.1: asynchronous rendering and PDF/A-2b
+
+- Rendering runs in a worker, in a child process with memory, CPU and time limits (see
+  `docs/REPORTING_ARCHITECTURE.md` §10).
+- **Draft previews** are render jobs, kept for `CA_REPORT_DRAFT_TTL_MINUTES` and then
+  purged. They stay watermarked and are never final.
+- **Final PDFs** (approval) are produced as **PDF/A-2b** (ISO 19005-2, level B), profile
+  `pdfa-2b/1`:
+  - every font is embedded as a TrueType subset (DejaVu Sans), with ToUnicode maps;
+  - the canvas default font and the table and TOC styles use the embedded font, so no
+    standard-14 font (Helvetica) is ever referenced;
+  - an sRGB ICC OutputIntent is embedded (`app/services/reports/icc/`, SHA-256 checked
+    in the tests);
+  - XMP metadata carries `pdfaid:part=2`, `pdfaid:conformance=B`, the generic title,
+    the language and dates equal to the Info dictionary;
+  - the output is deterministic: the same snapshot gives the same bytes.
+- Every final PDF is validated with **veraPDF** (flavour 2b) before approval completes:
+  - the stored result is `artifact_validation`, with the validator version, failed
+    rules and report hash;
+  - a non-compliant PDF fails the approval job, and the version stays
+    `REVIEWER_APPROVAL`.
+- Versions approved before Sprint 06.1 keep their plain PDF and show no PDF/A profile.
+  They were not re-rendered.
+- **PDF/UA is not claimed.** The structure follows PDF/UA practice, but it was not
+  validated (`pdf_ua: NOT_CLAIMED` in the stored result).
+- **PDF/A is not a signature** and is never presented as one.
+- Tests: `apps/api/tests/test_report_pdfa.py`. It runs veraPDF on a document of more
+  than 10 pages with a 400-row annex and Romanian diacritics, and includes the negative
+  cases (plain PDF → `pdfa.not_compliant`; missing validator →
+  `pdfa.validator_unavailable`).
+
 ## Adding or changing a template
 
 1. Add a new `(key, version + 1)` entry. Never edit a released entry.

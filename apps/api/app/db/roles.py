@@ -7,7 +7,8 @@ Four roles, none of them a superuser:
   TRIGGER``.
 * ``migrator``: ``LOGIN``. Member of ``owner`` with ``INHERIT FALSE`` and ``SET TRUE``,
   so it has no owner privileges until it runs ``SET ROLE owner``. Alembic does that
-  (``CA_DB_MIGRATION_ROLE``), and so does ``python -m app.cli db-grants``.
+  (when ``CA_DB_OWNER_ROLE`` is set), and so do ``python -m app.cli db-grants`` and
+  ``compliance-seed``.
 * ``runtime`` (the API) and ``worker`` (Celery worker and beat): ``LOGIN``. They own
   nothing, have no ``CREATE`` on the schema and no ``TEMP``, and are not members of
   ``owner``. They get the per-table DML privileges listed in :data:`TABLE_CLASSES` and
@@ -214,6 +215,14 @@ def bootstrap_roles(
                 {"t": target, "m": member},
             ):
                 run(f"REVOKE {ident(target)} FROM {ident(member)}")
+    # A non-superuser administrator (CREATEROLE, e.g. a managed PostgreSQL service) can
+    # only give objects to a role it may SET to; it gets that, explicitly, never INHERIT.
+    admin_login = str(admin.scalar(text("SELECT session_user")))
+    admin_super = bool(
+        admin.scalar(text("SELECT rolsuper FROM pg_roles WHERE rolname = session_user"))
+    )
+    if not admin_super:
+        run(f"GRANT {owner} TO {ident(admin_login)} WITH INHERIT FALSE, SET TRUE")
     # Ownership first, as the administrator; then the grants, as the owner (grantor =
     # owner, and it also works for a non-superuser administrator in development/tests).
     db = ident(database)
@@ -225,6 +234,9 @@ def bootstrap_roles(
     run(f"GRANT USAGE ON SCHEMA public TO {runtime}, {worker}")
     run(f"REVOKE ALL ON DATABASE {db} FROM PUBLIC")
     run(f"GRANT CONNECT ON DATABASE {db} TO {migrator}, {runtime}, {worker}")
+    if not admin_super:
+        # Otherwise the administrator could no longer reconnect to re-run the bootstrap.
+        run(f"GRANT CONNECT ON DATABASE {db} TO {ident(admin_login)}")
     run("RESET ROLE")
     return done
 

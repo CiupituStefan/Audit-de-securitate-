@@ -290,10 +290,17 @@ def db_check_privileges() -> None:
 
 def compliance_seed() -> None:
     """Load the committed official compliance catalogue bundle (idempotent, append-only)."""
+    from sqlalchemy import text
+
+    from app.db.roles import ident, roles_from_settings
     from app.services.compliance.catalogs import seed_official
 
+    roles = roles_from_settings(get_settings())
     db = get_sessionmaker()()
     try:
+        # Run by the migrator after the migrations: like them, it writes as the owner.
+        if roles is not None and db.scalar(text("SELECT current_user")) == roles.migrator:
+            db.execute(text(f"SET ROLE {ident(roles.owner)}"))
         result = seed_official(db)
         db.commit()
     finally:

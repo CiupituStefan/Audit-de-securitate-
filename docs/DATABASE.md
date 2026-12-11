@@ -416,3 +416,148 @@ Downgrade drops the triggers, the functions `report_versions_guard`,
 `report_signatures_insert_guard`, and the six tables. The shared
 `vuln_append_only_guard` from `0005` is kept. `alembic downgrade 0007 → upgrade head →
 check` is clean on a separate database.
+
+## PostgreSQL roles (Sprint 06.1, R27)
+
+Before Sprint 06.1, one role owned every object and was used by the API, the workers and
+the migrations, so the application could `ALTER TABLE … DISABLE TRIGGER`, drop triggers
+or `TRUNCATE`. Since revision `0009` four roles are used. None of them is a superuser,
+and all have `NOINHERIT`, `NOCREATEDB`, `NOCREATEROLE`, `NOREPLICATION` and `NOBYPASSRLS`.
+
+| Role (default name) | Login | What it can do |
+|---|---|---|
+| `cyberaudit_owner` (`CA_DB_OWNER_ROLE`) | no | owns the database, the `public` schema and every table, sequence, function and trigger. The only role that can run DDL |
+| `cyberaudit_migrator` (`CA_DB_MIGRATOR_ROLE`) | yes | a member of the owner with `INHERIT FALSE, SET TRUE`. It has no owner privileges until it runs `SET ROLE owner`. Alembic, `db-grants` and `compliance-seed` do this explicitly |
+| `cyberaudit_runtime` (`CA_DB_RUNTIME_ROLE`) | yes | the API. Owns nothing, has no `CREATE` on the schema and no `TEMP`. Gets DML per table class |
+| `cyberaudit_worker` (`CA_DB_WORKER_ROLE`) | yes | the Celery worker and beat. Same privileges as runtime |
+
+**Table classes** are defined in `app/db/roles.py` (`TABLE_CLASSES`). Every table must
+have one:
+
+| Class | Privileges |
+|---|---|
+| `append_only` (history, evidence, audit log, catalogues, signature and render-job events) | SELECT, INSERT |
+| `no_delete` (versions, signatures, render jobs, …) | SELECT, INSERT, UPDATE |
+| `read_only` | SELECT |
+| `dml` (ordinary application data) | SELECT, INSERT, UPDATE, DELETE |
+
+`TRUNCATE`, `TRIGGER` and `REFERENCES` are never granted. `apply_grants` refuses to run
+while any table has no class, and a test compares the classification with the schema.
+Every function has a fixed `search_path` (`pg_catalog, public, pg_temp`), and none is
+`SECURITY DEFINER`. The triggers are therefore a second, independent barrier: a missing
+privilege stops the runtime role, and the trigger stops a row change that the privilege
+would allow.
+
+### Setup procedure
+
+1. **Administrator connection.** Use a superuser, or a role with `CREATEROLE` that owns
+   the database. On managed PostgreSQL services this is the master user. Put it in
+   `CA_DB_ADMIN_URL`, an environment variable and never a command-line argument.
+2. **Passwords.** Write one file per login role, at least 24 characters, URL-safe, all
+   different. Point to them with `CA_DB_MIGRATOR_PASSWORD_FILE`,
+   `CA_DB_RUNTIME_PASSWORD_FILE` and `CA_DB_WORKER_PASSWORD_FILE`. If a variable is
+   missing, that password is left unchanged.
+3. **Bootstrap.** Set `CA_DB_OWNER_ROLE` (and the other names, if they are not the
+   defaults), then run:
+   `python -m app.cli db-roles-bootstrap --database <db>`
+   This step is idempotent. It:
+   - creates or aligns the four roles;
+   - grants the owner to the migrator (`INHERIT FALSE, SET TRUE`);
+   - revokes any membership of runtime or worker in owner or migrator;
+   - reassigns every existing object of `public` to the owner, so an existing database
+     upgraded from a single role works;
+   - makes the owner the owner of the schema and the database;
+   - revokes `PUBLIC` access and grants `CONNECT` to the three login roles.
+   A non-superuser administrator also receives the owner with `INHERIT FALSE, SET TRUE`,
+   plus `CONNECT`, so it can run the bootstrap again. The log masks passwords.
+4. **Migrations, as the migrator.** With `CA_DATABASE_URL` set to the migrator and
+   `CA_DB_OWNER_ROLE` set, run:
+   - `alembic upgrade head`
+   - `python -m app.cli db-grants`, which applies the grants and must be run after every
+     migration;
+   - `python -m app.cli compliance-seed`.
+5. **Services.** The API uses the runtime URL, and the worker and beat use the worker
+   URL. In staging and production (or with `CA_DB_PRIVILEGE_CHECK=true`), the API and
+   the worker refuse to start if their role is a superuser, has `CREATEROLE`,
+   `CREATEDB`, `REPLICATION` or `BYPASSRLS`, or owns or inherits any object. Check by
+   hand with `python -m app.cli db-check-privileges`, which prints
+   `OK: the connected role has runtime privileges only`.
+
+`docker-compose.yml` follows this procedure:
+
+- the one-shot `db-roles` service uses the image's administrator, with the passwords
+  passed as Compose secrets;
+- `migrate` runs as the migrator: `alembic upgrade head && db-grants &&
+  compliance-seed`;
+- `api` runs as `cyberaudit_runtime`;
+- `worker` and `beat` run as `cyberaudit_worker`.
+
+Verified on 2026-12-11 on a new database with a non-superuser administrator:
+
+- the bootstrap ran twice with an identical result;
+- the migrations, grants and seed ran as the migrator (8 catalogues added, then 0);
+- `db-check-privileges` returned OK for runtime and worker;
+- all 63 tables are owned by the owner role.
+
+**Residual risk:** whoever holds the administrator, owner or migrator credentials can
+still disable triggers. Keep those credentials out of the application environment. In
+production, hold them in the secret manager and use them only for deployments.
+
+### Tests
+
+- `tests/conftest.py` builds the schema with the same bootstrap and migrates as the
+  owner. Each test then runs with `SET ROLE ca_test_runtime`, so the whole API suite
+  runs with runtime privileges.
+- `tests/test_db_roles.py` logs in as real login roles. It covers the negatives:
+  DDL, `DISABLE TRIGGER`, `TRUNCATE`, DELETE/UPDATE of append-only rows, `SET ROLE`
+  to the owner, `CREATE` on the schema, and `TEMP`. It also covers the start-up
+  self-check and the classification of every table.
+
+## Changes in revision `0009` (Sprint 06.1)
+
+- **Functions:** every function gets `SET search_path = pg_catalog, public, pg_temp`.
+- **`report_render_jobs`** (no_delete) and **`report_render_job_events`** (append-only):
+  - each row is one rendering run by a worker: kind (`draft`, `approval`), format,
+    idempotency key, attempts and maximum attempts, lease, cancellation request,
+    result hashes and error code;
+  - `report_render_jobs_guard`:
+    - jobs are never deleted, and their identity is fixed;
+    - status moves QUEUED → RUNNING → COMPLETED / FAILED / CANCELLED, and RUNNING →
+      QUEUED for a retry;
+    - results are written once, on completion;
+    - a finished job is frozen, except the purge marker of an expired draft;
+  - `uq_report_render_jobs_active`: one active job per version, kind and format;
+  - on insert, the snapshot hash, report and organisation must match the version, and
+    an approval job is accepted only while the version is `REVIEWER_APPROVAL`.
+- **`report_versions`:**
+  - new columns `artifact_profile` (`pdfa-2b/1`) and `artifact_validation` (the veraPDF
+    result), written once on approval;
+  - a version approved from this revision on needs a COMPLETED approval job of the same
+    approver, with exactly the stored artifact hashes and a stored validation result;
+  - versions approved earlier keep NULL. They were not changed.
+- **`report_signatures`:**
+  - new columns for asynchronous providers: policy, external reference, provider
+    status, attempts, validation, `validated_at`, signed-document hash and storage key;
+  - a PENDING request may update its tracking columns and completes once;
+  - SIGNED requires a PASSED validation by the platform;
+  - `qualified` cannot be set on insert. It can be set only together with a validation
+    whose own result says `qualified: true`;
+  - one PENDING request per version, and unique idempotency keys;
+  - new **`report_signature_events`** (append-only): callbacks and polls. A provider
+    event id is accepted once (replay refused).
+- **Publication:** `PUBLISHED` requires a SIGNED signature of the approved PDF that
+  passed validation and is either qualified or `sandbox`. The application refuses
+  `sandbox` outside the test environment.
+- **Compliance catalogues** (all append-only):
+  - `compliance_catalogs`: framework, version, revision, `supersedes_id`, content class,
+    organisation (NULL means global), licence, usage rights, `text_included`, source
+    URL and SHA-256, retrieval and import timestamps, importer, language,
+    `content_sha256`;
+  - `compliance_catalog_controls`: a title or text only when `text_included`;
+  - `compliance_catalog_events`: imported or reviewed, with the verification status;
+  - `compliance_mappings`: always `requires_interpretation`;
+  - `compliance_assessments.catalog_id`: the catalogue revision the assessment used;
+  - triggers check catalogue visibility per organisation and that a control exists in
+    its catalogue.
+
+Up → down → up on a separate database: see `docs/sprints/SPRINT_06_1.md`.
