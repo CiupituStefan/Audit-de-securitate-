@@ -60,6 +60,7 @@ from app.models import (
     ReportVersionEvent,
     User,
 )
+from app.services.reports import pdfa
 from app.services.reports import render as rnd
 from app.services.reports import signature as sig
 from app.services.reports import snapshot as snap
@@ -120,6 +121,9 @@ def _set_status(
     v.status = to
     v.status_changed_at = utcnow()
     _event(db, v, "status", actor, from_status=before, to_status=to, **kw)
+
+
+set_status = _set_status
 
 
 # --- reports and versions ---------------------------------------------------------------
@@ -355,10 +359,16 @@ def _names(db: Session, ids: set[uuid.UUID | None]) -> dict[uuid.UUID, str]:
     return dict(db.execute(select(User.id, User.full_name).where(User.id.in_(wanted))).all())
 
 
-def version_meta(db: Session, report: Report, v: ReportVersion, *, final: bool) -> dict[str, Any]:
-    names = _names(
-        db, {v.generated_by_user_id, v.auditor_reviewed_by_user_id, v.approved_by_user_id}
-    )
+def version_meta(
+    db: Session,
+    report: Report,
+    v: ReportVersion,
+    *,
+    final: bool,
+    approver_id: uuid.UUID | None = None,
+) -> dict[str, Any]:
+    approver_id = approver_id or v.approved_by_user_id
+    names = _names(db, {v.generated_by_user_id, v.auditor_reviewed_by_user_id, approver_id})
     return {
         "report_id": str(report.id),
         "number": v.number,
@@ -377,15 +387,22 @@ def version_meta(db: Session, report: Report, v: ReportVersion, *, final: bool) 
         "auditor_reviewer": names.get(v.auditor_reviewed_by_user_id)
         if v.auditor_reviewed_by_user_id
         else None,
-        "approver": names.get(v.approved_by_user_id) if v.approved_by_user_id else None,
+        "approver": names.get(approver_id) if approver_id else None,
     }
 
 
-def build_document(db: Session, report: Report, v: ReportVersion, *, final: bool) -> tpl.Document:
+def build_document(
+    db: Session,
+    report: Report,
+    v: ReportVersion,
+    *,
+    final: bool,
+    approver_id: uuid.UUID | None = None,
+) -> tpl.Document:
     template = tpl.TEMPLATES[(v.template_key, v.template_version)]
     ctx = tpl.Context(
         snapshot=snapshot_of(v),
-        meta=version_meta(db, report, v, final=final),
+        meta=version_meta(db, report, v, final=final, approver_id=approver_id),
         texts={f: getattr(v, f) for f in TEXT_FIELDS},
         decisions=current_decisions(db, v),
         lang=v.language.value,
@@ -400,14 +417,24 @@ class Artifacts:
     pdf: bytes
 
 
+def render_document(doc: tpl.Document, profile: str | None, created: datetime | None) -> Artifacts:
+    """HTML + PDF of a document. ``profile=None``: the Sprint 06 pipeline (plain PDF),
+    kept for versions approved before Sprint 06.1; ``pdfa.PROFILE``: PDF/A-2b."""
+    html = rnd.render_html(doc)
+    if profile is None:
+        return Artifacts(html=html, pdf=rnd.render_pdf(doc))
+    if profile != pdfa.PROFILE or created is None:
+        raise ValueError(f"unknown artifact profile {profile!r}")
+    pdf = pdfa.to_pdfa(
+        rnd.render_pdf(doc, profile), title=rnd.PDF_TITLE, lang=doc.lang, created=created
+    )
+    return Artifacts(html=html, pdf=pdf)
+
+
 def render_final(db: Session, report: Report, v: ReportVersion) -> Artifacts:
+    """Re-render the final artifacts of an approved version, with its own profile."""
     doc = build_document(db, report, v, final=True)
-    return Artifacts(html=rnd.render_html(doc), pdf=rnd.render_pdf(doc))
-
-
-def render_draft(db: Session, report: Report, v: ReportVersion, fmt: str) -> bytes:
-    doc = build_document(db, report, v, final=False)
-    return rnd.render_html(doc) if fmt == "html" else rnd.render_pdf(doc)
+    return render_document(doc, v.artifact_profile, v.approved_at)
 
 
 # --- transitions ---------------------------------------------------------------------------
@@ -459,38 +486,6 @@ def four_eyes_conflict(db: Session, v: ReportVersion, approver: uuid.UUID) -> st
     if decided:
         return "item_decisions"
     return None
-
-
-def approve(
-    db: Session, audit: Audit, report: Report, v: ReportVersion, actor: User, note: str | None
-) -> None:
-    """REVIEWER_APPROVAL -> APPROVED: independent approver; final artifacts are fixed."""
-    if v.status != VersionStatus.REVIEWER_APPROVAL:
-        raise _err("report.invalid_transition", current=v.status.value, target="APPROVED")
-    if audit.status.value not in APPROVAL_AUDIT_STATUSES:
-        raise _err("report.audit_not_in_review", status=audit.status.value)
-    conflict = four_eyes_conflict(db, v, actor.id)
-    if conflict:
-        raise _err("report.four_eyes", status.HTTP_403_FORBIDDEN, role=conflict)
-    v.approved_by_user_id = actor.id
-    v.approved_at = utcnow()
-    art = render_final(db, report, v)
-    store = get_document_store()
-    html_key = new_key(v.organization_id, "reports", str(report.id), str(v.id))
-    pdf_key = new_key(v.organization_id, "reports", str(report.id), str(v.id))
-    store.put(v.organization_id, html_key, art.html)
-    store.put(v.organization_id, pdf_key, art.pdf)
-    v.artifact_html_key, v.artifact_html_sha256 = html_key, rnd.sha256_bytes(art.html)
-    v.artifact_pdf_key, v.artifact_pdf_sha256 = pdf_key, rnd.sha256_bytes(art.pdf)
-    v.artifact_pdf_size = len(art.pdf)
-    _set_status(
-        db,
-        v,
-        VersionStatus.APPROVED,
-        actor.id,
-        note=note,
-        details={"pdf_sha256": v.artifact_pdf_sha256, "html_sha256": v.artifact_html_sha256},
-    )
 
 
 def request_signature(db: Session, v: ReportVersion, actor: User) -> ReportSignature:

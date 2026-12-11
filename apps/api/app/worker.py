@@ -59,6 +59,11 @@ celery_app.conf.update(
             "task": "app.worker.vuln_sync_scheduled",
             "schedule": crontab(hour="*/6", minute=23),
         },
+        # Sprint 06.1 (R29): lost / stalled render jobs, expired draft renderings.
+        "report-render-maintenance": {
+            "task": "app.worker.report_render_maintenance",
+            "schedule": crontab(minute="*"),
+        },
         "vulnerability-exception-maintenance": {
             "task": "app.worker.vuln_exception_maintenance",
             "schedule": crontab(hour=5, minute=47),
@@ -261,3 +266,33 @@ def vuln_exception_maintenance() -> dict[str, int]:
         result = exception_maintenance(db)
         db.commit()
     return result
+
+
+@celery_app.task(  # type: ignore[untyped-decorator]
+    name="app.worker.render_report_job",
+    bind=True,
+    acks_late=True,
+    reject_on_worker_lost=False,
+)
+def render_report_job(self: Any, job_id: str) -> str:
+    """Sprint 06.1 (R29): render one report version (see services/reports/jobs.py).
+
+    Idempotent: a job is claimed only while QUEUED, so a duplicated or redelivered
+    message does nothing. Retries are scheduled by the job itself (attempt counter in
+    the database), not by Celery, so they survive a worker restart."""
+    import socket
+    import uuid
+
+    from app.services.reports.jobs import run_job
+
+    ref = f"{socket.gethostname()}:{self.request.id or ''}"
+    return run_job(uuid.UUID(job_id), worker_ref=ref)
+
+
+@celery_app.task(name="app.worker.report_render_maintenance")  # type: ignore[untyped-decorator]
+def report_render_maintenance() -> dict[str, int]:
+    from app.db.session import get_sessionmaker
+    from app.services.reports.jobs import maintenance
+
+    with get_sessionmaker()() as db:
+        return maintenance(db)

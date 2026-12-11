@@ -326,7 +326,7 @@ def harden_functions(conn: Connection) -> list[str]:
     ).all()
     done = []
     for sig in rows:
-        sql = f"ALTER FUNCTION {sig} SET search_path = pg_catalog, public"
+        sql = f"ALTER FUNCTION {sig} SET search_path = pg_catalog, public, pg_temp"
         conn.execute(text(sql))
         done.append(sql)
     return done

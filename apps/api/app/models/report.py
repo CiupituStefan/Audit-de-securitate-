@@ -44,6 +44,7 @@ from app.core.reports import (
     ComplianceStatus,
     ItemDecision,
     ReportKind,
+    RenderJobStatus,
     ReportLanguage,
     SignatureStatus,
     VersionStatus,
@@ -178,6 +179,11 @@ class ReportVersion(UUIDPrimaryKey, Base):
         ForeignKey("users.id", ondelete="RESTRICT")
     )
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Sprint 06.1: how the final artifacts were produced ("pdfa-2b/1") and the stored
+    # PDF/A validation result. Written once, on approval; NULL for versions approved
+    # before Sprint 06.1 (plain PDF, reproduced with the Sprint 06 pipeline).
+    artifact_profile: Mapped[str | None] = mapped_column(String(40))
+    artifact_validation: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
 
 class ReportVersionEvent(UUIDPrimaryKey, Base):
@@ -240,6 +246,14 @@ class ReportSignature(UUIDPrimaryKey, Base):
             name="signed_has_signature",
         ),
         Index("ix_report_signatures_version", "version_id", "requested_at"),
+        # Sprint 06.1 (R28): one pending request per version; idempotent requests.
+        Index(
+            "uq_report_signatures_pending",
+            "version_id",
+            unique=True,
+            postgresql_where=text("status = 'PENDING'"),
+        ),
+        UniqueConstraint("idempotency_key", name="uq_report_signatures_idempotency"),
     )
 
     version_id: Mapped[uuid.UUID] = mapped_column(
@@ -266,6 +280,155 @@ class ReportSignature(UUIDPrimaryKey, Base):
         DateTime(timezone=True), default=utcnow, server_default=text("now()"), nullable=False
     )
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Sprint 06.1 (R24): asynchronous providers. ``qualified`` is set from the platform's
+    # own validation of the signed document, never from what the provider reports.
+    policy: Mapped[str | None] = mapped_column(String(60))
+    idempotency_key: Mapped[str | None] = mapped_column(String(100))
+    external_ref: Mapped[str | None] = mapped_column(String(200))
+    provider_status: Mapped[str | None] = mapped_column(String(40))
+    attempts: Mapped[int] = mapped_column(
+        Integer, default=0, server_default=text("0"), nullable=False
+    )
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    signed_document_key: Mapped[str | None] = mapped_column(String(300))
+    signed_document_sha256: Mapped[str | None] = mapped_column(String(64))
+    validation: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, default=dict, server_default=text("'{}'"), nullable=False
+    )
+    validated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ReportSignatureEvent(UUIDPrimaryKey, Base):
+    """Append-only history of a signature request (requests, callbacks, polls, checks).
+
+    ``provider_event_id`` is unique per provider: a replayed callback is refused.
+    """
+
+    __tablename__ = "report_signature_events"
+    __table_args__ = (
+        UniqueConstraint("provider", "provider_event_id", name="uq_report_signature_event_id"),
+        Index("ix_report_signature_events_signature", "signature_id", "at"),
+    )
+
+    signature_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("report_signatures.id", ondelete="RESTRICT"), nullable=False
+    )
+    organization_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    provider: Mapped[str] = mapped_column(String(40), nullable=False)
+    kind: Mapped[str] = mapped_column(String(40), nullable=False)
+    provider_event_id: Mapped[str | None] = mapped_column(String(200))
+    actor_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT")
+    )
+    details: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
+    at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, server_default=text("now()"), nullable=False
+    )
+
+
+class ReportRenderJob(UUIDPrimaryKey, Base):
+    """One rendering of a report version (Sprint 06.1, R29), run by a worker.
+
+    Guarded by ``report_render_jobs_guard`` (migration 0009): never deleted; identity
+    fixed; status follows ``RENDER_JOB_TRANSITIONS``; finished jobs are frozen except
+    for the purge marker of expired drafts. At most one active job per version and
+    kind; ``(requested_by_user_id, idempotency_key)`` is unique.
+    """
+
+    __tablename__ = "report_render_jobs"
+    __table_args__ = (
+        UniqueConstraint(
+            "requested_by_user_id", "idempotency_key", name="uq_report_render_job_idempotency"
+        ),
+        CheckConstraint("kind IN ('approval','draft')", name="kind_known"),
+        CheckConstraint("output_format IN ('pdf','html','both')", name="format_known"),
+        CheckConstraint("kind <> 'approval' OR output_format = 'both'", name="approval_both"),
+        CheckConstraint(
+            "status <> 'COMPLETED' OR (result_sha256 IS NOT NULL AND finished_at IS NOT NULL)",
+            name="completed_has_result",
+        ),
+        CheckConstraint("attempts >= 0 AND attempts <= max_attempts", name="attempts_bounded"),
+        CheckConstraint("timeout_seconds BETWEEN 5 AND 3600", name="timeout_bounded"),
+        Index("ix_report_render_jobs_version", "version_id", "requested_at"),
+        Index("ix_report_render_jobs_org_status", "organization_id", "status"),
+        Index(
+            "uq_report_render_jobs_active",
+            "version_id",
+            "kind",
+            "output_format",
+            unique=True,
+            postgresql_where=text("status IN ('QUEUED','RUNNING')"),
+        ),
+    )
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    report_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("reports.id", ondelete="RESTRICT"), nullable=False
+    )
+    version_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("report_versions.id", ondelete="RESTRICT"), nullable=False
+    )
+    # The snapshot the job renders: checked against the version on insert and again by
+    # the worker before it writes anything.
+    snapshot_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    output_format: Mapped[str] = mapped_column(String(10), nullable=False)
+    status: Mapped[RenderJobStatus] = mapped_column(
+        _enum(RenderJobStatus, "report_render_job_status"), nullable=False
+    )
+    idempotency_key: Mapped[str] = mapped_column(String(100), nullable=False)
+    note: Mapped[str | None] = mapped_column(Text)
+    requested_by_user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    requested_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, server_default=text("now()"), nullable=False
+    )
+    attempts: Mapped[int] = mapped_column(
+        Integer, default=0, server_default=text("0"), nullable=False
+    )
+    max_attempts: Mapped[int] = mapped_column(Integer, nullable=False)
+    timeout_seconds: Mapped[int] = mapped_column(Integer, nullable=False)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    worker_ref: Mapped[str | None] = mapped_column(String(120))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancel_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancel_requested_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT")
+    )
+    error_code: Mapped[str | None] = mapped_column(String(80))
+    # Result: one stored object per format; result_sha256 is the PDF's (or the HTML's
+    # for an HTML-only draft).
+    result_pdf_key: Mapped[str | None] = mapped_column(String(300))
+    result_pdf_sha256: Mapped[str | None] = mapped_column(String(64))
+    result_pdf_size: Mapped[int | None] = mapped_column(BigInteger)
+    result_html_key: Mapped[str | None] = mapped_column(String(300))
+    result_html_sha256: Mapped[str | None] = mapped_column(String(64))
+    result_sha256: Mapped[str | None] = mapped_column(String(64))
+    artifact_profile: Mapped[str | None] = mapped_column(String(40))
+    pdfa_validation: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    purged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ReportRenderJobEvent(UUIDPrimaryKey, Base):
+    __tablename__ = "report_render_job_events"
+
+    job_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("report_render_jobs.id", ondelete="RESTRICT"), index=True, nullable=False
+    )
+    organization_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    kind: Mapped[str] = mapped_column(String(40), nullable=False)
+    from_status: Mapped[str | None] = mapped_column(String(32))
+    to_status: Mapped[str | None] = mapped_column(String(32))
+    actor_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT")
+    )
+    details: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
+    at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, server_default=text("now()"), nullable=False
+    )
 
 
 class ComplianceAssessment(UUIDPrimaryKey, Base):
@@ -311,4 +474,9 @@ class ComplianceAssessment(UUIDPrimaryKey, Base):
     )
     assessed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, server_default=text("now()"), nullable=False
+    )
+    # Sprint 06.1 (R25): the catalogue the control was taken from (NULL for assessments
+    # recorded against the Sprint 06 built-in list).
+    catalog_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("compliance_catalogs.id", ondelete="RESTRICT")
     )

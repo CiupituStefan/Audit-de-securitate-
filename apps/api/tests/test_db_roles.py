@@ -262,7 +262,7 @@ def test_functions_are_invoker_rights_with_a_fixed_search_path(runtime: Connecti
     assert rows, "the integrity functions exist"
     for name, secdef, config, owner in rows:
         assert secdef is False, f"{name} is SECURITY DEFINER"
-        assert config and "search_path=pg_catalog, public" in config, name
+        assert config and "search_path=pg_catalog, public, pg_temp" in config, name
         assert owner == ROLES.owner, name
         assert not runtime.scalar(
             text(

@@ -127,3 +127,45 @@ APPROVAL_AUDIT_STATUSES = frozenset({"REVIEW", "COMPLETED"})
 SNAPSHOT_SCHEMA = "report-snapshot/1"
 MAX_TEXT = 20_000  # human-authored report fields
 MAX_JUSTIFICATION = 4_000
+
+
+# --- Sprint 06.1 (R29): asynchronous rendering ---------------------------------------------
+
+
+class RenderJobStatus(StrEnum):
+    QUEUED = "QUEUED"
+    RUNNING = "RUNNING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+    CANCELLED = "CANCELLED"
+
+
+class RenderJobKind(StrEnum):
+    # Final artifacts of an approval (HTML + PDF/A, stored for good, fixed in the version).
+    APPROVAL = "approval"
+    # A DRAFT-marked preview (stored privately with an expiry, then purged).
+    DRAFT = "draft"
+
+
+# Must stay identical to the list in migration 0009's trigger.
+RENDER_JOB_TRANSITIONS: dict[RenderJobStatus, frozenset[RenderJobStatus]] = {
+    RenderJobStatus.QUEUED: frozenset(
+        {RenderJobStatus.RUNNING, RenderJobStatus.CANCELLED, RenderJobStatus.FAILED}
+    ),
+    RenderJobStatus.RUNNING: frozenset(
+        {
+            RenderJobStatus.COMPLETED,
+            RenderJobStatus.FAILED,
+            RenderJobStatus.CANCELLED,
+            RenderJobStatus.QUEUED,  # retry after a timeout or a lost worker
+        }
+    ),
+    RenderJobStatus.COMPLETED: frozenset(),
+    RenderJobStatus.FAILED: frozenset(),
+    RenderJobStatus.CANCELLED: frozenset(),
+}
+ACTIVE_RENDER_STATUSES = frozenset({RenderJobStatus.QUEUED, RenderJobStatus.RUNNING})
+
+# Artifact profile of versions approved from Sprint 06.1 on. Versions approved before
+# keep artifact_profile NULL and are reproduced with the Sprint 06 pipeline (plain PDF).
+ARTIFACT_PROFILE = "pdfa-2b/1"

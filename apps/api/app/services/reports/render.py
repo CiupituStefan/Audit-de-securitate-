@@ -156,10 +156,15 @@ def _fonts() -> tuple[str, str]:
     return "CA-Sans", "CA-Sans-Bold"
 
 
-def _styles() -> dict[str, ParagraphStyle]:
+def _styles(profile: str | None = None) -> dict[str, ParagraphStyle]:
     regular, bold = _fonts()
     navy = colors.HexColor("#1f3a5f")
     base = ParagraphStyle("base", fontName=regular, fontSize=9.5, leading=13, alignment=TA_LEFT)
+    if profile is not None:
+        # PDF/A: every glyph from an embedded font (reportlab draws bullets in the
+        # non-embedded Helvetica by default). Not applied to the Sprint 06 profile, so
+        # versions approved before keep reproducing byte for byte.
+        base.bulletFontName = regular
     return {
         "base": base,
         "title": ParagraphStyle(
@@ -347,8 +352,10 @@ def _kv(block: dict[str, Any], width: float, st: dict[str, ParagraphStyle]) -> L
     return tbl
 
 
-def render_pdf(doc: Document) -> bytes:
-    st = _styles()
+def render_pdf(doc: Document, profile: str | None = None) -> bytes:
+    """Render the PDF. ``profile=None`` is the Sprint 06 output (versions approved
+    before Sprint 06.1); a profile (``pdfa.PROFILE``) gives the input of ``to_pdfa``."""
+    st = _styles(profile)
     buf = io.BytesIO()
     tpl = _DocTemplate(buf)
     width = tpl.width

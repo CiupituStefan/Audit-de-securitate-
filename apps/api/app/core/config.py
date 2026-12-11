@@ -163,7 +163,36 @@ class Settings(BaseSettings):
     greenbone_enabled: bool = False
     # Sprint 06: report signatures. No qualified (eIDAS) provider is integrated; "sandbox"
     # is a test-only Ed25519 signer without legal effect, refused in staging/production.
-    report_signature_provider: Literal["disabled", "sandbox"] = "disabled"
+    report_signature_provider: Literal["disabled", "sandbox", "remote_qes"] = "disabled"
+    # Sprint 06.1 (R24): a remote qualified signature service (QTSP). No contract or
+    # credentials exist yet: "remote_qes" is refused until every setting below is set,
+    # and real integration is INCOMPLETE. Trust anchors are certificates the operator
+    # loads from the EU trusted lists, with their provenance (docs/REPORTING_ARCHITECTURE.md).
+    report_qes_base_url: str = ""
+    report_qes_client_id: str = ""
+    report_qes_client_secret: SecretStr = SecretStr("")
+    report_qes_callback_secret: SecretStr = SecretStr("")
+    report_qes_trust_anchors_file: str = ""
+    report_qes_signer_policy: Literal["qes-pades-b-lt"] = "qes-pades-b-lt"
+    report_signature_callback_max_skew_seconds: int = Field(default=300, ge=30, le=900)
+    # Sprint 06.1: PDF/A-2b validation of final artifacts with veraPDF. "off" is allowed
+    # in the test environment only (the stored result then says NOT_EXECUTED).
+    report_pdfa_validation: Literal["verapdf", "off"] = "verapdf"
+    report_pdfa_validator_path: str = "/opt/verapdf/verapdf"
+    report_pdfa_validator_timeout_seconds: int = Field(default=180, ge=10, le=1800)
+    # Sprint 06.1 (R29): asynchronous rendering. "worker": a Celery worker renders;
+    # "inline": the API process runs the job right away (development / test only).
+    # Rendering itself runs in a child process with memory / CPU limits ("subprocess");
+    # "in_process" is for the test suite only.
+    report_render_mode: Literal["worker", "inline"] = "worker"
+    report_render_isolation: Literal["subprocess", "in_process"] = "subprocess"
+    report_render_timeout_seconds: int = Field(default=300, ge=5, le=3600)
+    report_render_memory_mb: int = Field(default=1536, ge=256, le=16384)
+    report_render_cpu_seconds: int = Field(default=240, ge=5, le=3600)
+    report_render_max_attempts: int = Field(default=3, ge=1, le=10)
+    report_render_max_active_per_org: int = Field(default=4, ge=1, le=100)
+    report_render_max_active_total: int = Field(default=16, ge=1, le=1000)
+    report_draft_ttl_minutes: int = Field(default=60, ge=5, le=24 * 60)
 
     # Sprint 06.1 (R27): PostgreSQL role separation (app/db/roles.py). When
     # CA_DB_OWNER_ROLE is set, migrations run "SET ROLE <owner>" and the API / workers
@@ -238,9 +267,11 @@ class Settings(BaseSettings):
             gateway = self.agent_gateway_secret.get_secret_value()
             if gateway == _DEV_PLACEHOLDER or len(gateway) < 32:
                 raise ValueError("CA_AGENT_GATEWAY_SECRET must be at least 32 characters")
-            if self.report_signature_provider == "sandbox":
+            if self.report_pdfa_validation != "verapdf":
+                raise ValueError("CA_REPORT_PDFA_VALIDATION must be verapdf in staging/production")
+            if self.report_render_mode != "worker" or self.report_render_isolation != "subprocess":
                 raise ValueError(
-                    "CA_REPORT_SIGNATURE_PROVIDER=sandbox is for test environments only"
+                    "Reports are rendered by workers in child processes in staging/production"
                 )
             if self.technical_test_public_cidrs:
                 raise ValueError("CA_TECHNICAL_TEST_PUBLIC_CIDRS is for test environments only")
@@ -256,6 +287,32 @@ class Settings(BaseSettings):
                 not o.startswith("https://") or "*" in o for o in self.allowed_origins
             ):
                 raise ValueError("Only explicit https origins are allowed in staging/production")
+        return self
+
+    @model_validator(mode="after")
+    def _test_only_switches(self) -> Settings:
+        """R26: the sandbox signer and the switches that skip a safeguard exist for the
+        test suite only; any other environment refuses to start with them."""
+        if self.environment != "test":
+            if self.report_signature_provider == "sandbox":
+                raise ValueError("CA_REPORT_SIGNATURE_PROVIDER=sandbox is for tests only (R26)")
+            if self.report_pdfa_validation == "off":
+                raise ValueError("CA_REPORT_PDFA_VALIDATION=off is for tests only")
+            if self.report_render_isolation == "in_process":
+                raise ValueError("CA_REPORT_RENDER_ISOLATION=in_process is for tests only")
+        if self.environment not in ("development", "test") and self.report_render_mode != "worker":
+            raise ValueError("CA_REPORT_RENDER_MODE=inline is for development and tests only")
+        if self.report_signature_provider == "remote_qes" and not (
+            self.report_qes_base_url.startswith("https://")
+            and self.report_qes_client_id
+            and self.report_qes_client_secret.get_secret_value()
+            and len(self.report_qes_callback_secret.get_secret_value()) >= 32
+            and self.report_qes_trust_anchors_file
+        ):
+            raise ValueError(
+                "CA_REPORT_SIGNATURE_PROVIDER=remote_qes needs the QES endpoint, client "
+                "credentials, a callback secret (32+ characters) and a trust anchors file"
+            )
         return self
 
     @property

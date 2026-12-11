@@ -11,13 +11,22 @@ from app.models.audit import (
     ProviderClientLink,
 )
 from app.models.audit_event import AuditEvent
+from app.models.compliance import (
+    ComplianceCatalog,
+    ComplianceCatalogControl,
+    ComplianceCatalogEvent,
+    ComplianceMapping,
+)
 from app.models.notification import Notification, NotificationPreference
 from app.models.organization import Membership, Organization
 from app.models.report import (
     ComplianceAssessment,
     Report,
     ReportItemDecision,
+    ReportRenderJob,
+    ReportRenderJobEvent,
     ReportSignature,
+    ReportSignatureEvent,
     ReportVersion,
     ReportVersionEvent,
 )
@@ -75,6 +84,10 @@ __all__ = [
     "AuthorizationAsset",
     "AuthorizationDocument",
     "ComplianceAssessment",
+    "ComplianceCatalog",
+    "ComplianceCatalogControl",
+    "ComplianceCatalogEvent",
+    "ComplianceMapping",
     "CvssContextAssessment",
     "DomainVerification",
     "DomainVerificationCheck",
@@ -91,7 +104,10 @@ __all__ = [
     "Remediation",
     "Report",
     "ReportItemDecision",
+    "ReportRenderJob",
+    "ReportRenderJobEvent",
     "ReportSignature",
+    "ReportSignatureEvent",
     "ReportVersion",
     "ReportVersionEvent",
     "RiskAssessment",
