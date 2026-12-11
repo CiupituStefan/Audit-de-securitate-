@@ -23,12 +23,14 @@ from __future__ import annotations
 import uuid
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Query, Response, status
+from fastapi import APIRouter, Query, Request, Response, status
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import DB, Ctx, CurrentAuth
-from app.api.ratelimit import DownloadLimit, WriteLimit
+from app.api.ratelimit import DownloadLimit, Limit, WriteLimit, enforce
 from app.core.errors import AppError, not_found
 from app.core.rbac import Permission
 from app.core.reports import (
@@ -43,7 +45,9 @@ from app.models import (
     ComplianceAssessment,
     Report,
     ReportItemDecision,
+    ReportRenderJob,
     ReportSignature,
+    ReportSignatureEvent,
     ReportVersion,
     ReportVersionEvent,
     TechnicalEvidence,
@@ -58,11 +62,14 @@ from app.schemas.reports import (
     DecisionIn,
     DecisionOut,
     EventOut,
+    RenderJobIn,
+    RenderJobOut,
     ReportCreate,
     ReportOut,
     ReviewItem,
     SignatureOut,
     SignatureProviderOut,
+    SignatureRequestIn,
     TransitionIn,
     UserRefOut,
     VerifyOut,
@@ -73,6 +80,7 @@ from app.schemas.reports import (
 )
 from app.services.audit import record_event
 from app.services.engagement_access import AuditAccess, active_role_in, load_audit_access
+from app.services.reports import jobs
 from app.services.reports import signature as sig
 from app.services.reports import snapshot as snap
 from app.services.reports import templates as tpl
@@ -199,6 +207,8 @@ def _summary(v: ReportVersion, names: dict[uuid.UUID, str]) -> VersionSummary:
         artifact_pdf_sha256=v.artifact_pdf_sha256,
         artifact_html_sha256=v.artifact_html_sha256,
         artifact_pdf_size=v.artifact_pdf_size,
+        artifact_profile=v.artifact_profile,
+        artifact_validation=v.artifact_validation,
     )
 
 
@@ -314,6 +324,40 @@ def _detail(db: Session, access: AuditAccess, report: Report, v: ReportVersion) 
             for d in decisions
         ],
         signatures=[_signature_out(s) for s in signatures],
+        render_jobs=[
+            _job_out(j)
+            for j in db.scalars(
+                select(ReportRenderJob)
+                .where(ReportRenderJob.version_id == v.id)
+                .order_by(ReportRenderJob.requested_at.desc())
+                .limit(10)
+            )
+        ]
+        if provider
+        else [],
+    )
+
+
+def _job_out(j: ReportRenderJob) -> RenderJobOut:
+    return RenderJobOut(
+        id=j.id,
+        version_id=j.version_id,
+        kind=j.kind,
+        output_format=j.output_format,
+        status=j.status.value,
+        attempts=j.attempts,
+        max_attempts=j.max_attempts,
+        error_code=j.error_code,
+        requested_at=j.requested_at,
+        started_at=j.started_at,
+        finished_at=j.finished_at,
+        cancel_requested_at=j.cancel_requested_at,
+        result_pdf_sha256=j.result_pdf_sha256,
+        result_html_sha256=j.result_html_sha256,
+        artifact_profile=j.artifact_profile,
+        pdfa_validation=j.pdfa_validation,
+        expires_at=j.expires_at,
+        purged_at=j.purged_at,
     )
 
 
@@ -331,6 +375,11 @@ def _signature_out(s: ReportSignature) -> SignatureOut:
         error_code=s.error_code,
         requested_at=s.requested_at,
         completed_at=s.completed_at,
+        policy=s.policy,
+        provider_status=s.provider_status,
+        validation=s.validation,
+        validated_at=s.validated_at,
+        signed_document_sha256=s.signed_document_sha256,
     )
 
 
@@ -616,7 +665,9 @@ def transition(
         access.require(Permission.AUDIT_REVIEW, db, ctx)
     else:
         access.require(Permission.REPORT_MANAGE, db, ctx)
+    wf.lock_report(db, report.id)
     v = _locked(db, v)
+    job: ReportRenderJob | None = None
     if body.action == "submit":
         wf.submit(db, v, auth.user)
     elif body.action == "complete_review":
@@ -627,7 +678,9 @@ def transition(
         wf.return_to_draft(db, v, auth.user, body.note)
     elif body.action == "approve":
         try:
-            wf.approve(db, access.audit, report, v, auth.user, body.note)
+            job = jobs.request_approval(
+                db, access.audit, report, v, auth.user, body.note, body.idempotency_key
+            )
         except AppError as exc:
             if exc.code == "report.four_eyes":
                 db.rollback()
@@ -649,12 +702,15 @@ def transition(
         db,
         access,
         ctx,
-        f"report.{body.action}",
+        "report.approval_requested" if job else f"report.{body.action}",
         "report_version",
         v.id,
-        {"from": before.value, "to": v.status.value},
+        {"from": before.value, "to": v.status.value, **({"job_id": str(job.id)} if job else {})},
     )
     db.commit()
+    if job is not None and job.status.value == "QUEUED":
+        jobs.dispatch(job.id, db)
+        db.refresh(v)
     return _detail(db, access, report, v)
 
 
@@ -666,12 +722,19 @@ def request_signature(
     auth: CurrentAuth,
     db: DB,
     ctx: Ctx,
+    body: SignatureRequestIn | None = None,
 ) -> VersionDetail:
     access = load_audit_access(db, auth, audit_id)
     access.require(Permission.REPORT_MANAGE, db, ctx)
     report = _report(db, access, report_id)
+    wf.lock_report(db, report.id)
     v = _locked(db, _version(db, access, report, version_id))
-    row = wf.request_signature(db, v, auth.user)
+    row = wf.request_signature(db, v, auth.user, body.idempotency_key if body else None)
+    db.commit()
+    if row.status.value == "PENDING" and row.external_ref is None:
+        row = wf.initiate_signature(db, row)
+        db.commit()
+    db.refresh(v)
     _log(
         db,
         access,
@@ -680,7 +743,7 @@ def request_signature(
         "report_version",
         v.id,
         {"provider": row.provider, "status": row.status.value, "qualified": row.qualified},
-        outcome="success" if row.status.value == "SIGNED" else "failure",
+        outcome="failure" if row.status.value == "FAILED" else "success",
     )
     db.commit()
     return _detail(db, access, report, v)
@@ -773,14 +836,162 @@ def render(
         )
         db.commit()
         return _download(data, media, filename, digest)
+    # Sprint 06.1: drafts are rendered by render jobs (POST .../render-jobs).
+    raise not_found()
+
+
+def _job(db: Session, report: Report, v: ReportVersion, job_id: uuid.UUID) -> ReportRenderJob:
+    job = db.scalar(
+        select(ReportRenderJob).where(
+            ReportRenderJob.id == job_id,
+            ReportRenderJob.version_id == v.id,
+            ReportRenderJob.report_id == report.id,
+            ReportRenderJob.organization_id == report.organization_id,
+        )
+    )
+    if job is None:
+        raise not_found()
+    return job
+
+
+@router.post(
+    "/reports/{report_id}/versions/{version_id}/render-jobs",
+    response_model=RenderJobOut,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def create_render_job(
+    audit_id: uuid.UUID,
+    report_id: uuid.UUID,
+    version_id: uuid.UUID,
+    body: RenderJobIn,
+    auth: CurrentAuth,
+    db: DB,
+    ctx: Ctx,
+) -> RenderJobOut:
+    """Queue a DRAFT-marked rendering (provider members with report:manage)."""
+    access = load_audit_access(db, auth, audit_id)
     if not _provider(access):
         raise not_found()
-    data = wf.render_draft(db, report, v, fmt)
+    access.require(Permission.REPORT_MANAGE, db, ctx)
+    report = _report(db, access, report_id)
+    v = _version(db, access, report, version_id)
+    job = jobs.request_draft(db, report, v, auth.user, body.format, body.idempotency_key)
     _log(
-        db, access, ctx, "report.download", "report_version", v.id, {"format": fmt, "final": False}
+        db,
+        access,
+        ctx,
+        "report.render_requested",
+        "report_render_job",
+        job.id,
+        {"version_id": str(v.id), "kind": job.kind, "format": job.output_format},
     )
     db.commit()
-    return _download(data, media, f"DRAFT-{filename}", None)
+    if job.status.value == "QUEUED":
+        jobs.dispatch(job.id, db)
+        db.refresh(job)
+    return _job_out(job)
+
+
+@router.get(
+    "/reports/{report_id}/versions/{version_id}/render-jobs/{job_id}",
+    response_model=RenderJobOut,
+)
+def get_render_job(
+    audit_id: uuid.UUID,
+    report_id: uuid.UUID,
+    version_id: uuid.UUID,
+    job_id: uuid.UUID,
+    auth: CurrentAuth,
+    db: DB,
+) -> RenderJobOut:
+    access = load_audit_access(db, auth, audit_id)
+    if not _provider(access):
+        raise not_found()
+    report = _report(db, access, report_id)
+    v = _version(db, access, report, version_id)
+    return _job_out(_job(db, report, v, job_id))
+
+
+@router.post(
+    "/reports/{report_id}/versions/{version_id}/render-jobs/{job_id}/cancel",
+    response_model=RenderJobOut,
+)
+def cancel_render_job(
+    audit_id: uuid.UUID,
+    report_id: uuid.UUID,
+    version_id: uuid.UUID,
+    job_id: uuid.UUID,
+    auth: CurrentAuth,
+    db: DB,
+    ctx: Ctx,
+) -> RenderJobOut:
+    """The requester, or any provider member with report:manage, may cancel."""
+    access = load_audit_access(db, auth, audit_id)
+    if not _provider(access):
+        raise not_found()
+    report = _report(db, access, report_id)
+    v = _version(db, access, report, version_id)
+    job = _job(db, report, v, job_id)
+    if job.requested_by_user_id != auth.user.id:
+        access.require(Permission.REPORT_MANAGE, db, ctx)
+    jobs.cancel(db, job, auth.user)
+    _log(db, access, ctx, "report.render_cancel", "report_render_job", job.id)
+    db.commit()
+    return _job_out(job)
+
+
+@router.get(
+    "/reports/{report_id}/versions/{version_id}/render-jobs/{job_id}/download",
+    dependencies=[DownloadLimit],
+)
+def download_render_job(
+    audit_id: uuid.UUID,
+    report_id: uuid.UUID,
+    version_id: uuid.UUID,
+    job_id: uuid.UUID,
+    auth: CurrentAuth,
+    db: DB,
+    ctx: Ctx,
+    fmt: Annotated[Literal["html", "pdf"], Query(alias="format")] = "pdf",
+) -> Response:
+    """Output of a completed draft job (hash-checked). Final artifacts are downloaded
+    from the version (``/render``), never from the job."""
+    access = load_audit_access(db, auth, audit_id)
+    if not _provider(access):
+        raise not_found()
+    report = _report(db, access, report_id)
+    v = _version(db, access, report, version_id)
+    job = _job(db, report, v, job_id)
+    if job.kind != "draft":
+        raise not_found()
+    try:
+        data, digest = jobs.result(job, fmt)
+    except (StorageAccessDeniedError, StorageError) as exc:
+        _log(
+            db,
+            access,
+            ctx,
+            "report.integrity_failure",
+            "report_render_job",
+            job.id,
+            {"error": type(exc).__name__, "format": fmt},
+            outcome="failure",
+        )
+        db.commit()
+        raise AppError("report.artifact_unavailable", status.HTTP_409_CONFLICT) from None
+    _log(
+        db,
+        access,
+        ctx,
+        "report.download",
+        "report_render_job",
+        job.id,
+        {"format": fmt, "final": False, "version_id": str(v.id)},
+    )
+    db.commit()
+    media = "application/pdf" if fmt == "pdf" else "text/html; charset=utf-8"
+    filename = f"DRAFT-report-{report.kind.value}-v{v.number}-{v.language.value}.{fmt}"
+    return _download(data, media, filename, digest)
 
 
 @router.get("/reports/{report_id}/versions/{version_id}/snapshot", dependencies=[DownloadLimit])
@@ -973,3 +1184,85 @@ def dashboard(auth: CurrentAuth, db: DB) -> DashboardOut:
         elif _published_latest(db, report) is not None:
             counts["published"] += 1
     return DashboardOut(**counts, signature=SignatureProviderOut(**sig.provider_status()))
+
+
+# ---------------------------------------------------------------------------
+# Signature provider callbacks (Sprint 06.1, R24)
+# ---------------------------------------------------------------------------
+
+
+@global_router.post(
+    "/reports/signature-callbacks/{provider_name}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def signature_callback(provider_name: str, request: Request, db: DB, ctx: Ctx) -> Response:
+    """Called by the signature provider. No user session: the request is authenticated
+    by the provider adapter (HMAC over timestamp and body, bounded skew). The event id
+    is stored once (a replay is refused). The body only says "look again": the status
+    and the signed document are fetched from the provider, never taken from here."""
+    # Machine-to-machine budget, per client IP and per provider (no user session).
+    enforce(Limit.AGENT, db, ctx, subject=f"signature-provider:{provider_name[:40]}")
+    body = await request.body()
+    if len(body) > 64 * 1024:
+        raise AppError("report.callback_rejected", status.HTTP_413_CONTENT_TOO_LARGE)
+    headers = dict(request.headers)
+    # pyHanko's validation runs its own event loop: process outside this one.
+    return await run_in_threadpool(_handle_callback, provider_name, headers, body, db)
+
+
+def _handle_callback(
+    provider_name: str, headers: dict[str, str], body: bytes, db: Session
+) -> Response:
+    try:
+        provider = sig.get_provider()
+    except sig.SignatureUnavailableError:
+        raise not_found() from None
+    if provider.name != provider_name:
+        raise not_found()
+    try:
+        event = provider.parse_callback(headers, body)
+    except sig.CallbackRejectedError as exc:
+        record_event(
+            db,
+            action="report.signature_callback",
+            outcome="denied",
+            target_type="signature_provider",
+            target_id=provider_name,
+            details={"reason": str(exc)},
+            commit=True,
+        )
+        raise AppError("report.callback_rejected", status.HTTP_401_UNAUTHORIZED) from None
+    row = db.scalar(
+        select(ReportSignature).where(
+            ReportSignature.provider == provider.name,
+            ReportSignature.external_ref == event.external_ref,
+        )
+    )
+    if row is None:
+        raise not_found()
+    replay = db.scalar(
+        select(ReportSignatureEvent.id).where(
+            ReportSignatureEvent.provider == provider.name,
+            ReportSignatureEvent.provider_event_id == event.event_id,
+        )
+    )
+    if replay is not None:
+        raise AppError("report.callback_replayed", status.HTTP_409_CONFLICT)
+    wf.lock_report(db, db.get(ReportVersion, row.version_id).report_id)  # type: ignore[union-attr]
+    try:
+        wf.refresh_signature(db, row, event_id=event.event_id)
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise AppError("report.callback_replayed", status.HTTP_409_CONFLICT) from None
+    record_event(
+        db,
+        action="report.signature_callback",
+        outcome="success",
+        organization_id=row.organization_id,
+        target_type="report_signature",
+        target_id=row.id,
+        details={"state": event.state, "status": row.status.value},
+    )
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

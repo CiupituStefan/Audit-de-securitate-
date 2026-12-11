@@ -39,6 +39,12 @@ os.environ["CA_ENVIRONMENT"] = "test"
 os.environ["CA_RATE_LIMIT_BACKEND"] = "memory"
 os.environ["CA_COOKIE_SECURE"] = "false"
 os.environ["CA_CELERY_TASK_ALWAYS_EAGER"] = "true"
+# Sprint 06.1: render jobs run inline in the request session, in this process; PDF/A
+# validation (veraPDF, ~3 s per file) is exercised by tests/test_report_pdfa.py and
+# switched off elsewhere (the stored result then says NOT_EXECUTED).
+os.environ["CA_REPORT_RENDER_MODE"] = "inline"
+os.environ["CA_REPORT_RENDER_ISOLATION"] = "in_process"
+os.environ.setdefault("CA_REPORT_PDFA_VALIDATION", "off")
 os.environ.pop("CA_SMTP_HOST", None)
 # Uploaded documents go to a throw-away directory during tests.
 import tempfile

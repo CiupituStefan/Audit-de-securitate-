@@ -45,6 +45,39 @@ class VersionEdit(ApiModel):
 class TransitionIn(ApiModel):
     action: Literal["submit", "complete_review", "return", "approve", "publish"]
     note: str | None = Field(default=None, max_length=4000)
+    # Sprint 06.1: approval renders asynchronously; repeating a request with the same
+    # key returns the same render job.
+    idempotency_key: str | None = Field(default=None, max_length=100)
+
+
+class SignatureRequestIn(ApiModel):
+    idempotency_key: str | None = Field(default=None, max_length=100)
+
+
+class RenderJobIn(ApiModel):
+    format: Literal["pdf", "html"] = "pdf"
+    idempotency_key: str | None = Field(default=None, max_length=100)
+
+
+class RenderJobOut(ApiModel):
+    id: uuid.UUID
+    version_id: uuid.UUID
+    kind: str
+    output_format: str
+    status: str
+    attempts: int
+    max_attempts: int
+    error_code: str | None
+    requested_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+    cancel_requested_at: datetime | None
+    result_pdf_sha256: str | None
+    result_html_sha256: str | None
+    artifact_profile: str | None
+    pdfa_validation: dict[str, Any] | None
+    expires_at: datetime | None
+    purged_at: datetime | None
 
 
 class DecisionIn(ApiModel):
@@ -94,6 +127,11 @@ class SignatureOut(ApiModel):
     error_code: str | None
     requested_at: datetime
     completed_at: datetime | None
+    policy: str | None = None
+    provider_status: str | None = None
+    validation: dict[str, Any] = Field(default_factory=dict)
+    validated_at: datetime | None = None
+    signed_document_sha256: str | None = None
 
 
 class VersionSummary(ApiModel):
@@ -116,6 +154,8 @@ class VersionSummary(ApiModel):
     artifact_pdf_sha256: str | None
     artifact_html_sha256: str | None
     artifact_pdf_size: int | None
+    artifact_profile: str | None = None
+    artifact_validation: dict[str, Any] | None = None
 
 
 class VersionDetail(VersionSummary):
@@ -134,6 +174,7 @@ class VersionDetail(VersionSummary):
     events: list[EventOut]
     decisions: list[DecisionOut]
     signatures: list[SignatureOut]
+    render_jobs: list[RenderJobOut] = Field(default_factory=list)
 
 
 class ReportOut(ApiModel):
@@ -165,6 +206,8 @@ class VerifyOut(ApiModel):
     artifacts_stored_ok: bool | None
     reproducible: bool | None
     signature_ok: bool | None
+    artifact_profile: str | None = None
+    pdfa_status: str | None = None
 
 
 class SignatureProviderOut(ApiModel):

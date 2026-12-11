@@ -34,7 +34,6 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
 from app.core.reports import (
-    APPROVAL_AUDIT_STATUSES,
     BLOCKING_STATUSES,
     EDITABLE_STATUSES,
     FINAL_STATUSES,
@@ -56,6 +55,7 @@ from app.models import (
     Report,
     ReportItemDecision,
     ReportSignature,
+    ReportSignatureEvent,
     ReportVersion,
     ReportVersionEvent,
     User,
@@ -488,8 +488,44 @@ def four_eyes_conflict(db: Session, v: ReportVersion, approver: uuid.UUID) -> st
     return None
 
 
-def request_signature(db: Session, v: ReportVersion, actor: User) -> ReportSignature:
-    """APPROVED / SIGNATURE_FAILED -> SIGNATURE_PENDING -> SIGNED or SIGNATURE_FAILED."""
+def _sig_event(
+    db: Session,
+    row: ReportSignature,
+    kind: str,
+    *,
+    actor: uuid.UUID | None = None,
+    provider_event_id: str | None = None,
+    details: dict[str, Any] | None = None,
+) -> None:
+    db.add(
+        ReportSignatureEvent(
+            signature_id=row.id,
+            organization_id=row.organization_id,
+            provider=row.provider,
+            kind=kind,
+            provider_event_id=provider_event_id,
+            actor_user_id=actor,
+            details=details or {},
+        )
+    )
+
+
+def request_signature(
+    db: Session, v: ReportVersion, actor: User, idempotency_key: str | None = None
+) -> ReportSignature:
+    """APPROVED / SIGNATURE_FAILED -> SIGNATURE_PENDING; the request is created PENDING.
+
+    The caller commits, then calls ``initiate_signature`` (no provider call inside the
+    database transaction). One PENDING request per version (unique index): a second,
+    concurrent request fails. A repeated idempotency key returns the same request."""
+    if idempotency_key:
+        existing = db.scalar(
+            select(ReportSignature).where(ReportSignature.idempotency_key == idempotency_key)
+        )
+        if existing is not None:
+            if existing.version_id != v.id or existing.requested_by_user_id != actor.id:
+                raise _err("report.idempotency_key_reused", status.HTTP_422_UNPROCESSABLE_CONTENT)
+            return existing
     if v.status not in (VersionStatus.APPROVED, VersionStatus.SIGNATURE_FAILED):
         raise _err("report.invalid_transition", current=v.status.value, target="SIGNATURE_PENDING")
     try:
@@ -506,46 +542,206 @@ def request_signature(db: Session, v: ReportVersion, actor: User) -> ReportSigna
         organization_id=v.organization_id,
         provider=provider.name,
         provider_version=provider.version,
+        policy=provider.policy,
         status=SignatureStatus.PENDING,
         artifact_sha256=v.artifact_pdf_sha256,
-        qualified=provider.qualified,
+        qualified=False,
         legal_effect=provider.legal_effect,
         requested_by_user_id=actor.id,
+        idempotency_key=idempotency_key or f"sig-{uuid.uuid4().hex}",
         certificate={},
+        validation={},
+        attempts=0,
     )
     db.add(row)
-    db.flush()
     try:
-        result = provider.sign(v.artifact_pdf_sha256, str(v.id))
-    except Exception:
-        result = sig.SignatureResult(ok=False, error_code="provider_error")
-    ok = result.ok and provider.verify(v.artifact_pdf_sha256, result)
-    row.completed_at = utcnow()
-    row.request_ref = result.request_ref
-    if ok:
-        row.status = SignatureStatus.SIGNED
-        row.signature = result.signature
-        row.signature_algorithm = result.algorithm
-        row.certificate = result.certificate
         db.flush()
-        _set_status(db, v, VersionStatus.SIGNED, actor.id, details={"signature_id": str(row.id)})
+    except IntegrityError:
+        raise _err("report.signature_in_progress") from None
+    _sig_event(db, row, "requested", actor=actor.id)
+    return row
+
+
+def initiate_signature(db: Session, row: ReportSignature) -> ReportSignature:
+    """Send the request to the provider (after the request is committed)."""
+    v = db.get(ReportVersion, row.version_id)
+    assert v is not None and v.artifact_pdf_key is not None
+    provider = sig.get_provider()
+    pdf = get_document_store().get(
+        v.organization_id, v.artifact_pdf_key, sha256=row.artifact_sha256
+    )
+    request = sig.SigningRequest(
+        signature_id=str(row.id),
+        idempotency_key=row.idempotency_key or str(row.id),
+        document_sha256=row.artifact_sha256,
+        document=pdf,
+        version_ref=str(v.id),
+    )
+    try:
+        result = provider.initiate(request)
+    except Exception:
+        row = _relock(db, row)
+        row.attempts += 1
+        _sig_event(db, row, "initiate_failed")
+        return complete_signature(db, row, None, error_code="provider_error")
+    row = _relock(db, row)
+    if row.status != SignatureStatus.PENDING:
+        return row
+    row.attempts += 1
+    row.external_ref = result.external_ref
+    row.request_ref = result.external_ref
+    row.provider_status = result.provider_status
+    row.last_checked_at = utcnow()
+    _sig_event(db, row, "initiated", details={"provider_status": result.provider_status})
+    db.flush()
+    if result.signed_document is not None:
+        return complete_signature(db, row, result.signed_document)
+    return row
+
+
+def _relock(db: Session, row: ReportSignature) -> ReportSignature:
+    db.refresh(row, with_for_update=True)
+    return row
+
+
+def refresh_signature(
+    db: Session, row: ReportSignature, *, event_id: str | None = None
+) -> ReportSignature:
+    """After an authenticated callback or a poll: ask the provider, never the callback
+    content, and complete when the provider reports a final state."""
+    provider = sig.get_provider()
+    if row.provider != provider.name or row.external_ref is None:
+        raise _err("report.signature_provider_changed")
+    state = provider.status(row.external_ref)
+    row = _relock(db, row)
+    if row.status != SignatureStatus.PENDING:
+        return row
+    row.provider_status = state.state
+    row.last_checked_at = utcnow()
+    _sig_event(db, row, "status", provider_event_id=event_id, details={"state": state.state})
+    db.flush()
+    if state.state == "COMPLETED":
+        assert row.external_ref is not None
+        return complete_signature(db, row, provider.fetch_signed(row.external_ref))
+    if state.state in ("FAILED", "EXPIRED"):
+        return complete_signature(db, row, None, error_code=state.error_code or state.state.lower())
+    return row
+
+
+def complete_signature(
+    db: Session,
+    row: ReportSignature,
+    signed_document: bytes | None,
+    *,
+    error_code: str | None = None,
+) -> ReportSignature:
+    """Validate the signed document independently, store it, complete the request and
+    move the version to SIGNED or SIGNATURE_FAILED."""
+    v = db.scalar(select(ReportVersion).where(ReportVersion.id == row.version_id).with_for_update())
+    assert v is not None and v.artifact_pdf_key is not None
+    if row.status != SignatureStatus.PENDING or v.status != VersionStatus.SIGNATURE_PENDING:
+        return row
+    validation: dict[str, Any] = {"result": "FAILED", "error": error_code or "no_document"}
+    store = get_document_store()
+    if signed_document is not None:
+        original = store.get(v.organization_id, v.artifact_pdf_key, sha256=row.artifact_sha256)
+        provider = sig.get_provider()
+        try:
+            validation = provider.validate(original, signed_document)
+        except Exception as exc:
+            validation = {"result": "FAILED", "error": f"validation_error:{type(exc).__name__}"}
+        digest = rnd.sha256_bytes(signed_document)
+        key = new_key(v.organization_id, "reports", str(v.report_id), str(v.id), "signed")
+        store.put(v.organization_id, key, signed_document)
+        store.get(v.organization_id, key, sha256=digest)
+        row.signed_document_key, row.signed_document_sha256 = key, digest
+    now = utcnow()
+    row.completed_at = now
+    row.validation = validation
+    if validation.get("result") == "PASSED":
+        row.validated_at = now
+        row.status = SignatureStatus.SIGNED
+        row.qualified = validation.get("qualified") is True
+        assert signed_document is not None
+        if row.provider == "sandbox":
+            provider_cert = sig.get_provider()
+            row.certificate = getattr(provider_cert, "certificate", {})
+            row.signature_algorithm = "Ed25519"
+            row.signature = str(json.loads(signed_document).get("signature"))
+        else:
+            row.certificate = dict(validation.get("signer") or {})
+            row.signature_algorithm = "PAdES"
+            # The signature itself is inside the stored signed PDF; this is its reference.
+            row.signature = f"pades-sha256:{row.signed_document_sha256}"
+        db.flush()
+        _sig_event(db, row, "validated", details={"result": "PASSED", "qualified": row.qualified})
+        _set_status(
+            db,
+            v,
+            VersionStatus.SIGNED,
+            row.requested_by_user_id,
+            details={"signature_id": str(row.id), "qualified": row.qualified},
+        )
     else:
         row.status = SignatureStatus.FAILED
-        row.error_code = result.error_code or "verification_failed"
+        row.error_code = str(validation.get("error") or error_code or "validation_failed")[:80]
         db.flush()
+        _sig_event(db, row, "validated", details={"result": "FAILED", "error": row.error_code})
         _set_status(
-            db, v, VersionStatus.SIGNATURE_FAILED, actor.id, details={"error": row.error_code}
+            db,
+            v,
+            VersionStatus.SIGNATURE_FAILED,
+            row.requested_by_user_id,
+            details={"error": row.error_code},
         )
     return row
 
 
+def _signed(db: Session, v: ReportVersion) -> ReportSignature | None:
+    return db.scalars(
+        select(ReportSignature)
+        .where(ReportSignature.version_id == v.id, ReportSignature.status == SignatureStatus.SIGNED)
+        .order_by(ReportSignature.requested_at.desc())
+    ).first()
+
+
+def revalidate(db: Session, v: ReportVersion, row: ReportSignature) -> dict[str, Any]:
+    """Validate the stored signed document again (before publication, on verify)."""
+    if row.signed_document_key is None or v.artifact_pdf_key is None:
+        return {"result": "FAILED", "error": "no_signed_document"}
+    store = get_document_store()
+    try:
+        original = store.get(v.organization_id, v.artifact_pdf_key, sha256=v.artifact_pdf_sha256)
+        signed = store.get(
+            v.organization_id, row.signed_document_key, sha256=row.signed_document_sha256
+        )
+        provider = sig.get_provider()
+    except Exception as exc:
+        return {"result": "FAILED", "error": type(exc).__name__}
+    if provider.name != row.provider:
+        return {"result": "FAILED", "error": "provider_unavailable"}
+    return provider.validate(original, signed)
+
+
 def publish(db: Session, v: ReportVersion, actor: User) -> None:
-    """SIGNED -> PUBLISHED: the version becomes visible to the client organisation."""
+    """SIGNED -> PUBLISHED, only with the signature the publication policy requires."""
     if v.status != VersionStatus.SIGNED:
         raise _err("report.invalid_transition", current=v.status.value, target="PUBLISHED")
+    row = _signed(db, v)
+    if row is None:
+        raise _err("report.publication_policy")
+    check = revalidate(db, v, row)
+    if not sig.publication_allowed(row.provider, check, row.qualified):
+        raise _err("report.publication_policy", provider=row.provider)
     v.published_by_user_id = actor.id
     v.published_at = utcnow()
-    _set_status(db, v, VersionStatus.PUBLISHED, actor.id)
+    _set_status(
+        db,
+        v,
+        VersionStatus.PUBLISHED,
+        actor.id,
+        details={"signature_id": str(row.id), "revalidated": check.get("result")},
+    )
 
 
 # --- verification ----------------------------------------------------------------------------
@@ -559,6 +755,8 @@ def verify(db: Session, report: Report, v: ReportVersion) -> dict[str, Any]:
         "artifacts_stored_ok": None,
         "reproducible": None,
         "signature_ok": None,
+        "artifact_profile": v.artifact_profile,
+        "pdfa_status": (v.artifact_validation or {}).get("status"),
     }
     if v.artifact_pdf_key is None or v.artifact_html_key is None:
         return out
@@ -574,21 +772,13 @@ def verify(db: Session, report: Report, v: ReportVersion) -> dict[str, Any]:
         rnd.sha256_bytes(art.pdf) == v.artifact_pdf_sha256
         and rnd.sha256_bytes(art.html) == v.artifact_html_sha256
     )
-    signed = db.scalars(
-        select(ReportSignature)
-        .where(ReportSignature.version_id == v.id, ReportSignature.status == SignatureStatus.SIGNED)
-        .order_by(ReportSignature.requested_at.desc())
-    ).first()
-    if signed is not None:
-        result = sig.SignatureResult(
-            ok=True,
-            signature=signed.signature,
-            algorithm=signed.signature_algorithm,
-            certificate=signed.certificate,
-            request_ref=signed.request_ref,
-        )
-        if signed.provider == "sandbox":
-            out["signature_ok"] = signed.artifact_sha256 == v.artifact_pdf_sha256 and (
-                sig.SandboxSignatureProvider().verify(signed.artifact_sha256, result)
+    row = _signed(db, v)
+    if row is not None:
+        if row.signed_document_key is None:
+            out["signature_ok"] = None  # Sprint 06 sandbox signature (hash only, not kept)
+        else:
+            out["signature_ok"] = (
+                row.artifact_sha256 == v.artifact_pdf_sha256
+                and revalidate(db, v, row).get("result") == "PASSED"
             )
     return out

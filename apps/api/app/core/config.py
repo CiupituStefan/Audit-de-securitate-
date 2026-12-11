@@ -229,6 +229,7 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _enforce_secure_defaults(self) -> Settings:
+        self._check_test_only_switches()
         if self.key_provider != "local":
             raise ValueError(f"CA_KEY_PROVIDER={self.key_provider} is not implemented")
         if self.greenbone_enabled:
@@ -289,8 +290,7 @@ class Settings(BaseSettings):
                 raise ValueError("Only explicit https origins are allowed in staging/production")
         return self
 
-    @model_validator(mode="after")
-    def _test_only_switches(self) -> Settings:
+    def _check_test_only_switches(self) -> None:
         """R26: the sandbox signer and the switches that skip a safeguard exist for the
         test suite only; any other environment refuses to start with them."""
         if self.environment != "test":
@@ -313,7 +313,6 @@ class Settings(BaseSettings):
                 "CA_REPORT_SIGNATURE_PROVIDER=remote_qes needs the QES endpoint, client "
                 "credentials, a callback secret (32+ characters) and a trust anchors file"
             )
-        return self
 
     @property
     def enforce_db_privilege_check(self) -> bool:

@@ -157,6 +157,17 @@ def sandbox(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.setattr(get_settings(), "report_signature_provider", "sandbox")
 
 
+def draft(rep: Rep, rid: str, vid: str, fmt: str = "pdf", who: Any = None) -> Any:
+    """Sprint 06.1: a DRAFT rendering goes through a render job (inline in tests)."""
+    client = who or rep.e.lead
+    job = client.post(f"{rep.base}/{rid}/versions/{vid}/render-jobs", json={"format": fmt})
+    assert job.status_code == 202, job.text
+    assert job.json()["status"] == "COMPLETED", job.json()
+    return client.get(
+        f"{rep.base}/{rid}/versions/{vid}/render-jobs/{job.json()['id']}/download?format={fmt}"
+    )
+
+
 def pdf_text(data: bytes) -> str:
     return "\n".join(p.extract_text() for p in PdfReader(io.BytesIO(data)).pages)
 
@@ -253,6 +264,8 @@ def test_full_workflow_to_publication(rep: Rep, sandbox: None, db: Session) -> N
         "artifacts_stored_ok": True,
         "reproducible": True,
         "signature_ok": None,
+        "artifact_profile": "pdfa-2b/1",
+        "pdfa_status": "NOT_EXECUTED",
     }
 
     # Not published yet: the client sees nothing.
@@ -354,10 +367,10 @@ def test_failed_signature_is_a_separate_state(rep: Rep, sandbox: None, monkeypat
     rid, v = approved(rep)
     vid = v["id"]
 
-    def broken(self: Any, artifact_sha256: str, version_ref: str) -> sig.SignatureResult:
+    def broken(self: Any, request: sig.SigningRequest) -> sig.InitiateResult:
         raise RuntimeError("provider down")
 
-    monkeypatch.setattr(sig.SandboxSignatureProvider, "sign", broken)
+    monkeypatch.setattr(sig.SandboxSignatureProvider, "initiate", broken)
     r = rep.e.lead.post(f"{rep.base}/{rid}/versions/{vid}/signature")
     assert r.status_code == 200
     assert r.json()["status"] == "SIGNATURE_FAILED"
@@ -457,9 +470,11 @@ def test_change_after_approval_invalidates_unsigned_version(rep: Rep) -> None:
     assert old["artifact_pdf_sha256"] == v["artifact_pdf_sha256"]
     r = rep.e.lead.post(f"{rep.base}/{rid}/versions/{v['id']}/signature")
     assert r.status_code == 409
-    # And can no longer be rendered as FINAL.
+    # And can no longer be rendered at all (neither FINAL nor as a draft).
     pdf = rep.e.lead.get(f"{rep.base}/{rid}/versions/{v['id']}/render?format=pdf")
-    assert "CIORNĂ" in pdf_text(pdf.content) or "DRAFT" in pdf_text(pdf.content)
+    assert pdf.status_code == 404
+    r = rep.e.lead.post(f"{rep.base}/{rid}/versions/{v['id']}/render-jobs", json={})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "report.draft_render_not_allowed"
 
 
 def test_snapshot_is_never_recalculated(rep: Rep, db: Session) -> None:
@@ -698,14 +713,14 @@ def test_template_injection_and_xss_are_inert(rep: Rep) -> None:
         f"{rep.base}/{rid}/versions/{vid}",
         json={"executive_summary": payload, "auditor_conclusion": payload},
     )
-    html = rep.e.lead.get(f"{rep.base}/{rid}/versions/{vid}/render?format=html")
+    html = draft(rep, rid, vid, "html")
     assert html.status_code == 200
     assert "sandbox" in html.headers["content-security-policy"]
     body = html.text
     assert "<script>" not in body and "<img src=x" not in body
     assert "&lt;script&gt;" in body and "{{ 7*7 }}" in body and "looploop" not in body
     assert "49" not in body.split("<body", 1)[1].split("{{ 7*7 }}", 1)[0][-20:]
-    pdf = rep.e.lead.get(f"{rep.base}/{rid}/versions/{vid}/render?format=pdf")
+    pdf = draft(rep, rid, vid)
     assert pdf.status_code == 200
     txt = pdf_text(pdf.content)
     assert "{{ 7*7 }}" in txt and "<script>alert(1)</script>" in txt
@@ -714,7 +729,7 @@ def test_template_injection_and_xss_are_inert(rep: Rep) -> None:
 def test_pdf_metadata_is_generic(rep: Rep) -> None:
     rid = new_report(rep)
     vid = generate(rep, rid)["id"]
-    pdf = rep.e.lead.get(f"{rep.base}/{rid}/versions/{vid}/render?format=pdf").content
+    pdf = draft(rep, rid, vid).content
     meta = PdfReader(io.BytesIO(pdf)).metadata
     assert meta is not None
     values = " ".join(str(v) for v in meta.values())
@@ -736,7 +751,7 @@ def test_unknown_section_rejected_and_mandatory_kept(rep: Rep) -> None:
 def test_draft_render_is_marked_and_english(rep: Rep) -> None:
     rid = new_report(rep, "compliance")
     vid = generate(rep, rid, language="en")["id"]
-    txt = pdf_text(rep.e.lead.get(f"{rep.base}/{rid}/versions/{vid}/render").content)
+    txt = pdf_text(draft(rep, rid, vid).content)
     assert "DRAFT" in txt and "Compliance report" in txt
     assert "not a certification" in txt.lower() or "certification" in txt.lower()
     # ISO/NIS2 frameworks from the approved scope are present but not assessed.
@@ -748,7 +763,7 @@ def test_evidence_annex_shows_provenance(rep: Rep) -> None:
     vid = generate(rep, rid)["id"]
     snap = rep.e.lead.get(f"{rep.base}/{rid}/versions/{vid}/snapshot").json()
     ev = snap["evidence"][0]
-    txt = pdf_text(rep.e.lead.get(f"{rep.base}/{rid}/versions/{vid}/render").content)
+    txt = pdf_text(draft(rep, rid, vid).content)
     flat = txt.replace("\n", "")
     assert ev["sha256"] in flat and ev["id"] in flat
 
@@ -911,8 +926,8 @@ def test_generation_logs_carry_no_report_content(rep: Rep, caplog) -> None:  # t
     vid = generate(rep, rid)["id"]
     secret = "Confidential-finding-text-7f3a"
     rep.e.lead.patch(f"{rep.base}/{rid}/versions/{vid}", json={"executive_summary": secret})
-    rep.e.lead.get(f"{rep.base}/{rid}/versions/{vid}/render?format=pdf")
-    rep.e.lead.get(f"{rep.base}/{rid}/versions/{vid}/render?format=html")
+    draft(rep, rid, vid, "pdf")
+    draft(rep, rid, vid, "html")
     assert secret not in caplog.text
     assert rep.e.client_admin.user.email not in caplog.text
 

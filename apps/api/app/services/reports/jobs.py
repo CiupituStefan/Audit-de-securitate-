@@ -362,8 +362,7 @@ def render_isolated(
         env = {
             k: v
             for k, v in os.environ.items()
-            if k in ("PATH", "LANG", "LC_ALL", "PYTHONPATH", "HOME", "TZ")
-            or k == "CA_ENVIRONMENT"
+            if k in ("PATH", "LANG", "LC_ALL", "PYTHONPATH", "HOME", "TZ") or k == "CA_ENVIRONMENT"
         }
         env["CA_ENVIRONMENT"] = settings.environment
         proc = subprocess.Popen(  # noqa: S603 (fixed interpreter and module, no shell)
@@ -551,12 +550,13 @@ def _fail(
             job.pdfa_validation = validation
         _move(db, job, RenderJobStatus.FAILED, details={"error": code})
         _audit(db, job, "report.render_failed", "failure", {"error": code})
-    status_now = job.status
+    status_now: RenderJobStatus = job.status
     db.commit()
-    if status_now == RenderJobStatus.QUEUED:
+    if status_now is RenderJobStatus.QUEUED:
         backoff = min(300, 10 * 2 ** (job.attempts - 1))
-        dispatch(job.id, db if get_settings().report_render_mode == "inline" else None,
-                 countdown=backoff)
+        dispatch(
+            job.id, db if get_settings().report_render_mode == "inline" else None, countdown=backoff
+        )
         db.refresh(job)
         return job.status.value
     return status_now.value
@@ -599,16 +599,16 @@ def _finish(
         job.result_pdf_key, job.result_pdf_sha256, job.result_pdf_size = pdf
     if html:
         job.result_html_key, job.result_html_sha256, _ = html
-    job.result_sha256 = (pdf or html)[1]
+    first_result = pdf or html
+    assert first_result is not None
+    job.result_sha256 = first_result[1]
     if job.kind == RenderJobKind.DRAFT.value:
         job.expires_at = utcnow() + timedelta(minutes=get_settings().report_draft_ttl_minutes)
         _move(db, job, RenderJobStatus.COMPLETED, details={"sha256": job.result_sha256})
         db.commit()
         return job.status.value
     # Approval: re-check the workflow under the version lock before writing anything.
-    v = db.scalar(
-        select(ReportVersion).where(ReportVersion.id == job.version_id).with_for_update()
-    )
+    v = db.scalar(select(ReportVersion).where(ReportVersion.id == job.version_id).with_for_update())
     assert v is not None
     audit = db.get(Audit, v.audit_id)
     reason = None
@@ -719,9 +719,7 @@ def maintenance(db: Session) -> dict[str, int]:
     return {"requeued": len(requeue), "redispatched": len(stale), "purged": purged}
 
 
-def result(
-    job: ReportRenderJob, fmt: str
-) -> tuple[bytes, str]:
+def result(job: ReportRenderJob, fmt: str) -> tuple[bytes, str]:
     """Stored output of a completed job, hash-checked."""
     if job.status != RenderJobStatus.COMPLETED or job.purged_at is not None:
         raise _err("report.render_not_available", current=job.status.value)

@@ -116,9 +116,7 @@ class ComplianceCatalogControl(UUIDPrimaryKey, Base):
     __tablename__ = "compliance_catalog_controls"
     __table_args__ = (
         UniqueConstraint("catalog_id", "control_id", name="uq_compliance_catalog_control"),
-        CheckConstraint(
-            "kind IN ('NORMATIVE','RECOMMENDATION','INFORMATIVE')", name="kind_known"
-        ),
+        CheckConstraint("kind IN ('NORMATIVE','RECOMMENDATION','INFORMATIVE')", name="kind_known"),
     )
 
     catalog_id: Mapped[uuid.UUID] = mapped_column(
