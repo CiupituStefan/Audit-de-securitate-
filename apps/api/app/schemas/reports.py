@@ -248,6 +248,7 @@ class AssessmentIn(ApiModel):
 class AssessmentOut(ApiModel):
     id: uuid.UUID
     catalog_version: str
+    catalog_id: uuid.UUID | None = None
     framework: str
     framework_version: str
     control_id: str

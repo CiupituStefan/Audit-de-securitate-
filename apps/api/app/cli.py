@@ -288,6 +288,19 @@ def db_check_privileges() -> None:
     print("OK: the connected role has runtime privileges only")
 
 
+def compliance_seed() -> None:
+    """Load the committed official compliance catalogue bundle (idempotent, append-only)."""
+    from app.services.compliance.catalogs import seed_official
+
+    db = get_sessionmaker()()
+    try:
+        result = seed_official(db)
+        db.commit()
+    finally:
+        db.close()
+    print(f"compliance catalogues: {result['added']} added, {result['unchanged']} unchanged")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -305,6 +318,7 @@ def main(argv: list[str] | None = None) -> None:
     boot.add_argument("--database", required=True)
     sub.add_parser("db-grants")
     sub.add_parser("db-check-privileges")
+    sub.add_parser("compliance-seed")
     args = parser.parse_args(argv)
     if args.command == "create-platform-admin":
         create_platform_admin(args.email, args.name)
@@ -322,6 +336,8 @@ def main(argv: list[str] | None = None) -> None:
         db_grants()
     elif args.command == "db-check-privileges":
         db_check_privileges()
+    elif args.command == "compliance-seed":
+        compliance_seed()
 
 
 if __name__ == "__main__":

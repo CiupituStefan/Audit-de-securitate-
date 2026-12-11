@@ -10,6 +10,7 @@ from app.api.routes import (
     audit_team,
     audits,
     auth,
+    compliance,
     health,
     notifications,
     organizations,
@@ -42,5 +43,6 @@ api_router.include_router(vuln_intel.admin_router)
 api_router.include_router(asset_software.router)
 api_router.include_router(vulnerabilities.router)
 api_router.include_router(vulnerabilities.org_router)
+api_router.include_router(compliance.router)
 api_router.include_router(reports.global_router)
 api_router.include_router(reports.router)

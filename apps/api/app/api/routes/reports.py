@@ -79,6 +79,7 @@ from app.schemas.reports import (
     VersionSummary,
 )
 from app.services.audit import record_event
+from app.services.compliance import catalogs
 from app.services.engagement_access import AuditAccess, active_role_in, load_audit_access
 from app.services.reports import jobs
 from app.services.reports import signature as sig
@@ -1061,6 +1062,7 @@ def _assessment_out(a: ComplianceAssessment, names: dict[uuid.UUID, str]) -> Ass
     return AssessmentOut(
         id=a.id,
         catalog_version=a.catalog_version,
+        catalog_id=a.catalog_id,
         framework=a.framework,
         framework_version=a.framework_version,
         control_id=a.control_id,
@@ -1113,9 +1115,13 @@ def assess_control(
         raise AppError("compliance.unknown_control", status.HTTP_422_UNPROCESSABLE_CONTENT)
     if (body.status == ComplianceStatus.NOT_APPLICABLE) == body.applicable:
         raise AppError("compliance.applicability_mismatch", status.HTTP_422_UNPROCESSABLE_CONTENT)
+    org_id = access.audit.client_organization_id
+    catalog = catalogs.latest_for_assessment(db, fw["key"], body.control_id, org_id)
     row = ComplianceAssessment(
         audit_id=access.audit.id,
-        organization_id=access.audit.client_organization_id,
+        organization_id=org_id,
+        # The versioned catalogue (R25) the control comes from, when it is loaded.
+        catalog_id=catalog.id if catalog else None,
         catalog_version=snap.load_catalog()["version"],
         framework=fw["key"],
         framework_version=fw["version"],
