@@ -615,4 +615,8 @@ signature has been validated (R24 INCOMPLETE). The pilot holds synthetic data on
 - **Backup and DR (R8).** Scheduled, encrypted, authenticated backups (database,
   objects, Vault snapshot, configuration) in a separate WORM archive; DR on new
   infrastructure with a custodian DR kit — see `docs/OPERATIONS.md` §21.
-<!-- DR_SECURITY -->
+  DR drill executed on new infrastructure (2026-12-12): every secret came from the Vault
+  snapshot and the custodian kit only; the break-glass root token and the break-glass
+  database credential were issued by quorum and revoked after use; restored data,
+  documents and report hashes verified; RPO 51 s, RTO 2 min 42 s (healthy) / 4 min
+  (verified). No qualified-signed report exists to restore (R24).

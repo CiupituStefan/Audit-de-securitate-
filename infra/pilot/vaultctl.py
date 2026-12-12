@@ -21,7 +21,7 @@ no port.
     vaultctl.py mfa-reset TARGET --user USER        # lost MFA device of another admin
     vaultctl.py generate-root KEYFILE...            # break-glass (quorum)
     vaultctl.py escrow                              # DR kit for the custodians
-    vaultctl.py dr-vault SNAPSHOT                   # restore a snapshot on a NEW Vault
+    vaultctl.py dr-vault SNAPSHOT [--container C]   # restore a snapshot on a NEW Vault
     vaultctl.py dr-db --phase reconnect|static      # DB engine on a NEW PostgreSQL
 
 Pilot limitation (docs/OPERATIONS.md §15): the five unseal key shares, the
@@ -644,9 +644,26 @@ def cmd_dr_vault(args: argparse.Namespace) -> None:
         if st.get("sealed"):
             break
         time.sleep(1)
+    # The running process keeps the throw-away seal configuration (1 share) in memory and
+    # refuses the original shares ("invalid key size") until it is restarted and reads
+    # the restored one (found in the DR drill of Sprint 06.3).
+    if args.container:
+        subprocess.run(["docker", "restart", args.container], check=True, capture_output=True)
+        for _ in range(60):
+            try:
+                st = api("GET", "sys/seal-status")
+                if st.get("n") and st.get("n") != 1:
+                    break
+            except (VaultError, OSError):
+                pass
+            time.sleep(1)
     print(json.dumps({"restored_bytes": len(data), "sealed": st.get("sealed"),
                       "threshold": st.get("t"), "shares": st.get("n")}))
-    print("unseal with the original key shares: vaultctl.py unseal KEY KEY KEY")
+    if st.get("n") == 1:
+        print("restart the Vault process (it still holds the temporary seal configuration), then "
+              "unseal with the original key shares: vaultctl.py unseal KEY KEY KEY")
+    else:
+        print("unseal with the original key shares: vaultctl.py unseal KEY KEY KEY")
 
 
 def cmd_dr_db(args: argparse.Namespace) -> None:
@@ -714,6 +731,7 @@ def main() -> None:
     sub.add_parser("escrow")
     dv = sub.add_parser("dr-vault")
     dv.add_argument("snapshot")
+    dv.add_argument("--container", help="Docker container of the new Vault, restarted after the restore")
     dd = sub.add_parser("dr-db")
     dd.add_argument("--phase", choices=["reconnect", "static"], required=True)
     args = p.parse_args()

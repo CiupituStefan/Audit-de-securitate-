@@ -820,6 +820,17 @@ roles in the pilot.
    roles) can do nothing but enrol a new authenticator at the next sign-in. There is no
    permanent MFA bypass anywhere.
 
+**Pilot test (HTTPS, 2026-12-12 16:59, `063-mfa-loss.txt`):** platform administrator
+with the device "lost": recovery code → authenticated; replace with a wrong password →
+400; replace + confirm → 10 new recovery codes; old authenticator and old recovery code
+→ 401; new authenticator → authenticated; e-mail "Dispozitivul de autentificare
+multi-factor a fost înlocuit". Reset of another user's MFA by the administrator: reason
+too short → 422; reset → 200; second reset → 409 `admin.mfa_not_enabled`; old
+authenticator refused; e-mail "…resetată de un administrator"; alert
+`MfaResetByAdministrator` fired (17:00:23). The reset user was a client user, for whom MFA
+is optional (R34): they signed in with the password alone, as before enrolment. A
+platform administrator without MFA only reaches `mfa_enrollment_required` (demo step 1).
+
 ## 17. Central logs, WORM archive (R10)
 
 ```
@@ -904,7 +915,7 @@ e-mailed 30 s later).
 * **Pilot relay:** Mailpit behind STARTTLS + authentication; it keeps every message for
   inspection and **delivers nothing outside**. Invitations, notifications, password
   reset (RO and EN), approvals, audit completion and MFA security notices were sent and
-  inspected there (demo audit, §20 of the sprint report).
+  inspected there (demo audit, `docs/sprints/SPRINT_06_3.md` §8).
 * **Real provider: INCOMPLETE** — no provider account exists for the project. SPF, DKIM
   DNS record and DMARC need a real sending domain: **NOT EXECUTED**. Before production:
   provider with TLS-only submission, SPF `-all` for the provider, DKIM key in Vault and
@@ -949,8 +960,11 @@ cannot be recovered (the snapshot is encrypted with a passphrase stored in Vault
 
 1. `restore.sh --extract <set> <dir>` with the DR kit: verifies the HMAC and every hash,
    decrypts (nothing else needs to exist).
-2. New Vault: `vaultctl.py dr-vault vault.snap` (throw-away init, forced restore), then
-   `unseal` with 3 original shares; `generate-root` with 3 shares (break-glass).
+2. New Vault: `vaultctl.py dr-vault vault.snap --container <vault container>` (throw-away
+   init, forced restore, **restart** of the Vault process), then `unseal` with 3 original
+   shares; `generate-root` with 3 shares (break-glass). Without the restart Vault keeps
+   the temporary 1-share seal configuration in memory and refuses the original shares
+   (`invalid key size 33`) — found in the drill below.
 3. Secrets agent, PostgreSQL (new cluster), Redis, object storage, `storage-init`.
 4. `vaultctl.py dr-db --phase reconnect`; `db-roles` job; `dr-db --phase static` (new
    passwords for every static role).
@@ -963,7 +977,57 @@ cannot be recovered (the snapshot is encrypted with a passphrase stored in Vault
 8. Verify: `db-integrity-check`, table fingerprints, document and signed-report hashes,
    MFA login, a worker job; revoke the break-glass root token.
 
-<!-- DR_RESULTS -->
+**DR drill on new infrastructure — executed 2026-12-12 (`063-dr.txt`).** New Compose
+project `cyberaudit-dr` with empty volumes (Vault, PostgreSQL cluster, Redis, object
+storage, Loki); only the WORM archive and the custodian DR kit were reused.
+
+| Step (UTC) | Duration | Result |
+|---|---|---|
+| 17:12:03 writers (api, worker, beat) stopped; fingerprint F0 (68 tables, count + content MD5) | — | reference |
+| 17:15:01 **scheduled** backup `cyberaudit-20261212T171501Z` (scheduler, not manual) | 3 s | written + archived |
+| 17:15:40 post-backup activity (admin login + MFA) — must be lost | — | 2 audit events, 2 sessions |
+| 17:15:51.8 **disaster**: primary stopped, treated as lost | — | — |
+| fetch: latest set from the archive, HMAC + hashes verified, decrypted (DR kit only) | 3.0 s | PASS |
+| vault: new Vault, forced snapshot restore, unseal 2/4/5, break-glass root 1/3/5 | 31.3 s | PASS after a restart (**defect found, fixed** in `vaultctl.py dr-vault --container`) |
+| base: secrets agent, PostgreSQL (new cluster), Redis, object storage, bucket | 17.2 s | PASS |
+| db: DB engine reconnected + root rotated, db-roles, 5 static roles rotated, restore with a break-glass DB credential (revoked after) | 6.3 s | PASS |
+| objects: 10 objects into the new bucket | 1.2 s | PASS |
+| app: migrate (no-op, grants, baseline), api, worker, beat, web, edge, scheduler, monitoring | 57.2 s | PASS |
+| 17:18:33.5 `/api/v1/health/ready` through the edge | — | 200 |
+
+Verification:
+
+* **Fingerprint:** 67 of 68 tables identical to F0 (row count and content hash, incl.
+  `audit_events` 340, `users` 37, reports, documents); `db_integrity_baselines` +1 row
+  written by the `migrate` job at start-up, same digest `86dfcc46…` as before.
+  The 2 post-backup audit events are absent (expected loss).
+* `db-integrity-check`: OK (triggers, functions, grants, role attributes match).
+* `backup-verify --expected-revision 0010`: ok — authorization documents 3/3, report PDF
+  2/2, report HTML 2/2 read back with matching SHA-256; technical evidence 0; **signed
+  reports: none exist** (no QTSP, R24).
+* Over HTTPS with the demo accounts: admin login + TOTP (authenticator replaced at 16:59,
+  before the backup) → authenticated; lead auditor login + TOTP → authenticated; report
+  v1 PDF downloaded, SHA-256 `de809abc…` = stored = recorded by the demo before the
+  disaster; `verify` → snapshot hash ok, reproducible, PDF/A PASSED, `signature_ok: null`;
+  another organisation → 404.
+* Worker and scheduler resumed: a new evidence upload was scanned by ClamAV through the
+  restored queue in 0.30 s (`clean`); beat tasks succeeded every minute.
+* Break-glass root token revoked; DR environment torn down; primary restarted and unsealed.
+
+**Measured:** **RPO 51 s** (last backup 17:15:01 → disaster 17:15:51.8; exactly the
+post-backup activity was lost). The design RPO is the backup interval (pilot 15 min,
+default 24 h). **RTO 2 min 42 s** to a healthy service, **4 min 0 s** to a verified one
+(scripted steps by an operator who already holds the DR kit; custodian call-out time is
+not included).
+
+**Unplanned host restart (same day, 16:52).** Every container stopped uncleanly; nothing
+restarts by itself (no restart policy; Vault must be unsealed by custodians anyway).
+After a manual start: Vault sealed until 3 shares were entered; `CriticalLogEvent` alerts
+for PostgreSQL and Redis (crash recovery); the WORM archive storage did not come up on the
+first start and `ProbeFailed` (archive-storage) fired within a minute; a second start
+was healthy and every archived set was listed and verified intact. Restart policies and an
+unseal runbook for host reboots are a manual step for production.
+
 
 ## 22. EU trusted lists — online sync (Sprint 06.3)
 
