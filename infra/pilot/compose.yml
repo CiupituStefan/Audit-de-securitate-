@@ -1,0 +1,307 @@
+# CYBERAUDIT PRO — controlled pilot environment (Sprint 06.2, R8).
+#
+# Separate from development: its own Compose project, networks, volumes and secrets;
+# CA_ENVIRONMENT=staging, so every production safeguard of the application applies
+# (secure cookies, https origins, real keys, antivirus, veraPDF, worker rendering,
+# database privilege check, no sandbox signer).
+#
+#   infra/pilot/init-secrets.sh cyberaudit-pilot-api:local     # once
+#   docker compose -f infra/pilot/compose.yml up -d
+#   https://localhost:8443  (private pilot CA: infra/pilot/secrets/pilot_ca.crt)
+#
+# Networks: only the edge publishes a port (127.0.0.1). PostgreSQL, Redis, object
+# storage and ClamAV are on an internal network without a route outside. The API and
+# the worker also join "egress" (EU trusted lists, OCSP/CRL, vulnerability feeds and a
+# future QTSP); a production deployment puts an allow-listing proxy on that path.
+#
+# Images: third-party images pinned by digest (infra/ci/IMAGES.md method); the
+# application images are built locally from this commit.
+name: cyberaudit-pilot
+
+x-app: &app
+  image: cyberaudit-pilot-api:local
+  entrypoint: ["/pilot/env-from-secrets.sh"]
+  volumes:
+    - ./env-from-secrets.sh:/pilot/env-from-secrets.sh:ro
+    - dsscache:/var/lib/cyberaudit/dss-cache
+  logging: &logging
+    driver: json-file
+    options: { max-size: "20m", max-file: "10", tag: "{{.Name}}" }
+  environment: &app-env
+    CA_ENVIRONMENT: staging
+    CA_LOG_FORMAT: json
+    CA_DB_OWNER_ROLE: cyberaudit_owner
+    CA_COOKIE_SECURE: "true"
+    CA_APP_BASE_URL: https://localhost:8443
+    CA_ALLOWED_ORIGINS: '["https://localhost:8443"]'
+    CA_STORAGE_BACKEND: s3
+    CA_S3_ENDPOINT_URL: http://object-storage:8333
+    CA_S3_BUCKET: cyberaudit-pilot-documents
+    CA_S3_MANAGE_BUCKET: "true" # pilot only: the platform's own SeaweedFS bucket
+    CA_AV_CLAMD_HOST: clamav
+    CA_AV_CLAMD_PORT: "3310"
+    CA_REPORT_RENDER_MODE: worker
+    CA_REPORT_RENDER_ISOLATION: subprocess
+    CA_REPORT_PDFA_VALIDATION: verapdf
+    # No qualified provider is integrated: signing stays disabled (INCOMPLETE). The
+    # sandbox is refused outside the test suite (R26).
+    CA_REPORT_SIGNATURE_PROVIDER: disabled
+    CA_REPORT_INDEPENDENT_VALIDATOR: dss
+    CA_TRUST_LISTS_ENABLED: "true"
+    CA_TRUST_TERRITORIES: RO
+    CA_SMTP_HOST: ""
+
+services:
+  postgres:
+    image: postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_admin_password
+      POSTGRES_DB: cyberaudit
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --data-checksums
+    # R27: DDL, role changes and connections are logged (to stdout, collected).
+    command:
+      - postgres
+      - -c
+      - log_statement=ddl
+      - -c
+      - log_connections=on
+      - -c
+      - log_disconnections=on
+      - -c
+      - log_line_prefix=%m [%p] %q%u@%d %r
+      - -c
+      - password_encryption=scram-sha-256
+    secrets: [pg_admin_password, db_backup_password_pg]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    networks: [data]
+    logging: *logging
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d cyberaudit"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    user: "999:999"
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$(cat /run/secrets/redis_password)\" --appendonly yes --protected-mode yes"]
+    secrets: [redis_password]
+    volumes: [redisdata:/data]
+    networks: [data]
+    logging: *logging
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$(cat /run/secrets/redis_password)\" redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  object-storage:
+    image: chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
+    command: ["server", "-dir=/data", "-s3", "-s3.port=8333", "-s3.config=/run/secrets/s3_config"]
+    secrets: [s3_config]
+    volumes: [objectdata:/data]
+    networks: [data]
+    logging: *logging
+
+  clamav:
+    image: clamav/clamav:1.4@sha256:918b668d446b43590ab99ed418b987b38dd8785a938a8d6e15f6836961458a83
+    volumes: [clamavdb:/var/lib/clamav]
+    # Signature updates need the internet: on "egress" too.
+    networks: [data, egress]
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 30
+      start_period: 300s
+
+  # R27: roles created / aligned with the administrator credential, which only this
+  # one-shot job receives (break-glass; never the API or the worker).
+  db-roles:
+    <<: *app
+    command: ["python", "-m", "app.cli", "db-roles-bootstrap", "--database", "cyberaudit"]
+    environment:
+      <<: *app-env
+      PILOT_DB_ROLE: migrator
+    secrets: &app-secrets
+      - db_migrator_password
+      - db_runtime_password
+      - db_worker_password
+      - pg_admin_password_bootstrap
+      - redis_password_app
+      - ca_encryption_key
+      - ca_storage_encryption_key
+      - s3_access_key
+      - s3_secret_key
+      - task_signing_key
+      - agent_ca_key
+      - agent_ca_cert
+      - agent_gateway_secret
+    networks: [data]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # Migrations as the migrator, grants, catalogue, then the integrity baseline (R27).
+  migrate:
+    <<: *app
+    command:
+      - sh
+      - -c
+      - >-
+        alembic upgrade head && python -m app.cli db-grants &&
+        python -m app.cli compliance-seed && python -m app.cli db-integrity-baseline
+    environment:
+      <<: *app-env
+      PILOT_DB_ROLE: migrator
+    secrets: &runtime-secrets
+      - db_migrator_password
+      - db_runtime_password
+      - db_worker_password
+      - redis_password_app
+      - ca_encryption_key
+      - ca_storage_encryption_key
+      - s3_access_key
+      - s3_secret_key
+      - task_signing_key
+      - agent_ca_key
+      - agent_ca_cert
+      - agent_gateway_secret
+    networks: [data]
+    depends_on:
+      db-roles: { condition: service_completed_successfully }
+
+  api:
+    <<: *app
+    environment:
+      <<: *app-env
+      PILOT_DB_ROLE: runtime
+      FORWARDED_ALLOW_IPS: "*" # only the web tier reaches the API (internal network)
+    command: ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips '*' --no-access-log"]
+    secrets: *runtime-secrets
+    networks: [data, app, egress]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  worker:
+    <<: *app
+    command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=INFO", "-Q", "default", "--concurrency=2"]
+    environment:
+      <<: *app-env
+      PILOT_DB_ROLE: worker
+    secrets: *runtime-secrets
+    networks: [data, egress]
+    healthcheck:
+      test: ["CMD-SHELL", "/pilot/env-from-secrets.sh celery -A app.worker.celery_app inspect ping -d celery@$$HOSTNAME -t 5"]
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 30s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  beat:
+    <<: *app
+    command: ["celery", "-A", "app.worker.celery_app", "beat", "--loglevel=INFO", "-s", "/tmp/celerybeat-schedule"]
+    environment:
+      <<: *app-env
+      PILOT_DB_ROLE: worker
+    secrets: *runtime-secrets
+    networks: [data]
+    healthcheck:
+      disable: true
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  web:
+    image: cyberaudit-pilot-web:local
+    environment:
+      API_INTERNAL_URL: http://api:8000
+      TRUSTED_PROXY_HOPS: "0"
+    networks: [app]
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/ro"]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      api: { condition: service_healthy }
+
+  edge:
+    image: nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
+    volumes: ["./edge-tls.conf:/etc/nginx/nginx.conf:ro"]
+    secrets: [edge_tls_crt, edge_tls_key]
+    ports: ["127.0.0.1:8443:8443"]
+    networks: [app, edge]
+    logging: *logging
+    depends_on:
+      web: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--no-check-certificate", "-O", "/dev/null", "https://127.0.0.1:8443/ro"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  # Scheduled backup (profile "backup": run by the host scheduler, e.g. a systemd
+  # timer: docker compose -f infra/pilot/compose.yml run --rm backup).
+  backup:
+    image: cyberaudit-pilot-backup:local
+    profiles: ["backup"]
+    user: "70:70"
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        export CA_BACKUP_DATABASE_URL="postgresql://cyberaudit_backup:$$(cat /run/secrets/db_backup_password_pg)@postgres:5432/cyberaudit";
+        exec bash /backup/backup.sh
+    environment:
+      CA_BACKUP_DEST: /backups
+      CA_BACKUP_PASSPHRASE_FILE: /run/secrets/backup_passphrase
+      CA_BACKUP_RETENTION_DAYS: "35"
+    secrets: [db_backup_password_pg, backup_passphrase]
+    volumes:
+      - ../backup:/backup:ro
+      - backups:/backups
+    networks: [data]
+
+networks:
+  edge: {}
+  app: { internal: true }
+  data: { internal: true }
+  egress: {}
+
+volumes:
+  pgdata: {}
+  redisdata: {}
+  objectdata: {}
+  clamavdb: {}
+  dsscache: {}
+  backups: {}
+
+secrets:
+  pg_admin_password: { file: ./secrets/pg_admin_password }
+  pg_admin_password_bootstrap: { file: ./secrets/pg_admin_password_bootstrap }
+  db_migrator_password: { file: ./secrets/db_migrator_password }
+  db_runtime_password: { file: ./secrets/db_runtime_password }
+  db_worker_password: { file: ./secrets/db_worker_password }
+  db_backup_password_pg: { file: ./secrets/db_backup_password }
+  redis_password: { file: ./secrets/redis_password }
+  redis_password_app: { file: ./secrets/redis_password_app }
+  ca_encryption_key: { file: ./secrets/ca_encryption_key }
+  ca_storage_encryption_key: { file: ./secrets/ca_storage_encryption_key }
+  s3_access_key: { file: ./secrets/s3_access_key }
+  s3_secret_key: { file: ./secrets/s3_secret_key }
+  s3_config: { file: ./secrets/s3_config.json }
+  task_signing_key: { file: ./secrets/task_signing_key }
+  agent_ca_key: { file: ./secrets/agent_ca_key }
+  agent_ca_cert: { file: ./secrets/agent_ca_cert }
+  agent_gateway_secret: { file: ./secrets/agent_gateway_secret }
+  edge_tls_crt: { file: ./secrets/edge_tls.crt }
+  edge_tls_key: { file: ./secrets/edge_tls.key }
+  backup_passphrase: { file: ./secrets/backup_passphrase }
