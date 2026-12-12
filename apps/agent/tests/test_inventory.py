@@ -335,13 +335,18 @@ def _hanging_rpm(tmp_path: Path) -> tuple[Path, Path]:
     root = make_root(tmp_path)
     (root / "var/lib/rpm").mkdir(parents=True)
     fake = tmp_path / "rpm"
-    fake.write_text("#!/bin/sh\nexec sleep 60\n")
+    # A duration no other process on the host uses, so the check below cannot match an
+    # unrelated "sleep" (e.g. a container's reload loop seen from the host).
+    fake.write_text(f"#!/bin/sh\nexec sleep {HANG_SECONDS}\n")
     fake.chmod(0o755)
     return root, fake
 
 
+HANG_SECONDS = 4177
+
+
 def _sleep_running() -> bool:
-    out = subprocess.run(["pgrep", "-f", "sleep 60"], capture_output=True, text=True)
+    out = subprocess.run(["pgrep", "-f", f"^sleep {HANG_SECONDS}$"], capture_output=True, text=True)
     return bool(out.stdout.strip())
 
 
