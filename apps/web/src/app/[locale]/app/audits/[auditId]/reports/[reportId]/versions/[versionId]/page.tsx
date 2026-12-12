@@ -233,7 +233,7 @@ export default async function VersionPage({ params, searchParams }: Params) {
               ))}
             </ul>
           )}
-          {can("sign") ? <SignForm path={path} /> : null}
+          {can("sign") && v.artifact_pdf_sha256 ? <SignForm path={path} documentSha256={v.artifact_pdf_sha256} /> : null}
         </CardContent>
       </Card>
 

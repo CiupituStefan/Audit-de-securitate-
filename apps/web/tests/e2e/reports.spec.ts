@@ -231,7 +231,13 @@ test.describe.serial("Sprint 06 — audit reporting", () => {
   test("test signature (not qualified) and publication", async () => {
     await lead.goto(`/ro${versionUrl}`);
     await expect(lead.getByTestId("no-signature")).toBeVisible();
-    await lead.getByTestId("action-sign").getByRole("button").click();
+    const sign = lead.getByTestId("action-sign");
+    await sign.getByRole("button").click();
+    // Without the confirmation of the exact document nothing is requested.
+    await expect(lead.getByTestId("version-status")).toHaveText("Aprobată");
+    await sign.getByRole("checkbox").check();
+    await expect(sign).toContainText(/SHA-256 [0-9a-f]{64}/);
+    await sign.getByRole("button").click();
     await expect(lead.getByTestId("version-status")).toHaveText("Semnată");
     await expect(lead.getByTestId("sig-qualified")).toHaveText("Necalificată");
     await expect(lead.getByTestId("signatures")).toContainText("Efect juridic: none");

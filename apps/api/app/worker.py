@@ -64,6 +64,17 @@ celery_app.conf.update(
             "task": "app.worker.report_render_maintenance",
             "schedule": crontab(minute="*"),
         },
+        # Sprint 06.2: EU trusted lists (no-op unless CA_TRUST_LISTS_ENABLED); the lists
+        # are issued at most every few months, refreshed twice a day.
+        "trusted-lists-sync": {
+            "task": "app.worker.trusted_lists_sync",
+            "schedule": crontab(hour="5,17", minute=13),
+        },
+        # Sprint 06.2 (R27): triggers / functions / grants / role attributes vs baseline.
+        "db-integrity-watchdog": {
+            "task": "app.worker.db_integrity_watchdog",
+            "schedule": crontab(minute="*/15"),
+        },
         "vulnerability-exception-maintenance": {
             "task": "app.worker.vuln_exception_maintenance",
             "schedule": crontab(hour=5, minute=47),
@@ -296,3 +307,50 @@ def report_render_maintenance() -> dict[str, int]:
 
     with get_sessionmaker()() as db:
         return maintenance(db)
+
+
+@celery_app.task(name="app.worker.trusted_lists_sync")  # type: ignore[untyped-decorator]
+def trusted_lists_sync() -> dict[str, Any]:
+    """Download and verify the LOTL and the configured national trusted lists. A list
+    that fails a check is stored as REJECTED (audited, logged at ERROR); the previous
+    accepted version stays in use until it expires."""
+    if not get_settings().trust_lists_enabled:
+        return {"status": "disabled"}
+    from app.db.session import get_sessionmaker
+    from app.services.trust.sync import sync
+
+    with get_sessionmaker()() as db:
+        report = sync(db)
+        db.commit()
+    return report.as_dict()
+
+
+@celery_app.task(name="app.worker.db_integrity_watchdog")  # type: ignore[untyped-decorator]
+def db_integrity_watchdog() -> dict[str, Any]:
+    """R27: any change of the protected database objects since the recorded baseline is
+    logged at CRITICAL and audited (``db.integrity_drift``) for the alert pipeline."""
+    from app.db.integrity import check
+    from app.db.roles import roles_from_settings
+    from app.db.session import get_sessionmaker
+    from app.services.audit import record_event
+
+    roles = roles_from_settings(get_settings())
+    with get_sessionmaker()() as db:
+        result = check(db.connection(), list(roles.all()) if roles else [])
+        if not result.ok:
+            logger.critical(
+                "database integrity drift: %d change(s) since baseline %s",
+                len(result.drift),
+                result.baseline_id,
+                extra={"event": "db.integrity_drift", "drift": result.drift[:50]},
+            )
+            record_event(
+                db,
+                action="db.integrity_drift",
+                outcome="failure",
+                target_type="database",
+                target_id=result.baseline_id or "none",
+                details={"drift": result.drift[:200], "live_digest": result.live_digest},
+            )
+            db.commit()
+    return result.as_dict()

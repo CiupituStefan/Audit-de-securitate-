@@ -2154,6 +2154,7 @@
       "error": "Error: {code}",
       "download": "Download draft",
       "cancel": "Cancel"
-    }
+    },
+    "confirmDocument": "I confirm I am requesting the signature of exactly this approved document (SHA-256 {sha})."
   }
 }

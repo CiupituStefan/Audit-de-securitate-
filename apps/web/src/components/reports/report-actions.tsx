@@ -155,9 +155,19 @@ export function TransitionForm({
   );
 }
 
-export function SignForm({ path }: { path: string }) {
+export function SignForm({ path, documentSha256 }: { path: string; documentSha256: string }) {
   const t = useTranslations("Reports");
-  return <ActionForm testId="action-sign" path={`${path}/signature`} submitLabel={t("action.sign")} fields={[]} build={() => ({})} />;
+  // The requester confirms the exact approved document: its hash is sent with the
+  // request and the API refuses it if it is not the approved PDF's.
+  return (
+    <ActionForm
+      testId="action-sign"
+      path={`${path}/signature`}
+      submitLabel={t("action.sign")}
+      fields={[{ name: "confirm", label: t("confirmDocument", { sha: documentSha256 }), kind: "checkbox", required: true }]}
+      build={() => ({ document_sha256: documentSha256 })}
+    />
+  );
 }
 
 export function DecisionForm({ path, item }: { path: string; item: ReviewItem }) {

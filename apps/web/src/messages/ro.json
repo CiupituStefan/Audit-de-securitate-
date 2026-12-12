@@ -2154,6 +2154,7 @@
       "error": "Eroare: {code}",
       "download": "Descarcă ciorna",
       "cancel": "Anulează"
-    }
+    },
+    "confirmDocument": "Confirm că solicit semnarea exact a acestui document aprobat (SHA-256 {sha})."
   }
 }

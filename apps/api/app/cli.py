@@ -288,6 +288,103 @@ def db_check_privileges() -> None:
     print("OK: the connected role has runtime privileges only")
 
 
+def _platform_roles() -> list[str]:
+    from app.db.roles import roles_from_settings
+
+    roles = roles_from_settings(get_settings())
+    return list(roles.all()) if roles else []
+
+
+def db_integrity_baseline() -> None:
+    """Record the live triggers / functions / grants / role attributes as the baseline
+    (R27). Run as the migrator right after ``alembic upgrade`` and ``db-grants``."""
+    from sqlalchemy import text
+
+    from app.db.integrity import record_baseline
+    from app.db.session import get_engine
+
+    with get_engine().begin() as conn:
+        revision = conn.scalar(text("SELECT version_num FROM alembic_version"))
+        value = record_baseline(conn, _platform_roles(), revision)
+    print(f"OK baseline {value} (revision {revision})")
+
+
+def db_integrity_check() -> None:
+    """Compare the live database with the latest baseline; exit 1 on any drift."""
+    from app.db.integrity import check
+    from app.db.session import get_engine
+
+    with get_engine().connect() as conn:
+        result = check(conn, _platform_roles())
+    for line in result.drift:
+        print(f"DRIFT {line}")
+    if not result.ok:
+        sys.exit(1)
+    print(f"OK {result.live_digest} matches baseline {result.baseline_id}")
+
+
+def trusted_lists_sync(territories: str | None, lotl_file: str | None, tl_files: list[str]) -> None:
+    """Download (or import offline) and verify the EU LOTL and the national lists.
+
+    Offline import: ``--lotl-file eu-lotl.xml --tl-file RO=ro-tl.xml``; the files are
+    verified exactly like a download (signature by a pinned / announced certificate,
+    sequence, validity)."""
+    import json
+
+    from app.services.trust.sync import sync
+
+    list_raw: dict[str, bytes] = {}
+    for item in tl_files:
+        code, _, path = item.partition("=")
+        if not path:
+            sys.exit("--tl-file takes TERRITORY=path")
+        with open(path, "rb") as fh:
+            list_raw[code.strip().upper()] = fh.read()
+    lotl_raw = None
+    if lotl_file:
+        with open(lotl_file, "rb") as fh:
+            lotl_raw = fh.read()
+    wanted = [t.strip().upper() for t in territories.split(",")] if territories else None
+    db = get_sessionmaker()()
+    try:
+        report = sync(db, territories=wanted, lotl_raw=lotl_raw, list_raw=list_raw or None)
+        db.commit()
+    finally:
+        db.close()
+    print(json.dumps(report.as_dict(), indent=2, default=str))
+    if not report.ok:
+        sys.exit(1)
+
+
+def trusted_lists_services(territory: str, service_type: str | None) -> None:
+    """Print the services of the current accepted list of ``territory`` with their
+    current status (no network)."""
+    from sqlalchemy import select
+
+    from app.models.trust import TrustedListService
+    from app.services.trust.qualified import current_snapshots
+
+    db = get_sessionmaker()()
+    try:
+        snap = next((s for s in current_snapshots(db) if s.territory == territory.upper()), None)
+        if snap is None:
+            sys.exit(f"no accepted, current trusted list for {territory}")
+        print(
+            f"# {snap.territory} sequence {snap.sequence_number}, issued {snap.issued_at}, "
+            f"next update {snap.next_update}, sha256 {snap.sha256}"
+        )
+        q = select(TrustedListService).where(TrustedListService.snapshot_id == snap.id)
+        for row in db.scalars(q.order_by(TrustedListService.tsp_name)):
+            if service_type and not row.service_type.endswith(service_type):
+                continue
+            print(
+                f"{row.status.rsplit('/', 1)[-1]:<28} {row.service_type.rsplit('/', 1)[-1]:<28} "
+                f"{row.tsp_name} | {row.service_name}"
+            )
+    finally:
+        db.close()
+
+
 def compliance_seed() -> None:
     """Load the committed official compliance catalogue bundle (idempotent, append-only)."""
     from sqlalchemy import text
@@ -326,6 +423,15 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("db-grants")
     sub.add_parser("db-check-privileges")
     sub.add_parser("compliance-seed")
+    sub.add_parser("db-integrity-baseline")
+    sub.add_parser("db-integrity-check")
+    tls = sub.add_parser("trusted-lists-sync")
+    tls.add_argument("--territories")
+    tls.add_argument("--lotl-file")
+    tls.add_argument("--tl-file", action="append", default=[])
+    tlsv = sub.add_parser("trusted-lists-services")
+    tlsv.add_argument("--territory", default="RO")
+    tlsv.add_argument("--type", dest="service_type")
     args = parser.parse_args(argv)
     if args.command == "create-platform-admin":
         create_platform_admin(args.email, args.name)
@@ -343,6 +449,14 @@ def main(argv: list[str] | None = None) -> None:
         db_grants()
     elif args.command == "db-check-privileges":
         db_check_privileges()
+    elif args.command == "db-integrity-baseline":
+        db_integrity_baseline()
+    elif args.command == "db-integrity-check":
+        db_integrity_check()
+    elif args.command == "trusted-lists-sync":
+        trusted_lists_sync(args.territories, args.lotl_file, args.tl_file)
+    elif args.command == "trusted-lists-services":
+        trusted_lists_services(args.territory, args.service_type)
     elif args.command == "compliance-seed":
         compliance_seed()
 
