@@ -2,6 +2,11 @@
 # CYBERAUDIT PRO - restore of one backup set into a NEW database and storage root (R8).
 #
 #   restore.sh <backup-set-dir> <target-database-name> <target-storage-dir>
+#   restore.sh --extract <backup-set-dir> <out-dir>
+#
+# --extract (disaster recovery, Sprint 06.3): verify and decrypt every file of the set
+# into an empty directory, nothing else (the Vault snapshot is needed before any
+# database or service exists). Needs only CA_BACKUP_PASSPHRASE_FILE.
 #
 # Never restores over an existing database or a non-empty storage directory. The
 # manifest HMAC and every file's SHA-256 are verified before anything is restored.
@@ -16,10 +21,19 @@
 # Afterwards: db-grants, db-integrity-check, backup-verify (docs/OPERATIONS.md).
 set -euo pipefail
 umask 077
-set_dir=${1:?backup set}; target_db=${2:?target database}; target_storage=${3:?target storage dir}
-: "${CA_RESTORE_ADMIN_URL:?}" "${CA_BACKUP_PASSPHRASE_FILE:?}"
-
-[[ "$target_db" =~ ^[a-z_][a-z0-9_]{0,62}$ ]] || { echo "invalid database name" >&2; exit 2; }
+extract_only=
+if [ "${1:-}" = "--extract" ]; then
+  extract_only=1; shift
+  set_dir=${1:?backup set}; out_dir=${2:?output directory}
+  : "${CA_BACKUP_PASSPHRASE_FILE:?}"
+  if [ -d "$out_dir" ] && [ -n "$(ls -A "$out_dir")" ]; then
+    echo "output directory not empty: refusing to overwrite" >&2; exit 4
+  fi
+else
+  set_dir=${1:?backup set}; target_db=${2:?target database}; target_storage=${3:?target storage dir}
+  : "${CA_RESTORE_ADMIN_URL:?}" "${CA_BACKUP_PASSPHRASE_FILE:?}"
+  [[ "$target_db" =~ ^[a-z_][a-z0-9_]{0,62}$ ]] || { echo "invalid database name" >&2; exit 2; }
+fi
 hmac_key=$(printf 'cyberaudit-backup-manifest' | openssl dgst -sha256 -hmac "$(head -n1 "$CA_BACKUP_PASSPHRASE_FILE")" | awk '{print $NF}')
 actual=$(openssl dgst -sha256 -mac HMAC -macopt "hexkey:$hmac_key" "$set_dir/MANIFEST" | awk '{print $NF}')
 [ "$actual" = "$(cat "$set_dir/MANIFEST.hmac")" ] || { echo "MANIFEST authentication failed" >&2; exit 3; }
@@ -37,6 +51,13 @@ while read -r line; do
   [ "$(sha256sum "$work/$name" | cut -d' ' -f1)" = "$plain" ] || { echo "$name: plaintext hash mismatch" >&2; exit 3; }
   echo "verified $name"
 done < "$set_dir/MANIFEST"
+if [ -n "$extract_only" ]; then
+  mkdir -p "$out_dir"
+  cp "$work"/* "$out_dir"/
+  cp "$set_dir/MANIFEST" "$out_dir/MANIFEST"
+  echo "set verified and extracted into $out_dir"
+  exit 0
+fi
 
 admin_db_url=$CA_RESTORE_ADMIN_URL
 exists=$(psql --no-password -Atc "SELECT 1 FROM pg_database WHERE datname = '$target_db'" "$admin_db_url")

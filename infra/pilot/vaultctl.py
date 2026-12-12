@@ -20,6 +20,9 @@ no port.
     vaultctl.py rotate-db ROLE --user USER          # controlled DB password rotation
     vaultctl.py mfa-reset TARGET --user USER        # lost MFA device of another admin
     vaultctl.py generate-root KEYFILE...            # break-glass (quorum)
+    vaultctl.py escrow                              # DR kit for the custodians
+    vaultctl.py dr-vault SNAPSHOT                   # restore a snapshot on a NEW Vault
+    vaultctl.py dr-db --phase reconnect|static      # DB engine on a NEW PostgreSQL
 
 Pilot limitation (docs/OPERATIONS.md §15): the five unseal key shares, the
 administrators' initial passwords and their TOTP enrolment URLs are written under
@@ -466,7 +469,10 @@ def cmd_login(args: argparse.Namespace) -> None:
 
 
 def cmd_call(args: argparse.Namespace) -> None:
-    tok = root_token() if args.root else admin_token(args.user)
+    if args.breakglass:
+        tok = BREAKGLASS_TOKEN_FILE.read_text().strip()
+    else:
+        tok = root_token() if args.root else admin_token(args.user)
     body = json.loads(args.body) if args.body else None
     print(json.dumps(api(args.method, args.path, body, tok), indent=1))
 
@@ -582,6 +588,93 @@ def cmd_revoke_breakglass(_: argparse.Namespace) -> None:
     print("break-glass root token revoked and removed")
 
 
+BREAKGLASS_TOKEN_FILE = CUSTODIANS / "breakglass_root_token"
+DR_KIT = CUSTODIANS / "dr-kit"
+
+
+def _privileged_token() -> str:
+    """The break-glass token if one is outstanding, else the initial root token."""
+    if BREAKGLASS_TOKEN_FILE.exists():
+        return BREAKGLASS_TOKEN_FILE.read_text().strip()
+    return root_token()
+
+
+def cmd_escrow(_: argparse.Namespace) -> None:
+    """Disaster-recovery kit, kept offline by the custodians (Sprint 06.3): the backup
+    passphrase and the read-only archive credential. Both live in Vault, and Vault
+    itself is restored from an encrypted backup: without this kit a lost Vault cannot
+    be recovered. Together with 3 unseal key shares it is all a DR needs."""
+    tok = _privileged_token()
+    kv = {k: api("GET", f"cyberaudit/data/{k}", token=tok)["data"]["data"]
+          for k in ("backup", "archive/reader")}
+    _write_secret(DR_KIT / "backup_passphrase", kv["backup"]["passphrase"] + "\n")
+    _write_secret(DR_KIT / "archive_reader.env",
+                  f"CA_ARCHIVE_S3_ACCESS_KEY={kv['archive/reader']['access_key']}\n"
+                  f"CA_ARCHIVE_S3_SECRET_KEY={kv['archive/reader']['secret_key']}\n")
+    print(f"DR kit written to {DR_KIT} (backup passphrase, archive read-only credential)")
+
+
+def cmd_dr_vault(args: argparse.Namespace) -> None:
+    """Restore a raft snapshot on a NEW, empty Vault: a throw-away initialisation (one
+    key share, discarded), then a forced restore. Vault then holds the restored data and
+    keyring and is sealed: unseal it with the original key shares (3 of 5)."""
+    status = wait_for_vault()
+    if status.get("initialized"):
+        sys.exit("Vault is already initialised: dr-vault only runs on a new, empty Vault")
+    temp = api("PUT", "sys/init", {"secret_shares": 1, "secret_threshold": 1})
+    api("PUT", "sys/unseal", {"key": temp["keys_base64"][0]})
+    for _ in range(60):
+        try:
+            if api("GET", "sys/leader", token=temp["root_token"]).get("is_self"):
+                break
+        except VaultError:
+            pass
+        time.sleep(1)
+    data = Path(args.snapshot).read_bytes()
+    req = urllib.request.Request(  # noqa: S310
+        f"{ADDR}/v1/sys/storage/raft/snapshot-force", data=data, method="POST")
+    req.add_header("X-Vault-Token", temp["root_token"])
+    req.add_header("Content-Type", "application/octet-stream")
+    opener = urllib.request.build_opener(
+        urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=_ctx()))
+    with opener.open(req, timeout=120) as resp:
+        resp.read()
+    for _ in range(60):
+        st = api("GET", "sys/seal-status")
+        if st.get("sealed"):
+            break
+        time.sleep(1)
+    print(json.dumps({"restored_bytes": len(data), "sealed": st.get("sealed"),
+                      "threshold": st.get("t"), "shares": st.get("n")}))
+    print("unseal with the original key shares: vaultctl.py unseal KEY KEY KEY")
+
+
+def cmd_dr_db(args: argparse.Namespace) -> None:
+    """After a restore on a NEW PostgreSQL cluster: the restored database engine still
+    holds the old cluster's vault_root password. Reconnect with the initial password that
+    postgres-init set from Vault, rotate it again, then give every static role a new
+    password (the roles were created by db-roles; the dump holds no passwords).
+    Break-glass token required (quorum). Two phases: ``reconnect`` before the db-roles
+    job (which needs dynamic bootstrap credentials), ``static`` after it."""
+    tok = _privileged_token()
+    if args.phase == "static":
+        for name in STATIC_DB_ROLES:
+            api("POST", f"database/rotate-role/{name}", {}, tok)
+        print(f"static roles {', '.join(STATIC_DB_ROLES)} rotated on the new cluster")
+        return
+    vroot = api("GET", "cyberaudit/data/postgres/vault-root", token=tok)["data"]["data"]["password"]
+    cfg = api("GET", "database/config/cyberaudit", token=tok)["data"]
+    api("POST", "database/config/cyberaudit", {
+        "plugin_name": cfg["plugin_name"],
+        "connection_url": cfg["connection_details"]["connection_url"],
+        "username": "vault_root", "password": vroot,
+        "password_authentication": "scram-sha-256",
+        "allowed_roles": cfg["allowed_roles"], "verify_connection": True,
+    }, tok)
+    api("POST", "database/rotate-root/cyberaudit", {}, tok)
+    print("database engine reconnected to the new cluster; vault_root rotated")
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -602,6 +695,7 @@ def main() -> None:
     c.add_argument("body", nargs="?")
     c.add_argument("--user")
     c.add_argument("--root", action="store_true")
+    c.add_argument("--breakglass", action="store_true")
     s = sub.add_parser("secret-id")
     s.add_argument("service", choices=sorted(SERVICES))
     s.add_argument("--user", required=True)
@@ -617,6 +711,11 @@ def main() -> None:
     g = sub.add_parser("generate-root")
     g.add_argument("keys", nargs="+")
     sub.add_parser("revoke-breakglass")
+    sub.add_parser("escrow")
+    dv = sub.add_parser("dr-vault")
+    dv.add_argument("snapshot")
+    dd = sub.add_parser("dr-db")
+    dd.add_argument("--phase", choices=["reconnect", "static"], required=True)
     args = p.parse_args()
     handler = {
         "tls": cmd_tls, "init": cmd_init, "unseal": cmd_unseal, "db": cmd_db,
@@ -624,6 +723,7 @@ def main() -> None:
         "secret-id": cmd_secret_id, "snapshot": cmd_snapshot,
         "generate-root": cmd_generate_root, "rotate-db": cmd_rotate_db,
         "mfa-reset": cmd_mfa_reset, "revoke-breakglass": cmd_revoke_breakglass,
+        "escrow": cmd_escrow, "dr-vault": cmd_dr_vault, "dr-db": cmd_dr_db,
     }[args.cmd]
     try:
         handler(args)
