@@ -1,0 +1,15 @@
+{
+ "env": {
+  "CA_DATABASE_URL": "postgresql+psycopg://{{db:creds/bootstrap#username}}:{{db:creds/bootstrap#password|url}}@postgres:5432/cyberaudit?sslmode=verify-full&sslrootcert=/run/ca/ca.crt",
+  "CA_DB_ADMIN_URL": "postgresql+psycopg://{{db:creds/bootstrap#username}}:{{db:creds/bootstrap#password|url}}@postgres:5432/cyberaudit?sslmode=verify-full&sslrootcert=/run/ca/ca.crt",
+  "CA_REDIS_URL": "rediss://app:{{kv:redis#app_password|url}}@redis:6379/0?ssl_cert_reqs=required&ssl_ca_certs=/run/ca/ca.crt",
+  "CA_ENCRYPTION_KEY": "{{kv:app#encryption_key}}",
+  "CA_STORAGE_ENCRYPTION_KEY": "{{kv:app#storage_encryption_key}}",
+  "CA_S3_ACCESS_KEY": "{{kv:s3/app#access_key}}",
+  "CA_S3_SECRET_KEY": "{{kv:s3/app#secret_key}}",
+  "CA_TASK_SIGNING_KEY": "{{kv:app#task_signing_key}}",
+  "CA_AGENT_CA_KEY": "{{kv:app#agent_ca_key}}",
+  "CA_AGENT_CA_CERTIFICATE": "{{kv:app-gateway#ca_cert}}",
+  "CA_AGENT_GATEWAY_SECRET": "{{kv:app-gateway#secret}}"
+ }
+}

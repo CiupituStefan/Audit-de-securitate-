@@ -1,0 +1,538 @@
+#!/usr/bin/env python3
+"""CYBERAUDIT PRO pilot — Vault bootstrap and administration (Sprint 06.3).
+
+Runs on the pilot host (the administration bastion), standard library only. It talks
+to Vault over TLS at its address on the internal "secrets" network; Vault publishes
+no port.
+
+    vaultctl.py tls                   # Vault server certificate (pilot CA, once)
+    vaultctl.py init                  # initialise, unseal, mounts, audit, policies,
+                                      # AppRoles, administrators; imports the existing
+                                      # pilot secrets (encryption keys must not change)
+    vaultctl.py unseal KEYFILE...     # custodians, after every Vault restart (3 of 5)
+    vaultctl.py db                    # database secrets engine (PostgreSQL must be up)
+    vaultctl.py finalize              # revoke the initial root token, delete the
+                                      # legacy secret files
+    vaultctl.py login USER [--code N] # administrator login: password + TOTP
+    vaultctl.py call METHOD PATH [JSON] --user USER
+    vaultctl.py secret-id SERVICE --user USER       # rotate a service secret ID
+    vaultctl.py snapshot OUT --user USER
+    vaultctl.py generate-root KEYFILE...            # break-glass (quorum)
+
+Pilot limitation (docs/OPERATIONS.md §15): the five unseal key shares, the
+administrators' initial passwords and their TOTP enrolment URLs are written under
+secrets/custodians/ on this one host. In a real deployment each share goes to a
+different custodian and each TOTP secret only to its owner's authenticator app.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import hmac
+import json
+import os
+import secrets
+import shutil
+import ssl
+import struct
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+HERE = Path(__file__).resolve().parent
+SECRETS = HERE / "secrets"
+CUSTODIANS = SECRETS / "custodians"
+APPROLE_DIR = SECRETS / "approle"
+VAULT_TLS = SECRETS / "vault-tls"
+CA_CERT = SECRETS / "pilot_ca.crt"
+ADDR = os.environ.get("VAULT_ADDR", "https://172.31.250.10:8200")
+ROOT_TOKEN_FILE = CUSTODIANS / "root_token.initial"
+ADMIN_CIDR = os.environ.get("VAULT_ADMIN_CIDR", "172.31.250.1/32")  # the bastion
+
+APP_UID = 10001  # user "app" of the application image
+BACKUP_UID = 1000
+VAULT_UID, VAULT_GID = 100, 1000
+
+# service -> (policy, address on the secrets network, uid that reads the files)
+SERVICES: dict[str, tuple[str, str, int]] = {
+    "api": ("svc-api", "172.31.250.21", APP_UID),
+    "worker": ("svc-worker", "172.31.250.22", APP_UID),
+    "beat": ("svc-worker", "172.31.250.23", APP_UID),
+    "migrate": ("svc-migrate", "172.31.250.24", APP_UID),
+    "db-roles": ("svc-dbroles", "172.31.250.25", APP_UID),
+    "secrets-agent": ("svc-render", "172.31.250.30", 0),
+    "archive-agent": ("svc-archive-render", "172.31.250.31", 0),
+    "archive-init": ("svc-archive-init", "172.31.250.32", APP_UID),
+    "backup": ("svc-backup", "172.31.250.40", BACKUP_UID),
+}
+
+ADMINS = {"infra-alice": "admin-infra", "infra-dan": "admin-infra", "dba-bob": "admin-dba"}
+
+STATIC_DB_ROLES = {
+    "migrator": "cyberaudit_migrator",
+    "runtime": "cyberaudit_runtime",
+    "worker": "cyberaudit_worker",
+    "backup": "cyberaudit_backup",
+    "monitor": "cyberaudit_monitor",
+}
+
+
+class VaultError(Exception):
+    pass
+
+
+def _ctx() -> ssl.SSLContext:
+    return ssl.create_default_context(cafile=str(CA_CERT))
+
+
+def api(method: str, path: str, body: Any = None, token: str | None = None) -> Any:
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(f"{ADDR}/v1/{path}", data=data, method=method)  # noqa: S310
+    req.add_header("Content-Type", "application/json")
+    if token:
+        req.add_header("X-Vault-Token", token)
+    opener = urllib.request.build_opener(
+        urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=_ctx())
+    )
+    try:
+        with opener.open(req, timeout=30) as resp:
+            raw = resp.read()
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode(errors="replace")
+        try:
+            errors = json.loads(detail).get("errors", [])
+        except json.JSONDecodeError:
+            errors = [detail[:200]]
+        raise VaultError(f"{method} {path}: HTTP {exc.code} {errors}") from None
+    return json.loads(raw) if raw.strip() else None
+
+
+def _write_secret(path: Path, value: str, uid: int = 0, gid: int | None = None) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o400)
+    with os.fdopen(fd, "w") as fh:
+        fh.write(value)
+    os.chown(tmp, uid, uid if gid is None else gid)
+    os.chmod(tmp, 0o400)
+    os.replace(tmp, path)
+
+
+def _legacy(name: str, pem: bool = False) -> str:
+    raw = (SECRETS / name).read_text()
+    return raw.rstrip("\n") + "\n" if pem else raw.replace("\n", "").strip()
+
+
+def _new() -> str:
+    return secrets.token_urlsafe(32)
+
+
+def root_token() -> str:
+    return ROOT_TOKEN_FILE.read_text().strip()
+
+
+def wait_for_vault(expect_initialized: bool | None = None, timeout: int = 60) -> dict[str, Any]:
+    deadline = time.time() + timeout
+    while True:
+        try:
+            out = api("GET", "sys/seal-status")
+            if expect_initialized is None or out.get("initialized") == expect_initialized:
+                return out
+        except (VaultError, urllib.error.URLError, OSError):
+            pass
+        if time.time() > deadline:
+            raise VaultError("Vault did not answer")
+        time.sleep(1)
+
+
+# --- tls ---------------------------------------------------------------------------
+def cmd_tls(_: argparse.Namespace) -> None:
+    """Vault's own server certificate, signed by the pilot CA before the CA key is
+    moved into the Vault PKI (renewed later from the PKI, docs/OPERATIONS.md §15)."""
+    key = SECRETS / "pilot_ca.key"
+    if not key.exists():
+        sys.exit("pilot CA key not on disk (already imported into Vault); renew from the PKI")
+    VAULT_TLS.mkdir(parents=True, exist_ok=True, mode=0o750)
+    ext = VAULT_TLS / "ext.cnf"
+    ext.write_text(
+        "subjectAltName=DNS:vault,IP:172.31.250.10,IP:172.31.251.10,IP:127.0.0.1\n"
+        "extendedKeyUsage=serverAuth\nkeyUsage=critical,digitalSignature,keyEncipherment\n"
+    )
+    run = lambda *a: subprocess.run(a, check=True, capture_output=True)  # noqa: E731
+    run("openssl", "ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out",
+        str(VAULT_TLS / "vault.key"))
+    run("openssl", "req", "-new", "-key", str(VAULT_TLS / "vault.key"), "-subj", "/CN=vault",
+        "-out", str(VAULT_TLS / "vault.csr"))
+    run("openssl", "x509", "-req", "-in", str(VAULT_TLS / "vault.csr"), "-CA", str(CA_CERT),
+        "-CAkey", str(key), "-CAcreateserial", "-days", "365", "-sha256", "-extfile", str(ext),
+        "-out", str(VAULT_TLS / "vault.crt"))
+    shutil.copy(CA_CERT, VAULT_TLS / "ca.crt")
+    for f in ("vault.csr", "ext.cnf"):
+        (VAULT_TLS / f).unlink()
+    os.chown(VAULT_TLS, VAULT_UID, VAULT_GID)
+    for f in VAULT_TLS.iterdir():
+        os.chown(f, VAULT_UID, VAULT_GID)
+        os.chmod(f, 0o400 if f.suffix == ".key" else 0o444)
+    print("vault TLS certificate written")
+
+
+# --- init --------------------------------------------------------------------------
+def cmd_init(_: argparse.Namespace) -> None:
+    status = wait_for_vault()
+    if status.get("initialized"):
+        sys.exit("Vault is already initialised")
+    out = api("PUT", "sys/init", {"secret_shares": 5, "secret_threshold": 3})
+    for i, share in enumerate(out["keys_base64"], 1):
+        _write_secret(CUSTODIANS / f"unseal_key_{i}", share + "\n")
+    _write_secret(ROOT_TOKEN_FILE, out["root_token"] + "\n")
+    print("initialised: 5 key shares (threshold 3) written for the custodians")
+    for i in (1, 2, 3):
+        api("PUT", "sys/unseal", {"key": (CUSTODIANS / f"unseal_key_{i}").read_text().strip()})
+    tok = root_token()
+    configure(tok)
+
+
+def configure(tok: str) -> None:
+    # Audit first: from here on every request is recorded (HMAC-ed values). Two
+    # devices; if all audit devices fail Vault refuses requests (fail-closed).
+    api("PUT", "sys/audit/stdout", {"type": "file", "options": {"file_path": "stdout"}}, tok)
+    api("PUT", "sys/audit/file", {"type": "file", "options": {
+        "file_path": "/vault/logs/audit.log", "mode": "0600"}}, tok)
+    api("POST", "sys/mounts/cyberaudit", {"type": "kv", "options": {"version": "2"}}, tok)
+    api("POST", "cyberaudit/config", {"max_versions": 20}, tok)
+    api("POST", "sys/mounts/pki", {"type": "pki", "config": {"max_lease_ttl": "87600h"}}, tok)
+    api("POST", "sys/mounts/database", {"type": "database"}, tok)
+    api("POST", "sys/auth/approle", {"type": "approle"}, tok)
+    api("POST", "sys/auth/userpass", {"type": "userpass"}, tok)
+    import_kv(tok)
+    configure_pki(tok)
+    for f in sorted((HERE / "vault" / "policies").glob("*.hcl")):
+        api("PUT", f"sys/policies/acl/{f.stem}", {"policy": f.read_text()}, tok)
+    configure_approles(tok)
+    configure_admins(tok)
+    print("Vault configured")
+
+
+def import_kv(tok: str) -> None:
+    kv = {
+        "app": {
+            "encryption_key": _legacy("ca_encryption_key"),
+            "storage_encryption_key": _legacy("ca_storage_encryption_key"),
+            "task_signing_key": _legacy("task_signing_key"),
+            "agent_ca_key": _legacy("agent_ca_key", pem=True),
+        },
+        "app-gateway": {
+            "secret": _legacy("agent_gateway_secret"),
+            "ca_cert": _legacy("agent_ca_cert", pem=True),
+        },
+        "redis": {"app_password": _legacy("redis_password_app"), "monitor_password": _new()},
+        "s3/app": {"access_key": _legacy("s3_access_key"), "secret_key": _legacy("s3_secret_key")},
+        "s3/backup-reader": {"access_key": "backup-" + secrets.token_hex(8), "secret_key": _new()},
+        "s3/archive-backup": {"access_key": "arch-bk-" + secrets.token_hex(8), "secret_key": _new()},
+        "s3/archive-logs": {"access_key": "arch-log-" + secrets.token_hex(8), "secret_key": _new()},
+        "archive/admin": {"access_key": "arch-admin-" + secrets.token_hex(8), "secret_key": _new()},
+        "backup": {"passphrase": _legacy("backup_passphrase")},
+        "postgres/superuser": {"password": _legacy("pg_admin_password")},
+        "postgres/vault-root": {"password": _new()},
+        "smtp": {"username": "cyberaudit-relay", "password": _new()},
+        "logs/gateway": {
+            "vector_password": _new(),
+            "ops_password": _new(),
+            "audit_password": _new(),
+            "prometheus_password": _new(),
+        },
+    }
+    for path, data in kv.items():
+        api("POST", f"cyberaudit/data/{path}", {"data": data}, tok)
+    print(f"{len(kv)} secret paths written (values not shown)")
+
+
+def configure_pki(tok: str) -> None:
+    key = SECRETS / "pilot_ca.key"
+    bundle = key.read_text() + CA_CERT.read_text()
+    api("POST", "pki/config/ca", {"pem_bundle": bundle}, tok)
+    api("POST", "pki/config/urls", {"issuing_certificates": [f"{ADDR}/v1/pki/ca"]}, tok)
+    common = {"key_type": "ec", "key_bits": 256, "allow_bare_domains": True,
+              "allow_subdomains": False, "allow_glob_domains": False, "allow_any_name": False,
+              "enforce_hostnames": True, "server_flag": True, "client_flag": False,
+              "require_cn": True, "no_store": False}
+    api("POST", "pki/roles/internal", {**common, "allowed_domains": [
+        "postgres", "redis", "object-storage", "vault", "loki", "loki-gateway",
+        "mail-relay", "agent-gateway", "archive-storage", "prometheus", "alertmanager"],
+        "allow_ip_sans": True, "allow_localhost": True, "max_ttl": "8760h"}, tok)
+    api("POST", "pki/roles/edge", {**common, "allowed_domains": ["localhost", "pilot.cyberaudit.test"],
+        "allow_localhost": True, "allow_ip_sans": True, "max_ttl": "720h"}, tok)
+    print("PKI: pilot CA imported, roles internal and edge")
+
+
+def configure_approles(tok: str) -> None:
+    for name, (policy, ip, uid) in SERVICES.items():
+        api("POST", f"auth/approle/role/{name}", {
+            "token_policies": [policy], "token_ttl": "15m", "token_max_ttl": "1h",
+            "secret_id_ttl": "720h", "secret_id_num_uses": 0,
+            "secret_id_bound_cidrs": [f"{ip}/32"], "token_bound_cidrs": [f"{ip}/32"],
+        }, tok)
+        role_id = api("GET", f"auth/approle/role/{name}/role-id", token=tok)["data"]["role_id"]
+        secret_id = api("POST", f"auth/approle/role/{name}/secret-id", {}, tok)["data"]["secret_id"]
+        _write_secret(APPROLE_DIR / name / "role_id", role_id + "\n", uid)
+        _write_secret(APPROLE_DIR / name / "secret_id", secret_id + "\n", uid)
+    print(f"{len(SERVICES)} AppRoles (one per service, bound to its address)")
+
+
+def configure_admins(tok: str) -> None:
+    auths = api("GET", "sys/auth", token=tok)["data"]
+    accessor = auths["userpass/"]["accessor"]
+    method = api("POST", "identity/mfa/method/totp", {
+        "issuer": "CyberAudit-Pilot-Vault", "period": 30, "key_size": 20, "algorithm": "SHA1",
+        "digits": 6, "skew": 1, "max_validation_attempts": 5}, tok)["data"]["method_id"]
+    (CUSTODIANS / "totp_method_id").write_text(method + "\n")
+    api("POST", "identity/mfa/login-enforcement/admins", {
+        "mfa_method_ids": [method], "auth_method_accessors": [accessor]}, tok)
+    for user, policy in ADMINS.items():
+        password = _new()
+        api("POST", f"auth/userpass/users/{user}", {
+            "password": password, "token_policies": [policy], "token_ttl": "1h",
+            "token_max_ttl": "4h", "token_bound_cidrs": [ADMIN_CIDR],
+            "token_type": "service"}, tok)
+        entity = api("POST", "identity/entity", {"name": user, "metadata": {"role": policy}},
+                     tok)["data"]["id"]
+        api("POST", "identity/entity-alias", {"name": user, "canonical_id": entity,
+                                              "mount_accessor": accessor}, tok)
+        enrol = api("POST", "identity/mfa/method/totp/admin-generate",
+                    {"method_id": method, "entity_id": entity}, tok)["data"]
+        _write_secret(CUSTODIANS / "admins" / f"{user}.password", password + "\n")
+        _write_secret(CUSTODIANS / "admins" / f"{user}.totp", enrol["url"] + "\n")
+    print(f"{len(ADMINS)} administrators (userpass + mandatory TOTP)")
+
+
+# --- database engine -----------------------------------------------------------------
+def cmd_db(args: argparse.Namespace) -> None:
+    tok = root_token() if ROOT_TOKEN_FILE.exists() else admin_token(args.user)
+    vroot = api("GET", "cyberaudit/data/postgres/vault-root", token=tok)["data"]["data"]["password"]
+    api("POST", "database/config/cyberaudit", {
+        "plugin_name": "postgresql-database-plugin",
+        "connection_url": "postgresql://{{username}}:{{password}}@postgres:5432/cyberaudit"
+                          "?sslmode=verify-full&sslrootcert=/vault/tls/ca.crt",
+        "username": "vault_root", "password": vroot,
+        "password_authentication": "scram-sha-256",
+        "allowed_roles": ["bootstrap", "dba", "breakglass", *STATIC_DB_ROLES],
+        "verify_connection": True,
+    }, tok)
+    # From now on only Vault knows the password of vault_root.
+    api("POST", "database/rotate-root/cyberaudit", {}, tok)
+    for name, pg_role in STATIC_DB_ROLES.items():
+        api("POST", f"database/static-roles/{name}", {
+            "db_name": "cyberaudit", "username": pg_role, "rotation_period": "720h"}, tok)
+    revoke = [
+        "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = '{{name}}';",
+        'REASSIGN OWNED BY "{{name}}" TO cyberaudit_owner;',
+        'DROP OWNED BY "{{name}}";',
+        'DROP ROLE IF EXISTS "{{name}}";',
+    ]
+    dynamic = {
+        # Role bootstrap job only (db-roles), 15 minutes.
+        "bootstrap": (["CREATE ROLE \"{{name}}\" WITH LOGIN SUPERUSER PASSWORD '{{password}}' "
+                       "VALID UNTIL '{{expiration}}';"], "15m", "30m"),
+        # Individual DBA: read everything, monitoring, cancel sessions; no superuser.
+        "dba": (["CREATE ROLE \"{{name}}\" WITH LOGIN NOSUPERUSER NOCREATEROLE NOCREATEDB "
+                 "PASSWORD '{{password}}' VALID UNTIL '{{expiration}}' CONNECTION LIMIT 3;",
+                 'GRANT pg_read_all_data, pg_monitor, pg_signal_backend TO "{{name}}";'],
+                "1h", "4h"),
+        # Break-glass superuser, only through a quorum-generated root token.
+        "breakglass": (["CREATE ROLE \"{{name}}\" WITH LOGIN SUPERUSER PASSWORD '{{password}}' "
+                        "VALID UNTIL '{{expiration}}' CONNECTION LIMIT 2;"], "1h", "2h"),
+    }
+    for name, (creation, ttl, max_ttl) in dynamic.items():
+        api("POST", f"database/roles/{name}", {
+            "db_name": "cyberaudit", "creation_statements": creation,
+            "revocation_statements": revoke, "default_ttl": ttl, "max_ttl": max_ttl}, tok)
+    print("database engine: vault_root rotated; static roles "
+          f"{', '.join(STATIC_DB_ROLES)}; dynamic roles {', '.join(dynamic)}")
+
+
+def cmd_finalize(_: argparse.Namespace) -> None:
+    tok = root_token()
+    api("POST", "auth/token/revoke-self", {}, tok)
+    ROOT_TOKEN_FILE.unlink()
+    legacy = [
+        "agent_ca_cert", "agent_ca_key", "agent_gateway_secret", "backup_passphrase",
+        "ca_encryption_key", "ca_storage_encryption_key", "db_backup_password",
+        "db_backup_password_job", "db_migrator_password", "db_runtime_password",
+        "db_worker_password", "edge_tls.crt", "edge_tls.key", "pg_admin_password",
+        "pg_admin_password_bootstrap", "pilot_ca.key", "pilot_ca.srl", "redis_password",
+        "redis_password_app", "s3_access_key", "s3_config.json", "s3_secret_key",
+        "task_signing_key",
+    ]
+    removed = 0
+    for name in legacy:
+        p = SECRETS / name
+        if p.exists():
+            size = p.stat().st_size
+            with open(p, "r+b") as fh:  # best-effort overwrite before unlinking
+                fh.write(secrets.token_bytes(size))
+            p.unlink()
+            removed += 1
+    print(f"initial root token revoked; {removed} legacy secret files removed")
+
+
+# --- administrators ------------------------------------------------------------------
+def totp_now(url: str, at: float | None = None) -> str:
+    """The code the administrator's authenticator shows (pilot test harness)."""
+    q = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+    key = base64.b32decode(q["secret"][0] + "=" * (-len(q["secret"][0]) % 8))
+    counter = int((at or time.time()) // int(q.get("period", ["30"])[0]))
+    digest = hmac.new(key, struct.pack(">Q", counter), hashlib.sha1).digest()
+    off = digest[-1] & 0x0F
+    code = (struct.unpack(">I", digest[off : off + 4])[0] & 0x7FFFFFFF) % 1_000_000
+    return f"{code:06d}"
+
+
+def login(user: str, code: str | None = None) -> str:
+    password = (CUSTODIANS / "admins" / f"{user}.password").read_text().strip()
+    out = api("POST", f"auth/userpass/login/{user}", {"password": password})
+    auth = out.get("auth") or {}
+    req = auth.get("mfa_requirement")
+    if auth.get("client_token") and not req:
+        raise VaultError("login returned a token without MFA: enforcement missing")
+    if not req:
+        raise VaultError("no MFA requirement in the login answer")
+    if code is None:
+        code = totp_now((CUSTODIANS / "admins" / f"{user}.totp").read_text().strip())
+    method = next(iter(req["mfa_constraints"].values()))["any"][0]["id"]
+    out = api("POST", "sys/mfa/validate", {
+        "mfa_request_id": req["mfa_request_id"], "mfa_payload": {method: [code]}})
+    return out["auth"]["client_token"]
+
+
+def admin_token(user: str | None) -> str:
+    if not user:
+        sys.exit("--user is required (root token revoked)")
+    session = CUSTODIANS / "session" / f"{user}.token"
+    if session.exists():
+        tok = session.read_text().strip()
+        try:
+            api("GET", "auth/token/lookup-self", token=tok)
+            return tok
+        except VaultError:
+            session.unlink()
+    tok = login(user)
+    _write_secret(session, tok + "\n")
+    return tok
+
+
+def cmd_login(args: argparse.Namespace) -> None:
+    tok = login(args.user, args.code)
+    _write_secret(CUSTODIANS / "session" / f"{args.user}.token", tok + "\n")
+    info = api("GET", "auth/token/lookup-self", token=tok)["data"]
+    print(json.dumps({"user": args.user, "policies": info["policies"], "ttl": info["ttl"]}))
+
+
+def cmd_call(args: argparse.Namespace) -> None:
+    tok = root_token() if args.root else admin_token(args.user)
+    body = json.loads(args.body) if args.body else None
+    print(json.dumps(api(args.method, args.path, body, tok), indent=1))
+
+
+def cmd_secret_id(args: argparse.Namespace) -> None:
+    tok = admin_token(args.user)
+    policy, ip, uid = SERVICES[args.service]
+    old = (APPROLE_DIR / args.service / "secret_id").read_text().strip()
+    new = api("POST", f"auth/approle/role/{args.service}/secret-id", {}, tok)["data"]["secret_id"]
+    _write_secret(APPROLE_DIR / args.service / "secret_id", new + "\n", uid)
+    acc = api("POST", f"auth/approle/role/{args.service}/secret-id/lookup",
+              {"secret_id": old}, tok)
+    if acc:
+        api("POST", f"auth/approle/role/{args.service}/secret-id-accessor/destroy",
+            {"secret_id_accessor": acc["data"]["secret_id_accessor"]}, tok)
+    print(f"secret ID of {args.service} rotated; the previous one is destroyed")
+
+
+def cmd_snapshot(args: argparse.Namespace) -> None:
+    tok = admin_token(args.user)
+    req = urllib.request.Request(f"{ADDR}/v1/sys/storage/raft/snapshot")  # noqa: S310
+    req.add_header("X-Vault-Token", tok)
+    opener = urllib.request.build_opener(
+        urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=_ctx()))
+    with opener.open(req, timeout=120) as resp, open(args.out, "wb") as fh:
+        shutil.copyfileobj(resp, fh)
+    print(f"snapshot written: {args.out}")
+
+
+def cmd_unseal(args: argparse.Namespace) -> None:
+    for f in args.keys:
+        out = api("PUT", "sys/unseal", {"key": Path(f).read_text().strip()})
+        print(json.dumps({"sealed": out["sealed"], "progress": out["progress"], "t": out["t"]}))
+        if not out["sealed"]:
+            break
+
+
+def cmd_generate_root(args: argparse.Namespace) -> None:
+    """Break-glass: a root token from a quorum of custodians. Alerted from the audit
+    log (sys/generate-root); revoke it as soon as the emergency is over."""
+    otp = api("PUT", "sys/generate-root/attempt", {})["otp"]
+    nonce = api("GET", "sys/generate-root/attempt")["nonce"]
+    out: dict[str, Any] = {}
+    for f in args.keys:
+        out = api("PUT", "sys/generate-root/update",
+                  {"key": Path(f).read_text().strip(), "nonce": nonce})
+        if out.get("complete"):
+            break
+    if not out.get("complete"):
+        api("DELETE", "sys/generate-root/attempt")
+        sys.exit("quorum not reached; attempt cancelled")
+    encoded = base64.b64decode(out["encoded_token"] + "=" * (-len(out["encoded_token"]) % 4))
+    token = bytes(a ^ b for a, b in zip(encoded, otp.encode(), strict=False)).decode()
+    _write_secret(CUSTODIANS / "breakglass_root_token", token + "\n")
+    print("break-glass root token written to secrets/custodians/breakglass_root_token; "
+          "revoke it after use (vaultctl.py call POST auth/token/revoke-self --root-file)")
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("tls")
+    sub.add_parser("init")
+    u = sub.add_parser("unseal")
+    u.add_argument("keys", nargs="+")
+    d = sub.add_parser("db")
+    d.add_argument("--user")
+    sub.add_parser("finalize")
+    lg = sub.add_parser("login")
+    lg.add_argument("user")
+    lg.add_argument("--code")
+    c = sub.add_parser("call")
+    c.add_argument("method")
+    c.add_argument("path")
+    c.add_argument("body", nargs="?")
+    c.add_argument("--user")
+    c.add_argument("--root", action="store_true")
+    s = sub.add_parser("secret-id")
+    s.add_argument("service", choices=sorted(SERVICES))
+    s.add_argument("--user", required=True)
+    sn = sub.add_parser("snapshot")
+    sn.add_argument("out")
+    sn.add_argument("--user", required=True)
+    g = sub.add_parser("generate-root")
+    g.add_argument("keys", nargs="+")
+    args = p.parse_args()
+    handler = {
+        "tls": cmd_tls, "init": cmd_init, "unseal": cmd_unseal, "db": cmd_db,
+        "finalize": cmd_finalize, "login": cmd_login, "call": cmd_call,
+        "secret-id": cmd_secret_id, "snapshot": cmd_snapshot,
+        "generate-root": cmd_generate_root,
+    }[args.cmd]
+    try:
+        handler(args)
+    except VaultError as exc:
+        sys.exit(f"vaultctl: {exc}")
+
+
+if __name__ == "__main__":
+    main()

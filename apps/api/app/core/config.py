@@ -66,6 +66,15 @@ class Settings(BaseSettings):
     smtp_username: str | None = None
     smtp_password: SecretStr | None = None
     smtp_starttls: bool = False
+    # CA bundle that verifies the relay's certificate after STARTTLS (system store if
+    # unset). The certificate and host name are always verified.
+    smtp_ca_file: str | None = None
+    # Messages per minute per worker process (Celery rate limit of send_email).
+    smtp_rate_limit: str = "60/m"
+    # DKIM signing (all three, or none): key from the secret manager, PEM RSA >= 2048.
+    smtp_dkim_selector: str | None = None
+    smtp_dkim_domain: str | None = None
+    smtp_dkim_key: SecretStr | None = None
 
     # Celery
     celery_task_always_eager: bool = False

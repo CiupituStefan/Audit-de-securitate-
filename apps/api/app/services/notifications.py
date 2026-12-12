@@ -36,18 +36,20 @@ from app.models import (
 logger = logging.getLogger("cyberaudit.notifications")
 
 
-def _enqueue_email(to: str, subject: str, body: str) -> None:
+def _enqueue_email(to: str, subject: str, body: str, template: str = "generic") -> None:
     try:
+        from app.services.mailer import new_message_id
         from app.worker import send_email
 
-        send_email.delay(to, subject, body)
+        # The Message-ID is the idempotency key: fixed here, reused by every retry.
+        send_email.delay(to, subject, body, message_id=new_message_id(), template=template)
     except Exception:  # broker unavailable must not break the business flow
         logger.exception("Could not enqueue notification email")
 
 
 def notify_mfa_enabled(user: User) -> None:
     email = render_email("mfa_enabled", user.locale, user.full_name, when=utcnow())
-    _enqueue_email(user.email, email.subject, email.body)
+    _enqueue_email(user.email, email.subject, email.body, template="mfa_enabled")
 
 
 def preferences_for(db: Session, user_id: uuid.UUID) -> dict[NotificationKind, tuple[bool, bool]]:
@@ -113,7 +115,9 @@ def notify(
                     t("email.notification.footer", loc),
                 ]
             ).strip()
-            _enqueue_email(user.email, t("email.notification.subject", loc), body + "\n")
+            _enqueue_email(
+                user.email, t("email.notification.subject", loc), body + "\n", template=kind.value
+            )
     return created
 
 

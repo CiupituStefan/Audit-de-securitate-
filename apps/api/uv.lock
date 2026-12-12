@@ -867,6 +867,7 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "dkimpy" },
     { name = "httpx" },
     { name = "httpx2" },
     { name = "mypy" },
@@ -906,6 +907,7 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "dkimpy", specifier = ">=1.1.8" },
     { name = "httpx", specifier = ">=0.29.0" },
     { name = "httpx2", specifier = ">=2.18.1" },
     { name = "mypy", specifier = ">=2.4.1" },
@@ -914,6 +916,15 @@ dev = [
     { name = "pytest-cov", specifier = ">=7.1.0" },
     { name = "ruff", specifier = ">=0.17.6" },
 ]
+
+[[package]]
+name = "dkimpy"
+version = "1.1.8"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "dnspython" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/f0/6f/84e91828186bbfcedd7f9385ef5e0d369632444195c20e08951b7ffe0481/dkimpy-1.1.8.tar.gz", hash = "sha256:b5f60fb47bbf5d8d762f134bcea0c388eba6b498342a682a21f1686545094b77", size = 66979, upload-time = "2024-07-04T22:16:38.321Z" }
 
 [[package]]
 name = "dnspython"

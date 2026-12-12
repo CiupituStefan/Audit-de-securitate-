@@ -74,6 +74,22 @@ jobs:
             sleep 2
           done
           docker logs seaweed; exit 1
+      # Sprint 06.3: a real Vault server (dev mode, in memory, per-run root token) for
+      # the runtime secret injection tests (tests/test_vault_env.py).
+      - name: Start Vault (dev mode) with a per-run token
+        run: |
+          token="$(openssl rand -hex 16)"
+          echo "::add-mask::$token"
+          echo "CA_TEST_VAULT_TOKEN=$token" >> "$GITHUB_ENV"
+          echo "CA_TEST_VAULT_ADDR=http://127.0.0.1:8200" >> "$GITHUB_ENV"
+          image="$("$GITHUB_WORKSPACE/infra/ci/pull-pinned.sh" hashicorp/vault \
+            sha256:4e33b126a59c0c333b76fb4e894722462659a6bec7c48c9ee8cea56fccfd2569)"
+          docker run -d --name vault -p 127.0.0.1:8200:8200 -e VAULT_DEV_ROOT_TOKEN_ID="$token" "$image"
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:8200/v1/sys/health >/dev/null && exit 0
+            sleep 1
+          done
+          docker logs vault; exit 1
       # Sprint 04: the end-to-end agent test runs a real nginx mTLS gateway and targets
       # a dedicated loopback alias (no third-party host is ever contacted).
       - name: Install nginx and the isolated test address

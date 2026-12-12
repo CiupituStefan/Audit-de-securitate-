@@ -106,7 +106,9 @@ def send_password_reset(user: User, token: str) -> None:
             t("email.password_reset.ignore", loc),
         ]
     )
-    _enqueue_email(user.email, t("email.password_reset.subject", loc), body + "\n")
+    _enqueue_email(
+        user.email, t("email.password_reset.subject", loc), body + "\n", template="password_reset"
+    )
 
 
 def send_invitation(user: User, organization_name: str, token: str | None) -> None:
@@ -121,4 +123,9 @@ def send_invitation(user: User, organization_name: str, token: str | None) -> No
         parts += [_link(user, "accept-invitation", token)]
     else:
         parts += [f"{get_settings().app_base_url}/{loc}/login"]
-    _enqueue_email(user.email, t("email.invitation.subject", loc), "\n\n".join(parts) + "\n")
+    _enqueue_email(
+        user.email,
+        t("email.invitation.subject", loc),
+        "\n\n".join(parts) + "\n",
+        template="invitation",
+    )

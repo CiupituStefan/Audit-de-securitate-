@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import logging
 import smtplib
-from email.message import EmailMessage
 from typing import TYPE_CHECKING, Any
 
 from celery import Celery, signals
@@ -130,25 +129,20 @@ class ScanNotCompletedError(Exception):
     name="app.worker.send_email",
     autoretry_for=(smtplib.SMTPException, OSError),
     retry_backoff=True,
+    retry_backoff_max=600,
+    retry_jitter=True,
     max_retries=5,
+    rate_limit=_settings.smtp_rate_limit,
 )
-def send_email(to: str, subject: str, body: str) -> bool:
-    settings = get_settings()
-    if not settings.smtp_host:
-        logger.warning("SMTP not configured; email to %s not sent (subject=%r)", to, subject)
-        return False
-    msg = EmailMessage()
-    msg["From"] = settings.smtp_from
-    msg["To"] = to
-    msg["Subject"] = subject
-    msg.set_content(body)
-    with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=15) as smtp:
-        if settings.smtp_starttls:
-            smtp.starttls()
-        if settings.smtp_username and settings.smtp_password:
-            smtp.login(settings.smtp_username, settings.smtp_password.get_secret_value())
-        smtp.send_message(msg)
-    return True
+def send_email(
+    to: str, subject: str, body: str, message_id: str | None = None, template: str = "generic"
+) -> bool:
+    """Delivery through app.services.mailer (TLS verified, idempotent by Message-ID,
+    content-free delivery log). ``message_id`` is chosen when the email is queued, so
+    every retry of this task carries the same one."""
+    from app.services.mailer import deliver
+
+    return deliver(to, subject, body, message_id=message_id, template=template) != "disabled"
 
 
 @celery_app.task(  # type: ignore[untyped-decorator]
