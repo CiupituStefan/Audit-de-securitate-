@@ -646,3 +646,28 @@ visible.
   `pg_read_all_data`. Otherwise it refuses
   (`tests/test_db_roles.py::test_bootstrap_grants_connect_only_to_a_plain_backup_role`).
 * Backup and restore procedure and drill results: `docs/OPERATIONS.md` §14.
+
+## Sprint 06.3 — no schema change; credentials from Vault
+
+Alembic head stays `0010`. What changed is how the database is reached and administered
+(pilot, `infra/pilot`; docs/OPERATIONS.md §15–16, §21):
+
+| Login | Created by | Password | Used by |
+|---|---|---|---|
+| `cyberaudit_owner` (NOLOGIN) | `db-roles-bootstrap` | — | owns every object |
+| `cyberaudit_migrator`, `cyberaudit_runtime`, `cyberaudit_worker` | `db-roles-bootstrap` | Vault **static roles** (rotation `vaultctl.py rotate-db`) | migrate, api, worker/beat |
+| `cyberaudit_backup` (`pg_read_all_data`), `cyberaudit_monitor` (`pg_monitor`) | `postgres-init/10-roles.sh` (new cluster) | Vault static roles | backup job, PostgreSQL exporter |
+| `vault_root` (superuser, only from Vault's address) | `postgres-init/10-roles.sh` | initial value from Vault, rotated at once: only Vault knows it | Vault database engine |
+| `v-…-bootstrap-…` (superuser, 15 min) | Vault dynamic role | dynamic | the `db-roles` job only |
+| `v-userpass-dba-…` (read all, monitor, cancel; 1 h) | Vault dynamic role, per administrator after password + TOTP | dynamic | individual DBAs |
+| `v-…-breakglass-…` (superuser, 1 h) | Vault dynamic role, root token only (quorum) | dynamic | restore, incident; alerted |
+
+`pg_hba.conf`: TLS only (`hostssl`, SCRAM), the application database only, from the data
+network; `vault_root` only from Vault's address; `postgres` only by local peer.
+
+**Restore on a new cluster** (DR): the new cluster's initialisation creates the empty
+`cyberaudit` database, and network logins may only reach that database, so `restore.sh`
+restores into it with `CA_RESTORE_INTO_EMPTY=1` — only when it holds no relation at all —
+as the break-glass login with `CA_RESTORE_ROLE=cyberaudit_owner`. Roles are cluster
+objects and not in the dump: they are recreated by `postgres-init` and `db-roles`, and
+every static role gets a new password (`vaultctl.py dr-db --phase static`).

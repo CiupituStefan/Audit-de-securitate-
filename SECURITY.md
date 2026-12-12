@@ -555,3 +555,64 @@ Known limits that remain:
 - Backups are not scheduled by the platform.
 - S3 backup on production storage is not implemented in the script (versioning and
   replication are required).
+
+## Sprint 06.3 — pilot completion and operational security
+
+The product is still **not production-ready**: no QTSP is integrated and no qualified
+signature has been validated (R24 INCOMPLETE). The pilot holds synthetic data only.
+
+- **Secret manager (Vault).**
+  - No static secret in Compose files, images or versioned configuration. Services get
+    their secrets at start-up from Vault (one AppRole and one policy per service, secret
+    IDs bound to the service's address); infrastructure secrets and certificates are
+    rendered on tmpfs.
+  - Fail-closed: a sealed, unreachable or refusing Vault makes every service refuse to
+    start (exit 78), with one CRITICAL line that contains no value.
+  - Database passwords are Vault static roles (controlled rotation); DBAs get
+    individual 1-hour credentials; the superuser exists only as a break-glass dynamic
+    credential behind a quorum-generated root token.
+  - Access is audited by two Vault audit devices (values HMAC'd); 0 clear-text secrets
+    were found in the audit log, the central logs and the raw container logs.
+  - Limitation: single Vault node, Shamir unseal by custodians whose shares sit on the
+    pilot host; production needs HA and HSM/KMS auto-unseal.
+- **Administrator MFA and break-glass.**
+  - Vault administrators: individual accounts, password + mandatory TOTP, 1-hour tokens
+    bound to the bastion; infrastructure, database and archive administration are
+    separate policies, none can grant itself more.
+  - Break-glass: root token only from 3 of 5 custodians, alerted and e-mailed, revoked
+    after use; database superuser only through it, alerted.
+  - Lost MFA device: Vault admins reset by another admin; application users replace
+    the authenticator after a recovery-code login (no moment without MFA) or, with
+    every factor lost, a platform administrator resets MFA with a recorded reason
+    after an out-of-band identity check (audited, alerted, user notified). Privileged
+    users must enrol again at the next sign-in: **no permanent MFA bypass**.
+- **Central logs (R10).**
+  - Vector → Loki with separate `tech` and `audit` tenants, an authenticating gateway
+    (operators read technical logs only, auditors audit logs only, nobody deletes),
+    deletion disabled, configurable retention (30 / 400 days), masking re-applied at
+    the collector, and a WORM archive copy under COMPLIANCE object lock.
+  - Tested: collector stop, store outage, network loss, collector crash (duplicates
+    removed at export), 300 000-event burst, export integrity identical between Loki
+    and the WORM archive. A loss of events through Docker log rotation was found and
+    fixed.
+  - Finding: the archive administrator credential can remove the bucket's *default*
+    retention rule (locked versions stay protected); it is readable only by the archive
+    initialisation job.
+- **Monitoring.** Prometheus + Alertmanager (e-mail) cover availability, latency, API
+  errors, workers, queue, Redis, PostgreSQL, Vault, ClamAV, storage, archive, backups,
+  certificates, log delivery and the security events above. Metrics and
+  administration endpoints are not published.
+- **TLS.** Internal TLS everywhere (PostgreSQL verify-full, Redis, S3, Vault, Loki,
+  archive, SMTP) from the Vault PKI with automatic renewal; edge certificate renewed
+  automatically with an expiry alert. A publicly trusted certificate needs a real
+  domain: NOT EXECUTED.
+- **E-mail.** STARTTLS with verification, authentication, DKIM, idempotent Message-ID,
+  retries, rate limit, content-free delivery log, RO/EN templates; tested against the
+  pilot relay only. Real provider, SPF and DMARC: INCOMPLETE / NOT EXECUTED.
+- **Trusted lists.** Online sync through a dedicated egress proxy only; nothing
+  unverified is ever used; altered, expired, rolled-back lists are refused and alerted;
+  full history with provenance.
+- **Backup and DR (R8).** Scheduled, encrypted, authenticated backups (database,
+  objects, Vault snapshot, configuration) in a separate WORM archive; DR on new
+  infrastructure with a custodian DR kit — see `docs/OPERATIONS.md` §21.
+<!-- DR_SECURITY -->

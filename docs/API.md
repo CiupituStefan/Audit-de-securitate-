@@ -38,7 +38,8 @@ interactive docs at `/api/v1/docs` (development and staging only).
 | GET | `/auth/session` | partial | Current `SessionOut` (status shows whether MFA is pending) |
 | POST | `/auth/mfa/verify` | partial | `{code}` (TOTP or recovery code) → rotated session, `status=authenticated` |
 | POST | `/auth/mfa/enroll/start` | partial | → `{secret, otpauth_uri}` (pending until confirmed) |
-| POST | `/auth/mfa/enroll/confirm` | partial | `{code}` → `{recovery_codes[10]}`; enables MFA, rotates session, emails notification |
+| POST | `/auth/mfa/enroll/confirm` | partial | `{code}` → `{recovery_codes[10]}`; enables MFA, rotates session, emails notification. Sprint 06.3: also confirms a **replacement** authenticator (session that passed MFA only): old secret and recovery codes replaced, other sessions revoked, audit `auth.mfa_replaced`, e-mail `mfa_replaced` |
+| POST | `/auth/mfa/replace` | full (S class) | Sprint 06.3. `{current_password}` → `{secret, otpauth_uri}` for a new authenticator (lost or changed device; after a recovery-code login). The current one stays valid until confirmed. Wrong password → 400 `auth.current_password_invalid`; MFA not enabled → 400 |
 | POST | `/auth/password/change` | full | `{current_password, new_password}` (policy enforced); revokes other sessions (204) |
 
 *partial* = valid session, MFA may still be pending. *full* = MFA completed where required.
@@ -79,7 +80,7 @@ interactive docs at `/api/v1/docs` (development and staging only).
 ## Audit event actions (current)
 
 `auth.login`, `auth.logout`, `auth.account_locked`, `auth.mfa_verify`, `auth.mfa_enroll_start`,
-`auth.mfa_enroll_confirm`, `auth.mfa_enabled`, `auth.password_change`, `authz.denied`,
+`auth.mfa_enroll_confirm`, `auth.mfa_enabled`, `auth.mfa_replace_start`, `auth.mfa_replaced`, `admin.user_mfa_reset` (06.3), `auth.password_change`, `authz.denied`,
 `user.profile_update`, `user.platform_admin_created`, `organization.create`,
 `membership.create`. Outcomes: `success`, `failure`, `denied`.
 
@@ -211,6 +212,7 @@ budget → `429 rate_limit.exceeded` with `Retry-After`.
 | POST | `/admin/links/{id}/revoke` | `{reason}`; revokes active authorizations between the two organisations |
 | GET | `/admin/users?q&limit` | Users with memberships |
 | POST | `/admin/users/{id}/deactivate` · `/reactivate` | Not yourself; not the last platform admin; deactivation revokes sessions |
+| POST | `/admin/users/{id}/mfa-reset` | Sprint 06.3, last resort (authenticator and recovery codes lost, identity checked out of band). `{reason}` (10–2000 chars) → removes the authenticator and all recovery codes, revokes every session, audit `admin.user_mfa_reset` (reason kept), alert, e-mail `mfa_reset`. Not yourself (403 `admin.self_change`); no MFA set up → 409 `admin.mfa_not_enabled`. A user the policy requires MFA from must enrol again before anything else |
 | GET | `/admin/audit-events?action&organization_id&limit&before_id` | Administrative history (organisation, membership, invitation, admin actions and denials) |
 
 ### Audit team

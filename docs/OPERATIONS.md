@@ -558,15 +558,15 @@ docker compose -f infra/pilot/compose.yml up -d
 |---|---|---|
 | HTTPS | nginx edge, TLS 1.2/1.3, HSTS, only `127.0.0.1:8443` published | PASS (verified) |
 | Certificate | private pilot CA (P-384, 90 days, `keyUsage` + `basicConstraints`), edge certificate 30 days | private CA only — a publicly trusted certificate needs a real domain: NOT EXECUTED |
-| Secrets | files under `infra/pilot/secrets`, mounted as Compose secrets (0600, owner = the reading uid), read into the process environment by `env-from-secrets.sh` | file secrets; a secret **manager** (Vault/KMS) is NOT IMPLEMENTED |
+| Secrets | Sprint 06.3: HashiCorp Vault, injected at start-up per service (§15) | PASS (06.3); the 06.2 file secrets are only imported once by `vaultctl.py init` |
 | PostgreSQL | 16, SCRAM, `log_statement=ddl`, four application roles + read-only backup role, internal network | PASS |
 | Redis | password (`requirepass`), internal network, non-root | PASS (NOAUTH without the password) |
 | Worker + beat | separate containers, worker DB login, JSON logs | PASS |
 | Object storage | SeaweedFS, internal network; bucket created by `storage-init`; application identity scoped to the bucket with Read/Write/List/Tagging only (no Admin, no WriteAcp); objects are AES-GCM ciphertext from the application | PASS (create/delete bucket, `public-read` ACL and anonymous GET refused) |
 | ClamAV | `clamd`, internal network | PASS (clean → clean, EICAR → infected) |
-| Monitoring | container health checks; watchdog and maintenance tasks log CRITICAL/ERROR as JSON | central monitoring/alert routing NOT IMPLEMENTED (§13) |
-| Central logs | JSON logs, local `json-file` rotation (20 MB × 10 per container) | central shipping NOT IMPLEMENTED (§12) |
-| Backup | `backup` profile job (`infra/backup/backup.sh`), encrypted, HMAC manifest, 35-day retention | PASS (§14); scheduling by the host (cron/systemd timer) NOT IMPLEMENTED in Compose |
+| Monitoring | Sprint 06.3: Prometheus, Alertmanager (e-mail), blackbox probes, exporters, Loki ruler (§18) | PASS (06.3) |
+| Central logs | Sprint 06.3: Vector → Loki (tenants, RBAC) + WORM archive (§17) | PASS (06.3) |
+| Backup | `backup-scheduler` service + WORM archive (§21) | PASS (06.3) |
 | Signing | `report_signature_provider=disabled`; sandbox refused in staging | as designed — no QTSP integrated (R24) |
 
 ### 11.2 Secrets: rotation and recovery
@@ -674,8 +674,8 @@ Signing is disabled in the pilot. When a QTSP is integrated:
   Target for production: technical logs 90 days, audit export ≥ the retention of the
   audit records (§4), write-once storage, separate access (operators read technical
   logs; only the security officer reads the audit store).
-* **Central shipping, tamper-evident log storage and log alerting: NOT IMPLEMENTED in
-  the pilot.** The application side (structured JSON, correlation, masking, audit
+* **Sprint 06.3: central shipping, tamper-evident storage and log alerting are
+  implemented — see §17 and §18.** Historical note (06.2): The application side (structured JSON, correlation, masking, audit
   export with hash chain) is ready for a collector (e.g. a log agent reading the
   Docker JSON files and shipping to a store with object lock). Scanner, agent and QTSP
   logs follow the same format when they run on the platform side; the agent's local
@@ -683,8 +683,7 @@ Signing is disabled in the pilot. When a QTSP is integrated:
 
 ## 13. Alert rules
 
-To configure in the monitoring stack (NOT IMPLEMENTED in the pilot — today these are
-log lines and audit events only):
+Sprint 06.2 list of signals; Sprint 06.3 implements the alerting (§18):
 
 | Signal | Source | Severity |
 |---|---|---|
@@ -711,8 +710,7 @@ log lines and audit events only):
 * each file encrypted (`openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -md sha512`);
   `MANIFEST` with Alembic revision and plain + cipher SHA-256 of every file;
   `MANIFEST.hmac` keyed from the passphrase; sets older than 35 days deleted;
-* schedule: daily from the host (cron/systemd timer) — NOT IMPLEMENTED in Compose.
-  Copy the backup volume off-host.
+* schedule: Sprint 06.3 `backup-scheduler` and off-host WORM archive (§21).
 
 **Restore** (never over an existing database or a non-empty directory):
 
@@ -734,5 +732,260 @@ log lines and audit events only):
 | Pilot (staging; DB with trusted lists, catalogues, audit events; object volume with a synthetic encrypted canary) | backup 1.6 s, restore 2.0 s into `cyberaudit_restore` + new volume; overwrite of `cyberaudit` refused; roles/grants re-applied; `db-integrity-check` OK; row counts identical (7 tables); append-only triggers enabled; restored SeaweedFS served the canary, SHA-256 verified; `backup-verify` ok (no application documents in the pilot yet) — **PASS** |
 | Worker killed (SIGKILL) and restarted | healthy again in < 10 s; interrupted render jobs are reclaimed after their lease (Sprint 06.1 tests `tests/test_report_jobs.py`) — **PASS** |
 
-**Not yet measured:** RPO/RTO on production-size data, restore on a different host,
-restore of an S3 bucket from versioning/replication.
+**Sprint 06.3:** full DR on new infrastructure with measured RPO/RTO — §21. Still not
+measured: production-size data, a physically different host, S3 versioning/replication.
+
+## 15. Secret manager — HashiCorp Vault (Sprint 06.3)
+
+The pilot keeps **no static secret** in Compose files, images or versioned
+configuration. Every service obtains its secrets from Vault 1.21 at start-up.
+
+| Piece | Implementation |
+|---|---|
+| Vault | single node, integrated (raft) storage, TLS (pilot CA), no published port; reachable only on the internal `secrets` network (172.31.250.0/24) |
+| Unseal | Shamir, 5 shares, threshold 3 (`vaultctl.py unseal KEY KEY KEY`). A restarted Vault is sealed and **every service refuses to start** (fail-closed) |
+| Audit | two audit devices (stdout → central logs, file `/vault/logs/audit.log`); values are HMAC'd by Vault, never in clear |
+| Service identities | one AppRole per service (api, worker, beat, migrate, db-roles, secrets-agent, archive-agent, archive-init, backup), each with its own policy and its secret ID bound to the service's fixed address (`token_bound_cidrs`/`secret_id_bound_cidrs`) |
+| Injection | `app.core.vault_env` (`VAULT_SPEC_FILE`): AppRole login, KV v2 and database (static/dynamic) values put in the child process environment or in tmpfs files; on any failure: exit 78, one CRITICAL line without values (`secrets unavailable, refusing to start`, alert `SecretsUnavailable`) |
+| Infrastructure secrets | `app.core.secrets_agent`: renders PostgreSQL/Redis/S3/edge/monitoring/log secrets and PKI certificates onto tmpfs volumes; renews certificates before expiry |
+| Database | database secrets engine: static roles `migrator`, `runtime`, `worker`, `backup`, `monitor` (Vault holds and rotates the passwords); dynamic roles `bootstrap` (15 min, role job only), `dba` (1 h, individual), `breakglass` (1 h, quorum token only); `vault_root` known only to Vault |
+| PKI | pilot CA in Vault; roles `internal` (service certificates) and `edge` |
+| Administrators | userpass + **mandatory TOTP** (Vault login MFA), individual accounts: `infra-alice`, `infra-dan` (policy `admin-infra`), `dba-bob` (`admin-dba`); tokens 1 h, bound to the bastion address |
+
+**Separation (verified, `063-vault-tests-1.txt`):** the infra administrator cannot read
+database credentials or the break-glass role, rewrite policies, create administrator
+accounts, disable the audit device, destroy secret versions or read the archive
+administrator credential; the DBA cannot read application keys nor the break-glass role;
+the api cannot read the backup passphrase or the migrator password; the worker cannot
+read the PostgreSQL superuser; migrate cannot read SMTP. API credentials presented from
+another address are refused.
+
+**Operations** (`infra/pilot/vaultctl.py`, from the bastion):
+
+* `login USER` — password + TOTP; session token 1 h.
+* `rotate-db ROLE --user U` — controlled rotation of a database login: Vault sets a new
+  password, consumers are recreated. Measured: runtime rotated, old password refused,
+  `/health/ready` 200 after the restart.
+* `secret-id SERVICE --user U` — new secret ID; every previous one destroyed (old ID
+  refused afterwards).
+* `snapshot OUT --user U` — raft snapshot (the scheduled backup takes one every run).
+* `mfa-reset TARGET --user U` — lost TOTP device of another administrator (never on
+  oneself); old device refused, new enrolment handed over separately.
+* `finalize` — revokes the initial root token and deletes the legacy secret files. **Not
+  yet run on the pilot** (kept until the DR drill was complete; manual step).
+
+**Availability:** Prometheus scrapes Vault health; a sealed or unreachable Vault raises
+`VaultSealed` / `ProbeFailed`; services keep running with the secrets they hold and refuse to
+(re)start until Vault is unsealed.
+
+**Pilot limitation:** the five unseal shares, the administrators' passwords and TOTP
+enrolment URLs are written under `infra/pilot/secrets/custodians/` on the one pilot
+host. In a real deployment each share goes to a different custodian (offline), each TOTP
+secret only to its owner's authenticator, and Vault runs as an HA cluster with
+auto-unseal by an HSM/KMS.
+
+## 16. Break-glass and administrator MFA recovery
+
+**Vault root (quorum):** `vaultctl.py generate-root KEY KEY KEY` (3 custodians) → a root
+token in `secrets/custodians/breakglass_root_token`. Every attempt is in the audit log
+and raises `VaultRootTokenGenerated` (critical, e-mailed to `security@`). Revoke it as
+soon as the emergency is over: `vaultctl.py revoke-breakglass` (the token is refused
+afterwards). One share alone: "quorum not reached; attempt cancelled".
+
+**Database superuser:** only `database/creds/breakglass` (1 h), readable only with a
+root token; issuing it raises `BreakglassDatabaseCredential`. Revoke the lease after use
+(`sys/leases/revoke`); the role is dropped.
+
+**Separate administrators:** application administrators (platform admins, MFA in the
+application), infrastructure administrators (Vault `admin-infra`), database
+administrators (Vault `admin-dba`, individual dynamic logins), archive administrator
+(credential readable only by the archive init job, §17). Nobody holds two of these
+roles in the pilot.
+
+**Application users — lost MFA device (Sprint 06.3):**
+
+1. *Device lost, recovery codes available:* sign in with a single-use recovery code,
+   then **Settings → Security → Replace authenticator** (`POST /auth/mfa/replace`,
+   password asked again). The current authenticator stays valid until the new one is
+   confirmed (`/auth/mfa/enroll/confirm`): there is no moment without MFA. On
+   confirmation: 10 new recovery codes (old ones invalid), other sessions signed out,
+   audit `auth.mfa_replaced`, security e-mail (RO/EN).
+2. *Device and recovery codes lost:* a platform administrator verifies the person's
+   identity out of band (video call / known phone number / manager confirmation —
+   recorded in the ticket), then **Administration → Users → Reset MFA** with the reason
+   (`POST /admin/users/{id}/mfa-reset`). Removes the authenticator and every recovery
+   code, closes every session, audit `admin.user_mfa_reset` with the reason, alert
+   `MfaResetByAdministrator`, security e-mail to the user. Never on oneself. **Not an
+   exemption:** a user the policy requires MFA from (platform administrators, privileged
+   roles) can do nothing but enrol a new authenticator at the next sign-in. There is no
+   permanent MFA bypass anywhere.
+
+## 17. Central logs, WORM archive (R10)
+
+```
+docker logs (json-file, rotated) ─► Vector ─► loki-gateway (TLS, basic auth, RBAC) ─► Loki
+                                        └────► archive-proxy ─► SeaweedFS archive (object lock COMPLIANCE)
+```
+
+* **Sources:** every container of the pilot (api, worker, beat, PostgreSQL, Redis,
+  Vault + audit device, edge, object storage, ClamAV, mail relay, backup job and
+  scheduler, secrets agent, exporters). The Local Agent and the scanners log in the same
+  JSON format; the agent runs on the client's host and its local logs are not shipped
+  (by design). QTSP calls log through the API/worker (no QTSP integrated).
+* **Parsing:** JSON lines kept as they are; other formats wrapped with `ts` (UTC),
+  `level`, `service`, `stream`. `correlation_id` is the request's `X-Request-ID`
+  (edge → API → Celery).
+* **Tenants:** `audit` (Vault audit device, application audit-event mirrors) and `tech`
+  (everything else), separated at ingestion.
+* **Masking:** Vector re-applies the masking rules (passwords, tokens, keys, URL
+  credentials, bearer/basic) after the application's own filter. Secret scan over the
+  exports, raw Docker logs and the Vault audit log: 56 secret values (and their URL- and
+  base64-encoded forms) — **0 hits** (`063-secret-scan.txt`).
+* **RBAC (gateway):** `ops` reads `tech` only; `audit` reads `audit` only; nobody can
+  delete, change rules or push through the gateway; a forged `X-Scope-OrgID` is
+  overwritten. Loki has `deletion_mode: disabled`.
+* **Retention:** `tech` 30 days, `audit` 400 days (Loki overrides, configurable);
+  archive: logs 400 days, backups 35 days, **COMPLIANCE** object lock (no identity,
+  including the archive administrator, can delete or shorten a locked version).
+* **Export with integrity:** `infra/pilot/logexport.py export --user ops|audit --query Q
+  --since --until --out DIR` pages through Loki, removes duplicates on `event_id`,
+  writes `events.jsonl` (sorted) and `MANIFEST.json` (counts, SHA-256);
+  `logexport.py archive ...` reads the same window from the WORM archive (oldest locked
+  version, reports overwritten objects); `verify DIR` and `compare A B`.
+* **Delivery is at-least-once:** Vector checkpoints and its disk buffer survive restarts
+  and outages; duplicates are possible after a crash and are removed at export.
+
+**Tests (`063-log-tests.txt`, `063-volume.txt`, `063-worm*.txt`):**
+
+| Test | Result |
+|---|---|
+| Collector stopped during 5 000 events | 5 000/5 000 delivered, 3.1 s after restart |
+| Loki down 45 s | 5 000/5 000, 19.4 s after recovery |
+| Network loss (collector disconnected) | 5 000/5 000, 27.3 s after reconnection |
+| SIGKILL of the collector during 50 000 lines | 67 965 received → export: exactly 1..50 000 (17 978 duplicates removed) |
+| Export integrity | Loki export SHA-256 = WORM archive export SHA-256 (50 000 events) |
+| High volume | 200 000 events complete; burst of 300 000 over 3 rotated files complete in 17.3 s |
+| Lost events | **defect found and fixed:** rotated Docker log files were not read (174 966 lines lost in the first volume test); Vector now reads `*-json.log.*` too |
+| WORM | locked versions: delete / shorten retention / overwrite refused for every identity; writers cannot change the lock configuration or delete the bucket. **Finding:** the archive administrator could remove the *default* retention rule of the bucket (existing locked versions stay protected); mitigated: only the archive init job can read that credential, the infra administrator is denied it |
+
+## 18. Monitoring and alerts
+
+Prometheus (internal `mon` network, not published), Alertmanager → e-mail (pilot relay,
+§19), blackbox probes, exporters for PostgreSQL, Redis, Vault, Vector; log-derived rules
+evaluated by the Loki ruler. Neither metrics nor administration endpoints are published:
+the edge forwards only the application.
+
+| Alert | Source | Severity |
+|---|---|---|
+| `ProbeFailed` — blackbox probes: edge HTTPS, API readiness, Vault, object storage, WORM archive, Redis TLS, Loki gateway, mail relay STARTTLS, ClamAV, PostgreSQL | blackbox | critical |
+| `ApiErrorRateHigh` (5xx > 5 %), `ApiLatencyHigh` (p95 > 2 s) | edge logs → Vector metrics | warning |
+| `ScrapeTargetDown`, `PostgresDown`, `RedisDown`, `VaultSealed` | exporters | critical |
+| `WorkerNotProcessing` (no task completed in 10 min), `JobQueueBacklog` (> 100) | worker logs / Redis exporter | critical / warning |
+| `BackupFailed`, `BackupMissing` (26 h) | backup logs | critical |
+| `CertificateExpiresSoon` (< 14 days), `CertificateExpired` | blackbox TLS | warning / critical |
+| `LogDeliveryErrors`, `LogBufferGrowing` | Vector | warning |
+| `CriticalLogEvent`, `SecretsUnavailable` | Loki ruler (tech) | critical |
+| `VaultRootTokenGenerated`, `BreakglassDatabaseCredential`, `VaultPermissionDeniedBurst`, `DatabaseIntegrityDrift`, `MfaResetByAdministrator` | Loki ruler (audit) | critical / warning |
+| `TrustedListRefused`, `TrustedListSyncMissing` (26 h) | Loki ruler (tech) | critical / warning |
+
+Observed firing and e-mailed on the pilot: RedisDown (and resolved), ProbeFailed,
+ScrapeTargetDown, CriticalLogEvent, BackupMissing (pending), BreakglassDatabaseCredential,
+VaultPermissionDeniedBurst, VaultRootTokenGenerated (fired 22 s after the generation,
+e-mailed 30 s later), CertificateExpiresSoon, TrustedListRefused (16 s after the refusal,
+e-mailed 30 s later).
+
+## 19. E-mail
+
+* **Application side (implemented, tested):** SMTP with STARTTLS and certificate
+  verification, authentication, idempotent `Message-ID` (retries reuse it), retry with
+  backoff in the worker, rate limit (`CA_SMTP_RATE_LIMIT`), DKIM signing (rsa-sha256,
+  key from Vault) verified by `dkimpy` in the tests, RO/EN templates; the delivery log
+  records recipient domain, template, Message-ID and outcome — **never the content**.
+* **Pilot relay:** Mailpit behind STARTTLS + authentication; it keeps every message for
+  inspection and **delivers nothing outside**. Invitations, notifications, password
+  reset (RO and EN), approvals, audit completion and MFA security notices were sent and
+  inspected there (demo audit, §20 of the sprint report).
+* **Real provider: INCOMPLETE** — no provider account exists for the project. SPF, DKIM
+  DNS record and DMARC need a real sending domain: **NOT EXECUTED**. Before production:
+  provider with TLS-only submission, SPF `-all` for the provider, DKIM key in Vault and
+  its public key in DNS, DMARC `p=quarantine` then `reject`, bounce/complaint handling.
+
+## 20. TLS
+
+* **Internal TLS (implemented):** PostgreSQL (`hostssl` only, `verify-full`), Redis
+  (TLS + ACL), S3 (https), Vault, Loki gateway, archive, mail relay — certificates from
+  the Vault PKI, rendered on tmpfs by the secrets agent and renewed before expiry.
+* **Edge:** TLS 1.2/1.3, HSTS; certificate from the Vault PKI role `edge` (720 h,
+  renewed 10 days before expiry, edge reloaded). Auto-renewal tested with a 10-minute
+  TTL: serials rotated at 12:54:35, 12:56:35, 12:58:35 and the edge reloaded each time;
+  `CertificateExpiresSoon` fired and was e-mailed (`063-cert-renewal.txt`).
+* **Public CA certificate: NOT EXECUTED** — needs a real domain and an ACME client
+  (e.g. Let's Encrypt via the edge). The renewal/alert chain above is the same.
+
+## 21. Scheduled backup and disaster recovery (R8, Sprint 06.3)
+
+**Schedule:** `backup-scheduler` (started by a plain `compose up`; interval
+`CA_BACKUP_INTERVAL_SECONDS`, default 24 h, minimum 5 min; pilot: 15 min). Every run
+logs in to Vault again (backup AppRole) and writes one set:
+
+* PostgreSQL `pg_dump -Fc` (read-only role, credential from Vault);
+* object storage hot copy (documents, evidence, reports) with an INDEX of SHA-256;
+* Vault raft snapshot (all secrets, policies, PKI, identities);
+* non-secret configuration (Compose, Vault config/policies/specs, observability,
+  PostgreSQL configuration);
+* each file encrypted, `MANIFEST` + HMAC; then uploaded to the **separate** WORM archive
+  (other Compose project, other storage, object lock COMPLIANCE 35 days); the upload
+  checks the lock mode and size of every object.
+
+Monitoring: `BackupFailed`, `BackupMissing` (26 h). A failed run logs the failing step
+and deletes the partial set.
+
+**DR kit (custodians, offline):** 3 of the 5 unseal key shares, the backup passphrase and
+the read-only archive credential (`vaultctl.py escrow`). These are the only secrets a
+recovery needs: everything else is in the Vault snapshot. Without the kit, a lost Vault
+cannot be recovered (the snapshot is encrypted with a passphrase stored in Vault).
+
+**Procedure on new infrastructure** (empty hosts/volumes; the archive is intact):
+
+1. `restore.sh --extract <set> <dir>` with the DR kit: verifies the HMAC and every hash,
+   decrypts (nothing else needs to exist).
+2. New Vault: `vaultctl.py dr-vault vault.snap` (throw-away init, forced restore), then
+   `unseal` with 3 original shares; `generate-root` with 3 shares (break-glass).
+3. Secrets agent, PostgreSQL (new cluster), Redis, object storage, `storage-init`.
+4. `vaultctl.py dr-db --phase reconnect`; `db-roles` job; `dr-db --phase static` (new
+   passwords for every static role).
+5. Database: `restore.sh` with a break-glass database credential,
+   `CA_RESTORE_ROLE=cyberaudit_owner`, `CA_RESTORE_INTO_EMPTY=1` (the new cluster's empty
+   database); revoke the credential.
+6. Objects: `s3_tool.py restore-bucket` into the new, empty bucket (hashes verified).
+7. `compose up`: `migrate` (no-op upgrade, grants, catalogue, baseline), api, worker,
+   beat, web, edge, backup scheduler, monitoring.
+8. Verify: `db-integrity-check`, table fingerprints, document and signed-report hashes,
+   MFA login, a worker job; revoke the break-glass root token.
+
+<!-- DR_RESULTS -->
+
+## 22. EU trusted lists — online sync (Sprint 06.3)
+
+* The worker fetches the LOTL and the configured national lists (`CA_TRUST_TERRITORIES`)
+  twice a day (beat 05:13 and 17:13 UTC), **only** through the egress proxy given in
+  `CA_TRUST_PROXY_URL` (process-wide proxy variables are ignored, `trust_env` off);
+  `CA_TRUST_CA_BUNDLE` only for an intercepting proxy (`infra/pilot/egress-ca/`).
+  Authenticity never depends on TLS: the LOTL must verify against the certificates
+  pinned from the Official Journal, each national list against the certificates the
+  verified LOTL announces.
+* Kept: every accepted version (bytes gzip, SHA-256, sequence, issue / next update,
+  signer, source URL, parent LOTL) and every refusal with its reason — append-only
+  (`trusted_list_snapshots`); identical re-downloads are not stored twice.
+* Refused automatically: bad or missing signature, unexpected signer, wrong
+  territory/type, expired list, sequence lower than the last accepted one (rollback) or
+  same sequence with other content. The last accepted version stays in use until its
+  `next_update`; nothing unverified is ever used.
+* Alerts: `TrustedListRefused` (critical), `TrustedListSyncMissing` (no completed run in
+  26 h).
+* Pilot (12 Dec 2026, real lists): LOTL 399 and RO 86 downloaded online and identical to
+  the versions verified offline in 06.2 (UNCHANGED, same SHA-256); BG 65, HU 100, AT 76
+  ACCEPTED; real RO list with one byte changed → REJECTED `signature_invalid:
+  InvalidDigest`; egress cut → REJECTED `network: ConnectError`, alert fired and
+  e-mailed. In this sandbox the only way out is an intercepting HTTPS proxy, relayed to
+  the egress network (`.env`, not versioned).
