@@ -62,7 +62,7 @@ APP_UID = 10001  # user "app" of the application image
 BACKUP_UID = 1000
 VAULT_UID, VAULT_GID = 100, 1000
 
-# service -> (policy, address on the secrets network, uid that reads the files)
+# service -> (policy, address or CIDR on the secrets network, uid that reads the files)
 SERVICES: dict[str, tuple[str, str, int]] = {
     "api": ("svc-api", "172.31.250.21", APP_UID),
     "worker": ("svc-worker", "172.31.250.22", APP_UID),
@@ -72,7 +72,7 @@ SERVICES: dict[str, tuple[str, str, int]] = {
     "secrets-agent": ("svc-render", "172.31.250.30", 0),
     "archive-agent": ("svc-archive-render", "172.31.250.31", 0),
     "archive-init": ("svc-archive-init", "172.31.250.32", APP_UID),
-    "backup": ("svc-backup", "172.31.250.40", BACKUP_UID),
+    "backup": ("svc-backup", "172.31.250.40/31", BACKUP_UID),  # .40 one-shot, .41 scheduler
 }
 
 ADMINS = {"infra-alice": "admin-infra", "infra-dan": "admin-infra", "dba-bob": "admin-dba"}
@@ -274,12 +274,16 @@ def configure_pki(tok: str) -> None:
     print("PKI: pilot CA imported, roles internal and edge")
 
 
+def _cidr(addr: str) -> str:
+    return addr if "/" in addr else f"{addr}/32"
+
+
 def configure_approles(tok: str) -> None:
     for name, (policy, ip, uid) in SERVICES.items():
         api("POST", f"auth/approle/role/{name}", {
             "token_policies": [policy], "token_ttl": "15m", "token_max_ttl": "1h",
             "secret_id_ttl": "720h", "secret_id_num_uses": 0,
-            "secret_id_bound_cidrs": [f"{ip}/32"], "token_bound_cidrs": [f"{ip}/32"],
+            "secret_id_bound_cidrs": [_cidr(ip)], "token_bound_cidrs": [_cidr(ip)],
         }, tok)
         role_id = api("GET", f"auth/approle/role/{name}/role-id", token=tok)["data"]["role_id"]
         secret_id = api("POST", f"auth/approle/role/{name}/secret-id", {}, tok)["data"]["secret_id"]

@@ -6,6 +6,13 @@ modules:
       valid_status_codes: [200]
       fail_if_not_ssl: true
       tls_config: { ca_file: /run/ca/ca.crt }
+  https_edge:   # the public edge, checked under its public name (SNI + certificate name)
+    prober: http
+    timeout: 5s
+    http:
+      valid_status_codes: [200]
+      fail_if_not_ssl: true
+      tls_config: { ca_file: /run/ca/ca.crt, server_name: pilot.cyberaudit.test }
   https_s3:
     prober: http
     timeout: 5s

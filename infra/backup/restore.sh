@@ -55,3 +55,16 @@ if [ -f "$work/storage.tar" ]; then
   tar -C "$target_storage" -xf "$work/storage.tar"
   echo "storage restored into $target_storage"
 fi
+# Object storage hot copy: unpacked into <target-storage>/objects-copy with its INDEX; it
+# is uploaded into an empty bucket with `s3_tool.py restore-bucket` (docs/OPERATIONS.md).
+if [ -f "$work/objects.tar" ]; then
+  mkdir -p "$target_storage/objects-copy"
+  tar -C "$target_storage/objects-copy" -xf "$work/objects.tar"
+  echo "object storage copy unpacked into $target_storage/objects-copy"
+fi
+for extra in vault.snap config.tar; do
+  [ -f "$work/$extra" ] || continue
+  mkdir -p "$target_storage/recovery"
+  cp "$work/$extra" "$target_storage/recovery/$extra"
+  echo "$extra verified and placed in $target_storage/recovery"
+done

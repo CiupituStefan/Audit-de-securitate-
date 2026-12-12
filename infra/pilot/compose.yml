@@ -561,6 +561,7 @@ services:
     command:
       - --redis.addr=rediss://redis:6379
       - --redis.user=monitor
+      # Keyed by the URI with the user (the exporter adds --redis.user before the lookup).
       - --redis.password-file=/run/mon/redis_exporter_passwords.json
       - --tls-ca-cert-file=/run/ca/ca.crt
       - --check-single-keys=db0=default
@@ -583,22 +584,26 @@ services:
 
   # Scheduled backup (profile "backup"): started by the backup scheduler below, or
   # by hand: docker compose -f infra/pilot/compose.yml run --rm backup
-  backup:
+  backup: &backup
     image: cyberaudit-pilot-backup:local
     profiles: ["backup"]
     user: "1000:1000"
-    entrypoint: ["python3", "/backup/vault_env.py", "--"]
+    entrypoint: ["python3", "/opt/vault_env.py", "--"]
     command: ["bash", "/backup/backup.sh"]
-    environment:
+    environment: &backup-env
       VAULT_ADDR: https://172.31.250.10:8200 # secrets network (AppRoles are bound to it)
       VAULT_CACERT: /run/ca/ca.crt
       VAULT_SPEC_FILE: /pilot/specs/backup.json
       CA_BACKUP_DEST: /backups
+      VAULT_ENV_PY: /opt/vault_env.py
       CA_BACKUP_PASSPHRASE_FILE: /run/backup/passphrase
       CA_BACKUP_RETENTION_DAYS: "35"
       CA_BACKUP_S3_ENDPOINT: https://object-storage:8333
       CA_BACKUP_S3_BUCKET: cyberaudit-pilot-documents
       CA_BACKUP_VAULT_TOKEN_FILE: /run/backup/vault_token
+      CA_BACKUP_VAULT_ADDR: https://172.31.250.10:8200
+      CA_BACKUP_VAULT_CACERT: /run/ca/ca.crt
+      CA_BACKUP_CONFIG_DIR: /pilot-config
       CA_ARCHIVE_S3_ENDPOINT: https://archive-storage:8333
       CA_ARCHIVE_S3_BUCKET: cyberaudit-archive-backups
       AWS_CA_BUNDLE: /run/ca/ca.crt
@@ -608,15 +613,44 @@ services:
     tmpfs: ["/run/backup:uid=1000,gid=1000,mode=0700"]
     volumes:
       - ../backup:/backup:ro
-      - ../../apps/api/app/core/vault_env.py:/backup/vault_env.py:ro
+      - ../../apps/api/app/core/vault_env.py:/opt/vault_env.py:ro
       - ./vault/specs:/pilot/specs:ro
       - ./secrets/pilot_ca.crt:/run/ca/ca.crt:ro
       - backups:/backups
+      # Non-secret configuration included in every set (the secrets directory is not
+      # mounted: secrets live in Vault and in the Vault snapshot).
+      - ./compose.yml:/pilot-config/compose.yml:ro
+      - ./vault/vault.hcl:/pilot-config/vault/vault.hcl:ro
+      - ./vault/policies:/pilot-config/vault/policies:ro
+      - ./vault/specs:/pilot-config/vault/specs:ro
+      - ./observability:/pilot-config/observability:ro
+      - ./postgres:/pilot-config/postgres:ro
+      - ./postgres-init:/pilot-config/postgres-init:ro
+      - ./edge-tls.conf:/pilot-config/edge-tls.conf:ro
+      - ./s3-proxy.conf:/pilot-config/s3-proxy.conf:ro
     networks:
       secrets: { ipv4_address: 172.31.250.40 }
       data: {}
       archive-link: {}
     logging: *logging
+
+  # Scheduled backups: same identity and mounts as the one-shot job; the loop logs in to
+  # Vault again for every run (infra/backup/schedule.sh).
+  backup-scheduler:
+    <<: *backup
+    profiles: !reset []
+    entrypoint: ["bash", "/backup/schedule.sh"]
+    command: []
+    environment:
+      <<: *backup-env
+      CA_BACKUP_INTERVAL_SECONDS: "${CA_BACKUP_INTERVAL_SECONDS:-86400}"
+      CA_BACKUP_OFFSET_SECONDS: "${CA_BACKUP_OFFSET_SECONDS:-7200}"
+      CA_BACKUP_RUN_AT_START: "${CA_BACKUP_RUN_AT_START:-0}"
+    restart: unless-stopped
+    networks:
+      secrets: { ipv4_address: 172.31.250.41 }
+      data: {}
+      archive-link: {}
 
 networks:
   edge: {}

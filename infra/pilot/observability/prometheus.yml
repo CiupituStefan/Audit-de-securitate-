@@ -42,7 +42,7 @@ scrape_configs:
       - { target_label: __address__, replacement: "blackbox:9115" }
     static_configs:
       - targets:
-          - "https_2xx|https://edge:8443/ro"
+          - "https_edge|https://edge:8443/ro"
           - "http_2xx|http://api:8000/api/v1/health/ready"
           - "https_2xx|https://172.31.251.10:8200/v1/sys/health"
           - "https_s3|https://object-storage:8333/"

@@ -16,33 +16,66 @@
 #   CA_BACKUP_DEST             directory receiving backup sets (mounted, off-host)
 #   CA_BACKUP_PASSPHRASE_FILE  file with the encryption passphrase (>= 32 characters)
 #   CA_BACKUP_RETENTION_DAYS   delete sets older than this (default 35)
-set -euo pipefail
+#   CA_BACKUP_S3_ENDPOINT/_BUCKET/_ACCESS_KEY/_SECRET_KEY
+#                              optional: hot copy of the documents bucket with a
+#                              read-only identity (objects stay encrypted by the app)
+#   CA_BACKUP_VAULT_TOKEN_FILE optional: Vault token of the backup AppRole; adds a Raft
+#                              snapshot of Vault (CA_BACKUP_VAULT_ADDR, CA_BACKUP_VAULT_CACERT)
+#   CA_BACKUP_CONFIG_DIR       optional: non-secret configuration to include (tar)
+#   CA_ARCHIVE_S3_ENDPOINT/_BUCKET/_ACCESS_KEY/_SECRET_KEY
+#                              optional: write-only copy of the set to the WORM archive
+#                              (separate infrastructure, Object Lock COMPLIANCE)
+set -Eeuo pipefail
 umask 077
 
 : "${CA_BACKUP_DATABASE_URL:?}" "${CA_BACKUP_DEST:?}" "${CA_BACKUP_PASSPHRASE_FILE:?}"
 retention=${CA_BACKUP_RETENTION_DAYS:-35}
-pass_len=$(head -n1 "$CA_BACKUP_PASSPHRASE_FILE" | tr -d '\n' | wc -c)
-[ "$pass_len" -ge 32 ] || { echo "passphrase shorter than 32 characters" >&2; exit 2; }
 
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 set_dir="$CA_BACKUP_DEST/cyberaudit-$stamp"
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
-mkdir -p "$set_dir"
+here=$(cd "$(dirname "$0")" && pwd)
+step=start
 
 log() { printf '{"ts":"%s","service":"backup","level":"%s","message":"%s"}\n' \
   "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" "$1" "$2"; }
+# Any failure is logged in a fixed form that the log pipeline turns into the
+# cyberaudit_job_runs_total{job="backup",outcome="failure"} metric (alert BackupFailed);
+# an incomplete set is removed so it can never be mistaken for a good one.
+on_err() { [ "$BASH_SUBSHELL" -eq 0 ] || return 0; log ERROR "backup failed at step $step (exit $1)"; rm -rf "$set_dir"; }
+trap 'on_err $?' ERR
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$set_dir"
 
-log INFO "database dump started"
+step=passphrase
+pass_len=$(head -n1 "$CA_BACKUP_PASSPHRASE_FILE" | tr -d '\n' | wc -c)
+[ "$pass_len" -ge 32 ] || { echo "passphrase shorter than 32 characters" >&2; false; }
+
+step=database; log INFO "database dump started"
 pg_dump --format=custom --compress=6 --no-password --file "$work/database.dump" \
   --dbname "$CA_BACKUP_DATABASE_URL"
 pg_restore --list "$work/database.dump" > /dev/null  # the dump is readable
 revision=$(psql --no-password -Atc "SELECT version_num FROM alembic_version" "$CA_BACKUP_DATABASE_URL")
 
 if [ -n "${CA_BACKUP_STORAGE_DIR:-}" ]; then
-  log INFO "storage archive started"
+  step=storage; log INFO "storage archive started"
   tar -C "$CA_BACKUP_STORAGE_DIR" -cf "$work/storage.tar" .
+elif [ -n "${CA_BACKUP_S3_BUCKET:-}" ]; then
+  step=object-storage; log INFO "object storage hot copy started"
+  mkdir "$work/s3"
+  python3 "$here/s3_tool.py" snapshot-bucket "$work/s3"
+  tar -C "$work/s3" -cf "$work/objects.tar" .
+  rm -rf "$work/s3"
 fi
+if [ -n "${CA_BACKUP_VAULT_TOKEN_FILE:-}" ]; then
+  step=vault; log INFO "vault snapshot started"
+  python3 "$here/s3_tool.py" vault-snapshot "$work/vault.snap"
+fi
+if [ -n "${CA_BACKUP_CONFIG_DIR:-}" ]; then
+  step=config
+  tar -C "$CA_BACKUP_CONFIG_DIR" -cf "$work/config.tar" .
+fi
+step=encrypt
 
 enc() {  # AES-256-CBC, PBKDF2-SHA512 600k iterations, random salt
   openssl enc -aes-256-cbc -salt -pbkdf2 -iter 600000 -md sha512 \
@@ -53,7 +86,7 @@ enc() {  # AES-256-CBC, PBKDF2-SHA512 600k iterations, random salt
   echo "format=cyberaudit-backup/1"
   echo "created_at=$stamp"
   echo "alembic_revision=$revision"
-  for f in "$work"/database.dump "$work"/storage.tar; do
+  for f in "$work"/database.dump "$work"/storage.tar "$work"/objects.tar "$work"/vault.snap "$work"/config.tar; do
     [ -f "$f" ] || continue
     name=$(basename "$f")
     plain=$(sha256sum "$f" | cut -d' ' -f1)
@@ -64,6 +97,11 @@ enc() {  # AES-256-CBC, PBKDF2-SHA512 600k iterations, random salt
 } > "$set_dir/MANIFEST"
 hmac_key=$(printf 'cyberaudit-backup-manifest' | openssl dgst -sha256 -hmac "$(head -n1 "$CA_BACKUP_PASSPHRASE_FILE")" | awk '{print $NF}')
 openssl dgst -sha256 -mac HMAC -macopt "hexkey:$hmac_key" "$set_dir/MANIFEST" | awk '{print $NF}' > "$set_dir/MANIFEST.hmac"
+if [ -n "${CA_ARCHIVE_S3_BUCKET:-}" ]; then
+  step=archive; log INFO "archive upload started"
+  python3 "$here/s3_tool.py" archive-put "$set_dir"
+fi
+step=done
 log INFO "backup set $(basename "$set_dir") written (revision $revision)"
 
 # Retention: whole sets only, never the newest one.
