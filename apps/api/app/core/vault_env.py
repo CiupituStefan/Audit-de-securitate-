@@ -81,9 +81,12 @@ class VaultClient:
             raise VaultEnvError("VAULT_ADDR must use https")
         self.addr = addr.rstrip("/")
         self.timeout = timeout
-        self.context = (
-            ssl.create_default_context(cafile=cacert) if parsed.scheme == "https" else None
-        )
+        try:
+            self.context = (
+                ssl.create_default_context(cafile=cacert) if parsed.scheme == "https" else None
+            )
+        except (OSError, ssl.SSLError):
+            raise VaultEnvError(f"VAULT_CACERT ({cacert}) cannot be loaded") from None
         # Vault is reached directly, never through an HTTP proxy.
         self.opener = urllib.request.build_opener(
             urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=self.context)
@@ -190,7 +193,11 @@ def read_file(env: str, default: str) -> str:
 
 def write_file(path: str, value: str, spec: dict[str, Any]) -> None:
     directory = os.path.dirname(path) or "."
-    fd, tmp = tempfile.mkstemp(dir=directory, prefix=".vault-env-")
+    try:
+        os.makedirs(directory, mode=0o755, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=directory, prefix=".vault-env-")
+    except OSError:
+        raise VaultEnvError(f"cannot write secret file {path}") from None
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(value)

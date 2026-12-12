@@ -17,6 +17,8 @@ no port.
     vaultctl.py call METHOD PATH [JSON] --user USER
     vaultctl.py secret-id SERVICE --user USER       # rotate a service secret ID
     vaultctl.py snapshot OUT --user USER
+    vaultctl.py rotate-db ROLE --user USER          # controlled DB password rotation
+    vaultctl.py mfa-reset TARGET --user USER        # lost MFA device of another admin
     vaultctl.py generate-root KEYFILE...            # break-glass (quorum)
 
 Pilot limitation (docs/OPERATIONS.md §15): the five unseal key shares, the
@@ -266,7 +268,7 @@ def configure_pki(tok: str) -> None:
     api("POST", "pki/roles/internal", {**common, "allowed_domains": [
         "postgres", "redis", "object-storage", "vault", "loki", "loki-gateway",
         "mail-relay", "agent-gateway", "archive-storage", "prometheus", "alertmanager"],
-        "allow_ip_sans": True, "allow_localhost": True, "max_ttl": "8760h"}, tok)
+        "allow_ip_sans": True, "allow_localhost": True, "max_ttl": "2160h"}, tok)
     api("POST", "pki/roles/edge", {**common, "allowed_domains": ["localhost", "pilot.cyberaudit.test"],
         "allow_localhost": True, "allow_ip_sans": True, "max_ttl": "720h"}, tok)
     print("PKI: pilot CA imported, roles internal and edge")
@@ -316,6 +318,28 @@ def configure_admins(tok: str) -> None:
 def cmd_db(args: argparse.Namespace) -> None:
     tok = root_token() if ROOT_TOKEN_FILE.exists() else admin_token(args.user)
     vroot = api("GET", "cyberaudit/data/postgres/vault-root", token=tok)["data"]["data"]["password"]
+    if args.existing_cluster:
+        # A cluster initialised before Sprint 06.3 lacks the roles that
+        # postgres-init/10-roles.sh creates on a new one. Local peer login (no network
+        # password); the SQL, with the initial vault_root password, goes on stdin.
+        sql = f"""
+DO $$BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'cyberaudit_monitor') THEN
+    CREATE ROLE cyberaudit_monitor LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
+      NOREPLICATION CONNECTION LIMIT 3;
+    GRANT pg_monitor TO cyberaudit_monitor;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'vault_root') THEN
+    CREATE ROLE vault_root LOGIN SUPERUSER CONNECTION LIMIT 5;
+  END IF;
+END$$;
+ALTER ROLE vault_root PASSWORD '{vroot}';
+"""
+        subprocess.run(
+            ["docker", "compose", "-f", str(HERE / "compose.yml"), "exec", "-T", "-u",
+             "postgres", "postgres", "psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", "cyberaudit"],
+            input=sql.encode(), check=True)
+        print("existing cluster: roles cyberaudit_monitor and vault_root present")
     api("POST", "database/config/cyberaudit", {
         "plugin_name": "postgresql-database-plugin",
         "connection_url": "postgresql://{{username}}:{{password}}@postgres:5432/cyberaudit"
@@ -329,7 +353,7 @@ def cmd_db(args: argparse.Namespace) -> None:
     api("POST", "database/rotate-root/cyberaudit", {}, tok)
     for name, pg_role in STATIC_DB_ROLES.items():
         api("POST", f"database/static-roles/{name}", {
-            "db_name": "cyberaudit", "username": pg_role, "rotation_period": "720h"}, tok)
+            "db_name": "cyberaudit", "username": pg_role, "rotation_period": "8760h"}, tok)
     revoke = [
         "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = '{{name}}';",
         'REASSIGN OWNED BY "{{name}}" TO cyberaudit_owner;',
@@ -343,7 +367,8 @@ def cmd_db(args: argparse.Namespace) -> None:
         # Individual DBA: read everything, monitoring, cancel sessions; no superuser.
         "dba": (["CREATE ROLE \"{{name}}\" WITH LOGIN NOSUPERUSER NOCREATEROLE NOCREATEDB "
                  "PASSWORD '{{password}}' VALID UNTIL '{{expiration}}' CONNECTION LIMIT 3;",
-                 'GRANT pg_read_all_data, pg_monitor, pg_signal_backend TO "{{name}}";'],
+                 'GRANT pg_read_all_data, pg_monitor, pg_signal_backend TO "{{name}}";',
+                 'GRANT CONNECT ON DATABASE cyberaudit TO "{{name}}";'],
                 "1h", "4h"),
         # Break-glass superuser, only through a quorum-generated root token.
         "breakglass": (["CREATE ROLE \"{{name}}\" WITH LOGIN SUPERUSER PASSWORD '{{password}}' "
@@ -441,17 +466,61 @@ def cmd_call(args: argparse.Namespace) -> None:
 
 
 def cmd_secret_id(args: argparse.Namespace) -> None:
+    """New secret ID for a service; every other secret ID of that role is destroyed."""
     tok = admin_token(args.user)
-    policy, ip, uid = SERVICES[args.service]
-    old = (APPROLE_DIR / args.service / "secret_id").read_text().strip()
-    new = api("POST", f"auth/approle/role/{args.service}/secret-id", {}, tok)["data"]["secret_id"]
-    _write_secret(APPROLE_DIR / args.service / "secret_id", new + "\n", uid)
-    acc = api("POST", f"auth/approle/role/{args.service}/secret-id/lookup",
-              {"secret_id": old}, tok)
-    if acc:
-        api("POST", f"auth/approle/role/{args.service}/secret-id-accessor/destroy",
-            {"secret_id_accessor": acc["data"]["secret_id_accessor"]}, tok)
-    print(f"secret ID of {args.service} rotated; the previous one is destroyed")
+    _policy, _ip, uid = SERVICES[args.service]
+    base = f"auth/approle/role/{args.service}"
+    new = api("POST", f"{base}/secret-id", {}, tok)["data"]
+    _write_secret(APPROLE_DIR / args.service / "secret_id", new["secret_id"] + "\n", uid)
+    listed = api("LIST", f"{base}/secret-id", token=tok) or {}
+    destroyed = 0
+    for accessor in (listed.get("data") or {}).get("keys", []):
+        if accessor != new["secret_id_accessor"]:
+            api("POST", f"{base}/secret-id-accessor/destroy", {"secret_id_accessor": accessor}, tok)
+            destroyed += 1
+    print(f"secret ID of {args.service} rotated; {destroyed} previous secret ID(s) destroyed")
+
+
+# Consumers restarted after a controlled rotation (they read credentials at start).
+ROTATION_CONSUMERS = {
+    "runtime": ["api"],
+    "worker": ["worker", "beat"],
+    "migrator": [],
+    "backup": [],
+    "monitor": ["secrets-agent", "pg-exporter"],
+}
+
+
+def compose(*a: str) -> None:
+    subprocess.run(["docker", "compose", "-f", str(HERE / "compose.yml"), *a], check=True)
+
+
+def cmd_rotate_db(args: argparse.Namespace) -> None:
+    """Controlled rotation of a database login: Vault sets a new password, then the
+    services that use it are recreated (they read it at start)."""
+    tok = admin_token(args.user)
+    started = time.time()
+    api("POST", f"database/rotate-role/{args.role}", {}, tok)
+    for svc in ROTATION_CONSUMERS[args.role]:
+        compose("up", "-d", "--no-deps", "--force-recreate", "--wait", svc)
+    print(json.dumps({"rotated": args.role, "restarted": ROTATION_CONSUMERS[args.role],
+                      "seconds": round(time.time() - started, 1)}))
+
+
+def cmd_mfa_reset(args: argparse.Namespace) -> None:
+    """Lost MFA device of another administrator: destroy the TOTP secret, enrol a new
+    one (handed to its owner over a separate channel). Done by a different admin."""
+    if args.user == args.target:
+        sys.exit("an administrator cannot reset their own MFA")
+    tok = admin_token(args.user)
+    method = (CUSTODIANS / "totp_method_id").read_text().strip()
+    entity = api("GET", f"identity/entity/name/{args.target}", token=tok)["data"]["id"]
+    api("POST", "identity/mfa/method/totp/admin-destroy",
+        {"method_id": method, "entity_id": entity}, tok)
+    enrol = api("POST", "identity/mfa/method/totp/admin-generate",
+                {"method_id": method, "entity_id": entity}, tok)["data"]
+    _write_secret(CUSTODIANS / "admins" / f"{args.target}.totp", enrol["url"] + "\n")
+    print(f"MFA of {args.target} reset by {args.user}: old secret destroyed, new enrolment issued")
 
 
 def cmd_snapshot(args: argparse.Namespace) -> None:
@@ -503,6 +572,7 @@ def main() -> None:
     u.add_argument("keys", nargs="+")
     d = sub.add_parser("db")
     d.add_argument("--user")
+    d.add_argument("--existing-cluster", action="store_true")
     sub.add_parser("finalize")
     lg = sub.add_parser("login")
     lg.add_argument("user")
@@ -519,6 +589,12 @@ def main() -> None:
     sn = sub.add_parser("snapshot")
     sn.add_argument("out")
     sn.add_argument("--user", required=True)
+    rd = sub.add_parser("rotate-db")
+    rd.add_argument("role", choices=sorted(ROTATION_CONSUMERS))
+    rd.add_argument("--user", required=True)
+    mr = sub.add_parser("mfa-reset")
+    mr.add_argument("target")
+    mr.add_argument("--user", required=True)
     g = sub.add_parser("generate-root")
     g.add_argument("keys", nargs="+")
     args = p.parse_args()
@@ -526,7 +602,8 @@ def main() -> None:
         "tls": cmd_tls, "init": cmd_init, "unseal": cmd_unseal, "db": cmd_db,
         "finalize": cmd_finalize, "login": cmd_login, "call": cmd_call,
         "secret-id": cmd_secret_id, "snapshot": cmd_snapshot,
-        "generate-root": cmd_generate_root,
+        "generate-root": cmd_generate_root, "rotate-db": cmd_rotate_db,
+        "mfa-reset": cmd_mfa_reset,
     }[args.cmd]
     try:
         handler(args)

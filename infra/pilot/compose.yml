@@ -42,7 +42,7 @@ x-app: &app
     - dsscache:/var/lib/cyberaudit/dss-cache
   logging: *logging
   environment: &app-env
-    VAULT_ADDR: https://vault:8200
+    VAULT_ADDR: https://172.31.250.10:8200 # secrets network (AppRoles are bound to it)
     VAULT_CACERT: /run/ca/ca.crt
     CA_ENVIRONMENT: staging
     CA_LOG_FORMAT: json
@@ -81,7 +81,8 @@ services:
   # --- secrets ---------------------------------------------------------------------
   vault:
     image: hashicorp/vault:1.21@sha256:4e33b126a59c0c333b76fb4e894722462659a6bec7c48c9ee8cea56fccfd2569
-    command: ["server", "-config=/vault/config/vault.hcl"]
+    # The image entrypoint adds -config=/vault/config (the mounted vault.hcl).
+    command: ["server"]
     environment:
       SKIP_SETCAP: "true" # disable_mlock: no IPC_LOCK capability needed
       VAULT_ADDR: https://127.0.0.1:8200
@@ -111,7 +112,7 @@ services:
     read_only: true
     tmpfs: [/tmp]
     environment:
-      VAULT_ADDR: https://vault:8200
+      VAULT_ADDR: https://172.31.250.10:8200 # secrets network (AppRoles are bound to it)
       VAULT_CACERT: /run/ca/ca.crt
       VAULT_SPEC_FILE: /pilot/specs/secrets-agent.json
       AGENT_CERTS_FILE: /pilot/specs/secrets-agent-certs.json
@@ -181,7 +182,10 @@ services:
       - pgsec:/run/pg:ro
       - ./postgres/pg_hba.conf:/etc/cyberaudit/pg_hba.conf:ro
       - ./postgres-init:/docker-entrypoint-initdb.d:ro
-    networks: [data]
+    networks:
+      # Fixed address: administrators (DBA) connect from the bastion with
+      # sslmode=verify-full; the certificate carries this address.
+      data: { ipv4_address: 172.31.251.20 }
     logging: *logging
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d cyberaudit"]
@@ -454,7 +458,7 @@ services:
     entrypoint: ["python3", "/backup/vault_env.py", "--"]
     command: ["bash", "/backup/backup.sh"]
     environment:
-      VAULT_ADDR: https://vault:8200
+      VAULT_ADDR: https://172.31.250.10:8200 # secrets network (AppRoles are bound to it)
       VAULT_CACERT: /run/ca/ca.crt
       VAULT_SPEC_FILE: /pilot/specs/backup.json
       CA_BACKUP_DEST: /backups
@@ -489,7 +493,7 @@ networks:
     internal: true
     ipam:
       config:
-        - { subnet: 172.31.251.0/24, ip_range: 172.31.251.128/25 }
+        - { subnet: 172.31.251.0/24, gateway: 172.31.251.1, ip_range: 172.31.251.128/25 }
   egress: {}
   # Created once by networks.sh (shared with the archive project and with a
   # recovery project): 172.31.250.0/24, internal.

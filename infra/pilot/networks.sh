@@ -8,6 +8,6 @@
 # (disaster-recovery drill) can attach to them.
 set -eu
 docker network inspect cyberaudit-secrets >/dev/null 2>&1 ||
-  docker network create --internal --subnet 172.31.250.0/24 --ip-range 172.31.250.128/25 cyberaudit-secrets
+  docker network create --internal --subnet 172.31.250.0/24 --gateway 172.31.250.1 --ip-range 172.31.250.128/25 cyberaudit-secrets
 docker network inspect cyberaudit-archive-link >/dev/null 2>&1 ||
-  docker network create --internal --subnet 172.31.252.0/24 --ip-range 172.31.252.128/25 cyberaudit-archive-link
+  docker network create --internal --subnet 172.31.252.0/24 --gateway 172.31.252.1 --ip-range 172.31.252.128/25 cyberaudit-archive-link

@@ -14,7 +14,8 @@ path "cyberaudit/undelete/*" { capabilities = ["update"] }
 path "cyberaudit/destroy/*" { capabilities = ["deny"] }
 
 path "auth/approle/role/+/role-id" { capabilities = ["read"] }
-path "auth/approle/role/+/secret-id" { capabilities = ["update"] }
+path "auth/approle/role/+/secret-id" { capabilities = ["update", "list"] }
+path "auth/approle/role/+/secret-id/lookup" { capabilities = ["update"] }
 path "auth/approle/role/+/secret-id-accessor/destroy" { capabilities = ["update"] }
 path "auth/approle/role/+/secret-id-accessor/lookup" { capabilities = ["update"] }
 path "auth/approle/role" { capabilities = ["list"] }
@@ -47,3 +48,6 @@ path "auth/token/revoke-accessor" { capabilities = ["update"] }
 path "sys/storage/raft/snapshot" { capabilities = ["read"] }
 path "sys/audit" { capabilities = ["read", "sudo"] }
 path "sys/seal-status" { capabilities = ["read"] }
+# Emergency stop: seal Vault (every service then fails closed at its next start;
+# unsealing needs 3 of the 5 custodians).
+path "sys/seal" { capabilities = ["update", "sudo"] }

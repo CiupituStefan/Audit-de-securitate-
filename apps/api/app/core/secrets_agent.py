@@ -116,23 +116,36 @@ def run_round(now: datetime) -> dict[str, int]:
         read_file("VAULT_SECRET_ID_FILE", "/run/secrets/vault_secret_id"),
     )
     resolver = Resolver(client, os.environ.get("VAULT_KV_MOUNT", "cyberaudit"))
-    changed = 0
+    changed = issued = 0
+    failed: list[str] = []
+    # Items are independent: one unreadable reference (e.g. a database credential
+    # before the database engine is configured) does not stop the others, notably
+    # certificate renewals. The round only counts as healthy when all succeeded.
     for path, file_spec in (spec.get("files") or {}).items():
-        if _write_if_changed(path, resolver.render(str(file_spec["value"])), file_spec):
-            changed += 1
-            _log("INFO", "secret file updated", path=path)
-    issued = 0
+        try:
+            if _write_if_changed(path, resolver.render(str(file_spec["value"])), file_spec):
+                changed += 1
+                _log("INFO", "secret file updated", path=path)
+        except VaultEnvError as exc:
+            failed.append(path)
+            _log("ERROR", f"secret file not rendered: {exc}", path=path)
     for base, cert_spec in certs.items():
-        if issue_cert(client, base, cert_spec, now):
-            issued += 1
-            _log(
-                "INFO",
-                "certificate issued",
-                path=f"{base}.crt",
-                common_name=cert_spec["common_name"],
-            )
+        try:
+            if issue_cert(client, base, cert_spec, now):
+                issued += 1
+                _log(
+                    "INFO",
+                    "certificate issued",
+                    path=f"{base}.crt",
+                    common_name=cert_spec["common_name"],
+                )
+        except VaultEnvError as exc:
+            failed.append(f"{base}.crt")
+            _log("ERROR", f"certificate not issued: {exc}", path=f"{base}.crt")
     with contextlib.suppress(VaultEnvError):
         client.request("POST", "auth/token/revoke-self", {})
+    if failed:
+        raise VaultEnvError(f"{len(failed)} item(s) failed: {', '.join(failed)}")
     return {"files_changed": changed, "certificates_issued": issued}
 
 
