@@ -1,0 +1,7 @@
+{{ greeting }}
+
+Un administrator al platformei a resetat autentificarea multi-factor a contului dumneavoastră CYBERAUDIT PRO la data de {{ when }}, la cererea dumneavoastră, după verificarea identității. Toate sesiunile au fost închise. La următoarea autentificare trebuie să configurați un nou dispozitiv de autentificare.
+
+Dacă nu ați solicitat această operațiune, contactați imediat echipa de securitate.
+
+— Echipa de securitate CYBERAUDIT PRO

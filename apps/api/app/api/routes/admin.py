@@ -8,6 +8,7 @@ the ``create-admin`` CLI), so nobody can raise their own privileges here.
 
 from __future__ import annotations
 
+import logging
 import uuid
 from typing import Annotated
 
@@ -26,6 +27,7 @@ from app.models import (
     AuditAuthorization,
     AuditEvent,
     Membership,
+    MfaRecoveryCode,
     Organization,
     ProviderClientLink,
     User,
@@ -37,12 +39,15 @@ from app.schemas.admin import (
     LinkCreate,
     LinkOut,
     LinkRevoke,
+    MfaResetRequest,
 )
 from app.schemas.organizations import AuditEventOut, OrganizationUpdate
 from app.services import audits as audit_svc
 from app.services import notifications
 from app.services.audit import record_event
 from app.services.sessions import revoke_all_sessions
+
+logger = logging.getLogger("cyberaudit.admin")
 
 router = APIRouter(prefix="/admin", tags=["platform administration"], dependencies=[AdminLimit])
 
@@ -434,6 +439,53 @@ def deactivate_user(user_id: uuid.UUID, auth: PlatformAdmin, db: DB, ctx: Ctx) -
 @router.post("/users/{user_id}/reactivate", response_model=AdminUserOut)
 def reactivate_user(user_id: uuid.UUID, auth: PlatformAdmin, db: DB, ctx: Ctx) -> AdminUserOut:
     return _set_user_active(user_id, True, auth, db, ctx)
+
+
+@router.post("/users/{user_id}/mfa-reset", response_model=AdminUserOut)
+def reset_user_mfa(
+    user_id: uuid.UUID, body: MfaResetRequest, auth: PlatformAdmin, db: DB, ctx: Ctx
+) -> AdminUserOut:
+    """Sprint 06.3: last-resort recovery when a person lost the authenticator *and*
+    the recovery codes, after an out-of-band identity check. Removes the authenticator
+    and every recovery code and closes every session. It is not an exemption: a user
+    the policy requires MFA from (platform administrators, privileged roles) can do
+    nothing but enroll a new authenticator at the next sign-in. Never on oneself;
+    audited with the reason, logged at WARNING for alerting, and the user is told."""
+    user = db.get(User, user_id)
+    if user is None:
+        raise not_found()
+    if user.id == auth.user.id:
+        raise AppError("admin.self_change", status.HTTP_403_FORBIDDEN)
+    if not user.mfa_enabled and not user.mfa_pending_secret_encrypted:
+        raise AppError("admin.mfa_not_enabled", status.HTTP_409_CONFLICT)
+    user.mfa_enabled = False
+    user.mfa_secret_encrypted = None
+    user.mfa_pending_secret_encrypted = None
+    user.mfa_last_used_step = None
+    codes = db.query(MfaRecoveryCode).filter(MfaRecoveryCode.user_id == user.id).delete()
+    revoked = revoke_all_sessions(db, user.id)
+    _log(
+        db,
+        auth,
+        ctx,
+        "admin.user_mfa_reset",
+        target_type="user",
+        target_id=user.id,
+        details={
+            "email": user.email,
+            "reason": body.reason,
+            "recovery_codes_removed": codes,
+            "sessions_revoked": revoked,
+        },
+    )
+    db.commit()
+    logger.warning(
+        "mfa reset by administrator",
+        extra={"target_user_id": str(user.id), "actor_user_id": str(auth.user.id)},
+    )
+    notifications.notify_mfa_changed(user, "mfa_reset")
+    db.refresh(user)
+    return _user_out(user)
 
 
 # ---------------------------------------------------------------------------

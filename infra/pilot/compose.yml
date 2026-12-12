@@ -40,6 +40,7 @@ x-app: &app
     - ./vault/specs:/pilot/specs:ro
     - ./secrets/pilot_ca.crt:/run/ca/ca.crt:ro
     - dsscache:/var/lib/cyberaudit/dss-cache
+    - ./egress-ca:/run/egress-ca:ro
   logging: *logging
   environment: &app-env
     VAULT_ADDR: https://172.31.250.10:8200 # secrets network (AppRoles are bound to it)
@@ -69,6 +70,12 @@ x-app: &app
     CA_REPORT_INDEPENDENT_VALIDATOR: dss
     CA_TRUST_LISTS_ENABLED: "true"
     CA_TRUST_TERRITORIES: RO
+    # Sprint 06.3: the lists are fetched only through this egress proxy (an
+    # allow-listed forward proxy), never through process-wide proxy variables; empty =
+    # direct over the "egress" network. A CA bundle (./egress-ca/ca.crt) is needed only
+    # for an intercepting proxy: the lists' authenticity is their XML signature.
+    CA_TRUST_PROXY_URL: "${CA_TRUST_PROXY_URL:-}"
+    CA_TRUST_CA_BUNDLE: "${CA_TRUST_CA_BUNDLE:-}"
     # Pilot mail relay (STARTTLS + authentication, certificate verified). It keeps
     # every message for inspection and delivers nothing outside (docs/OPERATIONS.md §19).
     CA_SMTP_HOST: mail-relay

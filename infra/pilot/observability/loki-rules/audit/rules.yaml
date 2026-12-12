@@ -22,3 +22,9 @@ groups:
         labels: { severity: critical, tenant: audit }
         annotations:
           summary: "Database privilege/structure drift detected (R27 watchdog)"
+      # Sprint 06.3: last-resort MFA recovery by a platform administrator.
+      - alert: MfaResetByAdministrator
+        expr: sum(count_over_time({stream="audit"} |= "admin.user_mfa_reset" [10m])) > 0
+        labels: { severity: critical, tenant: audit }
+        annotations:
+          summary: "A platform administrator reset a user's MFA (check the reason in the audit log)"

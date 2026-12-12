@@ -355,7 +355,18 @@ def trusted_lists_sync() -> dict[str, Any]:
     with get_sessionmaker()() as db:
         report = sync(db)
         db.commit()
-    return report.as_dict()
+    result = report.as_dict()
+    # One line per run (statuses only) for the staleness alert; refusals are also
+    # logged at ERROR by the sync itself.
+    logger.info(
+        "trusted lists sync finished",
+        extra={
+            "ok": report.ok,
+            "lotl": (result.get("lotl") or {}).get("status"),
+            "lists": {k: v.get("status") for k, v in (result.get("lists") or {}).items()},
+        },
+    )
+    return result
 
 
 @celery_app.task(name="app.worker.db_integrity_watchdog")  # type: ignore[untyped-decorator]

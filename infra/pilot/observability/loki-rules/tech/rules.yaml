@@ -12,3 +12,15 @@ groups:
         labels: { severity: critical, tenant: tech }
         annotations:
           summary: "{{ $labels.service }} refused to start: secrets unavailable (Vault sealed/unreachable/denied)"
+      # Sprint 06.3: EU trusted lists (scheduled twice a day by the worker).
+      - alert: TrustedListRefused
+        expr: sum(count_over_time({service="worker"} |= "trusted list refused" [15m])) > 0
+        labels: { severity: critical, tenant: tech }
+        annotations:
+          summary: "A trusted list download was refused (signature, rollback, expiry, network); the last accepted version stays in use until it expires"
+      - alert: TrustedListSyncMissing
+        expr: absent_over_time({service="worker"} |= "trusted lists sync finished" [26h])
+        for: 30m
+        labels: { severity: warning, tenant: tech }
+        annotations:
+          summary: "No trusted-list sync has completed in 26 hours"

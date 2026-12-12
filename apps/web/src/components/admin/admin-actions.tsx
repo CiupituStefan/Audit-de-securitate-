@@ -128,6 +128,48 @@ export function RevokeLinkButton({ linkId }: { linkId: string }) {
   );
 }
 
+export function MfaResetButton({ userId }: { userId: string }) {
+  const t = useTranslations("Admin");
+  const tc = useTranslations("Common");
+  const locale = useLocale();
+  const { busy, error, run } = useAction();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  if (!open) {
+    return (
+      <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
+        {t("mfaReset")}
+      </Button>
+    );
+  }
+  return (
+    <form
+      method="post"
+      className="flex w-full max-w-sm flex-col gap-2"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (await run(() => apiFetch(`/admin/users/${userId}/mfa-reset`, { method: "POST", locale, body: { reason } }))) {
+          setOpen(false);
+          setReason("");
+        }
+      }}
+    >
+      <Field id={`mfa-reset-${userId}`} label={t("mfaResetReason")} help={t("mfaResetHelp")}>
+        <Textarea required minLength={10} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </Field>
+      <ErrorText error={error} />
+      <div className="flex gap-2">
+        <Button type="submit" size="sm" variant="destructive" disabled={busy || reason.trim().length < 10}>
+          {t("confirmMfaReset")}
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>
+          {tc("cancel")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 export function LinkForm({ providers, clients }: { providers: OrgRef[]; clients: OrgRef[] }) {
   const t = useTranslations("Admin");
   const tc = useTranslations("Common");

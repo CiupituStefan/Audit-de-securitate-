@@ -219,6 +219,12 @@ class Settings(BaseSettings):
     trust_territories: str = "RO"
     trust_timeout_seconds: float = Field(default=60, gt=0, le=300)
     trust_max_list_bytes: int = Field(default=32 * 1024 * 1024, ge=1024, le=128 * 1024**2)
+    # Sprint 06.3: the lists are fetched only through this egress proxy when set
+    # (an allow-listed forward proxy); process-wide HTTP(S)_PROXY variables are never
+    # used. Authenticity comes from the XML signatures, not from TLS: a CA bundle for
+    # an intercepting egress proxy (CA_TRUST_CA_BUNDLE) does not weaken the checks.
+    trust_proxy_url: str = Field(default="", pattern=r"^(https?://[^\s]+)?$")
+    trust_ca_bundle: str = ""
     # Sprint 06.2: independent PAdES validation with the EU DSS library
     # (apps/validator). Required for every signature of a real provider; "off" is for
     # the test suite only (a real provider's signature then cannot complete).

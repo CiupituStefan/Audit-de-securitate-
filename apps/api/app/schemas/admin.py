@@ -33,6 +33,13 @@ class LinkRevoke(ApiModel):
     reason: str = Field(min_length=3, max_length=2000)
 
 
+class MfaResetRequest(ApiModel):
+    """Why the reset is needed and how the person's identity was verified out of band
+    (kept in the audit log)."""
+
+    reason: str = Field(min_length=10, max_length=2000)
+
+
 class LinkOut(ApiModel):
     id: uuid.UUID
     provider: OrgRef

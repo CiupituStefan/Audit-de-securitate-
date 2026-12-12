@@ -1,0 +1,7 @@
+{{ greeting }}
+
+Dispozitivul de autentificare multi-factor al contului dumneavoastră CYBERAUDIT PRO a fost înlocuit la data de {{ when }}. Codurile de recuperare anterioare nu mai sunt valabile, iar celelalte sesiuni au fost închise.
+
+Dacă nu ați efectuat această modificare, contactați imediat administratorul.
+
+— Echipa de securitate CYBERAUDIT PRO

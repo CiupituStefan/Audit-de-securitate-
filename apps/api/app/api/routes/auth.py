@@ -25,6 +25,7 @@ from app.schemas.auth import (
     MfaCodeRequest,
     MfaEnrollmentConfirmed,
     MfaEnrollmentStart,
+    MfaReplaceRequest,
     PasswordChangeRequest,
     PasswordForgotRequest,
     SessionOut,
@@ -33,7 +34,7 @@ from app.schemas.auth import (
 )
 from app.services import account_tokens
 from app.services.audit import record_event
-from app.services.notifications import notify_mfa_enabled
+from app.services.notifications import notify_mfa_changed, notify_mfa_enabled
 from app.services.sessions import IssuedSession, issue_session, revoke_all_sessions, rotate_session
 from app.services.users import get_user_by_email, normalize_email, requires_mfa
 
@@ -325,7 +326,10 @@ def mfa_enroll_confirm(
     body: MfaCodeRequest, auth: AuthPartial, response: Response, db: DB, ctx: Ctx
 ) -> MfaEnrollmentConfirmed:
     user = auth.user
-    if user.mfa_enabled:
+    # Sprint 06.3: confirming a replacement authenticator (``/mfa/replace``) needs a
+    # session that already passed MFA (with the old device or a recovery code).
+    replacing = user.mfa_enabled
+    if replacing and not auth.session.mfa_verified:
         raise AppError("auth.mfa_already_enabled", status.HTTP_409_CONFLICT)
     if not user.mfa_pending_secret_encrypted:
         raise AppError("auth.mfa_not_started", status.HTTP_400_BAD_REQUEST)
@@ -354,18 +358,61 @@ def mfa_enroll_confirm(
         for c in codes
     )
     issued = rotate_session(db, auth.session, ctx, mfa_verified=True)
+    revoked = 0
+    if replacing:
+        revoked = revoke_all_sessions(db, user.id, except_id=issued.session.id)
     record_event(
         db,
-        action="auth.mfa_enabled",
+        action="auth.mfa_replaced" if replacing else "auth.mfa_enabled",
+        outcome="success",
+        ctx=ctx,
+        actor_user_id=user.id,
+        actor_email=user.email,
+        details={"other_sessions_revoked": revoked} if replacing else None,
+    )
+    db.commit()
+    _set_cookies(response, issued)
+    if replacing:
+        notify_mfa_changed(user, "mfa_replaced")
+    else:
+        notify_mfa_enabled(user)
+    return MfaEnrollmentConfirmed(recovery_codes=codes)
+
+
+@router.post("/mfa/replace", response_model=MfaEnrollmentStart, dependencies=[SensitiveLimit])
+def mfa_replace_start(
+    body: MfaReplaceRequest, auth: CurrentAuth, db: DB, ctx: Ctx
+) -> MfaEnrollmentStart:
+    """Sprint 06.3: replace a lost or changed authenticator. Needs a session that
+    passed MFA (after losing the device: with a single-use recovery code) and the
+    password again. The current authenticator stays in force until the new one is
+    confirmed with ``/mfa/enroll/confirm``: there is no moment without MFA."""
+    user = auth.user
+    if not user.mfa_enabled:
+        raise AppError("auth.mfa_enrollment_required", status.HTTP_400_BAD_REQUEST)
+    if not verify_password(body.current_password, user.password_hash):
+        record_event(
+            db,
+            action="auth.mfa_replace_start",
+            outcome="failure",
+            ctx=ctx,
+            actor_user_id=user.id,
+            actor_email=user.email,
+            commit=True,
+        )
+        raise AppError("auth.current_password_invalid", status.HTTP_400_BAD_REQUEST)
+    secret = mfa.generate_secret()
+    user.mfa_pending_secret_encrypted = crypto.encrypt(secret)
+    record_event(
+        db,
+        action="auth.mfa_replace_start",
         outcome="success",
         ctx=ctx,
         actor_user_id=user.id,
         actor_email=user.email,
     )
     db.commit()
-    _set_cookies(response, issued)
-    notify_mfa_enabled(user)
-    return MfaEnrollmentConfirmed(recovery_codes=codes)
+    return MfaEnrollmentStart(secret=secret, otpauth_uri=mfa.provisioning_uri(secret, user.email))
 
 
 @router.post(

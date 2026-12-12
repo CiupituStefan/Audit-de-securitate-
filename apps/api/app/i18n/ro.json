@@ -197,5 +197,8 @@
   "compliance.unknown_control": "Controlul nu există în catalogul acestui cadru.",
   "compliance.applicability_mismatch": "Statusul NOT_APPLICABLE trebuie folosit exact atunci când controlul nu este aplicabil.",
   "compliance.invalid_reference": "Referința nu aparține acestui audit.",
-  "compliance.audit_closed": "Auditul este închis; evaluările nu mai pot fi modificate."
+  "compliance.audit_closed": "Auditul este închis; evaluările nu mai pot fi modificate.",
+  "email.mfa_replaced.subject": "Dispozitivul de autentificare multi-factor a fost înlocuit",
+  "email.mfa_reset.subject": "Autentificarea multi-factor a fost resetată de un administrator",
+  "admin.mfa_not_enabled": "Autentificarea multi-factor nu este configurată pentru acest utilizator."
 }

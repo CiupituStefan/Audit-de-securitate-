@@ -81,10 +81,13 @@ function CodeForm({
 export function MfaFlow({
   status,
   embedded = false,
+  replacePassword,
 }: {
   status: Exclude<AuthStatus, "authenticated">;
   /** Rendered inside settings (voluntary enrollment): stay on the page when done. */
   embedded?: boolean;
+  /** Replacing a lost / changed authenticator (settings): the password, asked again. */
+  replacePassword?: string;
 }) {
   const t = useTranslations("Mfa");
   const tc = useTranslations("Common");
@@ -110,10 +113,14 @@ export function MfaFlow({
     setStarting(true);
     setError(null);
     try {
-      const res = await apiFetch<{ secret: string; otpauth_uri: string }>("/auth/mfa/enroll/start", {
-        method: "POST",
-        locale,
-      });
+      const res = await apiFetch<{ secret: string; otpauth_uri: string }>(
+        replacePassword === undefined ? "/auth/mfa/enroll/start" : "/auth/mfa/replace",
+        {
+          method: "POST",
+          locale,
+          ...(replacePassword === undefined ? {} : { body: { current_password: replacePassword } }),
+        },
+      );
       const qr = await QRCode.toDataURL(res.otpauth_uri, { margin: 1, width: 192, errorCorrectionLevel: "M" });
       setEnrollment({ secret: res.secret, uri: res.otpauth_uri, qr });
     } catch (err) {

@@ -52,6 +52,13 @@ def notify_mfa_enabled(user: User) -> None:
     _enqueue_email(user.email, email.subject, email.body, template="mfa_enabled")
 
 
+def notify_mfa_changed(user: User, template: str) -> None:
+    """Sprint 06.3: ``mfa_replaced`` (new authenticator) or ``mfa_reset`` (by an
+    administrator). Security notices: always sent, whatever the preferences."""
+    email = render_email(template, user.locale, user.full_name, when=utcnow())
+    _enqueue_email(user.email, email.subject, email.body, template=template)
+
+
 def preferences_for(db: Session, user_id: uuid.UUID) -> dict[NotificationKind, tuple[bool, bool]]:
     rows = db.scalars(
         select(NotificationPreference).where(NotificationPreference.user_id == user_id)

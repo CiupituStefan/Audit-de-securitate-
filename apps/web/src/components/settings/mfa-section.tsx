@@ -5,10 +5,14 @@ import { useState } from "react";
 import { MfaFlow } from "@/components/auth/mfa-flow";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 
 export function MfaSection({ enabled }: { enabled: boolean }) {
   const t = useTranslations("Settings");
   const [enrolling, setEnrolling] = useState(false);
+  const [replacing, setReplacing] = useState(false);
+  const [password, setPassword] = useState("");
   return (
     <div className="flex max-w-md flex-col gap-4">
       <div className="flex items-center justify-between gap-4">
@@ -25,6 +29,27 @@ export function MfaSection({ enabled }: { enabled: boolean }) {
         </div>
       ) : null}
       {!enabled && enrolling ? <MfaFlow status="mfa_enrollment_required" embedded /> : null}
+      {enabled && !replacing ? (
+        <form
+          method="post"
+          className="flex flex-col gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (password) setReplacing(true);
+          }}
+        >
+          <p className="text-sm text-muted-foreground">{t("replaceMfaHelp")}</p>
+          <Field id="mfa-replace-password" label={t("currentPassword")}>
+            <Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          </Field>
+          <div>
+            <Button type="submit" variant="outline" disabled={!password}>
+              {t("replaceMfa")}
+            </Button>
+          </div>
+        </form>
+      ) : null}
+      {enabled && replacing ? <MfaFlow status="mfa_enrollment_required" embedded replacePassword={password} /> : null}
     </div>
   );
 }

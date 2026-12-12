@@ -197,5 +197,8 @@
   "compliance.unknown_control": "The control does not exist in this framework's catalog.",
   "compliance.applicability_mismatch": "NOT_APPLICABLE must be used exactly when the control is not applicable.",
   "compliance.invalid_reference": "The reference does not belong to this audit.",
-  "compliance.audit_closed": "The audit is closed; assessments can no longer change."
+  "compliance.audit_closed": "The audit is closed; assessments can no longer change.",
+  "email.mfa_replaced.subject": "Multi-factor authenticator replaced",
+  "email.mfa_reset.subject": "Multi-factor authentication reset by an administrator",
+  "admin.mfa_not_enabled": "Multi-factor authentication is not set up for this user."
 }

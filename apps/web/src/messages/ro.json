@@ -253,7 +253,9 @@
     "currentPassword": "Parola curentă",
     "newPassword": "Parola nouă",
     "newPasswordHelp": "Minimum 12 caractere, cu cel puțin trei dintre: litere mici, litere mari, cifre, simboluri.",
-    "passwordChanged": "Parola a fost schimbată. Celelalte sesiuni au fost deconectate."
+    "passwordChanged": "Parola a fost schimbată. Celelalte sesiuni au fost deconectate.",
+    "replaceMfa": "Înlocuiește dispozitivul de autentificare",
+    "replaceMfaHelp": "Ați pierdut sau schimbat telefonul? După autentificarea cu un cod de recuperare, configurați aici un nou dispozitiv. Cel actual rămâne valabil până la confirmarea celui nou; codurile de recuperare vechi nu mai funcționează, iar celelalte sesiuni sunt închise."
   },
   "Modules": {
     "publicWebsite": "Website public",
@@ -815,7 +817,11 @@
     "slug": "Identificator (slug)",
     "slugHelp": "Litere mici, cifre și cratime.",
     "country": "Țară (cod ISO)",
-    "createOrganization": "Creează organizația"
+    "createOrganization": "Creează organizația",
+    "mfaReset": "Resetează MFA",
+    "mfaResetReason": "Motivul și verificarea identității",
+    "mfaResetHelp": "Doar când persoana a pierdut atât dispozitivul de autentificare, cât și codurile de recuperare, după verificarea identității pe un canal separat. Toate sesiunile sunt închise, iar la următoarea autentificare trebuie configurat un nou dispozitiv. Motivul este păstrat în jurnalul de audit.",
+    "confirmMfaReset": "Resetează MFA"
   },
   "Ownership": {
     "title": "Dovada controlului asupra activelor",

@@ -6,7 +6,7 @@ import { getSession } from "@/lib/server-api";
 import { load } from "@/lib/audit-data";
 import type { AdminOrganization, AdminUser, AuditEvent, ProviderClientLinkInfo } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { CreateOrganizationForm, LinkForm, OrgActiveToggle, RevokeLinkButton, UserActiveToggle } from "@/components/admin/admin-actions";
+import { CreateOrganizationForm, LinkForm, MfaResetButton, OrgActiveToggle, RevokeLinkButton, UserActiveToggle } from "@/components/admin/admin-actions";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -176,7 +176,10 @@ export default async function AdminPage({ params, searchParams }: PageProps<"/[l
                       {u.id === session.user.id ? (
                         <Badge variant="success">{t("you")}</Badge>
                       ) : (
-                        <UserActiveToggle userId={u.id} active={u.is_active} />
+                        <div className="flex flex-col items-start gap-1">
+                          <UserActiveToggle userId={u.id} active={u.is_active} />
+                          {u.mfa_enabled ? <MfaResetButton userId={u.id} /> : null}
+                        </div>
                       )}
                     </td>
                   </tr>

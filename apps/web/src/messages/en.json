@@ -253,7 +253,9 @@
     "currentPassword": "Current password",
     "newPassword": "New password",
     "newPasswordHelp": "At least 12 characters, with at least three of: lowercase, uppercase, digits, symbols.",
-    "passwordChanged": "Password changed. Your other sessions were signed out."
+    "passwordChanged": "Password changed. Your other sessions were signed out.",
+    "replaceMfa": "Replace authenticator",
+    "replaceMfaHelp": "Lost or changed your phone? After signing in with a recovery code, set up a new authenticator here. The current one stays valid until the new one is confirmed; your old recovery codes stop working and your other sessions are signed out."
   },
   "Modules": {
     "publicWebsite": "Public website",
@@ -815,7 +817,11 @@
     "slug": "Identifier (slug)",
     "slugHelp": "Lowercase letters, digits and hyphens.",
     "country": "Country (ISO code)",
-    "createOrganization": "Create organization"
+    "createOrganization": "Create organization",
+    "mfaReset": "Reset MFA",
+    "mfaResetReason": "Reason and identity check",
+    "mfaResetHelp": "Only when the person lost both the authenticator and the recovery codes, after verifying their identity out of band. Every session is closed and a new authenticator must be set up at the next sign-in. The reason is kept in the audit log.",
+    "confirmMfaReset": "Reset MFA"
   },
   "Ownership": {
     "title": "Proof of asset control",

@@ -30,6 +30,10 @@ class MfaCodeRequest(ApiModel):
     code: str = Field(min_length=6, max_length=12)
 
 
+class MfaReplaceRequest(ApiModel):
+    current_password: str = Field(min_length=1, max_length=256)
+
+
 class PasswordChangeRequest(ApiModel):
     current_password: str = Field(min_length=1, max_length=256)
     new_password: str = Field(min_length=1, max_length=256)

@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import gzip
 import logging
+import ssl
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -64,9 +65,15 @@ def fetch(url: str, *, transport: httpx.BaseTransport | None = None) -> bytes:
     settings = get_settings()
     if not url.startswith("https://"):
         raise tsl.TrustListError("not_https")
+    verify: ssl.SSLContext | bool = True
+    if settings.trust_ca_bundle:
+        verify = ssl.create_default_context(cafile=settings.trust_ca_bundle)
     with httpx.Client(
         timeout=httpx.Timeout(settings.trust_timeout_seconds),
         transport=transport,
+        proxy=settings.trust_proxy_url or None,
+        verify=verify,
+        trust_env=False,
         headers={"User-Agent": USER_AGENT},
         follow_redirects=False,
     ) as client:

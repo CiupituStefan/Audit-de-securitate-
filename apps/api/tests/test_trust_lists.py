@@ -330,6 +330,70 @@ def test_download_is_https_only_and_bounded(monkeypatch: pytest.MonkeyPatch) -> 
     assert exc.value.code == "http_status"
 
 
+def test_download_uses_only_the_configured_egress_proxy(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Sprint 06.3: process-wide proxy variables are ignored; the lists go through
+    CA_TRUST_PROXY_URL (and its CA bundle) only."""
+    import ssl
+
+    from app.core.config import get_settings
+
+    seen: dict[str, object] = {}
+    real_client = httpx.Client
+
+    def spy(**kwargs: object) -> httpx.Client:
+        seen.update(kwargs)
+        kwargs["proxy"] = None  # recorded above; the mock answers in its place
+        kwargs["transport"] = httpx.MockTransport(lambda req: httpx.Response(200, content=b"ok"))
+        return real_client(**kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setenv("HTTPS_PROXY", "http://env-proxy.invalid:1")
+    monkeypatch.setattr(tl_sync.httpx, "Client", spy)
+    assert tl_sync.fetch("https://example.test/list.xml") == b"ok"
+    assert seen["trust_env"] is False and seen["proxy"] is None and seen["verify"] is True
+
+    ca = tmp_path / "ca.pem"
+    ca.write_text(_self_signed_pem())
+    monkeypatch.setattr(get_settings(), "trust_proxy_url", "http://egress-proxy:3128")
+    monkeypatch.setattr(get_settings(), "trust_ca_bundle", str(ca))
+    tl_sync.fetch("https://example.test/list.xml")
+    assert seen["proxy"] == "http://egress-proxy:3128"
+    assert isinstance(seen["verify"], ssl.SSLContext)
+
+
+def _self_signed_pem() -> str:
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import NameOID
+
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "test egress CA")])
+    now = datetime.now(UTC)
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(1)
+        .not_valid_before(now)
+        .not_valid_after(now + timedelta(days=1))
+        .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+        .sign(key, hashes.SHA256())
+    )
+    return cert.public_bytes(serialization.Encoding.PEM).decode()
+
+
+def test_proxy_setting_must_be_an_http_url() -> None:
+    from pydantic import ValidationError
+
+    from app.core.config import Settings
+
+    with pytest.raises(ValidationError):
+        Settings(trust_proxy_url="socks5://x:1")
+
+
 def test_sync_downloads_through_the_transport(db: Session, world: World) -> None:
     from app.core.config import get_settings
 

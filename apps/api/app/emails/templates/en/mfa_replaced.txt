@@ -1,0 +1,7 @@
+{{ greeting }}
+
+The multi-factor authenticator of your CYBERAUDIT PRO account was replaced on {{ when }}. Your previous recovery codes are no longer valid and your other sessions were closed.
+
+If you did not perform this change, contact your administrator immediately.
+
+— CYBERAUDIT PRO Security

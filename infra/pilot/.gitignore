@@ -1,1 +1,3 @@
 secrets/
+egress-ca/ca.crt
+.env
