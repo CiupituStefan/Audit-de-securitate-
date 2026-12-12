@@ -18,6 +18,8 @@
 #   CA_RESTORE_ROLE            role that owns the restored objects (the owner role);
 #                              optional in development
 #   CA_BACKUP_PASSPHRASE_FILE  the backup passphrase
+#   CA_RESTORE_INTO_EMPTY=1    allow an existing database with no relation at all (the
+#                              empty database of a new cluster, disaster recovery)
 # Afterwards: db-grants, db-integrity-check, backup-verify (docs/OPERATIONS.md).
 set -euo pipefail
 umask 077
@@ -60,14 +62,22 @@ if [ -n "$extract_only" ]; then
 fi
 
 admin_db_url=$CA_RESTORE_ADMIN_URL
+target_url=$(python3 -c 'import sys, urllib.parse as u; p=u.urlsplit(sys.argv[1]); print(u.urlunsplit(p._replace(path="/"+sys.argv[2])))' "$admin_db_url" "$target_db")
 exists=$(psql --no-password -Atc "SELECT 1 FROM pg_database WHERE datname = '$target_db'" "$admin_db_url")
-[ -z "$exists" ] || { echo "database $target_db already exists: refusing to overwrite" >&2; exit 4; }
+if [ -n "$exists" ]; then
+  # Disaster recovery on a new cluster (Sprint 06.3): its initialisation created the
+  # database empty and network logins may only reach that database (pg_hba.conf).
+  # CA_RESTORE_INTO_EMPTY=1 restores into it, only if it holds no relation at all.
+  [ "${CA_RESTORE_INTO_EMPTY:-}" = 1 ] || { echo "database $target_db already exists: refusing to overwrite" >&2; exit 4; }
+  relations=$(psql --no-password -Atc "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%'" "$target_url")
+  [ "$relations" = 0 ] || { echo "database $target_db is not empty ($relations relations): refusing to overwrite" >&2; exit 4; }
+  echo "restoring into the existing, empty database $target_db"
+fi
 if [ -d "$target_storage" ] && [ -n "$(ls -A "$target_storage")" ]; then
   echo "storage directory not empty: refusing to overwrite" >&2; exit 4
 fi
 
-psql --no-password -v ON_ERROR_STOP=1 -c "CREATE DATABASE \"$target_db\"${CA_RESTORE_ROLE:+ OWNER \"$CA_RESTORE_ROLE\"}" "$admin_db_url"
-target_url=$(python3 -c 'import sys, urllib.parse as u; p=u.urlsplit(sys.argv[1]); print(u.urlunsplit(p._replace(path="/"+sys.argv[2])))' "$admin_db_url" "$target_db")
+[ -n "$exists" ] || psql --no-password -v ON_ERROR_STOP=1 -c "CREATE DATABASE \"$target_db\"${CA_RESTORE_ROLE:+ OWNER \"$CA_RESTORE_ROLE\"}" "$admin_db_url"
 pg_restore --no-password --exit-on-error --no-owner ${CA_RESTORE_ROLE:+--role="$CA_RESTORE_ROLE"} \
   --dbname "$target_url" "$work/database.dump"
 echo "database restored into $target_db"
