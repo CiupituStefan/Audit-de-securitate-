@@ -12,6 +12,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.core.config import get_settings
 from app.core.i18n import negotiate_locale, set_locale, t
+from app.core.logs import correlation_id
 
 _REQUEST_ID = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 
@@ -33,6 +34,15 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
     ) -> Response:
         incoming = request.headers.get("x-request-id", "")
         request.state.request_id = incoming if _REQUEST_ID.match(incoming) else str(uuid.uuid4())
+        token = correlation_id.set(request.state.request_id)
+        try:
+            return await self._dispatch(request, call_next)
+        finally:
+            correlation_id.reset(token)
+
+    async def _dispatch(
+        self, request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
         set_locale(negotiate_locale(request.headers.get("accept-language")))
 
         # Origin check for state-changing requests (defence-in-depth against CSRF,

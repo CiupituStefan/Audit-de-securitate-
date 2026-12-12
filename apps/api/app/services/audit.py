@@ -15,6 +15,7 @@ from typing import Any, Literal
 from sqlalchemy.orm import Session
 
 from app.core.context import RequestContext
+from app.core.logs import correlation_id
 from app.models import AuditEvent
 
 logger = logging.getLogger("cyberaudit.audit")
@@ -46,7 +47,8 @@ def record_event(
         target_id=str(target_id) if target_id is not None else None,
         ip_address=ctx.ip_address if ctx else None,
         user_agent=ctx.user_agent if ctx else None,
-        request_id=ctx.request_id if ctx else None,
+        # Outside a request (worker, CLI) the correlation id of the task that runs.
+        request_id=ctx.request_id if ctx else correlation_id.get(),
         details=details or {},
     )
     db.add(event)

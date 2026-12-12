@@ -385,6 +385,42 @@ def trusted_lists_services(territory: str, service_type: str | None) -> None:
         db.close()
 
 
+def audit_export(after_id: int, prev_hash: str, out: str | None) -> None:
+    """Hash-chained JSONL export of the audit trail (R10); the last line's hash is
+    printed on stderr to continue the chain next time."""
+    from app.services.audit_export import export
+
+    db = get_sessionmaker()()
+    last = prev_hash
+    fh = open(out, "a", encoding="utf-8") if out else sys.stdout  # noqa: SIM115
+    try:
+        for line in export(db, after_id=after_id, prev_hash=prev_hash):
+            fh.write(line + "\n")
+            last = line
+    finally:
+        db.close()
+        if out:
+            fh.close()
+    import json
+
+    if last == prev_hash:
+        last_id, last_hash = after_id, prev_hash
+    else:
+        tail = json.loads(last)
+        last_id, last_hash = tail["event"]["id"], tail["hash"]
+    print(f"last_id={last_id} last_hash={last_hash}", file=sys.stderr)
+
+
+def audit_verify(path: str, prev_hash: str) -> None:
+    from app.services.audit_export import verify
+
+    with open(path, encoding="utf-8") as fh:
+        ok, count, last = verify(fh, prev_hash=prev_hash)
+    print(f"{'OK' if ok else 'BROKEN'} lines={count} last_hash={last}")
+    if not ok:
+        sys.exit(1)
+
+
 def compliance_seed() -> None:
     """Load the committed official compliance catalogue bundle (idempotent, append-only)."""
     from sqlalchemy import text
@@ -423,6 +459,13 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("db-grants")
     sub.add_parser("db-check-privileges")
     sub.add_parser("compliance-seed")
+    aexp = sub.add_parser("audit-export")
+    aexp.add_argument("--after-id", type=int, default=0)
+    aexp.add_argument("--prev-hash", default="0" * 64)
+    aexp.add_argument("--out")
+    aver = sub.add_parser("audit-verify")
+    aver.add_argument("path")
+    aver.add_argument("--prev-hash", default="0" * 64)
     sub.add_parser("db-integrity-baseline")
     sub.add_parser("db-integrity-check")
     tls = sub.add_parser("trusted-lists-sync")
@@ -449,6 +492,10 @@ def main(argv: list[str] | None = None) -> None:
         db_grants()
     elif args.command == "db-check-privileges":
         db_check_privileges()
+    elif args.command == "audit-export":
+        audit_export(args.after_id, args.prev_hash, args.out)
+    elif args.command == "audit-verify":
+        audit_verify(args.path, args.prev_hash)
     elif args.command == "db-integrity-baseline":
         db_integrity_baseline()
     elif args.command == "db-integrity-check":

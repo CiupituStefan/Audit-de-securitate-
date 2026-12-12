@@ -198,6 +198,9 @@ class Settings(BaseSettings):
     # certificate published in the Official Journal (pinned in app/services/trust/
     # anchors); each national list only if signed by a certificate the verified LOTL
     # announces for it. Scheduled sync runs when enabled; the CLI works regardless.
+    # Sprint 06.2 (R10): structured logs. None = JSON outside development / test.
+    log_format: Literal["json", "text"] | None = None
+    log_level: str = "INFO"
     trust_lists_enabled: bool = False
     trust_lotl_url: str = "https://ec.europa.eu/tools/lotl/eu-lotl.xml"
     trust_territories: str = "RO"

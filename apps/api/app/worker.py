@@ -10,7 +10,7 @@ import smtplib
 from email.message import EmailMessage
 from typing import TYPE_CHECKING, Any
 
-from celery import Celery
+from celery import Celery, signals
 from celery.schedules import crontab
 
 from app.core.config import get_settings
@@ -81,6 +81,40 @@ celery_app.conf.update(
         },
     },
 )
+
+
+# --- R10: logging and correlation ids ---------------------------------------------------
+
+
+@signals.setup_logging.connect  # type: ignore[untyped-decorator]
+def _setup_logging(**_: Any) -> None:
+    # Connecting this signal stops Celery from installing its own handlers.
+    from app.core.logs import configure_logging
+
+    configure_logging("worker")
+
+
+@signals.before_task_publish.connect  # type: ignore[untyped-decorator]
+def _publish_correlation(headers: dict[str, Any] | None = None, **_: Any) -> None:
+    from app.core.logs import correlation_id
+
+    value = correlation_id.get()
+    if headers is not None and value:
+        headers.setdefault("correlation_id", value)
+
+
+@signals.task_prerun.connect  # type: ignore[untyped-decorator]
+def _task_correlation(task: Any = None, **_: Any) -> None:
+    import uuid
+
+    from app.core.logs import correlation_id
+
+    request = getattr(task, "request", None)
+    value = getattr(request, "correlation_id", None)
+    if getattr(request, "is_eager", False) and correlation_id.get() and not value:
+        return  # an eager task runs inside the caller's context and keeps its id
+    # A worker process runs many tasks: never inherit the previous task's id.
+    correlation_id.set(str(value or f"task-{uuid.uuid4()}"))
 
 
 class ScanNotCompletedError(Exception):
