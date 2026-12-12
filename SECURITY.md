@@ -470,3 +470,88 @@ Known limits that remain:
 - No national NIS2 transposition in the catalogue.
 - The local Docker image build was not run in the development container (proxy TLS);
   CI builds it.
+
+## Sprint 06.2 — qualified signature integration and deployment readiness
+
+The product is **not production-ready**. No qualified trust service provider (QTSP) is
+integrated, and no report can be published outside the test environment.
+
+- **QTSP selection (R24).** `docs/QTSP_EVALUATION.md` lists, from the signed Romanian
+  trusted list (sequence 86), which services of certSIGN, DigiSign, Trans Sped and the
+  other Romanian providers are qualified, by type and status. No public API
+  documentation or sandbox was found for any of them, and no commercial or contractual
+  information was obtained: **INCOMPLETE**. No endpoint, API or credential was
+  invented.
+- **Signing flow.**
+  - The stages are APPROVED → SIGNATURE_PENDING (REQUESTED → PROVIDER_AUTHORIZATION →
+    SIGNATURE_PROCESSING) → SIGNED → PUBLISHED. They move forward only, and a database
+    guard (migration 0010) enforces them.
+  - The requester confirms the SHA-256 of the exact approved PDF, and the hash is
+    fixed before sending.
+  - A per-organisation signing policy separates approval from signing: any manager,
+    the approver only, or not the approver.
+  - An administrator-registered signer profile binds the user to the hash of the
+    certificate's serialNumber. A different certificate fails with `signer_mismatch`.
+  - The national identifier is stored only as a hash and masked in the subject.
+  - Callbacks are authenticated with HMAC, time skew and a one-time event id. The
+    stage always comes from asking the provider, never from the callback body.
+  - Provider outage, refused credentials and stale requests are audited, logged and
+    retried. Requests expire after 72 hours.
+  - No QTSP private key or credential is stored in the database or the image.
+- **Independent validation.**
+  - The EU DSS 6.5.1 CLI validates against the EU LOTL. The LOTL signature is accepted
+    only from the 6 OJ C/2026/1944 certificates, pinned.
+  - Publication needs DSS `TOTAL_PASSED` with qualification `QESig`, on exactly the
+    stored bytes, plus the platform's own pyHanko validation.
+  - A missing validator is never a pass, and the provider's verdict is never used.
+  - Validated: real EU trusted-list signatures. Correctly refused: a test PKI and a
+    modified file.
+  - **No real qualified signature made by a QTSP has been validated.**
+- **Trusted lists.**
+  - Verified LOTL and national lists are stored append-only, with every rejection.
+  - The sync refuses lists that are expired, rolled back or altered. Verified on the
+    pilot: an altered RO list is rejected with `signature_invalid: InvalidDigest`.
+  - Qualification of a certificate is decided per service, type and status at the
+    signing time, never by the provider's name.
+- **PostgreSQL administration (R27).**
+  - The administrator credential exists only in the one-shot role bootstrap. The
+    API, worker and beat use non-owner roles, and the backup role is read-only.
+  - The integrity watchdog (every 15 minutes) detects changes to functions,
+    triggers, owners, ACLs, RLS and role attributes against a recorded baseline. It
+    logs CRITICAL and records an audit event.
+  - Verified on the pilot: a trigger disabled by the superuser was detected.
+  - Break-glass and rotation procedures: `docs/OPERATIONS.md` §11.
+- **Logs (R10).**
+  - Structured JSON with UTC timestamps and a correlation id carried from the request
+    into Celery tasks.
+  - The audit stream is marked separately.
+  - Redaction of keys, tokens, passwords, cookies and document content, tested.
+  - `audit-export` / `audit-verify` produce and check a hash-chained export of the
+    append-only audit table, for a write-once store.
+  - **Central shipping, tamper-proof log storage and alert routing are NOT IMPLEMENTED.**
+- **Backup and restore (R8).**
+  - Backups are encrypted and authenticated (HMAC manifest, per-file hashes) and
+    taken by a read-only role.
+  - Restores go into a new database and directory only.
+  - Post-restore checks: roles/grants, integrity baseline, and `backup-verify`
+    re-hashing every protected document.
+  - Drills passed on synthetic data, locally and on the pilot (`docs/OPERATIONS.md`
+    §14).
+- **Pilot findings fixed during the drills.**
+  - The role bootstrap revoked CONNECT from the backup role.
+  - The application's S3 identity needed bucket-admin rights (the bucket is now
+    created by a separate job), and every upload sent an ACL header, which would have
+    required ACL-write rights that also allow `public-read`. The header was removed;
+    the identity is bucket-scoped Read/Write/List/Tagging.
+  - The pilot CA lacked `keyUsage`, so strict TLS clients refused it.
+  - The CLI created an administrator whose email address the login form refuses.
+
+Known limits that remain:
+
+- No QTSP integrated and no real QES validated (R24).
+- No secret manager: file secrets only (R1, R8).
+- No central log store or monitoring (R10).
+- Private pilot CA only.
+- Backups are not scheduled by the platform.
+- S3 backup on production storage is not implemented in the script (versioning and
+  replication are required).

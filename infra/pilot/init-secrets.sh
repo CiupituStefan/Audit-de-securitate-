@@ -12,7 +12,7 @@ dir="$here/secrets"
 mkdir -m 700 "$dir"
 rand() { head -c "$1" /dev/urandom | base64 | tr -d '\n=+/' | head -c "$2"; }
 for n in pg_admin_password db_migrator_password db_runtime_password db_worker_password \
-         db_backup_password redis_password s3_secret_key backup_passphrase grafana_admin_password; do
+         db_backup_password redis_password s3_secret_key backup_passphrase; do
   rand 64 48 > "$dir/$n"
 done
 rand 24 20 > "$dir/s3_access_key"
@@ -53,7 +53,7 @@ PY
 chmod 600 "$dir"/*
 # Compose file secrets are bind mounts that keep the host owner: each file belongs to
 # the uid of the only container that reads it (0600). app = 10001, postgres = 70,
-# redis = 999, seaweedfs and the backup job = 1000, grafana = 472; the edge (nginx master) reads root files.
+# redis = 999, seaweedfs and the backup job = 1000; the edge (nginx master) reads root files.
 chown 10001:10001 "$dir"/{db_migrator_password,db_runtime_password,db_worker_password,ca_encryption_key,ca_storage_encryption_key,s3_access_key,s3_secret_key,task_signing_key,agent_ca_key,agent_ca_cert,agent_gateway_secret}
 cp "$dir/redis_password" "$dir/redis_password_app"; chown 10001:10001 "$dir/redis_password_app"
 chown 999:999 "$dir/redis_password"
@@ -62,6 +62,5 @@ chown 70:70 "$dir/pg_admin_password" "$dir/db_backup_password"
 cp "$dir/db_backup_password" "$dir/db_backup_password_job"
 chown 1000:1000 "$dir/db_backup_password_job" "$dir/backup_passphrase"
 cp "$dir/pg_admin_password" "$dir/pg_admin_password_bootstrap"; chown 10001:10001 "$dir/pg_admin_password_bootstrap"
-chown 472:472 "$dir/grafana_admin_password"
 chown 1000:1000 "$dir/s3_config.json"
 echo "secrets written to $dir"

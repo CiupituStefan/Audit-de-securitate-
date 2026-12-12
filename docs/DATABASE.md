@@ -137,10 +137,13 @@ Check: `verified` ⇔ `last_verified_at` is set.
    contract).
 4. Production migrations run as a separate job (`migrate` service) before the API rolls out.
 
-## Backup and recovery (to be implemented with infrastructure)
+## Backup and recovery
 
-Target: daily full backups + continuous WAL archiving (PITR), encrypted, stored in a
-separate account/region, with quarterly restore tests documented.
+Since Sprint 06.2 there are encrypted logical backups (`pg_dump -Fc` by a read-only
+role) with a verified restore procedure: see "Backup role" below and
+`docs/OPERATIONS.md` §14. The production target is unchanged: daily full backups plus
+continuous WAL archiving (PITR), encrypted, stored in a separate account or region,
+with quarterly restore tests documented. WAL archiving / PITR is NOT IMPLEMENTED.
 
 ## Tables added in revision `0003` (Sprint 03)
 
@@ -636,3 +639,10 @@ visible.
 * It is created by the pilot's PostgreSQL initialisation
   (`infra/pilot/postgres-init/10-backup-role.sh`).
 * It never uses the owner, the migrator or the administrator credential.
+* `db-roles-bootstrap` revokes CONNECT from PUBLIC. With `CA_DB_BACKUP_ROLE` set, it
+  grants CONNECT to the backup login, and nothing else. It first checks that the login
+  exists, is not one of the four platform roles, has no superuser, CREATEROLE,
+  CREATEDB, BYPASSRLS or REPLICATION attribute, and is a member of no role other than
+  `pg_read_all_data`. Otherwise it refuses
+  (`tests/test_db_roles.py::test_bootstrap_grants_connect_only_to_a_plain_backup_role`).
+* Backup and restore procedure and drill results: `docs/OPERATIONS.md` §14.
