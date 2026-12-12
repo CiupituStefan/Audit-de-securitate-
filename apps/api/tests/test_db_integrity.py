@@ -141,3 +141,15 @@ def test_watchdog_task_alerts_on_drift(db: Session, monkeypatch: pytest.MonkeyPa
     event = db.scalar(select(AuditEvent).where(AuditEvent.action == "db.integrity_drift"))
     assert event is not None and event.outcome == "failure"
     assert "audit_events_no_update_delete" in str(event.details["drift"])
+
+
+def test_create_platform_admin_refuses_an_address_the_login_form_refuses(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Sprint 06.2 pilot finding: the CLI created admin@pilot.cyberaudit.test, which
+    the login form (EmailStr) rejects, so that administrator could never sign in."""
+    from app import cli
+
+    monkeypatch.setenv("CA_BOOTSTRAP_PASSWORD", "Correct-Horse-42!")
+    with pytest.raises(SystemExit, match="Invalid email address"):
+        cli.main(["create-platform-admin", "--email", "admin@pilot.example.test", "--name", "X"])

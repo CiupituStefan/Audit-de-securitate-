@@ -30,7 +30,9 @@ rm -rf "$dir/tech"
 # Private pilot CA and the edge certificate (a public certificate is NOT EXECUTED:
 # it needs a real domain; see docs/OPERATIONS.md).
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-384 -sha384 -days 90 -nodes \
-  -subj "/CN=CyberAudit Pilot CA" -keyout "$dir/pilot_ca.key" -out "$dir/pilot_ca.crt" 2>/dev/null
+  -subj "/CN=CyberAudit Pilot CA" -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
+  -addext "keyUsage=critical,keyCertSign,cRLSign" \
+  -keyout "$dir/pilot_ca.key" -out "$dir/pilot_ca.crt" 2>/dev/null
 openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-384 -nodes -subj "/CN=pilot.cyberaudit.test" \
   -keyout "$dir/edge_tls.key" -out "$dir/edge.csr" 2>/dev/null
 printf 'subjectAltName=DNS:pilot.cyberaudit.test,DNS:localhost,IP:127.0.0.1\nextendedKeyUsage=serverAuth\nkeyUsage=digitalSignature\n' > "$dir/edge.ext"

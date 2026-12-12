@@ -37,6 +37,14 @@ def _read_password() -> str:
 
 
 def create_platform_admin(email: str, name: str) -> None:
+    # Same validation as the login form (EmailStr): an address the API refuses would
+    # create an administrator who can never sign in.
+    from pydantic import EmailStr, TypeAdapter, ValidationError
+
+    try:
+        TypeAdapter(EmailStr).validate_python(email)
+    except ValidationError:
+        sys.exit(f"Invalid email address: {email!r}")
     db = get_sessionmaker()()
     try:
         if get_user_by_email(db, email):
