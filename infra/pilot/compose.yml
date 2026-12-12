@@ -116,7 +116,7 @@ services:
       VAULT_CACERT: /run/ca/ca.crt
       VAULT_SPEC_FILE: /pilot/specs/secrets-agent.json
       AGENT_CERTS_FILE: /pilot/specs/secrets-agent-certs.json
-      AGENT_INTERVAL: "300"
+      AGENT_INTERVAL: "${AGENT_INTERVAL:-300}"
       AGENT_READY_FILE: /tmp/agent-ready
     secrets:
       - { source: agent_role_id, target: vault_role_id }

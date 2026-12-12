@@ -25,7 +25,11 @@ secret:
 sources:
   docker_files:
     type: file
-    include: ["/var/lib/docker/containers/*/*-json.log"]
+    # Rotated files too: under a burst Docker can rotate a file (20 MB) before the
+    # collector has discovered it; files are tracked by device+inode, so a file that was
+    # already read is not read again after its rename (measured: 200,000 lines in under
+    # a second lost 174,966 lines with the active file only).
+    include: ["/var/lib/docker/containers/*/*-json.log", "/var/lib/docker/containers/*/*-json.log.*"]
     read_from: beginning
     max_line_bytes: 1048576
     fingerprint: { strategy: device_and_inode }

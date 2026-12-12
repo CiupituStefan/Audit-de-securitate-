@@ -566,7 +566,20 @@ def cmd_generate_root(args: argparse.Namespace) -> None:
     token = bytes(a ^ b for a, b in zip(encoded, otp.encode(), strict=False)).decode()
     _write_secret(CUSTODIANS / "breakglass_root_token", token + "\n")
     print("break-glass root token written to secrets/custodians/breakglass_root_token; "
-          "revoke it after use (vaultctl.py call POST auth/token/revoke-self --root-file)")
+          "revoke it after use: vaultctl.py revoke-breakglass")
+
+
+def cmd_revoke_breakglass(_: argparse.Namespace) -> None:
+    path = CUSTODIANS / "breakglass_root_token"
+    tok = path.read_text().strip()
+    api("POST", "auth/token/revoke-self", {}, tok)
+    try:
+        api("GET", "auth/token/lookup-self", token=tok)
+        sys.exit("break-glass token still valid after revocation")
+    except VaultError:
+        pass
+    path.unlink()
+    print("break-glass root token revoked and removed")
 
 
 def main() -> None:
@@ -603,13 +616,14 @@ def main() -> None:
     mr.add_argument("--user", required=True)
     g = sub.add_parser("generate-root")
     g.add_argument("keys", nargs="+")
+    sub.add_parser("revoke-breakglass")
     args = p.parse_args()
     handler = {
         "tls": cmd_tls, "init": cmd_init, "unseal": cmd_unseal, "db": cmd_db,
         "finalize": cmd_finalize, "login": cmd_login, "call": cmd_call,
         "secret-id": cmd_secret_id, "snapshot": cmd_snapshot,
         "generate-root": cmd_generate_root, "rotate-db": cmd_rotate_db,
-        "mfa-reset": cmd_mfa_reset,
+        "mfa-reset": cmd_mfa_reset, "revoke-breakglass": cmd_revoke_breakglass,
     }[args.cmd]
     try:
         handler(args)
