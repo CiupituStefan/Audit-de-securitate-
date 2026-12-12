@@ -645,7 +645,7 @@ services:
   # Vault again for every run (infra/backup/schedule.sh).
   backup-scheduler:
     <<: *backup
-    profiles: !reset []
+    profiles: [] # overrides the one-shot job's "backup" profile: started by a plain "up"
     entrypoint: ["bash", "/backup/schedule.sh"]
     command: []
     environment:
