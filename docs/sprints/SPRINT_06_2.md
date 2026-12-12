@@ -175,4 +175,30 @@ No real client data was used anywhere.
 
 ## 10. Test results and acceptance
 
-See the final report in this section (filled at the end of the sprint).
+Local runs, development container, 2026-12-12:
+
+| Check | Result |
+|---|---|
+| API: ruff, ruff format, mypy (140 files) | PASS |
+| API: full suite on PostgreSQL 16 with runtime privileges | **673 passed, 21 skipped** (opt-in: live feeds, S3 without an endpoint, real DSS without a cache, VM agent), 0 failed |
+| Real DSS tests (offline LOTL cache) | 2 passed |
+| Web: tsc, eslint, vitest (28) | PASS |
+| Playwright e2e (whole application, test environment) | 48 passed |
+| Local restore drill (development data) and pilot restore drill | PASS (`docs/OPERATIONS.md` §14) |
+| Pilot checks (HTTPS, Redis, roles, ClamAV, storage privileges, trusted lists, watchdog, MFA, worker restart) | PASS (§7, §8) |
+
+CI: `97cb48e` and `5acbacf` green on all 5 jobs. Commits after `5acbacf` cancelled each
+other's runs (concurrency group). The result for the final commit is given in the
+sprint's final report, not here.
+
+**Acceptance (§10 of the brief)**
+
+| Criterion | Result |
+|---|---|
+| Provider integrated (real tests with an official sandbox) | **NOT DONE**: no sandbox or API documentation available. The provider is not considered integrated |
+| R24 closed (validation of a real qualified signature) | **NOT CLOSED: INCOMPLETE** |
+| Pilot validated with a real restore | restore executed and verified on the pilot (synthetic data): PASS. The pilot as a whole is **INCOMPLETE** (no secret manager, public certificate, central logs, monitoring or scheduled backups) |
+| R8 closed | **NOT CLOSED: partially mitigated** |
+| Production-ready | **NO** |
+
+Sprint 07 not started.
