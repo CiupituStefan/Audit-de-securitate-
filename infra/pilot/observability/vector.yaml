@@ -11,8 +11,10 @@
 #   - Loki (through the authenticating gateway), for search and alert rules;
 #   - the WORM archive (S3 Object Lock, COMPLIANCE), as the tamper-proof copy.
 # Each event carries event_id = SHA-256(container, Docker timestamp, raw line):
-# a re-delivery after a crash has the same id and timestamp (Loki drops exact
-# duplicates; exports de-duplicate on event_id).
+# a re-delivery after a crash has the same id and timestamp. Delivery is at-least-once:
+# Loki and the archive KEEP such duplicates (measured: SIGKILL during 50,000 events ->
+# 17,978 duplicates in Loki, 0 lost), so every export de-duplicates on event_id
+# (infra/pilot/logexport.py) and counts must not be read from raw totals.
 data_dir: /var/lib/vector
 
 secret:

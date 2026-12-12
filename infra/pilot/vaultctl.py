@@ -240,6 +240,7 @@ def import_kv(tok: str) -> None:
         "s3/archive-backup": {"access_key": "arch-bk-" + secrets.token_hex(8), "secret_key": _new()},
         "s3/archive-logs": {"access_key": "arch-log-" + secrets.token_hex(8), "secret_key": _new()},
         "archive/admin": {"access_key": "arch-admin-" + secrets.token_hex(8), "secret_key": _new()},
+        "archive/reader": {"access_key": "arch-read-" + secrets.token_hex(8), "secret_key": _new()},
         "backup": {"passphrase": _legacy("backup_passphrase")},
         "postgres/superuser": {"password": _legacy("pg_admin_password")},
         "postgres/vault-root": {"password": _new()},

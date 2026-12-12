@@ -6,12 +6,17 @@
 #   - policies, AppRole role definitions, auth methods, audit devices, MFA methods,
 #     creation of admin accounts (no self-escalation path);
 #   - any database credential (separate DBA role, admin-dba.hcl);
-#   - destroying secret versions (cyberaudit/destroy) or replacing the PKI CA.
+#   - destroying secret versions (cyberaudit/destroy) or replacing the PKI CA;
+#   - the WORM archive administrator credential (it can change the archive's default
+#     retention): only the archive-init job reads it; exports use archive/reader.
 path "cyberaudit/data/*" { capabilities = ["create", "read", "update", "list"] }
 path "cyberaudit/metadata/*" { capabilities = ["read", "list"] }
 path "cyberaudit/delete/*" { capabilities = ["update"] }
 path "cyberaudit/undelete/*" { capabilities = ["update"] }
 path "cyberaudit/destroy/*" { capabilities = ["deny"] }
+path "cyberaudit/data/archive/admin" { capabilities = ["deny"] }
+path "cyberaudit/metadata/archive/admin" { capabilities = ["deny"] }
+path "cyberaudit/delete/archive/admin" { capabilities = ["deny"] }
 
 path "auth/approle/role/+/role-id" { capabilities = ["read"] }
 path "auth/approle/role/+/secret-id" { capabilities = ["update", "list"] }
