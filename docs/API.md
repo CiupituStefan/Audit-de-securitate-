@@ -552,3 +552,64 @@ authenticated instead by `X-CA-Timestamp` and `X-CA-Signature`: an HMAC-SHA256 o
 | `POST /compliance/mappings` `{organization_id?, from_catalog_id, from_control_id, to_catalog_id, to_control_id, relation, rationale}` | platform admin (global, `organization_id` null) or org admin | `requires_interpretation` is always true. The catalogues must be visible to the organisation, and the controls must exist |
 
 `GET /compliance/catalog` (Sprint 06, `control-catalog/1`) is kept for compatibility.
+
+## Sprint 06.2 — qualified signing flow, trusted lists, pilot
+
+### Changed
+
+- **`POST …/versions/{v}/signature`** now requires a body:
+  `{document_sha256, idempotency_key?}`.
+  - `document_sha256` is the SHA-256 of the approved PDF, as the requester saw and
+    confirmed it.
+  - Missing → 422 (validation).
+  - A different hash → 422 `report.document_not_confirmed`.
+  - The signing policy refuses the requester → 403 `report.signer_policy`
+    (audited `denied`).
+  - A real provider (or `require_signer_profile`) with no active signer profile for
+    this provider → 409 `report.signer_profile_required`.
+- **Signature objects** have new fields:
+  - `stage`: `REQUESTED`, `PROVIDER_AUTHORIZATION`, `SIGNATURE_PROCESSING`,
+    `SIGNED`, `FAILED` or `CANCELLED`;
+  - `confirmed_document_sha256`, `signer_profile_id`, `signing_policy` (the policy
+    applied, copied);
+  - `independent_validation`: the EU DSS summary, with `indication`,
+    `subindication`, `qualification`, `validator`, `library`, `policy`,
+    `validation_time`, `trusted_list_sources` and `stored_reports` (name → storage
+    key and SHA-256);
+  - `independent_validated_at`, `cancelled_by_user_id`.
+- New error codes on completion (`error_code`):
+  - `signer_mismatch`: the certificate's identifier is not the signer profile's;
+  - `independent_validation:<indication>`: DSS did not return `TOTAL_PASSED`
+    (e.g. `independent_validation:INDETERMINATE`);
+  - a signature that passes but is not `QESig` completes as SIGNED, not qualified, and
+    cannot be published (409 on publish);
+  - `cancelled_at_provider`;
+  - `expired_pending`: no answer within `CA_REPORT_SIGNATURE_PENDING_TIMEOUT_HOURS`.
+- **Signature callback**: a provider that cannot be asked about the change it
+  announced (outage, credential refused) → 503 `report.signature_provider_unavailable`.
+  The request stays pending, the error is recorded and audited
+  (`report.signature_provider_error`), and the maintenance task polls again.
+
+### New
+
+| Endpoint | Permission | Notes |
+|---|---|---|
+| `POST /audits/{a}/reports/{r}/versions/{v}/signature/cancel` | `report:manage` | Pending → `CANCELLED`, version → `SIGNATURE_FAILED` (a new request is possible). The provider is asked to cancel. 409 `report.signature_not_pending`. Audit `report.signature_cancel` |
+| `GET /organizations/{org}/signing/policy` | organisation read | `{signer_rule, require_signer_profile, source: default\|organization}` |
+| `PUT /organizations/{org}/signing/policy` `{signer_rule, require_signer_profile}` | `org:manage`, provider organisations only | `signer_rule`: `ANY_REPORT_MANAGER`, `APPROVER` (the signer must be the version's approver) or `NOT_APPROVER` (the signer must not be the approver). Audit `signing.policy_update` |
+| `GET /organizations/{org}/signing/profiles` | `org:manage` | Active and revoked signer profiles. The identifier is shown only as `identifier_hint` (…last 4 characters) |
+| `POST /organizations/{org}/signing/profiles` `{user_id, provider, certificate_identifier}` | `org:manage` | Registers who may sign for this provider, with the certificate subject serialNumber (e.g. `PNORO-…`). It is stored as a SHA-256 only. 403 `signing.self_registration` (an administrator cannot register themself), 409 when an active profile exists. Audit `signing.profile_create` |
+| `POST /organizations/{org}/signing/profiles/{id}/revoke` | `org:manage` | Once only (409 afterwards). Profiles are never deleted. Audit `signing.profile_revoke` |
+| `GET /admin/trusted-lists` | platform administrator | Latest snapshots per territory: sequence, issue and next-update times, signer, SHA-256, status, reason, service count |
+
+### CLI
+
+All commands are `python -m app.cli <command>`.
+
+| Command | Purpose |
+|---|---|
+| `trusted-lists-sync [--territories RO,…] [--lotl-file f --tl-file RO=f]` | Download (or import offline) and verify the LOTL and the lists. Exit 1 on a rejection |
+| `trusted-lists-services --territory RO [--type RemoteQSigCDManagement/Q]` | Services of the current accepted list |
+| `db-integrity-baseline` / `db-integrity-check` | R27 watchdog baseline (as the migrator) and comparison. The check exits 1 on drift |
+| `audit-export [--after-id N --prev-hash H --out f]` / `audit-verify f` | R10 hash-chained audit export, and its verification |
+| `backup-verify [--expected-revision 0010]` | R8: after a restore, every stored object against its recorded SHA-256 |

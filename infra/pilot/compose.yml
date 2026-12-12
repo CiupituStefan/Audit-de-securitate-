@@ -31,13 +31,16 @@ x-app: &app
     CA_ENVIRONMENT: staging
     CA_LOG_FORMAT: json
     CA_DB_OWNER_ROLE: cyberaudit_owner
+    CA_DB_BACKUP_ROLE: cyberaudit_backup
     CA_COOKIE_SECURE: "true"
     CA_APP_BASE_URL: https://localhost:8443
     CA_ALLOWED_ORIGINS: '["https://localhost:8443"]'
     CA_STORAGE_BACKEND: s3
     CA_S3_ENDPOINT_URL: http://object-storage:8333
     CA_S3_BUCKET: cyberaudit-pilot-documents
-    CA_S3_MANAGE_BUCKET: "true" # pilot only: the platform's own SeaweedFS bucket
+    # The bucket is created by storage-init (SeaweedFS shell); the application identity
+    # has Read/Write/List/Tagging only and cannot create or delete buckets.
+    CA_S3_MANAGE_BUCKET: "false"
     CA_AV_CLAMD_HOST: clamav
     CA_AV_CLAMD_PORT: "3310"
     CA_REPORT_RENDER_MODE: worker
@@ -104,6 +107,23 @@ services:
     secrets: [s3_config]
     volumes: [objectdata:/data]
     networks: [data]
+    logging: *logging
+
+  # One-shot, idempotent: creates the private bucket with the storage administrator
+  # (SeaweedFS shell on the master), so the application needs no bucket privilege.
+  storage-init:
+    image: chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        b=cyberaudit-pilot-documents; for i in $$(seq 1 30); do
+        out=$$(echo s3.bucket.list | weed shell -master=object-storage:9333 2>&1) && break; sleep 2; done;
+        if echo "$$out" | grep -q "^ *$$b[[:space:]]"; then echo "bucket $$b present"; exit 0; fi;
+        echo "s3.bucket.create -name $$b" | weed shell -master=object-storage:9333 2>&1 | grep -q "created bucket" &&
+        echo "bucket $$b created"
+    networks: [data]
+    depends_on:
+      object-storage: { condition: service_started }
     logging: *logging
 
   clamav:
@@ -173,6 +193,7 @@ services:
     networks: [data]
     depends_on:
       db-roles: { condition: service_completed_successfully }
+      storage-init: { condition: service_completed_successfully }
 
   api:
     <<: *app
@@ -254,19 +275,23 @@ services:
   backup:
     image: cyberaudit-pilot-backup:local
     profiles: ["backup"]
-    user: "70:70"
+    # uid of the SeaweedFS data files: the object volume is read (read-only mount)
+    # for a cold copy; stop object-storage first (docs/OPERATIONS.md section 14)
+    user: "1000:1000"
     entrypoint: ["sh", "-c"]
     command:
       - >-
-        export CA_BACKUP_DATABASE_URL="postgresql://cyberaudit_backup:$$(cat /run/secrets/db_backup_password_pg)@postgres:5432/cyberaudit";
+        export CA_BACKUP_DATABASE_URL="postgresql://cyberaudit_backup:$$(cat /run/secrets/db_backup_password_job)@postgres:5432/cyberaudit";
         exec bash /backup/backup.sh
     environment:
       CA_BACKUP_DEST: /backups
       CA_BACKUP_PASSPHRASE_FILE: /run/secrets/backup_passphrase
       CA_BACKUP_RETENTION_DAYS: "35"
-    secrets: [db_backup_password_pg, backup_passphrase]
+      CA_BACKUP_STORAGE_DIR: /objects
+    secrets: [db_backup_password_job, backup_passphrase]
     volumes:
       - ../backup:/backup:ro
+      - objectdata:/objects:ro
       - backups:/backups
     networks: [data]
 
@@ -291,6 +316,7 @@ secrets:
   db_runtime_password: { file: ./secrets/db_runtime_password }
   db_worker_password: { file: ./secrets/db_worker_password }
   db_backup_password_pg: { file: ./secrets/db_backup_password }
+  db_backup_password_job: { file: ./secrets/db_backup_password_job }
   redis_password: { file: ./secrets/redis_password }
   redis_password_app: { file: ./secrets/redis_password_app }
   ca_encryption_key: { file: ./secrets/ca_encryption_key }

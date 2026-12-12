@@ -168,7 +168,9 @@ class S3Storage:
             "Key": key,
             "Body": data,
             "ContentType": "application/octet-stream",  # ciphertext
-            "ACL": "private",
+            # No ACL header: objects are private by default, and the storage identity
+            # needs no ACL-writing permission (which would also allow "public-read").
+            # Buckets with ACLs disabled (S3 Object Ownership) reject ACL headers anyway.
         }
         sse = self.settings.s3_server_side_encryption
         if sse != "none":

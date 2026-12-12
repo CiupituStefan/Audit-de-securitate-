@@ -256,7 +256,8 @@ def db_roles_bootstrap(database: str) -> None:
     engine = create_engine(admin_url)
     try:
         with engine.begin() as conn:
-            for line in bootstrap_roles(conn, database, roles, passwords):
+            backup_role = get_settings().db_backup_role or None
+            for line in bootstrap_roles(conn, database, roles, passwords, backup_role):
                 print(line)
     finally:
         engine.dispose()
@@ -301,9 +302,14 @@ def db_integrity_baseline() -> None:
     from sqlalchemy import text
 
     from app.db.integrity import record_baseline
+    from app.db.roles import ident, roles_from_settings
     from app.db.session import get_engine
 
+    roles = roles_from_settings(get_settings())
     with get_engine().begin() as conn:
+        if roles is not None:
+            # The migrator holds SET-only membership of the owner (like db-grants).
+            conn.execute(text(f"SET ROLE {ident(roles.owner)}"))
         revision = conn.scalar(text("SELECT version_num FROM alembic_version"))
         value = record_baseline(conn, _platform_roles(), revision)
     print(f"OK baseline {value} (revision {revision})")

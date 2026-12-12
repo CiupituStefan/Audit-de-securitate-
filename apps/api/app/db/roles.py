@@ -158,12 +158,15 @@ def bootstrap_roles(
     database: str,
     roles: RoleNames,
     passwords: dict[str, str | None],
+    backup_role: str | None = None,
 ) -> list[str]:
     """Create or align the roles and the database ownership (admin connection to ``database``).
 
     Idempotent. ``passwords`` maps login role names to a password, or to ``None`` to leave
-    the current password unchanged. Returns the statements that were run, with passwords
-    masked, for the operator's log.
+    the current password unchanged. ``backup_role`` names an existing read-only backup
+    login (created by the database platform with ``pg_read_all_data``): it only receives
+    CONNECT, which the bootstrap otherwise revokes from PUBLIC. Returns the statements
+    that were run, with passwords masked, for the operator's log.
     """
     done: list[str] = []
 
@@ -241,11 +244,41 @@ def bootstrap_roles(
     run(f"GRANT USAGE ON SCHEMA public TO {runtime}, {worker}")
     run(f"REVOKE ALL ON DATABASE {db} FROM PUBLIC")
     run(f"GRANT CONNECT ON DATABASE {db} TO {migrator}, {runtime}, {worker}")
+    if backup_role:
+        _check_backup_role(admin, backup_role, roles)
+        run(f"GRANT CONNECT ON DATABASE {db} TO {ident(backup_role)}")
     if not admin_super:
         # Otherwise the administrator could no longer reconnect to re-run the bootstrap.
         run(f"GRANT CONNECT ON DATABASE {db} TO {ident(admin_login)}")
     run("RESET ROLE")
     return done
+
+
+def _check_backup_role(conn: Connection, name: str, roles: RoleNames) -> None:
+    """The backup login must exist and must not be able to write or administer."""
+    row = conn.execute(
+        text(
+            "SELECT rolsuper, rolcreaterole, rolcreatedb, rolbypassrls, rolreplication,"
+            " rolcanlogin FROM pg_roles WHERE rolname = :n"
+        ),
+        {"n": name},
+    ).one_or_none()
+    if row is None:
+        raise ValueError(f"backup role {name} does not exist (create it first)")
+    if name in roles.all() or any(row[:5]) or not row[5]:
+        raise ValueError(
+            f"backup role {name} must be a plain login role, separate from the platform roles"
+        )
+    writer = conn.scalar(
+        text(
+            "SELECT count(*) FROM pg_auth_members m JOIN pg_roles g ON g.oid = m.roleid"
+            " JOIN pg_roles r ON r.oid = m.member WHERE r.rolname = :n"
+            " AND g.rolname <> 'pg_read_all_data'"
+        ),
+        {"n": name},
+    )
+    if writer:
+        raise ValueError(f"backup role {name} may only be a member of pg_read_all_data")
 
 
 def reassign_objects(conn: Connection, owner: str) -> list[str]:

@@ -332,3 +332,40 @@ def test_grants_are_idempotent_and_refuse_unclassified_tables(roles_db: dict[str
         with pytest.raises(RuntimeError, match="unclassified_probe"):
             apply_grants(conn, ROLES)
         trans.rollback()
+
+
+def test_bootstrap_grants_connect_only_to_a_plain_backup_role(
+    roles_db: dict[str, Engine],
+) -> None:
+    """Sprint 06.2 (R8): the bootstrap revokes CONNECT from PUBLIC; a configured backup
+    login gets CONNECT back, and only if it cannot write or administer anything."""
+    from app.db.roles import bootstrap_roles
+
+    admin = roles_db["admin"]
+    database = admin.url.database or ""
+    ok, bad = f"ca_bk_ok_{secrets.token_hex(3)}", f"ca_bk_bad_{secrets.token_hex(3)}"
+    conn = admin.connect()
+    trans = conn.begin()  # rolled back: no role or grant survives the test
+    try:
+        conn.execute(text(f"CREATE ROLE {ident(ok)} LOGIN"))
+        conn.execute(text(f"CREATE ROLE {ident(bad)} LOGIN CREATEDB"))
+        done = bootstrap_roles(conn, database, ROLES, passwords={}, backup_role=ok)
+        assert f"GRANT CONNECT ON DATABASE {ident(database)} TO {ident(ok)}" in done
+        assert conn.scalar(
+            text("SELECT has_database_privilege(:r, :d, 'CONNECT')"), {"r": ok, "d": database}
+        )
+        for role, reason in (
+            (bad, "plain login"),
+            ("ca_bk_missing", "does not exist"),
+            (ROLES.runtime, "plain login"),
+        ):
+            nested = conn.begin_nested()
+            with pytest.raises(ValueError, match=reason):
+                bootstrap_roles(conn, database, ROLES, passwords={}, backup_role=role)
+            nested.rollback()
+        conn.execute(text(f"GRANT {ident(ROLES.worker)} TO {ident(ok)}"))
+        with pytest.raises(ValueError, match="pg_read_all_data"):
+            bootstrap_roles(conn, database, ROLES, passwords={}, backup_role=ok)
+    finally:
+        trans.rollback()
+        conn.close()

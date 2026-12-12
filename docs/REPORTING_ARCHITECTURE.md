@@ -410,6 +410,136 @@ IntegrityError (500). `request_draft` now locks the report first.
   - signing answers 409 `report.signature_unavailable`;
   - no report can be published there.
 
+### 11.3 Sprint 06.2 update
+
+Since Sprint 06.2, two items of §11.2 are implemented: the trusted-list loading (item 5)
+and the signer identity check (item 4), as described in §13. Items 1–3, 6 and 7 are
+still missing. See `docs/QTSP_EVALUATION.md`.
+
+## 13. Signing flow, trusted lists and independent validation (Sprint 06.2)
+
+### 13.1 Stages
+
+```
+APPROVED ──request (confirmed hash)──▶ SIGNATURE_PENDING
+   signature stage:  REQUESTED ─▶ PROVIDER_AUTHORIZATION ─▶ SIGNATURE_PROCESSING
+                                    │ (signer authenticates     │ (QSCD signs)
+                                    │  at the QTSP: SCAL2)      ▼
+                                    └──────────────▶ SIGNED / FAILED / CANCELLED
+SIGNED ──publish (TOTAL_PASSED + QESig)──▶ PUBLISHED
+```
+
+* The stage follows what the provider reports **when asked** (`status()`), never the
+  callback content.
+* Stages only move forward. The final stage must match the outcome: SIGNED ⇔ status
+  SIGNED, FAILED ⇔ FAILED, CANCELLED ⇔ FAILED with `cancelled`. The database trigger
+  `report_signatures_guard` enforces both (migration 0010).
+* **Request.** It is made by an authorised user (`report:manage`).
+  * The request carries the SHA-256 of the approved PDF as confirmed by the requester:
+    the UI shows the hash and requires a confirmation checkbox. A different hash is
+    refused.
+  * The database insert guard requires `confirmed_document_sha256 = artifact_sha256`.
+* **Signing policy.** It is set per provider organisation and copied onto each request:
+  * `ANY_REPORT_MANAGER`;
+  * `APPROVER`: the requester must be the approver of the version;
+  * `NOT_APPROVER`: four eyes in signing.
+  Approval (an act in the platform) and signing (an act at the QTSP, with the signer's
+  qualified certificate) stay two separate acts with two records.
+* **Signer profile.** It is registered by an organisation administrator, never by the
+  signer. It holds `(user, provider, SHA-256 of the certificate subject serialNumber)`.
+  * Required for every real provider.
+  * The insert guard checks that the profile is active, belongs to the requester and to
+  the report's provider organisation, and names the same provider.
+  * On completion, a certificate with another identifier fails with `signer_mismatch`,
+    before any independent validation.
+  * The serialNumber (a national identifier for natural persons) is stored only as a
+    hash and masked in the stored certificate subject.
+* **Cancellation.** It can come from the requester or a report manager, or from the
+  provider (`cancelled_at_provider`).
+* **Lost callbacks.** The worker polls pending requests every
+  `CA_REPORT_SIGNATURE_POLL_MINUTES`, and expires them after
+  `CA_REPORT_SIGNATURE_PENDING_TIMEOUT_HOURS` (`expired_pending`).
+* **Provider outage.** An outage or a refused credential leaves the request pending.
+  It is audited and logged; a refused credential is logged at CRITICAL.
+* **Idempotency.** A repeated request with the same key returns the same signature. A
+  callback event id is accepted once.
+
+### 13.2 Independent validation (EU DSS)
+
+`apps/validator` is a small Java CLI on the European Commission's DSS library
+(6.5.1, LGPL), packaged as one jar and pinned in `pom.xml`. For each signed document
+returned by a real provider, the worker runs it with fixed arguments (no shell), and
+DSS does the following:
+
+1. It loads the EU LOTL through `TLValidationJob`. The LOTL signature is accepted only
+   from the certificates published in the Official Journal: the 6 certificates of OJ
+   C/2026/1944, which the platform pins with their hashes. The national lists
+   (`CA_TRUST_TERRITORIES`) are accepted only with the signer certificate that the
+   LOTL announces.
+2. It validates the PAdES signature with the default ETSI validation policy:
+   * integrity and byte coverage;
+   * the certificate chain;
+   * revocation (OCSP and CRL, fetched online);
+   * the signature timestamp;
+   * the qualification at the signing time, from the trusted-list service history.
+3. It writes the simple, detailed, diagnostic and ETSI (TS 119 102-2) validation
+   reports.
+
+The platform keeps:
+
+* the summary on the signature (`independent_validation`): indication, subindication,
+  qualification, format, validator and library version, policy, validation time and
+  trusted-list sources;
+* the four XML reports, stored next to the signed document with their SHA-256.
+
+Rules:
+
+* Publication requires DSS `TOTAL_PASSED` **and** qualification `QESig`, and the DSS
+  result must concern exactly the stored signed bytes (`document_sha256`). The service
+  (`publication_allowed`) and the database trigger both check this. It sits on top of
+  the platform's own pyHanko validation, which must also pass.
+* A validator that is missing or fails gives `INDETERMINATE` / `VALIDATOR_UNAVAILABLE`.
+  That is never a pass.
+* `CA_REPORT_INDEPENDENT_VALIDATOR=off` exists for the test suite only.
+* The provider's own validation result is not used for any decision.
+
+Results of the validator on real documents (2026-12-11):
+
+* The LOTL 399 and the CZ, EE, ES and HU lists: signatures `TOTAL_PASSED` with the
+  pinned OJ anchors.
+* Two real signed PDFs published by the EU member states (the LU and ES trusted list
+  PDFs, signed by their scheme operators): `INDETERMINATE` /
+  `NO_CERTIFICATE_CHAIN_FOUND`. Their signers are not CA/QC services in the lists,
+  which is the correct result.
+* A test-PKI signature is not trusted, and a modified file fails
+  (`tests/test_signing_flow.py::test_real_dss_does_not_trust_a_test_pki`).
+* **No real QES made by a QTSP has been validated**, because none was available. The
+  validation path for a real qualified signature is therefore **INCOMPLETE**.
+
+### 13.3 Trusted-list service
+
+* `app/services/trust/` downloads the EU LOTL and the configured national lists (https
+  only, no redirects, size cap) and parses them without entities or network access.
+* It verifies the XML signature (one `ds:Signature`, references required, the signer
+  certificate in the allowed set) and keeps only the signed element.
+* It checks the territory and type, the issue time (5 minutes of clock skew), the next
+  update (expiry), sequence rollback, and a repeated sequence with different content.
+* Each attempt is stored in `trusted_list_snapshots` (append-only): accepted, with its
+  services in `trusted_list_services`, or rejected, with the reason. Every attempt is
+  audited (`trust.list_sync`); a rejection is logged at ERROR.
+* **Qualification of a certificate at a moment** (`qualified_status_at`) requires a
+  service that:
+  * is of type CA/QC;
+  * has status *granted* at that moment, or a pre-eIDAS qualified status before
+    2016-07-01;
+  * is not restricted away from ForeSignatures by its additional information;
+  * has a certificate that issued the signer's chain.
+  The presence of a provider's name in the list proves nothing about its other
+  services.
+* The worker refreshes the lists twice a day (`CA_TRUST_LISTS_ENABLED`). The CLI
+  `trusted-lists-sync` also accepts files obtained another way, and verifies them
+  identically. The Trusted List Browser is not used.
+
 ## 12. Compliance catalogues (Sprint 06.1, R25)
 
 See `docs/EVIDENCE_MODEL.md` §7 for provenance, licence and the procedure. Every

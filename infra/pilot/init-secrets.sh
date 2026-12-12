@@ -43,17 +43,23 @@ import json, pathlib, sys
 d = pathlib.Path(sys.argv[1])
 cfg = {"identities": [{"name": "cyberaudit", "credentials": [{
     "accessKey": (d / "s3_access_key").read_text(), "secretKey": (d / "s3_secret_key").read_text()}],
-    "actions": ["Read", "Write", "List", "Tagging"]}]}
+    # Scoped to the pilot bucket. No WriteAcp (it would allow "public-read" objects) and
+    # no Admin: the bucket is created by storage-init (compose.yml).
+    "actions": [f"{a}:cyberaudit-pilot-documents" for a in ("Read", "Write", "List", "Tagging")]}]}
 (d / "s3_config.json").write_text(json.dumps(cfg))
 PY
 chmod 600 "$dir"/*
 # Compose file secrets are bind mounts that keep the host owner: each file belongs to
 # the uid of the only container that reads it (0600). app = 10001, postgres = 70,
-# redis = 999, grafana = 472; root-run services (edge, object storage) read root files.
+# redis = 999, seaweedfs and the backup job = 1000, grafana = 472; the edge (nginx master) reads root files.
 chown 10001:10001 "$dir"/{db_migrator_password,db_runtime_password,db_worker_password,ca_encryption_key,ca_storage_encryption_key,s3_access_key,s3_secret_key,task_signing_key,agent_ca_key,agent_ca_cert,agent_gateway_secret}
 cp "$dir/redis_password" "$dir/redis_password_app"; chown 10001:10001 "$dir/redis_password_app"
 chown 999:999 "$dir/redis_password"
-chown 70:70 "$dir/pg_admin_password" "$dir/db_backup_password" "$dir/backup_passphrase"
+chown 70:70 "$dir/pg_admin_password" "$dir/db_backup_password"
+# backup job (uid 1000: it reads the SeaweedFS volume read-only for the cold copy)
+cp "$dir/db_backup_password" "$dir/db_backup_password_job"
+chown 1000:1000 "$dir/db_backup_password_job" "$dir/backup_passphrase"
 cp "$dir/pg_admin_password" "$dir/pg_admin_password_bootstrap"; chown 10001:10001 "$dir/pg_admin_password_bootstrap"
 chown 472:472 "$dir/grafana_admin_password"
+chown 1000:1000 "$dir/s3_config.json"
 echo "secrets written to $dir"

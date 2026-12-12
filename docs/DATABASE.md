@@ -561,3 +561,78 @@ production, hold them in the secret manager and use them only for deployments.
     its catalogue.
 
 Up → down → up on a separate database: see `docs/sprints/SPRINT_06_1.md`.
+
+## Changes in revision `0010` (Sprint 06.2)
+
+### New tables
+
+| Table | Class (runtime/worker) | Purpose |
+|---|---|---|
+| `trusted_list_snapshots` | append-only | One row for every download or import of the EU LOTL or a national list. Accepted rows hold the gzip content, the SHA-256, the sequence, the issue and next-update times, the signer and the checks; rejected rows hold the reason. Check `accepted_is_complete` |
+| `trusted_list_services` | append-only | The services of an accepted snapshot: type, status and history, qualifiers, certificates with SHA-256 (GIN index on `certificate_sha256`) |
+| `report_signer_profiles` | no-delete | Who may sign for a provider: `identifier_sha256` (SHA-256 of the certificate subject serialNumber), `identifier_hint` (last 4 characters), registered by, revoked at/by. Checks `identifier_format` and `not_self_registered`. Partial unique index: one active profile per user, organisation and provider |
+| `report_signing_policies` | DML | Per provider organisation: `signer_rule` (`ANY_REPORT_MANAGER`, `APPROVER`, `NOT_APPROVER`) and `require_signer_profile` |
+| `db_integrity_baselines` | read-only (written by the migrator) | Fingerprints of the protected objects, recorded after each migration (R27 watchdog) |
+
+### New columns on `report_signatures`
+
+* `stage`, with check `stage_values` and a back-fill for existing rows;
+* `confirmed_document_sha256`, `signer_profile_id`, `signing_policy`;
+* `independent_validation`, `independent_validated_at`, `cancelled_by_user_id`.
+
+### Guards
+
+* `report_signatures_guard` (replaces the 0009 version):
+  * stages only move forward, and the stage matches the outcome;
+  * a real provider's signature (not the sandbox, and confirmed) becomes SIGNED only
+    with `independent_validation.indication = TOTAL_PASSED`;
+  * `qualified` additionally needs `QESig`.
+* Insert guard on `report_signatures`:
+  * stage `REQUESTED`, and `confirmed_document_sha256 = artifact_sha256`;
+  * a non-sandbox request needs a signer profile that is active, belongs to the
+    requester and to the report's provider organisation, and names the same provider.
+* `report_signer_profiles_guard`: a profile is revoked once; nothing else changes; no
+  delete or truncate.
+* `report_versions_publication_guard`: publication needs the sandbox (test only), or a
+  qualified signature with DSS `TOTAL_PASSED` and `QESig`.
+* Append-only triggers on `trusted_list_*` and `db_integrity_baselines`.
+
+The downgrade restores the 0009 guards. Upgrade, check, downgrade and re-upgrade were
+run on an empty database.
+
+## Integrity watchdog (Sprint 06.2, R27)
+
+The privilege model stops the runtime and worker roles. It cannot stop someone who
+holds the owner, the migrator or a superuser credential. Such a person can disable a
+trigger, replace a function or grant a privilege. The watchdog makes any such change
+visible.
+
+* **`python -m app.cli db-integrity-baseline`** (migrator, after `alembic upgrade`
+  and `db-grants`) records a fingerprint of:
+  * every function in `public` (body MD5, SECURITY DEFINER, `proconfig`, owner, ACL);
+  * every non-internal trigger (table, function, enabled state, type) and every event
+    trigger;
+  * every table and sequence (owner, ACL, RLS flags);
+  * the `public` schema (owner, ACL);
+  * the platform roles (superuser, createrole, createdb, replication, bypassrls,
+    inherit, login, memberships).
+* **The worker** (`db_integrity_watchdog`, every 15 minutes) compares the live database
+  with the latest baseline. Every difference becomes one line, for example
+  `triggers: changed audit_events.audit_events_no_update_delete (enabled: 'O' -> 'D')`.
+  Any drift is logged at CRITICAL and recorded as the audit event `db.integrity_drift`.
+  The alert rules (docs/OPERATIONS.md §13) page on both.
+* **`db-integrity-check`** gives the same comparison on demand, and exits 1 on drift.
+* Tests: `tests/test_db_integrity.py`. They cover a disabled or dropped trigger, a
+  replaced function body, a new grant, RLS enabled, a new function, a role attribute,
+  the read-only and append-only baseline table, and the worker alert.
+* **Limit:** a superuser could also change the baseline table. That is why the
+  alerts go to the central log platform (R10), outside the database host, and why
+  PostgreSQL itself logs DDL (`log_statement=ddl` in the pilot).
+
+### Backup role (Sprint 06.2, R8)
+
+* The backup job uses its own login, `cyberaudit_backup`: member of
+  `pg_read_all_data`, no write privilege, `CONNECTION LIMIT 2`.
+* It is created by the pilot's PostgreSQL initialisation
+  (`infra/pilot/postgres-init/10-backup-role.sh`).
+* It never uses the owner, the migrator or the administrator credential.

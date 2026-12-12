@@ -227,6 +227,9 @@ class Settings(BaseSettings):
     db_migrator_role: str = "cyberaudit_migrator"
     db_runtime_role: str = "cyberaudit_runtime"
     db_worker_role: str = "cyberaudit_worker"
+    # Read-only backup login (pg_read_all_data), created by the database platform;
+    # db-roles-bootstrap only grants it CONNECT (infra/backup, docs/OPERATIONS.md).
+    db_backup_role: str = ""
     db_privilege_check: bool = False
 
     # Sprint 05 — vulnerability intelligence feeds (official sources only).
