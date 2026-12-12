@@ -1,0 +1,54 @@
+# Prometheus (Sprint 06.3). Internal network only; no port published.
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+  external_labels: { environment: pilot }
+rule_files: [/etc/prometheus/rules.yml]
+alerting:
+  alertmanagers:
+    - static_configs: [{ targets: ["alertmanager:9093"] }]
+scrape_configs:
+  - job_name: prometheus
+    static_configs: [{ targets: ["localhost:9090"] }]
+  - job_name: vector
+    static_configs: [{ targets: ["vector:9598"] }]
+  - job_name: loki
+    scheme: https
+    basic_auth: { username: prometheus, password_file: /run/mon/loki_password }
+    tls_config: { ca_file: /run/ca/ca.crt }
+    static_configs: [{ targets: ["loki-gateway:3101"] }]
+  - job_name: postgres
+    static_configs: [{ targets: ["pg-exporter:9187"] }]
+  - job_name: redis
+    static_configs: [{ targets: ["redis-exporter:9121"] }]
+  - job_name: vault
+    scheme: https
+    metrics_path: /v1/sys/metrics
+    params: { format: [prometheus] }
+    tls_config: { ca_file: /run/ca/ca.crt }
+    static_configs: [{ targets: ["172.31.251.10:8200"] }]
+  - job_name: alertmanager
+    static_configs: [{ targets: ["alertmanager:9093"] }]
+  - job_name: blackbox
+    static_configs: [{ targets: ["blackbox:9115"] }]
+  # Probes: availability, latency, TLS certificate expiry.
+  - job_name: probe
+    metrics_path: /probe
+    relabel_configs: &probe
+      - { source_labels: [__address__], regex: "([^|]+)\\|(.+)", target_label: __param_module, replacement: "$1" }
+      - { source_labels: [__address__], regex: "([^|]+)\\|(.+)", target_label: __param_target, replacement: "$2" }
+      - { source_labels: [__param_target], target_label: instance }
+      - { source_labels: [__param_module], target_label: module }
+      - { target_label: __address__, replacement: "blackbox:9115" }
+    static_configs:
+      - targets:
+          - "https_2xx|https://edge:8443/ro"
+          - "http_2xx|http://api:8000/api/v1/health/ready"
+          - "https_2xx|https://172.31.251.10:8200/v1/sys/health"
+          - "https_s3|https://object-storage:8333/"
+          - "https_s3|https://archive-storage:8333/"
+          - "tls_connect|redis:6379"
+          - "tls_connect|loki-gateway:3101"
+          - "smtp_starttls|mail-relay:1025"
+          - "tcp_connect|clamav:3310"
+          - "tcp_connect|postgres:5432"

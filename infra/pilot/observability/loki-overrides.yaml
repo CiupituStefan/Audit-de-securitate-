@@ -1,0 +1,5 @@
+# Retention per tenant (configurable): technical logs 30 days, audit logs 400 days.
+# The WORM archive keeps its own copy (COMPLIANCE retention, infra/archive).
+overrides:
+  tech: { retention_period: 720h }
+  audit: { retention_period: 9600h }

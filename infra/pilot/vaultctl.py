@@ -333,6 +333,7 @@ DO $$BEGIN
     CREATE ROLE vault_root LOGIN SUPERUSER CONNECTION LIMIT 5;
   END IF;
 END$$;
+GRANT CONNECT ON DATABASE cyberaudit TO cyberaudit_monitor;
 ALTER ROLE vault_root PASSWORD '{vroot}';
 """
         subprocess.run(

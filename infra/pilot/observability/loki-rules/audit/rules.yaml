@@ -1,0 +1,24 @@
+groups:
+  - name: privileged-access
+    interval: 30s
+    rules:
+      - alert: VaultRootTokenGenerated
+        expr: sum(count_over_time({service="vault"} |= "sys/generate-root/update" [5m])) > 0
+        labels: { severity: critical, tenant: audit }
+        annotations:
+          summary: "Break-glass: a Vault root token generation (quorum of custodians) was attempted"
+      - alert: BreakglassDatabaseCredential
+        expr: sum(count_over_time({service="vault"} |= "database/creds/breakglass" |= "\"type\":\"response\"" [5m])) > 0
+        labels: { severity: critical, tenant: audit }
+        annotations:
+          summary: "Break-glass database superuser credential issued"
+      - alert: VaultPermissionDeniedBurst
+        expr: sum(count_over_time({service="vault"} |= "permission denied" [5m])) > 20
+        labels: { severity: warning, tenant: audit }
+        annotations:
+          summary: "More than 20 refused Vault requests in 5 minutes"
+      - alert: DatabaseIntegrityDrift
+        expr: sum(count_over_time({stream="audit"} |= "db.integrity_drift" [10m])) > 0
+        labels: { severity: critical, tenant: audit }
+        annotations:
+          summary: "Database privilege/structure drift detected (R27 watchdog)"

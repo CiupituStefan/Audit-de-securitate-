@@ -1,0 +1,10 @@
+{
+ "/run/s3/server": {
+  "role": "internal",
+  "common_name": "archive-storage",
+  "ttl": "1440h",
+  "renew_before_days": 20,
+  "uid": 1000,
+  "gid": 1000
+ }
+}

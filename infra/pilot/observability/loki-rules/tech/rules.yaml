@@ -1,0 +1,14 @@
+groups:
+  - name: technical
+    interval: 30s
+    rules:
+      - alert: CriticalLogEvent
+        expr: sum by (service) (count_over_time({level="CRITICAL"} [5m])) > 0
+        labels: { severity: critical, tenant: tech }
+        annotations:
+          summary: "CRITICAL log event in {{ $labels.service }}"
+      - alert: SecretsUnavailable
+        expr: sum by (service) (count_over_time({service=~".+"} |= "secrets unavailable, refusing to start" [5m])) > 0
+        labels: { severity: critical, tenant: tech }
+        annotations:
+          summary: "{{ $labels.service }} refused to start: secrets unavailable (Vault sealed/unreachable/denied)"

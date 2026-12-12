@@ -18,5 +18,6 @@ GRANT pg_read_all_data TO cyberaudit_backup;
 CREATE ROLE cyberaudit_monitor LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION
   CONNECTION LIMIT 3;
 GRANT pg_monitor TO cyberaudit_monitor;
+GRANT CONNECT ON DATABASE cyberaudit TO cyberaudit_monitor;
 CREATE ROLE vault_root LOGIN SUPERUSER CONNECTION LIMIT 5 PASSWORD :'pw';
 SQL

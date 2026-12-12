@@ -248,10 +248,24 @@ services:
     volumes:
       - objectdata:/data
       - s3sec:/run/s3:ro
-    networks: [data]
+    # Own internal network: the master/volume/filer ports (and the filer's
+    # unauthenticated IAM gRPC service) are not reachable from the application.
+    networks:
+      storage: { aliases: [s3-backend] }
     logging: *logging
     depends_on:
       secrets-agent: { condition: service_healthy }
+
+  # The application network reaches only the S3 port (TLS passed through).
+  s3-proxy:
+    image: nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
+    volumes: ["./s3-proxy.conf:/etc/nginx/nginx.conf:ro"]
+    networks:
+      storage: {}
+      data: { aliases: [object-storage] }
+    logging: *logging
+    depends_on:
+      object-storage: { condition: service_started }
 
   # One-shot, idempotent: creates the private bucket with the storage administrator
   # (SeaweedFS shell on the master, internal network), so the application needs no
@@ -266,7 +280,7 @@ services:
         if echo "$$out" | grep -q "^ *$$b[[:space:]]"; then echo "bucket $$b present"; exit 0; fi;
         echo "s3.bucket.create -name $$b" | weed shell -master=object-storage:9333 2>&1 | grep -q "created bucket" &&
         echo "bucket $$b created"
-    networks: [data]
+    networks: [storage]
     depends_on:
       object-storage: { condition: service_started }
     logging: *logging
@@ -344,6 +358,7 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
+      s3-proxy: { condition: service_started }
 
   worker:
     <<: *app
@@ -449,6 +464,123 @@ services:
     depends_on:
       secrets-agent: { condition: service_healthy }
 
+  # --- logs and monitoring (Sprint 06.3, R10) ----------------------------------------
+  # Nothing here publishes a port: operators reach Prometheus, Alertmanager and the
+  # Loki gateway from the administration bastion on the internal networks.
+  vector:
+    image: timberio/vector:0.50.0-alpine@sha256:93761c26fa3a3793f5f200de0f4cfc6102b5e9803ab33b4830d0873ba8dbdc4f
+    command: ["--config", "/etc/vector/vector.yaml"]
+    volumes:
+      - ./observability/vector.yaml:/etc/vector/vector.yaml:ro
+      # Docker's json-file logs of every container (read-only): the collector needs
+      # no Docker API access.
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - vectordata:/var/lib/vector
+      - logsec:/run/logs:ro
+      - ./secrets/pilot_ca.crt:/run/ca/ca.crt:ro
+    networks: [mon, archive-link]
+    logging: *logging
+    depends_on:
+      loki-gateway: { condition: service_started }
+
+  loki:
+    image: grafana/loki:3.5@sha256:00981fd9455db8589c3aa6d06744af3138c4b2c32fdec62101e92c7a704b2642
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    volumes:
+      - ./observability/loki.yaml:/etc/loki/loki.yaml:ro
+      - ./observability/loki-overrides.yaml:/etc/loki/overrides.yaml:ro
+      - ./observability/loki-rules:/etc/loki/rules:ro
+      - lokidata:/loki
+    networks: [mon]
+    logging: *logging
+
+  loki-gateway:
+    image: nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
+    volumes:
+      - ./observability/loki-gateway.conf:/etc/nginx/nginx.conf:ro
+      - logsec:/run/logs:ro
+    networks:
+      mon: { ipv4_address: 172.31.253.20 }
+    logging: *logging
+    depends_on:
+      loki: { condition: service_started }
+      secrets-agent: { condition: service_healthy }
+
+  prometheus:
+    image: prom/prometheus:v3.7.0@sha256:29c1e0b48ad816750245dea3d65ac3ce57dda30547e67b1e9a5176e2953cc4dc
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--storage.tsdb.retention.time=30d"]
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/rules.yml:/etc/prometheus/rules.yml:ro
+      - promdata:/prometheus
+      - monsec:/run/mon:ro
+      - ./secrets/pilot_ca.crt:/run/ca/ca.crt:ro
+    networks:
+      mon: { ipv4_address: 172.31.253.30 }
+      data: {}
+    logging: *logging
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.1@sha256:27c475db5fb156cab31d5c18a4251ac7ed567746a2483ff264516437a39b15ba
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml", "--storage.path=/alertmanager"]
+    volumes:
+      - ./observability/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertdata:/alertmanager
+      - monsec:/run/mon:ro
+      - ./secrets/pilot_ca.crt:/run/ca/ca.crt:ro
+    networks:
+      mon: { ipv4_address: 172.31.253.31 }
+      data: {}
+    logging: *logging
+
+  blackbox:
+    image: prom/blackbox-exporter:v0.27.0@sha256:a50c4c0eda297baa1678cd4dc4712a67fdea713b832d43ce7fcc5f9bea05094d
+    command: ["--config.file=/etc/blackbox/blackbox.yml"]
+    volumes:
+      - ./observability/blackbox.yml:/etc/blackbox/blackbox.yml:ro
+      - ./secrets/pilot_ca.crt:/run/ca/ca.crt:ro
+    networks: [mon, app, data, archive-link]
+    logging: *logging
+
+  pg-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.18.1@sha256:fb96c4413985d4b23ab02b19022b3d70a86c8e0a62f41ab15ebb6f4673781a5d
+    environment:
+      DATA_SOURCE_URI: postgres:5432/cyberaudit?sslmode=verify-full&sslrootcert=/run/ca/ca.crt
+      DATA_SOURCE_USER: cyberaudit_monitor
+      DATA_SOURCE_PASS_FILE: /run/mon/pg_exporter_password
+    volumes:
+      - monsec:/run/mon:ro
+      - ./secrets/pilot_ca.crt:/run/ca/ca.crt:ro
+    networks: [mon, data]
+    logging: *logging
+    depends_on:
+      secrets-agent: { condition: service_healthy }
+
+  redis-exporter:
+    image: oliver006/redis_exporter:v1.78.0@sha256:043d380adf3b23c9f73a986d820e79491975c104fe0ce6ecb8639a19914654fd
+    command:
+      - --redis.addr=rediss://redis:6379
+      - --redis.user=monitor
+      - --redis.password-file=/run/mon/redis_exporter_passwords.json
+      - --tls-ca-cert-file=/run/ca/ca.crt
+      - --check-single-keys=db0=default
+    volumes:
+      - monsec:/run/mon:ro
+      - ./secrets/pilot_ca.crt:/run/ca/ca.crt:ro
+    networks: [mon, data]
+    logging: *logging
+    depends_on:
+      secrets-agent: { condition: service_healthy }
+
+  # Test only (profile "test"): writes synthetic log lines for the pipeline tests
+  # (docs/OPERATIONS.md §17). No network.
+  loggen:
+    image: nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
+    profiles: ["test"]
+    entrypoint: ["sh", "-c"]
+    network_mode: none
+    logging: *logging
+
   # Scheduled backup (profile "backup"): started by the backup scheduler below, or
   # by hand: docker compose -f infra/pilot/compose.yml run --rm backup
   backup:
@@ -489,6 +621,12 @@ services:
 networks:
   edge: {}
   app: { internal: true }
+  storage: { internal: true }
+  mon:
+    internal: true
+    ipam:
+      config:
+        - { subnet: 172.31.253.0/24, gateway: 172.31.253.1, ip_range: 172.31.253.128/25 }
   data:
     internal: true
     ipam:
@@ -509,6 +647,10 @@ volumes:
   backups: {}
   vaultdata: {}
   vaultaudit: {}
+  vectordata: {}
+  lokidata: {}
+  promdata: {}
+  alertdata: {}
   # Rendered secrets: memory only (tmpfs), re-rendered by the agent at start.
   pgsec: &tmpfs { driver: local, driver_opts: { type: tmpfs, device: tmpfs, o: "size=1m,mode=0755" } }
   redissec: *tmpfs

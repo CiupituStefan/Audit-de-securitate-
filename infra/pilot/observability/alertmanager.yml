@@ -1,0 +1,27 @@
+# Alertmanager (Sprint 06.3): e-mail through the pilot relay (STARTTLS required,
+# certificate verified, authenticated; password file rendered from Vault).
+global:
+  smtp_smarthost: mail-relay:1025
+  smtp_from: alerts@pilot.cyberaudit.test
+  smtp_auth_username: cyberaudit-relay
+  smtp_auth_password_file: /run/mon/smtp_password
+  smtp_require_tls: true
+  smtp_tls_config: { ca_file: /run/ca/ca.crt, server_name: mail-relay }
+route:
+  receiver: operations
+  group_by: [alertname, tenant]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers: [tenant="audit"]
+      receiver: security
+receivers:
+  - name: operations
+    email_configs:
+      - to: ops@pilot.cyberaudit.test
+        send_resolved: true
+  - name: security
+    email_configs:
+      - to: security@pilot.cyberaudit.test
+        send_resolved: true

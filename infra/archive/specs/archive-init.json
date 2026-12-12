@@ -1,0 +1,6 @@
+{
+ "env": {
+  "ARCHIVE_ADMIN_ACCESS_KEY": "{{kv:archive/admin#access_key}}",
+  "ARCHIVE_ADMIN_SECRET_KEY": "{{kv:archive/admin#secret_key}}"
+ }
+}

@@ -1,0 +1,199 @@
+# CYBERAUDIT PRO pilot — log pipeline (Sprint 06.3, R10).
+#
+# Source: the json-file logs Docker writes for every container of the pilot and
+# archive projects (read from disk with checkpoints, so a stopped or restarted
+# collector resumes where it stopped; Docker keeps 10 x 20 MB per container).
+# Each event is normalised (UTC timestamp, service, level, correlation id, stream),
+# classified into a Loki tenant ("audit": application audit events, Vault audit
+# device, database role/DDL statements; "tech": everything else), masked (passwords,
+# tokens, keys, connection strings) and delivered, with end-to-end acknowledgements
+# and a disk buffer, to:
+#   - Loki (through the authenticating gateway), for search and alert rules;
+#   - the WORM archive (S3 Object Lock, COMPLIANCE), as the tamper-proof copy.
+# Each event carries event_id = SHA-256(container, Docker timestamp, raw line):
+# a re-delivery after a crash has the same id and timestamp (Loki drops exact
+# duplicates; exports de-duplicate on event_id).
+data_dir: /var/lib/vector
+
+secret:
+  files:
+    type: directory
+    path: /run/logs/vector
+
+sources:
+  docker_files:
+    type: file
+    include: ["/var/lib/docker/containers/*/*-json.log"]
+    read_from: beginning
+    max_line_bytes: 1048576
+    fingerprint: { strategy: device_and_inode }
+  vector_metrics:
+    type: internal_metrics
+
+transforms:
+  normalised:
+    type: remap
+    inputs: [docker_files]
+    drop_on_abort: true
+    source: |
+      outer, err = parse_json(.message)
+      if err != null { abort }
+      container = to_string(outer.attrs.tag) ?? ""
+      if !starts_with(container, "cyberaudit-pilot-") && !starts_with(container, "cyberaudit-archive-") { abort }
+      raw = strip_whitespace(to_string(outer.log) ?? "")
+      if raw == "" { abort }
+      docker_time = to_string(outer.time) ?? ""
+      service = replace(replace(container, r'^cyberaudit-(pilot|archive)-', ""), r'-(run-[0-9a-f]+|\d+)$', "")
+      event = {}
+      parsed, perr = parse_json(raw)
+      if perr == null && is_object(parsed) {
+        event = object!(parsed)
+      } else {
+        event.message = raw
+      }
+      . = event
+      .container = container
+      .service = to_string(.service) ?? service
+      if .service == "" { .service = service }
+      .std = to_string(outer.stream) ?? "stdout"
+      .ts = format_timestamp!(parse_timestamp(docker_time, "%+") ?? now(), "%Y-%m-%dT%H:%M:%S%.9fZ", timezone: "UTC")
+      .event_id = sha2(container + "|" + docker_time + "|" + raw, variant: "SHA-256")
+      lvl = upcase(to_string(.level) ?? "")
+      if lvl == "" {
+        lvl = if match(raw, r'(?i)\b(fatal|panic|critical)\b') { "CRITICAL" } else if match(raw, r'(?i)\berror\b') { "ERROR" } else if match(raw, r'(?i)\bwarn(ing)?\b') { "WARNING" } else { "INFO" }
+      }
+      .level = lvl
+      # Vault audit device (JSON request/response records with HMAC-ed values).
+      is_vault_audit = .service == "vault" && (.type == "request" || .type == "response")
+      # PostgreSQL role changes and DDL (log_statement=ddl), R27.
+      is_pg_audit = .service == "postgres" && match(raw, r'(?i)statement: *(create|alter|drop|grant|revoke|reassign)')
+      .stream = if .stream == "audit" || is_vault_audit || is_pg_audit { "audit" } else { "tech" }
+      .tenant = .stream
+
+  masked:
+    type: remap
+    inputs: [normalised]
+    source: |
+      # Masking runs on the whole event encoded as JSON, so it sees field names and
+      # values alike ("password":"x", password=x, Authorization: Bearer x, URLs with
+      # credentials, PEM private keys, Vault tokens). If the masked text is no longer
+      # valid JSON, the event keeps its metadata and its content is withheld.
+      meta = { "container": .container, "service": .service, "ts": .ts, "event_id": .event_id,
+               "level": .level, "stream": .stream, "tenant": .tenant }
+      text = encode_json(.)
+      text = replace(text, r'-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----', "[MASKED PRIVATE KEY]")
+      text = replace(text, r'(?i)(password|passwd|pwd|secret|token|api[_-]?key|authorization|private[_-]?key)(\\?"?\s*[:=]\s*\\?"?)([^"\\\s,;&}]+)', "$$1$$2***")
+      text = replace(text, r'(?i)\b(bearer|basic) [A-Za-z0-9._~+/=-]{8,}', "$$1 ***")
+      text = replace(text, r'([a-z][a-z0-9+.-]*://[^:/@\s"]+:)[^@\s"]+@', "$$1***@")
+      text = replace(text, r'\bhv[sbr]\.[A-Za-z0-9_-]{20,}', "hvs.***")
+      parsed, err = parse_json(text)
+      if err == null && is_object(parsed) {
+        . = object!(parsed)
+      } else {
+        . = merge(meta, { "message": "[content withheld: masking failed]" })
+      }
+
+  edge_requests:
+    type: filter
+    inputs: [masked]
+    condition: '.service == "edge" && exists(.status)'
+
+  edge_metrics:
+    type: log_to_metric
+    inputs: [edge_requests]
+    metrics:
+      - type: counter
+        field: status
+        name: edge_requests_total
+        namespace: cyberaudit
+        tags: { status: "{{ status }}", method: "{{ method }}" }
+      - type: histogram
+        field: duration_s
+        name: edge_request_duration_seconds
+        namespace: cyberaudit
+
+  job_events:
+    type: remap
+    inputs: [masked]
+    drop_on_abort: true
+    source: |
+      msg = to_string(.message) ?? ""
+      if .service == "backup" {
+        if match(msg, r'^backup set .* written') {
+          .outcome = "success"
+        } else if match(msg, r'^backup failed') {
+          .outcome = "failure"
+        } else {
+          abort
+        }
+        .job = "backup"
+      } else if .service == "worker" {
+        if match(msg, r'Task \S+\[[0-9a-f-]+\] succeeded') {
+          .outcome = "success"
+        } else if match(msg, r'Task \S+\[[0-9a-f-]+\] (raised|retry)') {
+          .outcome = "failure"
+        } else {
+          abort
+        }
+        .job = "celery"
+      } else {
+        abort
+      }
+
+  job_metrics:
+    type: log_to_metric
+    inputs: [job_events]
+    metrics:
+      - type: counter
+        field: outcome
+        name: job_runs_total
+        namespace: cyberaudit
+        tags: { job: "{{ job }}", outcome: "{{ outcome }}" }
+
+sinks:
+  loki:
+    type: loki
+    inputs: [masked]
+    endpoint: https://loki-gateway:3101
+    tenant_id: "{{ tenant }}"
+    auth: { strategy: basic, user: vector, password: "SECRET[files.loki_password]" }
+    tls: { ca_file: /run/ca/ca.crt }
+    encoding: { codec: json, except_fields: [tenant] }
+    labels:
+      container: "{{ container }}"
+      service: "{{ service }}"
+      stream: "{{ stream }}"
+      level: "{{ level }}"
+    out_of_order_action: accept
+    compression: gzip
+    batch: { max_events: 2000, timeout_secs: 2 }
+    request: { retry_max_duration_secs: 30, retry_initial_backoff_secs: 1 }
+    buffer: { type: disk, max_size: 2147483648, when_full: block }
+    acknowledgements: { enabled: true }
+
+  archive:
+    type: aws_s3
+    inputs: [masked]
+    endpoint: https://archive-storage:8333
+    region: us-east-1
+    force_path_style: true
+    bucket: cyberaudit-archive-logs
+    key_prefix: "{{ tenant }}/%Y/%m/%d/"
+    filename_time_format: "%Y%m%dT%H%M%SZ"
+    compression: gzip
+    encoding: { codec: json }
+    framing: { method: newline_delimited }
+    auth:
+      access_key_id: "SECRET[files.archive_access_key]"
+      secret_access_key: "SECRET[files.archive_secret_key]"
+    tls: { ca_file: /run/ca/ca.crt }
+    batch: { timeout_secs: 60, max_bytes: 8388608 }
+    request: { retry_max_duration_secs: 60 }
+    buffer: { type: disk, max_size: 2147483648, when_full: block }
+    acknowledgements: { enabled: true }
+
+  metrics:
+    type: prometheus_exporter
+    inputs: [vector_metrics, edge_metrics, job_metrics]
+    address: 0.0.0.0:9598
+    flush_period_secs: 60

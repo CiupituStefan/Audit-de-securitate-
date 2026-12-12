@@ -1,0 +1,132 @@
+# CYBERAUDIT PRO — log and backup archive (Sprint 06.3, R8 / R10).
+#
+# A separate Compose project (in production: separate infrastructure, account and
+# administrators) holding a WORM object store: buckets created with S3 Object Lock and
+# a default COMPLIANCE retention, so a locked object version cannot be deleted or
+# overwritten, nor its retention shortened, by anyone (the pilot platform, the backup
+# job, the log pipeline or the archive administrator) before it expires.
+#
+#   identities (rendered from Vault by archive-agent, file on tmpfs):
+#     log-writer     Write on cyberaudit-archive-logs only        (log pipeline)
+#     backup-writer  Read/Write/List on cyberaudit-archive-backups (backup job)
+#     archive-admin  used once by archive-init to create the buckets
+#
+#   infra/pilot/networks.sh   # shared networks (once)
+#   docker compose -f infra/archive/compose.yml up -d
+#
+# Reached by the writers over TLS (certificate from the Vault PKI) on the internal
+# network cyberaudit-archive-link; no port published.
+name: cyberaudit-archive
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "20m", max-file: "10", tag: "{{.Name}}" }
+
+services:
+  archive-agent:
+    image: cyberaudit-pilot-api:local
+    entrypoint: ["python", "-m", "app.core.secrets_agent"]
+    user: "0:0"
+    cap_drop: [ALL]
+    cap_add: [CHOWN, FOWNER, DAC_OVERRIDE]
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      VAULT_ADDR: https://172.31.250.10:8200
+      VAULT_CACERT: /run/ca/ca.crt
+      VAULT_SPEC_FILE: /archive/specs/archive-agent.json
+      AGENT_CERTS_FILE: /archive/specs/archive-agent-certs.json
+      AGENT_INTERVAL: "300"
+      AGENT_READY_FILE: /tmp/agent-ready
+    secrets:
+      - { source: agent_role_id, target: vault_role_id }
+      - { source: agent_secret_id, target: vault_secret_id }
+    volumes:
+      - ./specs:/archive/specs:ro
+      - ../pilot/secrets/pilot_ca.crt:/run/ca/ca.crt:ro
+      - archivesec:/run/s3
+    networks:
+      secrets: { ipv4_address: 172.31.250.31 }
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,sys,time; sys.exit(0 if time.time() - os.path.getmtime('/tmp/agent-ready') < 900 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  archive-storage:
+    image: chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
+    command:
+      - server
+      - -dir=/data
+      - -s3
+      - -s3.port=8333
+      - -s3.config=/run/s3/s3_config.json
+      - -s3.cert.file=/run/s3/server.crt
+      - -s3.key.file=/run/s3/server.key
+    volumes:
+      - archivedata:/data
+      - archivesec:/run/s3:ro
+    networks:
+      archive-internal: { aliases: [s3-backend] }
+    logging: *logging
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --no-check-certificate -O /dev/null https://127.0.0.1:8333/healthz || wget -q -S --no-check-certificate -O /dev/null https://127.0.0.1:8333/ 2>&1 | grep -q 'HTTP/'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    depends_on:
+      archive-agent: { condition: service_healthy }
+
+  # The only path to the store from outside: the S3 port, TLS passed through.
+  archive-proxy:
+    image: nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
+    volumes: ["../pilot/s3-proxy.conf:/etc/nginx/nginx.conf:ro"]
+    networks:
+      archive-internal: {}
+      archive-link: { ipv4_address: 172.31.252.10, aliases: [archive-storage] }
+    logging: *logging
+    depends_on:
+      archive-storage: { condition: service_healthy }
+
+  archive-init:
+    image: cyberaudit-pilot-api:local
+    entrypoint: ["python", "-m", "app.core.vault_env", "--"]
+    command: ["python", "/archive/archive_init.py"]
+    environment:
+      VAULT_ADDR: https://172.31.250.10:8200
+      VAULT_CACERT: /run/ca/ca.crt
+      VAULT_SPEC_FILE: /archive/specs/archive-init.json
+      ARCHIVE_ENDPOINT: https://archive-storage:8333
+      AWS_CA_BUNDLE: /run/ca/ca.crt
+      ARCHIVE_LOG_RETENTION_DAYS: "400"
+      ARCHIVE_BACKUP_RETENTION_DAYS: "35"
+    secrets:
+      - { source: init_role_id, target: vault_role_id }
+      - { source: init_secret_id, target: vault_secret_id }
+    volumes:
+      - ./specs:/archive/specs:ro
+      - ./archive_init.py:/archive/archive_init.py:ro
+      - ../pilot/secrets/pilot_ca.crt:/run/ca/ca.crt:ro
+    networks:
+      secrets: { ipv4_address: 172.31.250.32 }
+      archive-link: {}
+    depends_on:
+      archive-proxy: { condition: service_started }
+    logging: *logging
+
+networks:
+  archive-internal: { internal: true }
+  secrets: { external: true, name: cyberaudit-secrets }
+  archive-link: { external: true, name: cyberaudit-archive-link }
+
+volumes:
+  archivedata: {}
+  archivesec: { driver: local, driver_opts: { type: tmpfs, device: tmpfs, o: "size=1m,mode=0755" } }
+
+secrets:
+  agent_role_id: { file: ../pilot/secrets/approle/archive-agent/role_id }
+  agent_secret_id: { file: ../pilot/secrets/approle/archive-agent/secret_id }
+  init_role_id: { file: ../pilot/secrets/approle/archive-init/role_id }
+  init_secret_id: { file: ../pilot/secrets/approle/archive-init/secret_id }

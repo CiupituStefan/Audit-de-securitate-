@@ -1,0 +1,82 @@
+groups:
+  - name: availability
+    rules:
+      - alert: ScrapeTargetDown
+        expr: up == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: "{{ $labels.job }} metrics endpoint down" }
+      - alert: ProbeFailed
+        expr: probe_success == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: "{{ $labels.instance }} ({{ $labels.module }}) unreachable or invalid" }
+      - alert: VaultSealed
+        expr: vault_core_unsealed == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations: { summary: "Vault is sealed: services cannot (re)start" }
+      - alert: PostgresDown
+        expr: pg_up == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations: { summary: "PostgreSQL not reachable by the exporter" }
+      - alert: RedisDown
+        expr: redis_up == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations: { summary: "Redis not reachable by the exporter" }
+  - name: certificates
+    rules:
+      - alert: CertificateExpiresSoon
+        expr: (probe_ssl_earliest_cert_expiry - time()) < 14 * 86400
+        labels: { severity: warning }
+        annotations: { summary: "Certificate of {{ $labels.instance }} expires in less than 14 days (renewal starts at 20)" }
+      - alert: CertificateExpired
+        expr: (probe_ssl_earliest_cert_expiry - time()) <= 0
+        labels: { severity: critical }
+        annotations: { summary: "Certificate of {{ $labels.instance }} has expired" }
+  - name: application
+    rules:
+      - alert: ApiErrorRateHigh
+        expr: sum(rate(cyberaudit_edge_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(cyberaudit_edge_requests_total[5m])), 0.001) > 0.05
+        for: 5m
+        labels: { severity: critical }
+        annotations: { summary: "More than 5% of requests answered 5xx" }
+      - alert: ApiLatencyHigh
+        expr: histogram_quantile(0.95, sum by (le) (rate(cyberaudit_edge_request_duration_seconds_bucket[5m]))) > 2
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "p95 latency above 2 s" }
+      - alert: JobQueueBacklog
+        expr: max(redis_key_size{key="default"}) > 100
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "Celery queue 'default' has more than 100 waiting jobs" }
+      - alert: WorkerNotProcessing
+        expr: sum(increase(cyberaudit_job_runs_total{job="celery",outcome="success"}[10m])) == 0
+        for: 5m
+        labels: { severity: critical }
+        annotations: { summary: "No Celery task completed in 10 minutes (the maintenance task runs every minute)" }
+  - name: backup
+    rules:
+      - alert: BackupFailed
+        expr: sum(increase(cyberaudit_job_runs_total{job="backup",outcome="failure"}[1h])) > 0
+        labels: { severity: critical }
+        annotations: { summary: "A scheduled backup failed" }
+      - alert: BackupMissing
+        expr: sum(increase(cyberaudit_job_runs_total{job="backup",outcome="success"}[26h])) == 0 or absent(cyberaudit_job_runs_total{job="backup",outcome="success"})
+        for: 30m
+        labels: { severity: critical }
+        annotations: { summary: "No successful backup in the last 26 hours" }
+  - name: log-pipeline
+    rules:
+      - alert: LogDeliveryErrors
+        expr: sum by (component_id) (increase(vector_component_errors_total{component_kind="sink"}[10m])) > 0
+        labels: { severity: warning }
+        annotations: { summary: "Log sink {{ $labels.component_id }} reports delivery errors (buffered, retried)" }
+      - alert: LogBufferGrowing
+        expr: max by (component_id) (vector_buffer_events{component_kind="sink"}) > 50000
+        for: 5m
+        labels: { severity: critical }
+        annotations: { summary: "Log sink {{ $labels.component_id }} backlog above 50 000 events" }
