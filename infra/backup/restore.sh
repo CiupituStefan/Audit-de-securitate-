@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# CYBERAUDIT PRO - restore of one backup set into a NEW database and storage root (R8).
+#
+#   restore.sh <backup-set-dir> <target-database-name> <target-storage-dir>
+#
+# Never restores over an existing database or a non-empty storage directory. The
+# manifest HMAC and every file's SHA-256 are verified before anything is restored.
+#
+# Environment:
+#   CA_RESTORE_ADMIN_URL       libpq URL of the administrator used for the restore
+#                              (break-glass credential, see docs/OPERATIONS.md); the
+#                              database part is ignored
+#   CA_RESTORE_ROLE            role that owns the restored objects (the owner role);
+#                              optional in development
+#   CA_BACKUP_PASSPHRASE_FILE  the backup passphrase
+# Afterwards: db-grants, db-integrity-check, backup-verify (docs/OPERATIONS.md).
+set -euo pipefail
+umask 077
+set_dir=${1:?backup set}; target_db=${2:?target database}; target_storage=${3:?target storage dir}
+: "${CA_RESTORE_ADMIN_URL:?}" "${CA_BACKUP_PASSPHRASE_FILE:?}"
+
+[[ "$target_db" =~ ^[a-z_][a-z0-9_]{0,62}$ ]] || { echo "invalid database name" >&2; exit 2; }
+hmac_key=$(printf 'cyberaudit-backup-manifest' | openssl dgst -sha256 -hmac "$(head -n1 "$CA_BACKUP_PASSPHRASE_FILE")" | awk '{print $NF}')
+actual=$(openssl dgst -sha256 -mac HMAC -macopt "hexkey:$hmac_key" "$set_dir/MANIFEST" | awk '{print $NF}')
+[ "$actual" = "$(cat "$set_dir/MANIFEST.hmac")" ] || { echo "MANIFEST authentication failed" >&2; exit 3; }
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+while read -r line; do
+  case "$line" in file=*) ;; *) continue ;; esac
+  name=$(sed -E 's/^file=([^ ]+).*/\1/' <<<"$line")
+  plain=$(sed -E 's/.*plain_sha256=([0-9a-f]{64}).*/\1/' <<<"$line")
+  cipher=$(sed -E 's/.*cipher_sha256=([0-9a-f]{64}).*/\1/' <<<"$line")
+  [ "$(sha256sum "$set_dir/$name.enc" | cut -d' ' -f1)" = "$cipher" ] || { echo "$name: ciphertext hash mismatch" >&2; exit 3; }
+  openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -md sha512 \
+    -pass "file:$CA_BACKUP_PASSPHRASE_FILE" -in "$set_dir/$name.enc" -out "$work/$name"
+  [ "$(sha256sum "$work/$name" | cut -d' ' -f1)" = "$plain" ] || { echo "$name: plaintext hash mismatch" >&2; exit 3; }
+  echo "verified $name"
+done < "$set_dir/MANIFEST"
+
+admin_db_url=$CA_RESTORE_ADMIN_URL
+exists=$(psql --no-password -Atc "SELECT 1 FROM pg_database WHERE datname = '$target_db'" "$admin_db_url")
+[ -z "$exists" ] || { echo "database $target_db already exists: refusing to overwrite" >&2; exit 4; }
+if [ -d "$target_storage" ] && [ -n "$(ls -A "$target_storage")" ]; then
+  echo "storage directory not empty: refusing to overwrite" >&2; exit 4
+fi
+
+psql --no-password -v ON_ERROR_STOP=1 -c "CREATE DATABASE \"$target_db\"${CA_RESTORE_ROLE:+ OWNER \"$CA_RESTORE_ROLE\"}" "$admin_db_url"
+target_url=$(python3 -c 'import sys, urllib.parse as u; p=u.urlsplit(sys.argv[1]); print(u.urlunsplit(p._replace(path="/"+sys.argv[2])))' "$admin_db_url" "$target_db")
+pg_restore --no-password --exit-on-error --no-owner ${CA_RESTORE_ROLE:+--role="$CA_RESTORE_ROLE"} \
+  --dbname "$target_url" "$work/database.dump"
+echo "database restored into $target_db"
+if [ -f "$work/storage.tar" ]; then
+  mkdir -p "$target_storage"
+  tar -C "$target_storage" -xf "$work/storage.tar"
+  echo "storage restored into $target_storage"
+fi

@@ -67,6 +67,16 @@ class SignatureUnavailableError(Exception):
     """No usable signature provider is configured."""
 
 
+class ProviderUnavailableError(Exception):
+    """The provider could not be reached or answered with a server error (outage,
+    timeout). Transient: the request stays pending and is polled again."""
+
+
+class ProviderAuthError(Exception):
+    """The provider refused the platform's credentials (expired or revoked client
+    certificate / token). Needs an operator: alerted at CRITICAL."""
+
+
 class CallbackRejectedError(Exception):
     """A provider callback failed authentication (signature, clock skew, format)."""
 

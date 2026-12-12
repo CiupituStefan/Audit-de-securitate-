@@ -21,10 +21,12 @@ cannot skip them either.
 
 from __future__ import annotations
 
+import contextlib
 import json
+import logging
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import status
@@ -32,6 +34,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.reports import (
     BLOCKING_STATUSES,
@@ -62,6 +65,7 @@ from app.models import (
     ReportVersionEvent,
     User,
 )
+from app.services.audit import record_event
 from app.services.reports import independent as independent_validator
 from app.services.reports import pdfa
 from app.services.reports import render as rnd
@@ -72,6 +76,9 @@ from app.services.storage import get_document_store, new_key
 
 TEXT_FIELDS = ("executive_summary", "auditor_conclusion", "recommendations", "limitations_note")
 ITEM_TYPES = {"finding": "findings", "vulnerability": "vulnerabilities", "evidence": "evidence"}
+
+
+logger = logging.getLogger("cyberaudit.reports.signature")
 
 
 def _err(code: str, http: int = status.HTTP_409_CONFLICT, **params: object) -> AppError:
@@ -726,6 +733,78 @@ def refresh_signature(
     if state.state in ("FAILED", "EXPIRED"):
         return complete_signature(db, row, None, error_code=state.error_code or state.state.lower())
     return row
+
+
+def poll_signature(db: Session, row: ReportSignature) -> str:
+    """Ask the provider about a pending request (maintenance or callback). A provider
+    outage or a refused credential never fails the request: it is recorded on the
+    request, audited and logged (CRITICAL for credentials), and polled again later."""
+    try:
+        refresh_signature(db, row)
+        return "refreshed"
+    except AppError:
+        raise
+    except Exception as exc:  # the provider's client raised: outage, auth, protocol
+        auth = isinstance(exc, sig.ProviderAuthError)
+        kind = "provider_auth_error" if auth else "provider_unavailable"
+        row = _relock(db, row)
+        if row.status != SignatureStatus.PENDING:
+            return "completed"
+        row.last_checked_at = utcnow()
+        _sig_event(db, row, kind, details={"error": type(exc).__name__})
+        record_event(
+            db,
+            action="report.signature_provider_error",
+            outcome="failure",
+            organization_id=row.organization_id,
+            target_type="report_signature",
+            target_id=row.id,
+            details={"kind": kind, "error": type(exc).__name__, "provider": row.provider},
+        )
+        db.flush()
+        (logger.critical if auth else logger.error)(
+            "signature provider %s: %s for request %s (%s)",
+            row.provider,
+            kind,
+            row.id,
+            type(exc).__name__,
+        )
+        return kind
+
+
+def signature_maintenance(db: Session, *, now: datetime | None = None) -> dict[str, int]:
+    """Poll pending remote requests not checked recently; expire those older than the
+    timeout (the provider is asked to cancel; the version becomes SIGNATURE_FAILED and
+    can be signed again)."""
+    settings = get_settings()
+    now = now or utcnow()
+    poll_before = now - timedelta(minutes=settings.report_signature_poll_minutes)
+    expire_before = now - timedelta(hours=settings.report_signature_pending_timeout_hours)
+    out = {"polled": 0, "expired": 0, "provider_errors": 0}
+    rows = db.scalars(
+        select(ReportSignature)
+        .where(
+            ReportSignature.status == SignatureStatus.PENDING,
+            ReportSignature.provider != "sandbox",
+        )
+        .order_by(ReportSignature.requested_at)
+        .limit(200)
+    ).all()
+    for row in rows:
+        lock_report(db, db.get(ReportVersion, row.version_id).report_id)  # type: ignore[union-attr]
+        if row.requested_at < expire_before:
+            if row.external_ref:
+                # Expired locally whatever the provider answers.
+                with contextlib.suppress(Exception):
+                    sig.get_provider().cancel(row.external_ref)
+            complete_signature(db, row, None, error_code="expired_pending")
+            out["expired"] += 1
+        elif row.last_checked_at is None or row.last_checked_at < poll_before:
+            result = poll_signature(db, row)
+            out["polled"] += 1
+            out["provider_errors"] += result.startswith("provider_")
+        db.commit()
+    return out
 
 
 def cancel_signature(db: Session, row: ReportSignature, actor: User) -> ReportSignature:

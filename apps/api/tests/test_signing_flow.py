@@ -411,3 +411,95 @@ def test_summary_requires_exactly_these_bytes_and_one_signature() -> None:
     assert independent.summarise(result, "b" * 64)["indication"] == "TOTAL_FAILED"
     two = dict(result, signatures=result["signatures"] * 2)
     assert independent.summarise(two, "a" * 64)["indication"] == "INDETERMINATE"
+
+
+# --------------------------------------------------------------------------- resilience
+
+
+def _raise(exc: Exception) -> Any:
+    def _f(*_a: Any, **_k: Any) -> Any:
+        raise exc
+
+    return _f
+
+
+def test_provider_outage_during_callback_keeps_the_request_pending(
+    rep: Rep,
+    fake: FakeRemoteProvider,
+    dss: FakeDss,
+    client: Any,
+    db: Session,  # noqa: F811
+) -> None:
+    rid, v = approved(rep)
+    vid = v["id"]
+    rep.e.lead.post(_sign_url(rep, rid, vid), json=confirm(rep, rid, vid))
+    ref = next(iter(fake.requests))
+    fake.status = _raise(sig.ProviderUnavailableError("connect timeout"))  # type: ignore[method-assign]
+    r = _callback(client, fake, ref, "evt-outage")
+    assert r.status_code == 503
+    assert r.json()["error"]["code"] == "report.signature_provider_unavailable"
+    d = _detail(rep, rid, vid)
+    assert d["status"] == "SIGNATURE_PENDING"
+    db.flush()
+    ev = db.scalar(select(AuditEvent).where(AuditEvent.action == "report.signature_provider_error"))
+    assert ev is not None and ev.details["kind"] == "provider_unavailable"
+    # The provider is back: the next poll completes the signature.
+    del fake.status
+    fake.finish(ref)
+    from app.services.reports import workflow as wf_mod
+
+    row = db.scalar(select(ReportSignature).where(ReportSignature.version_id == vid))
+    assert row is not None
+    assert wf_mod.poll_signature(db, row) == "refreshed"
+    assert _detail(rep, rid, vid)["status"] == "SIGNED"
+
+
+def test_expired_credentials_are_alerted_and_nothing_is_signed(
+    rep: Rep,
+    fake: FakeRemoteProvider,
+    db: Session,
+    monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+) -> None:
+    from app.services.reports import workflow as wf_mod
+
+    rid, v = approved(rep)
+    vid = v["id"]
+    rep.e.lead.post(_sign_url(rep, rid, vid), json=confirm(rep, rid, vid))
+    fake.status = _raise(sig.ProviderAuthError("401 client certificate expired"))  # type: ignore[method-assign]
+    seen: list[str] = []
+    monkeypatch.setattr(wf_mod.logger, "critical", lambda msg, *a: seen.append(msg % a))
+    row = db.scalar(select(ReportSignature).where(ReportSignature.version_id == vid))
+    assert row is not None
+    assert wf_mod.poll_signature(db, row) == "provider_auth_error"
+    assert seen and "provider_auth_error" in seen[0]
+    assert _detail(rep, rid, vid)["status"] == "SIGNATURE_PENDING"
+
+
+def test_maintenance_polls_lost_callbacks_and_expires_old_requests(
+    rep: Rep,
+    fake: FakeRemoteProvider,
+    dss: FakeDss,
+    db: Session,  # noqa: F811
+) -> None:
+    from datetime import timedelta
+
+    from app.db.base import utcnow
+    from app.services.reports import workflow as wf_mod
+
+    rid, v = approved(rep)
+    vid = v["id"]
+    rep.e.lead.post(_sign_url(rep, rid, vid), json=confirm(rep, rid, vid))
+    ref = next(iter(fake.requests))
+    fake.finish(ref)  # signed at the provider, but the callback never arrives
+    out = wf_mod.signature_maintenance(db, now=utcnow() + timedelta(minutes=10))
+    assert out["polled"] == 1
+    assert _detail(rep, rid, vid)["status"] == "SIGNED"
+    # A second request that the signer never authorises expires after the timeout.
+    rid2, v2 = approved(rep)
+    vid2 = v2["id"]
+    rep.e.lead.post(_sign_url(rep, rid2, vid2), json=confirm(rep, rid2, vid2))
+    out = wf_mod.signature_maintenance(db, now=utcnow() + timedelta(hours=73))
+    assert out["expired"] == 1
+    d = _detail(rep, rid2, vid2)
+    assert d["status"] == "SIGNATURE_FAILED"
+    assert d["signatures"][0]["error_code"] == "expired_pending"

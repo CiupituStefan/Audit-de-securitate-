@@ -1324,6 +1324,15 @@ def _handle_callback(
     try:
         wf.refresh_signature(db, row, event_id=event.event_id)
         db.flush()
+    except (sig.ProviderUnavailableError, sig.ProviderAuthError, OSError) as exc:
+        # The provider announced a change but cannot be asked about it now: recorded,
+        # the maintenance task polls again; the provider retries the callback.
+        db.rollback()
+        wf.poll_signature(db, db.get(ReportSignature, row.id))  # type: ignore[arg-type]
+        db.commit()
+        raise AppError(
+            "report.signature_provider_unavailable", status.HTTP_503_SERVICE_UNAVAILABLE
+        ) from exc
     except IntegrityError:
         db.rollback()
         raise AppError("report.callback_replayed", status.HTTP_409_CONFLICT) from None

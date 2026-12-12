@@ -174,6 +174,10 @@ class Settings(BaseSettings):
     report_qes_callback_secret: SecretStr = SecretStr("")
     report_qes_trust_anchors_file: str = ""
     report_qes_signer_policy: Literal["qes-pades-b-lt"] = "qes-pades-b-lt"
+    # Sprint 06.2: pending remote signatures are polled (a lost callback, an outage)
+    # and expire locally after the timeout (the provider is asked to cancel).
+    report_signature_poll_minutes: int = Field(default=5, ge=1, le=120)
+    report_signature_pending_timeout_hours: int = Field(default=72, ge=1, le=720)
     report_signature_callback_max_skew_seconds: int = Field(default=300, ge=30, le=900)
     # Sprint 06.1: PDF/A-2b validation of final artifacts with veraPDF. "off" is allowed
     # in the test environment only (the stored result then says NOT_EXECUTED).

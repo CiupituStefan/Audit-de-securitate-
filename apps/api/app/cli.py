@@ -421,6 +421,24 @@ def audit_verify(path: str, prev_hash: str) -> None:
         sys.exit(1)
 
 
+def backup_verify(expected_revision: str | None) -> None:
+    """After a restore: every stored object referenced by the database is read back
+    and its SHA-256 compared with the recorded value (R8). Exit 1 on any failure."""
+    import json
+
+    from app.services.backup_verify import verify
+    from app.services.storage import get_document_store
+
+    db = get_sessionmaker()()
+    try:
+        report = verify(db, get_document_store(), expected_revision=expected_revision)
+    finally:
+        db.close()
+    print(json.dumps(report.as_dict(), indent=2))
+    if not report.ok:
+        sys.exit(1)
+
+
 def compliance_seed() -> None:
     """Load the committed official compliance catalogue bundle (idempotent, append-only)."""
     from sqlalchemy import text
@@ -466,6 +484,8 @@ def main(argv: list[str] | None = None) -> None:
     aver = sub.add_parser("audit-verify")
     aver.add_argument("path")
     aver.add_argument("--prev-hash", default="0" * 64)
+    bver = sub.add_parser("backup-verify")
+    bver.add_argument("--expected-revision")
     sub.add_parser("db-integrity-baseline")
     sub.add_parser("db-integrity-check")
     tls = sub.add_parser("trusted-lists-sync")
@@ -496,6 +516,8 @@ def main(argv: list[str] | None = None) -> None:
         audit_export(args.after_id, args.prev_hash, args.out)
     elif args.command == "audit-verify":
         audit_verify(args.path, args.prev_hash)
+    elif args.command == "backup-verify":
+        backup_verify(args.expected_revision)
     elif args.command == "db-integrity-baseline":
         db_integrity_baseline()
     elif args.command == "db-integrity-check":

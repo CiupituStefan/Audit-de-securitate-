@@ -70,6 +70,11 @@ celery_app.conf.update(
             "task": "app.worker.trusted_lists_sync",
             "schedule": crontab(hour="5,17", minute=13),
         },
+        # Sprint 06.2: pending remote signatures (lost callback, provider outage).
+        "report-signature-maintenance": {
+            "task": "app.worker.report_signature_maintenance",
+            "schedule": crontab(minute="*/5"),
+        },
         # Sprint 06.2 (R27): triggers / functions / grants / role attributes vs baseline.
         "db-integrity-watchdog": {
             "task": "app.worker.db_integrity_watchdog",
@@ -388,3 +393,12 @@ def db_integrity_watchdog() -> dict[str, Any]:
             )
             db.commit()
     return result.as_dict()
+
+
+@celery_app.task(name="app.worker.report_signature_maintenance")  # type: ignore[untyped-decorator]
+def report_signature_maintenance() -> dict[str, int]:
+    from app.db.session import get_sessionmaker
+    from app.services.reports.workflow import signature_maintenance
+
+    with get_sessionmaker()() as db:
+        return signature_maintenance(db)
