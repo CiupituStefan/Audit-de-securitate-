@@ -741,7 +741,13 @@ def cmd_rekey(args: argparse.Namespace) -> None:
 
 def cmd_generate_root(args: argparse.Namespace) -> None:
     """Break-glass: a root token from a quorum of custodians. Alerted from the audit
-    log (sys/generate-root); revoke it as soon as the emergency is over."""
+    log (sys/generate-root); revoke it as soon as the emergency is over.
+
+    Refused while a break-glass token is outstanding (Sprint 06.4 finding: a second
+    generation overwrote the file and left the first token valid but unknown)."""
+    if (CUSTODIANS / "breakglass_root_token").exists():
+        sys.exit("a break-glass root token is outstanding: revoke it first "
+                 "(vaultctl.py revoke-breakglass)")
     otp = api("PUT", "sys/generate-root/attempt", {})["otp"]
     nonce = api("GET", "sys/generate-root/attempt")["nonce"]
     out: dict[str, Any] = {}
@@ -759,9 +765,24 @@ def cmd_generate_root(args: argparse.Namespace) -> None:
           "revoke it after use: vaultctl.py revoke-breakglass")
 
 
-def cmd_revoke_breakglass(_: argparse.Namespace) -> None:
+def cmd_revoke_breakglass(args: argparse.Namespace) -> None:
+    """Revoke the outstanding break-glass token. ``--all-root``: first revoke every
+    other token carrying the root policy (found by accessor), e.g. a break-glass token
+    whose value was lost; the list of revoked accessors is printed."""
     path = CUSTODIANS / "breakglass_root_token"
     tok = path.read_text().strip()
+    if getattr(args, "all_root", False):
+        me = api("GET", "auth/token/lookup-self", token=tok)["data"]["accessor"]
+        revoked = []
+        for acc in api("LIST", "auth/token/accessors", token=tok)["data"]["keys"]:
+            if acc == me:
+                continue
+            info = api("POST", "auth/token/lookup-accessor", {"accessor": acc}, tok)["data"]
+            if "root" in (info.get("policies") or []):
+                api("POST", "auth/token/revoke-accessor", {"accessor": acc}, tok)
+                revoked.append({"accessor": acc, "display_name": info.get("display_name"),
+                                "creation_time": info.get("creation_time")})
+        print(json.dumps({"other_root_tokens_revoked": revoked}))
     api("POST", "auth/token/revoke-self", {}, tok)
     try:
         api("GET", "auth/token/lookup-self", token=tok)
@@ -926,7 +947,9 @@ def main() -> None:
     mr.add_argument("--user", required=True)
     g = sub.add_parser("generate-root")
     g.add_argument("keys", nargs="+")
-    sub.add_parser("revoke-breakglass")
+    rb = sub.add_parser("revoke-breakglass")
+    rb.add_argument("--all-root", action="store_true",
+                    help="also revoke every other root-policy token (by accessor)")
     sub.add_parser("escrow")
     dv = sub.add_parser("dr-vault")
     dv.add_argument("snapshot")

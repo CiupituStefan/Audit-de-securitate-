@@ -1,0 +1,121 @@
+# Sprint 06.4 R8 DR drill — same physical host, new Compose project (cyberaudit-dr), empty volumes
+# Representative synthetic volume (infra/pilot/drill/synthetic_volume.py + 2000 random objects)
+## volume preparation
+<stdin>:56: NOTICE:  synthetic: audit_events +500000 rows
+psql:<stdin>:111: NOTICE:  synthetic: vulnerabilities +100000 rows
+psql:<stdin>:166: NOTICE:  synthetic: vulnerability_history +100000 rows
+psql:<stdin>:221: NOTICE:  synthetic: assets +20000 rows
+psql:<stdin>:276: NOTICE:  synthetic: asset_software +200000 rows
+psql:<stdin>:331: NOTICE:  synthetic: notifications +50000 rows
+took 36 s
+655 MB
+objects took 0 s
+{'objects': 2000, 'bytes': 199781000}
+objects took 26 s
+## quiesce, scheduled backup, drill
+2026-12-13T18:43:06.850Z quiesce: stopping api worker beat
+2026-12-13T18:43:19.925Z F0 taken (70 tables)
+2026-12-13T18:45:35.351Z backup: backup set cyberaudit-20261213T184500Z written (revision 0011)
+backup-scheduler-1  | {"ts":"2026-12-13T18:45:00.000Z","service":"backup","level":"INFO","message":"database dump started"}
+2026-12-13T18:45:46.748Z writers restarted
+2026-12-13T18:45:54Z post-backup marker activity: admin login + MFA -> 200 authenticated
+2026-12-13T18:45:59.656Z DISASTER: primary project down (volumes kept, treated as lost)
+2026-12-13T18:46:22.896Z T0 disaster complete
+2026-12-13T18:46:22.912Z STEP fetch: start
+set=cyberaudit-20261213T184500Z
+verified database.dump
+verified objects.tar
+verified vault.snap
+verified config.tar
+set verified and extracted into /work/out
+215M	/tmp/claude-0/s/037568188047/scratchpad/r8/work/set
+215M	/tmp/claude-0/s/037568188047/scratchpad/r8/work/out
+2026-12-13T18:46:27.281Z STEP fetch: done
+2026-12-13T18:46:27.300Z step fetch rc=0 took 4.4 s
+2026-12-13T18:46:27.309Z STEP vault: start
+unseal with the original key shares: vaultctl.py unseal KEY KEY KEY
+break-glass root token written to secrets/custodians/breakglass_root_token; revoke it after use: vaultctl.py revoke-breakglass
+2026-12-13T18:46:43.837Z STEP vault: done
+2026-12-13T18:46:43.858Z step vault rc=0 took 16.5 s
+2026-12-13T18:46:43.868Z STEP vault-ha: start
+2026-12-13T18:46:48.614Z vault-2: {"node": "vault-2", "sealed": false, "progress": 0, "t": 3}
+2026-12-13T18:46:52.487Z vault-3: {"node": "vault-3", "sealed": false, "progress": 0, "t": 3}
+2026-12-13T18:47:05.171Z raft voters: 3
+2026-12-13T18:47:05.173Z STEP vault-ha: done
+2026-12-13T18:47:05.194Z step vault-ha rc=0 took 21.3 s
+2026-12-13T18:47:05.203Z STEP base: start
+2026-12-13T18:47:21.480Z STEP base: done
+2026-12-13T18:47:21.504Z step base rc=0 took 16.3 s
+2026-12-13T18:47:21.515Z STEP db: start
+database engine reconnected to the new cluster; vault_root rotated
+db-roles-1  | GRANT CONNECT ON DATABASE "cyberaudit" TO "cyberaudit_backup"
+db-roles-1  | RESET ROLE
+[Kdb-roles-1 exited with code 0
+static roles migrator, runtime, worker, backup, monitor rotated on the new cluster
+2026-12-13T18:47:24.768Z break-glass database credential issued: v-root-breakgla-MamAfUmC9pRxxHKjuAue-1797187644
+verified database.dump
+verified objects.tar
+verified vault.snap
+verified config.tar
+restoring into the existing, empty database cyberaudit
+database restored into cyberaudit
+object storage copy unpacked into /work/storage/objects-copy
+vault.snap verified and placed in /work/storage/recovery
+config.tar verified and placed in /work/storage/recovery
+2026-12-13T18:47:43.278Z break-glass database credential revoked
+2026-12-13T18:47:43.281Z STEP db: done
+2026-12-13T18:47:43.311Z step db rc=0 took 21.8 s
+2026-12-13T18:47:43.320Z STEP objects: start
+2026-12-13T18:48:09.059Z STEP objects: done
+2026-12-13T18:48:09.079Z step objects rc=0 took 25.7 s
+2026-12-13T18:48:09.088Z STEP app: start
+ Container cyberaudit-dr-postgres-1 Healthy 
+ Container cyberaudit-dr-redis-1 Healthy 
+ Container cyberaudit-dr-clamav-1 Healthy 
+ Container cyberaudit-dr-web-1 Healthy 
+ Container cyberaudit-dr-edge-1 Healthy 
+2026-12-13T18:49:02.773Z STEP app: done
+2026-12-13T18:49:02.791Z step app rc=0 took 53.7 s
+2026-12-13T18:49:02.862Z HEALTHY (200) RTO-to-healthy 160.0 s
+2026-12-13T18:49:13.399Z FDR taken
+2026-12-13T18:49:13.410Z fingerprint diff lines: 2 (tables differing: 1 of 70)
+OCI runtime exec failed: exec failed: unable to start container process: exec: "/pilot/env-from-secrets.sh": stat /pilot/env-from-secrets.sh: no such file or directory
+OCI runtime exec failed: exec failed: unable to start container process: exec: "/pilot/env-from-secrets.sh": stat /pilot/env-from-secrets.sh: no such file or directory
+2026-12-13T18:49:14Z admin login + MFA (authenticator replaced before the backup) -> 200 authenticated
+2026-12-13T18:49:14Z lead auditor login + MFA -> 200 authenticated
+2026-12-13T18:49:14Z report version status APPROVED stored sha de809abc761cdb62
+2026-12-13T18:49:14Z report PDF download -> 200 63387 bytes; sha de809abc761cdb62 | = stored: True | = sha recorded by the demo before the disaster: True | = file saved by the demo: True
+2026-12-13T18:49:14Z report verify -> {"snapshot_hash_ok": true, "final": true, "artifacts_stored_ok": true, "reproducible": true, "signature_ok": null, "artifact_profile": "pdfa-2b/1", "pdfa_status": "PASSED"}
+2026-12-13T18:49:15Z authorization documents: [('autorizare-semnata.pdf', 'clean')]
+2026-12-13T18:49:15Z other organisation reads the audit's reports -> 403
+2026-12-13T18:49:15Z evidence upload after DR -> 201 scan pending
+2026-12-13T18:49:15Z worker scanned the new evidence: clean after 0 s
+2026-12-13T18:49:16.800Z VERIFIED RTO-to-verified 173.9 s
+OK 516e0437bac5898831a47a737848ac65960bea73dccddfbd184c6bcfddb68f06 matches baseline 2dc7300f-3bf9-464e-84ea-7891cf0d407c
+exit=0
+      "missing_other": 0
+    }
+  }
+}
+exit=0
+2026-12-13T18:49:35.155Z integrity checks re-run (correct entrypoint) took 4.7 s
+## fingerprint diff F0 (before the backup) vs DR (70 tables, count + md5 of rows)
+22c22
+< db_integrity_baselines|16|e0d7a1532bffc218dff94297b2403543
+---
+> db_integrity_baselines|17|67fc0ee1fe7412875b0ca91364cd17df
+## largest tables at F0
+asset_software|200002
+assets|20003
+audit_events|500354
+notifications|50016
+vulnerabilities|101826
+vulnerability_history|101827
+## DR database size: 644 MB
+## integrity checks re-run on the DR project (correct entrypoint): db-integrity-check OK (exit 0); backup-verify --expected-revision 0011 ok (exit 0):
+{"ok": true, "database": {"revision": "0011", "rows": {"organizations": 21, "users": 37, "audits": 3, "report_versions": 2, "audit_events": 500363}}, "authorization_documents": "3/3", "report_pdf": "2/2", "report_html": "2/2", "technical_evidence": "0/0", "signed_reports": "0/0"}
+## objects in the restored bucket
+{'all': {'objects': 2012, 'bytes': 200193633}, 'synthetic-dr': {'objects': 2000, 'bytes': 199781000}}
+## lost break-glass token (defect): generate-root refused while outstanding; revoke-breakglass --all-root on the DR Vault and on the primary:
+{"other_root_tokens_revoked": [{"accessor": "au37mjXVsmsB735S2vPQM6zs", "display_name": "root", "creation_time": 1797186350}]}
+break-glass root token revoked and removed

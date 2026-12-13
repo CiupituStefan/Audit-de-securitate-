@@ -620,3 +620,49 @@ signature has been validated (R24 INCOMPLETE). The pilot holds synthetic data on
   database credential were issued by quorum and revoked after use; restored data,
   documents and report hashes verified; RPO 51 s, RTO 2 min 42 s (healthy) / 4 min
   (verified). No qualified-signed report exists to restore (R24).
+
+## Sprint 06.4 — final pilot hardening and production-readiness gates
+
+The product is **not production-ready**. R24 is INCOMPLETE: no QTSP is integrated and no
+qualified signature has been validated. A DR test on another physical host was NOT
+EXECUTED. A separate security and operational assessment is required before any
+production use. The pilot holds synthetic data only.
+
+- **MFA for everyone (R34).** TOTP is mandatory for every interactive account, client
+  users included. There is no role, setting or exemption that skips it. Recovery codes
+  (10, single-use, stored hashed), a lost-device path (recovery code → new
+  authenticator, other sessions revoked, e-mail) and an administrator reset (MFA
+  required, reason, audited, alerted, rate-limited, user notified, sessions revoked)
+  never leave an account without MFA: **no permanent bypass**.
+- **Brute force and enumeration (R35).** Limits per identity and per IP on every
+  authentication and recovery flow and on administrative actions. Progressive lockout
+  (15 min doubling, capped at 24 h) revokes sessions and e-mails the owner. Wrong
+  password, unknown account and locked account answer identically: same status and
+  body, same hashing cost. Limits fail closed if Redis is down. Alerts are raised on
+  bursts.
+- **Vault (R30).** Three raft nodes with client failover. Unseal shares are encrypted
+  per custodian (OpenPGP); old shares are refused after the rekey. The initial root
+  token is revoked; root exists only through a 3-custodian quorum, is alerted and is
+  revoked after use. Node loss, leader kill, quorum loss (fail-closed) and node disk
+  loss were tested. **Limitation:** all nodes are on one host, and the custodians' keys
+  are on that host for the simulation; the loss of the host was NOT EXECUTED.
+- **WORM archive (R31).** Application administrators have no access to the archive.
+  Writers and readers cannot delete or weaken locks. The retention administrator cannot
+  delete or shorten locked versions, but **can lower the default rule**; this is
+  detected by a canary monitor, alerted and repairable (30/30 tests PASS). **The
+  archive is not protected against whoever controls its host or storage** (R38).
+- **E-mail (R32).** Signed bounce/complaint webhook (HMAC, timestamp window, size cap,
+  rejected signatures audited). DSN and ARF parsing. The suppression list stores
+  address hashes only. Mail DNS records (SPF/DKIM/DMARC) are generated and checked. A
+  real provider and domain: INCOMPLETE.
+- **Public TLS (R36).** ACME client in a hardened container (read-only, non-root, no
+  capabilities). Port 80 serves only the challenge path. Renewal is alerted. Tested
+  with Pebble only; a public CA and domain: INCOMPLETE.
+- **Local Agent logs (R10).** Opt-in by the host operator **and** the client
+  organisation (audited). Only outbound mTLS + signed requests; no inbound port; only
+  the agent's own operational lines, masked. Events are integrity-checked by id
+  (altered events refused), deduplicated, and gaps and drops are alerted. The
+  organisation can switch it off at any time, and the spool is then emptied.
+- **Demo audit.** The demo script has no side effects on import and runs with a unique
+  run id. The demo stops at publication because the publication policy requires a
+  qualified signature; no status or business rule was changed to bypass it.

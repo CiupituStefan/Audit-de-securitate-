@@ -320,10 +320,11 @@ def main(argv: list[str] | None = None) -> int:
         with open(f"{OUT}/report-v1.pdf", "wb") as f:
             f.write(pdf)
         sha = hashlib.sha256(pdf).hexdigest()
-        pdfa = vv.get("pdfa_validation_status") or vv.get("pdfa_status")
+        pdfa = (vv.get("pdfa_validation") or {}).get("status") or "reported by verify (step 14)"
+        hdr = {k.lower(): v for k, v in hdr.items()}  # HTTP header names are case-insensitive
         step(13, "PDF/A report", "PASS" if vv["status"] == "APPROVED" and sha == vv.get("artifact_pdf_sha256") else "FAIL",
              f"status {vv['status']} after {round(time.time()-t0)} s; PDF {len(pdf)} bytes sha {sha[:12]}… = stored; "
-             f"X-Content-SHA256 match {hdr.get('X-Content-SHA256') == sha}; PDF/A validation {pdfa}")
+             f"X-Content-SHA256 match {hdr.get('x-content-sha256') == sha}; PDF/A validation {pdfa}")
 
         # 14. validation ----------------------------------------------------------------------
         chk = reviewer.call("GET", f"{rb}/versions/{vid}/verify")

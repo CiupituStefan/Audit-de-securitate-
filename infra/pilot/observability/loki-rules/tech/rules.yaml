@@ -33,3 +33,14 @@ groups:
         labels: { severity: critical, tenant: tech }
         annotations:
           summary: "ACME issuance or renewal of the public edge certificate failed"
+      # Sprint 06.4 (R10): Local Agent log centralization (opt-in per organization).
+      - alert: AgentLogGap
+        expr: sum(count_over_time({service="api"} |= "gap in agent log sequence" [15m])) > 0
+        labels: { severity: warning, tenant: tech }
+        annotations:
+          summary: "A Local Agent's forwarded logs have a sequence gap (events lost or removed on the host)"
+      - alert: AgentLogDropped
+        expr: sum(count_over_time({service="api"} |= "agent dropped log events before sending" [15m])) > 0
+        labels: { severity: warning, tenant: tech }
+        annotations:
+          summary: "A Local Agent's log spool overflowed while the platform was unreachable; the oldest events were dropped"

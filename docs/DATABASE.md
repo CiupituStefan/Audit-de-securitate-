@@ -671,3 +671,21 @@ restores into it with `CA_RESTORE_INTO_EMPTY=1` — only when it holds no relati
 as the break-glass login with `CA_RESTORE_ROLE=cyberaudit_owner`. Roles are cluster
 objects and not in the dump: they are recreated by `postgres-init` and `db-roles`, and
 every static role gets a new password (`vaultctl.py dr-db --phase static`).
+
+## Changes in revision `0011` (Sprint 06.4)
+
+Alembic head: **`0011`**. New tables and nullable or defaulted columns only, so existing
+data stays compatible. Upgrade checked on the pilot database (with the synthetic
+representative volume). Both tables are in the DML class of `app/db/roles.py`: runtime
+and worker can read and write them; the owner holds the DDL.
+
+| Object | Purpose |
+|---|---|
+| `email_suppressions` (PK `address_sha256`) | recipients that hard-bounced or complained (R32). Only the SHA-256 of the address, the recipient domain, the enhanced status code, counts and times are stored. `reason` ∈ {`hard_bounce`, `complaint`}, `source` ∈ {`webhook`, `dsn`}. Lifted (`lifted_at`, `lifted_by_user_id`), never deleted |
+| `agent_log_receipts` (PK `event_id`, `agent_id` FK, `seq`, `received_at`) | ids of Local Agent log events already accepted, so a batch re-sent after a lost connection is not recorded twice (R10). Purged after 30 days by `technical_maintenance` |
+| `agents.log_last_seq` (bigint, null) | highest sequence number received from the agent. A jump is reported as a gap |
+| `organizations.agent_log_centralization` (bool, default false) | the organisation's opt-in to Local Agent log centralization. Changed only by a client administrator, with a reason (audited) |
+
+No new database login was added. `pg_hba.conf`: `vault_root` is now accepted from the
+addresses of the **three** Vault raft nodes (R30: whichever is active connects). The DR drill (OPERATIONS §23.8) restored the database at
+revision 0011, with 1.0 M synthetic rows, onto a new cluster.
