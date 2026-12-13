@@ -17,6 +17,7 @@ from app.models.compliance import (
     ComplianceCatalogEvent,
     ComplianceMapping,
 )
+from app.models.email import EmailSuppression
 from app.models.notification import Notification, NotificationPreference
 from app.models.organization import Membership, Organization
 from app.models.report import (
@@ -34,6 +35,7 @@ from app.models.report import (
 )
 from app.models.technical import (
     Agent,
+    AgentLogReceipt,
     AgentRegistrationToken,
     AgentRequestNonce,
     EmergencyStop,
@@ -74,6 +76,7 @@ from app.models.vulnerability import (
 
 __all__ = [
     "Agent",
+    "AgentLogReceipt",
     "AgentRegistrationToken",
     "AgentRequestNonce",
     "Asset",
@@ -95,6 +98,7 @@ __all__ = [
     "DbIntegrityBaseline",
     "DomainVerification",
     "DomainVerificationCheck",
+    "EmailSuppression",
     "EmergencyStop",
     "FeedSyncRun",
     "IpRangeAttestation",

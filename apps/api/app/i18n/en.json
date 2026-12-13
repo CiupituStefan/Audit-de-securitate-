@@ -201,5 +201,8 @@
   "email.mfa_replaced.subject": "Multi-factor authenticator replaced",
   "email.mfa_reset.subject": "Multi-factor authentication reset by an administrator",
   "admin.mfa_not_enabled": "Multi-factor authentication is not set up for this user.",
-  "email.account_locked.subject": "Your account was temporarily locked"
+  "email.account_locked.subject": "Your account was temporarily locked",
+  "email.signature_invalid": "The callback signature is invalid or expired.",
+  "email.payload_invalid": "The callback content is not valid.",
+  "email.payload_too_large": "The callback content is too large."
 }

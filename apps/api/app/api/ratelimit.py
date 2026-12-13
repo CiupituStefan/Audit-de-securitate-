@@ -32,6 +32,7 @@ class Limit(StrEnum):
     AGENT = "agent"  # agent API (per agent certificate + per gateway client IP)
     ENROLL = "enroll"  # agent enrolment (unauthenticated, per client IP)
     MFA_RESET = "mfa_reset"  # administrator resets another user's MFA (Sprint 06.4)
+    WEBHOOK = "webhook"  # signed provider callbacks (email events), per client IP
 
 
 def budget(limit: Limit) -> tuple[int, int]:
@@ -47,6 +48,7 @@ def budget(limit: Limit) -> tuple[int, int]:
         Limit.AGENT: (s.rate_limit_agent_per_minute, 60),
         Limit.ENROLL: (s.rate_limit_recovery_per_hour, 3600),
         Limit.MFA_RESET: (s.rate_limit_mfa_reset_per_hour, 3600),
+        Limit.WEBHOOK: (s.rate_limit_webhook_per_minute, 60),
     }[limit]
 
 

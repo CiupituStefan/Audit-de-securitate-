@@ -75,6 +75,7 @@ TABLE_CLASSES: dict[str, str] = {
     "db_integrity_baselines": READ_ONLY,
     "risk_models": NO_DELETE,  # created and activated by platform admins; trigger-frozen
     # ordinary application data
+    "agent_log_receipts": DML,  # Sprint 06.4: dedup of agent logs, purged after 30 days
     "agent_registration_tokens": DML,
     "agent_request_nonces": DML,
     "agents": DML,
@@ -89,6 +90,7 @@ TABLE_CLASSES: dict[str, str] = {
     "authorization_documents": DML,
     "domain_verification_checks": DML,
     "domain_verifications": DML,
+    "email_suppressions": DML,  # Sprint 06.4: bounces/complaints (lifted, never deleted)
     "emergency_stops": DML,
     "feed_sync_runs": DML,
     "ip_range_attestations": DML,

@@ -473,6 +473,43 @@ def compliance_seed() -> None:
     print(f"compliance catalogues: {result['added']} added, {result['unchanged']} unchanged")
 
 
+def _mail_dns_records(args: argparse.Namespace) -> list:  # type: ignore[type-arg]
+    from pathlib import Path
+
+    from app.services import mail_dns
+
+    return mail_dns.records(
+        domain=args.domain,
+        selector=args.selector,
+        dkim_private_pem=Path(args.dkim_key).read_bytes(),
+        spf_include=args.spf_include,
+        spf_ip=args.spf_ip,
+        dmarc_rua=args.dmarc_rua,
+        dmarc_policy=args.dmarc_policy,
+        return_path_domain=args.return_path_domain,
+    )
+
+
+def mail_dns(args: argparse.Namespace, *, check: bool) -> None:
+    """R32: print the SPF/DKIM/DMARC records, or compare them with what DNS publishes."""
+    from app.services import mail_dns as md
+
+    expected = _mail_dns_records(args)
+    if not check:
+        for rec in expected:
+            print(rec.zone_line())
+        return
+    bad = 0
+    for rec, state, found in md.check(expected):
+        print(f"{state:9} {rec.name} {rec.value[:60]}{'...' if len(rec.value) > 60 else ''}")
+        if state != "ok":
+            bad += 1
+            for v in found:
+                print(f"          published: {v[:120]}")
+    if bad:
+        sys.exit(1)
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -509,6 +546,16 @@ def main(argv: list[str] | None = None) -> None:
     tlsv = sub.add_parser("trusted-lists-services")
     tlsv.add_argument("--territory", default="RO")
     tlsv.add_argument("--type", dest="service_type")
+    for name in ("mail-dns-records", "mail-dns-check"):
+        md = sub.add_parser(name)
+        md.add_argument("--domain", required=True, help="sending domain (From:)")
+        md.add_argument("--selector", required=True)
+        md.add_argument("--dkim-key", required=True, help="PEM file of the DKIM private key")
+        md.add_argument("--spf-include", action="append", default=[])
+        md.add_argument("--spf-ip", action="append", default=[])
+        md.add_argument("--dmarc-rua", required=True)
+        md.add_argument("--dmarc-policy", default="quarantine")
+        md.add_argument("--return-path-domain")
     args = parser.parse_args(argv)
     if args.command == "create-platform-admin":
         create_platform_admin(args.email, args.name)
@@ -542,6 +589,8 @@ def main(argv: list[str] | None = None) -> None:
         trusted_lists_services(args.territory, args.service_type)
     elif args.command == "compliance-seed":
         compliance_seed()
+    elif args.command in ("mail-dns-records", "mail-dns-check"):
+        mail_dns(args, check=args.command == "mail-dns-check")
 
 
 if __name__ == "__main__":

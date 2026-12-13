@@ -11,6 +11,7 @@ from app.api.routes import (
     audits,
     auth,
     compliance,
+    email_events,
     health,
     notifications,
     organizations,
@@ -49,3 +50,5 @@ api_router.include_router(reports.global_router)
 api_router.include_router(reports.router)
 api_router.include_router(signing.router)
 api_router.include_router(signing.admin_router)
+api_router.include_router(email_events.router)
+api_router.include_router(email_events.admin_router)

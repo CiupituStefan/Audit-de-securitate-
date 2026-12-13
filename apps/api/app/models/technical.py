@@ -87,6 +87,9 @@ class Agent(UUIDPrimaryKey, Timestamps, Base):
     os_info: Mapped[str | None] = mapped_column(String(120))
     last_heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_seen_ip: Mapped[str | None] = mapped_column(String(45))
+    # Sprint 06.4 (R10): highest log sequence number received from this agent (gaps are
+    # reported); NULL while the agent has sent no log.
+    log_last_seq: Mapped[int | None] = mapped_column(BigInteger)
     registered_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
     )
@@ -398,4 +401,22 @@ class ProfileConsent(UUIDPrimaryKey, Base):
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revoked_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
+    )
+
+
+class AgentLogReceipt(Base):
+    """Sprint 06.4 (R10): one row per log event accepted from a local agent, so a
+    batch resent after a lost connection is not ingested twice (``event_id`` is chosen
+    by the agent: SHA-256 of agent, sequence and content). Purged after 30 days."""
+
+    __tablename__ = "agent_log_receipts"
+    __table_args__ = (Index("ix_agent_log_receipts_received_at", "received_at"),)
+
+    event_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    agent_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("agents.id", ondelete="CASCADE"), nullable=False
+    )
+    seq: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    received_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False
     )

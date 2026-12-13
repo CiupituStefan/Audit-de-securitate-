@@ -201,5 +201,8 @@
   "email.mfa_replaced.subject": "Dispozitivul de autentificare multi-factor a fost înlocuit",
   "email.mfa_reset.subject": "Autentificarea multi-factor a fost resetată de un administrator",
   "admin.mfa_not_enabled": "Autentificarea multi-factor nu este configurată pentru acest utilizator.",
-  "email.account_locked.subject": "Contul a fost blocat temporar"
+  "email.account_locked.subject": "Contul a fost blocat temporar",
+  "email.signature_invalid": "Semnătura apelului este invalidă sau expirată.",
+  "email.payload_invalid": "Conținutul apelului nu este valid.",
+  "email.payload_too_large": "Conținutul apelului este prea mare."
 }

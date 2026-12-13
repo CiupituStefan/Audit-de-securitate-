@@ -70,6 +70,7 @@ class Settings(BaseSettings):
     mfa_ip_rate_limit_per_minute: int = Field(default=30, ge=1)
     mfa_max_failures_per_hour: int = Field(default=10, ge=1)
     # Administrator MFA resets: per administrator per hour.
+    rate_limit_webhook_per_minute: int = 120  # Sprint 06.4: email provider callbacks
     rate_limit_mfa_reset_per_hour: int = Field(default=10, ge=1)
 
     # MFA
@@ -85,6 +86,10 @@ class Settings(BaseSettings):
     # CA bundle that verifies the relay's certificate after STARTTLS (system store if
     # unset). The certificate and host name are always verified.
     smtp_ca_file: str | None = None
+    # Sprint 06.4 (R32): envelope sender (bounce mailbox) and the webhook secret shared
+    # with the email provider (bounces, complaints). Webhook disabled while unset.
+    smtp_return_path: str | None = None
+    email_webhook_secret: SecretStr | None = None
     # Messages per minute per worker process (Celery rate limit of send_email).
     smtp_rate_limit: str = "60/m"
     # DKIM signing (all three, or none): key from the secret manager, PEM RSA >= 2048.

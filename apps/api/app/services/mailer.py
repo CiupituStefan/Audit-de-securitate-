@@ -12,6 +12,9 @@ One function, ``deliver``, used by the Celery task ``app.worker.send_email``:
 - Rate limit: the Celery task is limited per worker (``CA_SMTP_RATE_LIMIT``).
 - DKIM: when a selector, domain and private key are configured, the message is signed
   (``app.services.dkim``) before it leaves the application.
+- Sprint 06.4 (R32): an address that hard-bounced or complained (suppression list,
+  ``app.services.email_events``) is skipped ("suppressed"); the envelope sender can be
+  a separate bounce mailbox (``CA_SMTP_RETURN_PATH``) whose reports feed that list.
 - Logging: the delivery log carries the message id, a hash of the recipient address,
   the recipient domain, the template name and the outcome; never the address, the
   subject or the body (they can hold personal data or one-time links).
@@ -51,6 +54,20 @@ def recipient_ref(address: str) -> dict[str, str]:
         "recipient_sha256": hashlib.sha256(normalized.encode()).hexdigest()[:16],
         "recipient_domain": normalized.rpartition("@")[2],
     }
+
+
+def _suppressed(to: str) -> bool:
+    """Suppression list check. If the database cannot be read the message is sent
+    (security notifications matter more than sender reputation) and it is logged."""
+    try:
+        from app.db.session import get_sessionmaker
+        from app.services.email_events import is_suppressed
+
+        with get_sessionmaker()() as db:
+            return is_suppressed(db, to)
+    except Exception:
+        logger.warning("email suppression list unavailable; message sent unchecked")
+        return False
 
 
 def _sent_store(settings: Settings) -> Any | None:
@@ -98,7 +115,8 @@ def deliver(
     template: str = "generic",
     settings: Settings | None = None,
 ) -> str:
-    """Hand one message to the relay. Returns "sent", "duplicate" or "disabled"."""
+    """Hand one message to the relay. Returns "sent", "duplicate", "suppressed" or
+    "disabled"."""
     settings = settings or get_settings()
     ref = {"template": template, **recipient_ref(to)}
     if not settings.smtp_host:
@@ -112,6 +130,11 @@ def deliver(
         raise MailConfigError("SMTP login without TLS is refused outside development")
     message_id = message_id or new_message_id(settings)
     ref["message_id"] = message_id
+    if _suppressed(to):
+        logger.info(
+            "email not sent: recipient suppressed (bounce or complaint)", extra={"mail": ref}
+        )
+        return "suppressed"
     key = "email:sent:" + hashlib.sha256(message_id.encode()).hexdigest()
     store = _sent_store(settings)
     if store is not None and store.exists(key):
@@ -124,7 +147,7 @@ def deliver(
             smtp.starttls(context=context)
         if settings.smtp_username and settings.smtp_password:
             smtp.login(settings.smtp_username, settings.smtp_password.get_secret_value())
-        refused = smtp.sendmail(settings.smtp_from, [to], raw)
+        refused = smtp.sendmail(settings.smtp_return_path or settings.smtp_from, [to], raw)
     if store is not None:
         store.set(key, "1", nx=True, ex=SENT_TTL_SECONDS)
     if refused:

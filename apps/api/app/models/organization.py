@@ -37,6 +37,11 @@ class Organization(UUIDPrimaryKey, Timestamps, Base):
     )
     country_code: Mapped[str | None] = mapped_column(String(2))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # Sprint 06.4 (R10): the organisation's local agents may send their own operational
+    # logs to the platform. Off by default: a client opts in (its policy may forbid it).
+    agent_log_centralization: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false", nullable=False
+    )
 
     memberships: Mapped[list[Membership]] = relationship(back_populates="organization")
 
