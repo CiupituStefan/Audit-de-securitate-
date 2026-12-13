@@ -315,9 +315,20 @@ demo**.
 | WORM | 30/30 PASS |
 | Logs (agent e2e through the mTLS gateway) | PASS |
 | Backup / restore | PASS (DR drill) |
-| E2E Playwright, Docker builds | CI (see the final report) |
+| E2E Playwright | **48 passed** in CI (run 49152511633, commit `54cca8d`); locally 47/48, and the remaining intermittent `public.spec` language test passed when re-run alone — PASS |
+| Docker images build (API, web, agent, ACME, …) | CI success — PASS |
+| CI per job (`54cca8d`) | API, Agent, Web, Docker, E2E: **success** |
 
 No test was removed, skipped or turned into a mock to get a green run.
+
+**Defects found by CI during the sprint, and fixed:**
+- A mypy error in DSN parsing (`get_param` can return an RFC 2231 tuple). This made the
+  API job fail from part 4 on; it was not run locally before.
+- Mandatory MFA (R34) broke the E2E sign-in of client users, who now land on `/mfa`. The
+  E2E tests now enrol and enter fresh TOTP codes like a real user
+  (`tests/e2e/mfa.ts`); no assertion was relaxed.
+- One CI Docker build failed because a Maven artifact (EU DSS BOM) could not be fetched.
+  This was transient, and the next run succeeded.
 
 ## 10. Risks
 
