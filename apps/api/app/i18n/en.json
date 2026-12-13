@@ -204,5 +204,7 @@
   "email.account_locked.subject": "Your account was temporarily locked",
   "email.signature_invalid": "The callback signature is invalid or expired.",
   "email.payload_invalid": "The callback content is not valid.",
-  "email.payload_too_large": "The callback content is too large."
+  "email.payload_too_large": "The callback content is too large.",
+  "agent.logs_disabled": "Log centralisation is not enabled for this agent's organisation.",
+  "agent.log_invalid": "A log event does not match its identifier."
 }

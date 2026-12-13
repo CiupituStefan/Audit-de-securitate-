@@ -75,6 +75,11 @@ class Paths:
     def log(self) -> Path:
         return self.state_dir / "agent.log"
 
+    @property
+    def log_spool(self) -> Path:
+        """Sprint 06.4 (R10): events waiting to be forwarded (only if enabled)."""
+        return self.state_dir / "logspool.sqlite"
+
 
 def _zap_api_key() -> str | None:
     """ZAP API key from ``CA_AGENT_ZAP_API_KEY_FILE`` (preferred: a secret file, not
@@ -113,6 +118,9 @@ class RuntimeOptions:
     test_allow_cidrs: tuple[str, ...] = ()
     # Test environments only: map a target hostname's ports to local test ports.
     test_port_map: dict[int, int] = field(default_factory=dict)
+    # Sprint 06.4 (R10): forward this agent's own operational log to the platform.
+    # Off by default; the platform must also accept it (organisation opt-in).
+    log_forwarding: bool = False
 
     @classmethod
     def from_env(cls) -> RuntimeOptions:
@@ -127,6 +135,9 @@ class RuntimeOptions:
         if (allow or port_map or inventory_root) and env != "test":
             raise ConfigError("test overrides are refused outside CA_AGENT_ENVIRONMENT=test")
         dns = tuple(s for s in os.environ.get("CA_AGENT_DNS_SERVERS", "").split(",") if s)
+        forwarding = os.environ.get("CA_AGENT_LOG_FORWARDING", "off").strip().lower()
+        if forwarding not in ("on", "off"):
+            raise ConfigError("CA_AGENT_LOG_FORWARDING must be on or off")
         return cls(
             environment=env,
             dns_servers=dns,
@@ -138,4 +149,5 @@ class RuntimeOptions:
             inventory_root=inventory_root,
             test_allow_cidrs=allow,
             test_port_map=port_map,
+            log_forwarding=forwarding == "on",
         )

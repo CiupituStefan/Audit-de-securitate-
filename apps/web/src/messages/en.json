@@ -1309,7 +1309,14 @@
       "operation_abandoned": "An operation did not stop when asked. The executor reported it and restarts its process; the operation may have continued until then.",
       "unconfirmed": "Results were received without a stop confirmation from the executor (older agent version)."
     },
-    "inventoryTitle": "Software inventory"
+    "inventoryTitle": "Software inventory",
+    "logCentralTitle": "Agent log centralisation",
+    "logCentralHelp": "Local agents may send their own operational logs (start-up, connectivity, tasks received, certificate renewal) to the platform, over their outbound connection only. Each agent's operator must also enable it (CA_AGENT_LOG_FORWARDING=on). Scan results never go through the logs.",
+    "logCentralOn": "Enabled: the platform accepts the logs of this organisation's agents.",
+    "logCentralOff": "Disabled: agent logs stay on the organisation's machines.",
+    "logCentralEnable": "Enable centralisation",
+    "logCentralDisable": "Disable centralisation",
+    "logCentralDone": "Setting saved and recorded in the audit log."
   },
   "Vuln": {
     "intelTitle": "Vulnerability intelligence",

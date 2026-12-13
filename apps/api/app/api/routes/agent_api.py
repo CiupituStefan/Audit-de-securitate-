@@ -19,7 +19,10 @@ from app.api.deps import DB, Ctx
 from app.api.ratelimit import Limit, enforce
 from app.core import task_signing
 from app.core.config import get_settings
+from app.core.errors import AppError
 from app.schemas.technical import (
+    AgentLogBatch,
+    AgentLogResponse,
     CheckResultIn,
     ClaimResponse,
     DecisionResponse,
@@ -35,8 +38,8 @@ from app.schemas.technical import (
     ResultsResponse,
     UpdateInfo,
 )
+from app.services.technical import agent_logs, orchestrator, pki
 from app.services.technical import agents as agent_svc
-from app.services.technical import orchestrator, pki
 from app.services.technical.stops import active_stops
 
 router = APIRouter(prefix="/agent", tags=["agent-api"])
@@ -101,6 +104,24 @@ def heartbeat(
         task_signing_keys=task_signing.public_keys(),
         certificate_not_after=agent.cert_not_after,
         stop_all=stop_all,
+        log_forwarding=agent_logs.centralization_allowed(db, agent),
+    )
+
+
+@router.post("/logs", response_model=AgentLogResponse)
+def upload_logs(body: AgentLogBatch, identity: CurrentAgent, db: DB) -> AgentLogResponse:
+    """Sprint 06.4 (R10): the agent's own operational log, sent over its outbound
+    channel when both the organisation and the agent's operator allow it."""
+    agent = identity.agent
+    if not agent_logs.centralization_allowed(db, agent):
+        raise AppError("agent.logs_disabled", status.HTTP_403_FORBIDDEN)
+    try:
+        result = agent_logs.ingest(db, agent, body.events, body.dropped)
+    except agent_logs.InvalidEventError:
+        raise AppError("agent.log_invalid", status.HTTP_422_UNPROCESSABLE_CONTENT) from None
+    db.commit()
+    return AgentLogResponse(
+        accepted=result.accepted, duplicates=result.duplicates, last_seq=result.last_seq
     )
 
 

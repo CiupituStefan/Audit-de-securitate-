@@ -67,7 +67,7 @@ def require_private_files(paths: Paths) -> None:
     """
     if paths.state_dir.exists() and paths.state_dir.stat().st_mode & 0o077:
         raise ConfigError(f"{paths.state_dir} must not be accessible to others (chmod 700)")
-    for path in (paths.key, paths.cert, paths.nonces):
+    for path in (paths.key, paths.cert, paths.nonces, paths.log_spool):
         if path.exists() and path.stat().st_mode & 0o077:
             raise ConfigError(
                 f"{path} is readable by others: treat the agent key as exposed "
@@ -155,7 +155,13 @@ def run(args: argparse.Namespace) -> int:
     _setup_logging(paths)
     if os.geteuid() == 0:
         logging.getLogger("cyberaudit.agent").warning("running as root is not recommended")
-    outcome = Runner(paths, state, api, options).loop(max_iterations=args.iterations)
+    spool = None
+    if options.log_forwarding:
+        from cyberaudit_agent.logship import LogSpool, SpoolHandler
+
+        spool = LogSpool(paths.log_spool, state.agent_id)
+        logging.getLogger().addHandler(SpoolHandler(spool))
+    outcome = Runner(paths, state, api, options, spool).loop(max_iterations=args.iterations)
     return exit_status(outcome)
 
 

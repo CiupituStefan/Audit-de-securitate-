@@ -1309,7 +1309,14 @@
       "operation_abandoned": "O operație nu s-a oprit la cerere. Executorul a raportat acest lucru și își repornește procesul; operația poate să fi continuat până atunci.",
       "unconfirmed": "Rezultatele au fost primite fără confirmarea opririi de la executor (versiune mai veche a agentului)."
     },
-    "inventoryTitle": "Inventar software"
+    "inventoryTitle": "Inventar software",
+    "logCentralTitle": "Centralizarea logurilor agenților",
+    "logCentralHelp": "Agenții locali pot trimite platformei propriile loguri operaționale (pornire, conectare, sarcini primite, reînnoirea certificatului), doar prin conexiunea lor de ieșire. Este necesar și acordul operatorului fiecărui agent (CA_AGENT_LOG_FORWARDING=on). Rezultatele scanărilor nu trec prin loguri.",
+    "logCentralOn": "Activată: platforma acceptă logurile agenților acestei organizații.",
+    "logCentralOff": "Dezactivată: logurile agenților rămân pe mașinile organizației.",
+    "logCentralEnable": "Activează centralizarea",
+    "logCentralDisable": "Dezactivează centralizarea",
+    "logCentralDone": "Setarea a fost salvată și înregistrată în jurnalul de audit."
   },
   "Vuln": {
     "intelTitle": "Informații despre vulnerabilități",

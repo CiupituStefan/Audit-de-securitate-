@@ -46,11 +46,14 @@ export default async function AgentsPage({ params, searchParams }: PageProps<"/[
   // UI hints only: the API checks the role again on every call.
   const role = memberships.find((m) => m.organization_id === org.id)?.role;
   const isClientAdmin = role === "client_admin";
-  const [agents, tokens, stops, profiles] = await Promise.all([
+  const [agents, tokens, stops, profiles, logCentral] = await Promise.all([
     load<Agent[]>(`/organizations/${org.id}/agents`, locale),
     isClientAdmin ? load<RegistrationToken[]>(`/organizations/${org.id}/agent-tokens`, locale) : Promise.resolve(null),
     role ? load<EmergencyStop[]>(`/organizations/${org.id}/technical/stops`, locale) : Promise.resolve(null),
     load<Profile[]>("/technical/profiles", locale),
+    isClientAdmin
+      ? load<{ enabled: boolean }>(`/organizations/${org.id}/agent-log-centralization`, locale)
+      : Promise.resolve(null),
   ]);
   const when = (v: string | null) => (v ? format.dateTime(new Date(v), { dateStyle: "short", timeStyle: "short" }) : t("never"));
   const agentProfiles = profiles.ok ? profiles.data.filter((p) => p.locations.includes("agent") && p.enabled).map((p) => p.key) : [];
@@ -151,6 +154,25 @@ export default async function AgentsPage({ params, searchParams }: PageProps<"/[
       ) : (
         <Alert variant="info">{t("tokenClientAdminOnly")}</Alert>
       )}
+      {isClientAdmin && logCentral?.ok ? (
+        <Card data-testid="agent-log-centralization">
+          <CardHeader>
+            <CardTitle>{t("logCentralTitle")}</CardTitle>
+            <CardDescription>{t("logCentralHelp")}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3 text-sm">
+            <p>{logCentral.data.enabled ? t("logCentralOn") : t("logCentralOff")}</p>
+            <ReasonAction
+              path={`/organizations/${org.id}/agent-log-centralization`}
+              method="PUT"
+              body={{ enabled: !logCentral.data.enabled }}
+              label={logCentral.data.enabled ? t("logCentralDisable") : t("logCentralEnable")}
+              variant="outline"
+              doneMessage={t("logCentralDone")}
+            />
+          </CardContent>
+        </Card>
+      ) : null}
       {stops ? (
         <Card>
           <CardHeader>

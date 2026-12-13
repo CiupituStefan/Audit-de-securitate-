@@ -374,3 +374,89 @@ def test_local_agent_end_to_end_guard_and_stop(
         for e in db.scalars(select(AuditEvent).where(AuditEvent.action == "agent.auth"))
     }
     assert "agent_revoked" in reasons
+
+
+def test_local_agent_log_forwarding_through_mtls_gateway(
+    eng: Engagement,  # noqa: F811
+    gateway: str,
+    db: Session,
+) -> None:
+    """Sprint 06.4 (R10): the real agent code forwards its own log through the mTLS
+    gateway only after the organisation opted in, survives a lost connection without
+    loss or duplicates, and stops (spool emptied) when the organisation opts out."""
+    import logging
+
+    from cyberaudit_agent.logship import LogSpool, SpoolHandler
+    from sqlalchemy import func
+
+    from app.models.technical import AgentLogReceipt
+
+    token = registration_token(eng.client_admin, eng.client.id, ["HTTP_SECURITY"])
+    runner = enroll_agent(gateway, token, "local")
+    spool = LogSpool(runner.paths.log_spool, runner.state.agent_id)
+    assert oct(runner.paths.log_spool.stat().st_mode & 0o777) == "0o600"
+    runner.options = RuntimeOptions(log_forwarding=True)
+    runner.spool = spool
+    handler = SpoolHandler(spool)
+    lg = logging.getLogger("cyberaudit.agent")
+    lg.disabled = False  # disabled by alembic's fileConfig at session start (tests only)
+    lg.addHandler(handler)
+    agent_id = runner.state.agent_id
+
+    def receipts() -> int:
+        return int(
+            db.scalar(
+                select(func.count())
+                .select_from(AgentLogReceipt)
+                .where(AgentLogReceipt.agent_id == agent_id)
+            )
+            or 0
+        )
+
+    def consent(enabled: bool) -> None:
+        r = eng.client_admin.client.put(
+            f"/api/v1/organizations/{eng.client.id}/agent-log-centralization",
+            json={"enabled": enabled, "reason": "client policy decision for the pilot"},
+            headers=eng.client_admin.headers(),
+        )
+        assert r.status_code == 200, r.text
+
+    try:
+        runner.heartbeat()
+        assert spool.active is False
+        lg.warning("before consent: stays on this machine")
+        assert spool.size() == 0 and runner.forward_logs() is None
+
+        consent(True)
+        runner.heartbeat()  # logs "log forwarding accepted by the platform"
+        assert spool.active is True
+        lg.info("task received")
+        lg.error("platform unreachable: ConnectionError")
+        assert spool.size() == 3
+        assert runner.forward_logs() == "sent"
+        assert spool.size() == 0 and receipts() == 3
+
+        # Connection lost: events stay in the spool, then go once, without duplicates.
+        good = runner.api
+        dead = f"https://127.0.0.1:{free_port()}/api/v1/agent"
+        runner.api = AgentApi(
+            dead,
+            cert_file=str(runner.paths.cert),
+            key_file=str(runner.paths.key),
+            server_ca_file=runner.state.server_ca_file,
+            retries=0,
+        )
+        lg.info("event while offline")
+        assert runner.forward_logs() == "retry"
+        assert spool.size() == 1 and receipts() == 3
+        runner.api = good
+        assert runner.forward_logs() == "sent"
+        assert spool.size() == 0 and receipts() == 4
+
+        consent(False)
+        runner.heartbeat()
+        assert spool.active is False
+        lg.info("after opt-out")
+        assert spool.size() == 0
+    finally:
+        lg.removeHandler(handler)

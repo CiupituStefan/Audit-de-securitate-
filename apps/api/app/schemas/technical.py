@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import Field, field_validator
+from pydantic import ConfigDict, Field, field_validator
 
 from app.core.technical import (
     AgentStatus,
@@ -345,6 +345,42 @@ class HeartbeatResponse(ApiModel):
     task_signing_keys: dict[str, str]
     certificate_not_after: datetime | None
     stop_all: bool
+    # Sprint 06.4 (R10): the platform accepts this agent's operational logs (cloud
+    # executor, or local agent of an organisation that opted in). The agent forwards
+    # only if its operator also enabled forwarding locally.
+    log_forwarding: bool = False
+
+
+class AgentLogEvent(ApiModel):
+    # Text is hashed as sent (event_id): no whitespace stripping.
+    model_config = ConfigDict(from_attributes=True, extra="forbid", str_strip_whitespace=False)
+
+    seq: int = Field(ge=1, le=2**62)
+    ts: str = Field(min_length=10, max_length=40)
+    level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
+    logger: str = Field(min_length=1, max_length=100)
+    message: str = Field(max_length=2000)
+    event_id: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class AgentLogBatch(ApiModel):
+    events: list[AgentLogEvent] = Field(max_length=200)
+    # Events the agent had to discard (bounded spool full while offline).
+    dropped: int = Field(default=0, ge=0, le=10_000_000)
+
+
+class AgentLogResponse(ApiModel):
+    accepted: int
+    duplicates: int
+    last_seq: int | None
+
+
+class AgentLogCentralization(ApiModel):
+    enabled: bool
+
+
+class AgentLogCentralizationChange(AgentLogCentralization):
+    reason: str = Field(min_length=10, max_length=500)
 
 
 class ClaimResponse(ApiModel):

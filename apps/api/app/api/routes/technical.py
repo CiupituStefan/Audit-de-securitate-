@@ -49,6 +49,8 @@ from app.models import (
 )
 from app.models.vulnerability import SoftwareInventoryCollection
 from app.schemas.technical import (
+    AgentLogCentralization,
+    AgentLogCentralizationChange,
     AgentOut,
     AgentRevoke,
     ConsentCreate,
@@ -919,6 +921,48 @@ def _require_client_admin(
     role = active_role_in(auth, access_org_id)
     if role is None or not has_permission(role, permission):
         raise deny(db, ctx, auth, permission, access_org_id)
+
+
+@router.get(
+    "/organizations/{org_id}/agent-log-centralization", response_model=AgentLogCentralization
+)
+def get_agent_log_centralization(
+    org_id: uuid.UUID, auth: CurrentAuth, db: DB, ctx: Ctx
+) -> AgentLogCentralization:
+    access = load_inventory_access(db, auth, org_id)
+    _require_client_admin(access.organization.id, auth, db, ctx, Permission.AGENT_MANAGE)
+    return AgentLogCentralization(enabled=access.organization.agent_log_centralization)
+
+
+@router.put(
+    "/organizations/{org_id}/agent-log-centralization",
+    response_model=AgentLogCentralization,
+    dependencies=[SensitiveLimit],
+)
+def set_agent_log_centralization(
+    org_id: uuid.UUID, body: AgentLogCentralizationChange, auth: CurrentAuth, db: DB, ctx: Ctx
+) -> AgentLogCentralization:
+    """Sprint 06.4 (R10): the client organisation decides whether its local agents may
+    send their operational logs to the platform (off by default). Only a client
+    administrator of that organisation can change it; audited with the reason."""
+    access = load_inventory_access(db, auth, org_id)
+    _require_client_admin(access.organization.id, auth, db, ctx, Permission.AGENT_MANAGE)
+    org = access.organization
+    if org.agent_log_centralization != body.enabled:
+        org.agent_log_centralization = body.enabled
+        record_event(
+            db,
+            action="organization.agent_log_centralization_changed",
+            outcome="success",
+            ctx=ctx,
+            actor_user_id=auth.user.id,
+            organization_id=org.id,
+            target_type="organization",
+            target_id=org.id,
+            details={"enabled": body.enabled, "reason": body.reason},
+        )
+        db.commit()
+    return AgentLogCentralization(enabled=org.agent_log_centralization)
 
 
 @router.get("/organizations/{org_id}/agent-tokens", response_model=list[RegistrationTokenOut])

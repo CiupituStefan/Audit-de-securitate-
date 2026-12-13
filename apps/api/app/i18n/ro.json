@@ -204,5 +204,7 @@
   "email.account_locked.subject": "Contul a fost blocat temporar",
   "email.signature_invalid": "Semnătura apelului este invalidă sau expirată.",
   "email.payload_invalid": "Conținutul apelului nu este valid.",
-  "email.payload_too_large": "Conținutul apelului este prea mare."
+  "email.payload_too_large": "Conținutul apelului este prea mare.",
+  "agent.logs_disabled": "Centralizarea logurilor nu este activată pentru organizația acestui agent.",
+  "agent.log_invalid": "Un eveniment de log nu corespunde identificatorului său."
 }

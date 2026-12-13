@@ -21,6 +21,7 @@ export function ReasonAction({
   body,
   variant = "destructive",
   doneMessage,
+  method = "POST",
 }: {
   path: string;
   label: string;
@@ -29,6 +30,7 @@ export function ReasonAction({
   body?: Record<string, unknown>;
   variant?: "destructive" | "outline";
   doneMessage?: string;
+  method?: "POST" | "PUT";
 }) {
   const t = useTranslations("Technical");
   const locale = useLocale();
@@ -66,7 +68,7 @@ export function ReasonAction({
         setBusy(true);
         setError(null);
         try {
-          await apiFetch(path, { method: "POST", locale, body: { ...(body ?? {}), reason: reason.trim() } });
+          await apiFetch(path, { method, locale, body: { ...(body ?? {}), reason: reason.trim() } });
           setOpen(false);
           setReason("");
           setDone(true);

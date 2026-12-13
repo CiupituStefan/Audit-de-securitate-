@@ -236,6 +236,7 @@ def technical_maintenance() -> dict[str, int]:
     """Expire overdue technical tasks, recycle lapsed leases, purge request nonces,
     record agents that went offline."""
     from app.db.session import get_sessionmaker
+    from app.services.technical.agent_logs import purge_receipts
     from app.services.technical.agents import report_offline
     from app.services.technical.orchestrator import expire_due, purge_request_nonces
 
@@ -243,8 +244,14 @@ def technical_maintenance() -> dict[str, int]:
         expired = expire_due(db)
         purged = purge_request_nonces(db)
         offline = report_offline(db)
+        receipts = purge_receipts(db)
         db.commit()
-    return {"tasks": expired, "nonces": purged, "agents_offline": offline}
+    return {
+        "tasks": expired,
+        "nonces": purged,
+        "agents_offline": offline,
+        "agent_log_receipts": receipts,
+    }
 
 
 def _run_sync(db: Session, source: str, **kwargs: Any) -> str:

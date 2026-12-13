@@ -31,6 +31,7 @@ from cyberaudit_agent import __version__
 from cyberaudit_agent.client import AgentApi, ApiError, generate_key, key_pem, make_csr
 from cyberaudit_agent.config import AgentState, Paths, RuntimeOptions
 from cyberaudit_agent.envelope import NonceStore, Task, TaskRejected, canonical_json, verify
+from cyberaudit_agent.logship import LogSpool, ship
 from cyberaudit_agent.netguard import Guard, GuardError, NetworkPolicy, Resolver
 from cyberaudit_agent.operations import REGISTRY
 from cyberaudit_agent.operations.base import (
@@ -197,8 +198,17 @@ def certificate_due(cert_path: Path, now: datetime | None = None) -> bool:
 
 
 class Runner:
-    def __init__(self, paths: Paths, state: AgentState, api: AgentApi, options: RuntimeOptions):
+    def __init__(
+        self,
+        paths: Paths,
+        state: AgentState,
+        api: AgentApi,
+        options: RuntimeOptions,
+        spool: LogSpool | None = None,
+    ):
         self.paths = paths
+        # Sprint 06.4 (R10): only when the operator enabled forwarding locally.
+        self.spool = spool if options.log_forwarding else None
         self.state = state
         self.api = api
         self.options = options
@@ -224,7 +234,17 @@ class Runner:
             self.state.task_signing_keys = dict(data["task_signing_keys"])
         self.state.allowed_profiles = list(data.get("allowed_profiles") or [])
         self.state.save(self.paths.state_dir)
+        if self.spool is not None:
+            allowed = bool(data.get("log_forwarding"))
+            if allowed != self.spool.active:
+                self.spool.set_active(allowed)
+                log.info("log forwarding %s by the platform", "accepted" if allowed else "refused")
         return data
+
+    def forward_logs(self) -> str | None:
+        if self.spool is None or not self.spool.active:
+            return None
+        return ship(self.api, self.spool)
 
     def renew_certificate(self) -> None:
         """Replace the agent key and certificate through the authenticated channel.
@@ -374,6 +394,7 @@ class Runner:
                     self.heartbeat()
                     last_hb = time.monotonic()
                     self.maybe_renew()
+                    self.forward_logs()
                 outcome = self.run_once()
                 if outcome == "worker_unresponsive":
                     return outcome

@@ -84,6 +84,40 @@ Optional environment (`/etc/cyberaudit-agent/agent.env`): `CA_AGENT_DNS_SERVERS`
   certificate expiry it is refused (`certificate_expired`, exit 3, no restart): enrol it
   again with a new token and revoke the old entry.
 
+### Log centralization (Sprint 06.4, R10)
+
+Off by default. The agent ships its own operational log lines (only its `cyberaudit*`
+loggers, INFO and above — never task results, scanned data or keys) to the platform
+**only when both sides agree**:
+
+1. the host operator sets `CA_AGENT_LOG_FORWARDING=on` in `agent.env` (`off` is the
+   default; any other value is a configuration error, exit 2), **and**
+2. a client administrator of the organization enables "Agent log centralization" in
+   *Technical → Agents* (`PUT /organizations/{org}/agent-log-centralization`, reason
+   required, audited as `organization.agent_log_centralization_changed`).
+
+The platform tells the agent the current decision in every heartbeat
+(`log_forwarding`). There are no new listening ports: lines go out over the existing
+outbound mTLS + signed channel (`POST /agent/logs`). Before a line is spooled, the agent
+masks bearer tokens, PEM blocks and `key=value` secrets, and caps the line at 2000
+characters.
+
+* **Spool**: `logspool.sqlite` in the state directory (0600, checked at start like the
+  key). Every event has a persistent sequence number and an `event_id` (SHA-256 of agent,
+  sequence, time, level, logger and message). When the platform is unreachable, events
+  wait in the spool and are re-sent; the platform deduplicates them by `event_id`. If the
+  spool reaches 20 000 events, the oldest are dropped and the platform is told how many.
+* **Platform**: recomputes each `event_id` and refuses any altered event (422). It
+  reports gaps in the sequence and dropped counts as warnings. Accepted events are
+  written by the API as JSON lines (logger `cyberaudit.agentlog`, field `agent_log` with
+  agent, organization, sequence, original level, `event_id`) into the central log
+  pipeline (Vector → Loki `tech` tenant → WORM archive). An agent `CRITICAL` is recorded
+  as `ERROR` so an agent cannot raise platform-critical alerts. Receipts for deduplication are kept for 30 days.
+* **Opt-out**: when an administrator disables centralization, the next heartbeat (or a
+  403 `agent.logs_disabled`) makes the agent stop and **empty its spool**. Setting
+  `CA_AGENT_LOG_FORWARDING=off` stops forwarding whatever the platform says.
+* Cloud scanner agents (operated by the platform) always forward.
+
 ### Exit statuses and file permissions (Sprint 04.2)
 
 | Status | Meaning | systemd |
