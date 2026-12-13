@@ -75,7 +75,7 @@ import pyotp
 import pytest
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import Connection, event, text
+from sqlalchemy import Connection, event, text, update
 from sqlalchemy.orm import Session
 
 from alembic import command
@@ -246,7 +246,15 @@ def make_user(db: Session) -> Callable[..., User]:
         platform_admin: bool = False,
         locale: str = "ro",
         mfa_secret: str | None = None,
+        mfa: bool = True,
     ) -> User:
+        """Sprint 06.4 (R34): MFA is mandatory for every account, so test users are
+        enrolled by default (secret kept in ``TEST_MFA_SECRETS``; ``login`` and
+        ``session_for`` then pass the real TOTP check). ``mfa=False`` gives a user who
+        has not enrolled yet (enrolment-flow tests)."""
+        generated = mfa_secret is None and mfa
+        if generated:
+            mfa_secret = pyotp.random_base32()
         user = User(
             email=f"u-{uuid.uuid4().hex[:10]}@example.com",
             full_name="Test User",
@@ -265,6 +273,10 @@ def make_user(db: Session) -> Callable[..., User]:
             db.add(Membership(user_id=user.id, organization_id=org.id, role=role))
             db.flush()
         db.refresh(user)
+        if generated and mfa_secret:
+            # Only fixture-generated secrets are used automatically; a test that passes
+            # its own secret drives the MFA step itself, as before.
+            TEST_MFA_SECRETS[user.id] = mfa_secret
         return user
 
     return _make
@@ -293,34 +305,47 @@ def totp_now(secret: str) -> str:
     return str(pyotp.TOTP(secret).now())
 
 
+TEST_MFA_SECRETS: dict[object, str] = {}
+
+
+def _auto_mfa(db: Session, session: LoggedIn, user: User, mfa_secret: str | None) -> None:
+    """Pass the MFA step with the user's real TOTP. The code of the current 30 s step may
+    already have been used by an earlier login of the same test (replay protection), so
+    the stored last-used step is cleared first; replay itself is tested in test_auth."""
+    secret = mfa_secret or TEST_MFA_SECRETS.get(user.id)
+    if not secret or session.body.get("status") != "mfa_required":
+        return
+    db.execute(update(User).where(User.id == user.id).values(mfa_last_used_step=None))
+    db.flush()
+    r = session.post("/auth/mfa/verify", json={"code": totp_now(secret)})
+    assert r.status_code == 200, r.text
+    session.body = r.json()
+
+
 @pytest.fixture
-def login(client: TestClient) -> Callable[..., LoggedIn]:
-    def _login(user: User, mfa_secret: str | None = None) -> LoggedIn:
+def login(client: TestClient, db: Session) -> Callable[..., LoggedIn]:
+    def _login(user: User, mfa_secret: str | None = None, *, verify_mfa: bool = True) -> LoggedIn:
         r = client.post(f"{API}/auth/login", json={"email": user.email, "password": PASSWORD})
         assert r.status_code == 200, r.text
         session = LoggedIn(client, user, r.json())
-        if mfa_secret:
-            r = session.post("/auth/mfa/verify", json={"code": totp_now(mfa_secret)})
-            assert r.status_code == 200, r.text
-            session.body = r.json()
+        if verify_mfa:
+            _auto_mfa(db, session, user, mfa_secret)
         return session
 
     return _login
 
 
 @pytest.fixture
-def session_for(app) -> Callable[..., LoggedIn]:  # type: ignore[no-untyped-def]
+def session_for(app, db: Session) -> Callable[..., LoggedIn]:  # type: ignore[no-untyped-def]
     """Log a user in on a *separate* TestClient (several users in one test)."""
 
-    def _session(user: User, mfa_secret: str | None = None) -> LoggedIn:
+    def _session(user: User, mfa_secret: str | None = None, *, verify_mfa: bool = True) -> LoggedIn:
         own = TestClient(app, base_url="http://testserver")
         r = own.post(f"{API}/auth/login", json={"email": user.email, "password": PASSWORD})
         assert r.status_code == 200, r.text
         s = LoggedIn(own, user, r.json())
-        if mfa_secret:
-            r = s.post("/auth/mfa/verify", json={"code": totp_now(mfa_secret)})
-            assert r.status_code == 200, r.text
-            s.body = r.json()
+        if verify_mfa:
+            _auto_mfa(db, s, user, mfa_secret)
         return s
 
     return _session

@@ -70,7 +70,7 @@ transforms:
       }
       .level = lvl
       # Vault audit device (JSON request/response records with HMAC-ed values).
-      is_vault_audit = .service == "vault" && (.type == "request" || .type == "response")
+      is_vault_audit = match(to_string(.service) ?? "", r'^vault(-\d+)?$') && (.type == "request" || .type == "response")
       # PostgreSQL role changes and DDL (log_statement=ddl), R27.
       is_pg_audit = .service == "postgres" && match(raw, r'(?i)statement: *(create|alter|drop|grant|revoke|reassign)')
       .stream = if .stream == "audit" || is_vault_audit || is_pg_audit { "audit" } else { "tech" }

@@ -28,3 +28,33 @@ groups:
         labels: { severity: critical, tenant: audit }
         annotations:
           summary: "A platform administrator reset a user's MFA (check the reason in the audit log)"
+  # Sprint 06.4 (R35): account recovery and brute-force protection.
+  - name: account-protection
+    interval: 30s
+    rules:
+      - alert: AccountLockoutBurst
+        # Several accounts locked in a short time: distributed guessing / credential stuffing.
+        expr: sum(count_over_time({stream="audit"} |= "audit action=auth.account_locked " [15m])) > 5
+        labels: { severity: critical, tenant: audit }
+        annotations:
+          summary: "More than 5 account lockouts in 15 minutes (possible distributed attack)"
+      - alert: LoginFailureSpike
+        expr: sum(count_over_time({stream="audit"} |= "audit action=auth.login outcome=failure" [10m])) > 50
+        labels: { severity: warning, tenant: audit }
+        annotations:
+          summary: "More than 50 failed logins in 10 minutes across the platform"
+      - alert: MfaFailureSpike
+        expr: sum(count_over_time({stream="audit"} |= "audit action=auth.mfa_verify outcome=failure" [10m])) > 20
+        labels: { severity: warning, tenant: audit }
+        annotations:
+          summary: "More than 20 wrong MFA codes in 10 minutes"
+      - alert: RateLimitSpike
+        expr: sum(count_over_time({stream="audit"} |= "audit action=rate_limit.exceeded " [10m])) > 20
+        labels: { severity: warning, tenant: audit }
+        annotations:
+          summary: "More than 20 rate-limited requests in 10 minutes"
+      - alert: PasswordResetSpike
+        expr: sum(count_over_time({stream="audit"} |= "audit action=auth.password_reset_request " [10m])) > 30
+        labels: { severity: warning, tenant: audit }
+        annotations:
+          summary: "More than 30 password reset requests in 10 minutes (enumeration / mail bombing)"

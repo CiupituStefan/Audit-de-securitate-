@@ -43,7 +43,7 @@ x-app: &app
     - ./egress-ca:/run/egress-ca:ro
   logging: *logging
   environment: &app-env
-    VAULT_ADDR: https://172.31.250.10:8200 # secrets network (AppRoles are bound to it)
+    VAULT_ADDR: https://172.31.250.10:8200,https://172.31.250.11:8200,https://172.31.250.12:8200 # secrets network (AppRoles are bound to it); failover across the raft nodes
     VAULT_CACERT: /run/ca/ca.crt
     CA_ENVIRONMENT: staging
     CA_LOG_FORMAT: json
@@ -110,6 +110,54 @@ services:
       timeout: 3s
       retries: 3
 
+  # Sprint 06.4 (R30): raft node 2 of 3 — own container, volume, certificate and
+  # address; joins the cluster (retry_join) and is unsealed with the same key shares.
+  vault-2:
+    image: hashicorp/vault:1.21@sha256:4e33b126a59c0c333b76fb4e894722462659a6bec7c48c9ee8cea56fccfd2569
+    command: ["server"]
+    environment:
+      SKIP_SETCAP: "true"
+      VAULT_ADDR: https://127.0.0.1:8200
+      VAULT_CACERT: /vault/tls/ca.crt
+    volumes:
+      - ./vault/vault-2.hcl:/vault/config/vault.hcl:ro
+      - ./secrets/vault-tls-2:/vault/tls:ro
+      - vaultdata2:/vault/file
+      - vaultaudit2:/vault/logs
+    networks:
+      secrets: { ipv4_address: 172.31.250.11 }
+      data: { ipv4_address: 172.31.251.11 }
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "vault", "status"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+
+  # Sprint 06.4 (R30): raft node 3 of 3 — own container, volume, certificate and
+  # address; joins the cluster (retry_join) and is unsealed with the same key shares.
+  vault-3:
+    image: hashicorp/vault:1.21@sha256:4e33b126a59c0c333b76fb4e894722462659a6bec7c48c9ee8cea56fccfd2569
+    command: ["server"]
+    environment:
+      SKIP_SETCAP: "true"
+      VAULT_ADDR: https://127.0.0.1:8200
+      VAULT_CACERT: /vault/tls/ca.crt
+    volumes:
+      - ./vault/vault-3.hcl:/vault/config/vault.hcl:ro
+      - ./secrets/vault-tls-3:/vault/tls:ro
+      - vaultdata3:/vault/file
+      - vaultaudit3:/vault/logs
+    networks:
+      secrets: { ipv4_address: 172.31.250.12 }
+      data: { ipv4_address: 172.31.251.12 }
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "vault", "status"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+
   secrets-agent:
     image: cyberaudit-pilot-api:local
     entrypoint: ["python", "-m", "app.core.secrets_agent"]
@@ -119,7 +167,7 @@ services:
     read_only: true
     tmpfs: [/tmp]
     environment:
-      VAULT_ADDR: https://172.31.250.10:8200 # secrets network (AppRoles are bound to it)
+      VAULT_ADDR: https://172.31.250.10:8200,https://172.31.250.11:8200,https://172.31.250.12:8200 # secrets network (AppRoles are bound to it); failover across the raft nodes
       VAULT_CACERT: /run/ca/ca.crt
       VAULT_SPEC_FILE: /pilot/specs/secrets-agent.json
       AGENT_CERTS_FILE: /pilot/specs/secrets-agent-certs.json
@@ -598,7 +646,7 @@ services:
     entrypoint: ["python3", "/opt/vault_env.py", "--"]
     command: ["bash", "/backup/backup.sh"]
     environment: &backup-env
-      VAULT_ADDR: https://172.31.250.10:8200 # secrets network (AppRoles are bound to it)
+      VAULT_ADDR: https://172.31.250.10:8200,https://172.31.250.11:8200,https://172.31.250.12:8200 # secrets network (AppRoles are bound to it); failover across the raft nodes
       VAULT_CACERT: /run/ca/ca.crt
       VAULT_SPEC_FILE: /pilot/specs/backup.json
       CA_BACKUP_DEST: /backups
@@ -608,7 +656,7 @@ services:
       CA_BACKUP_S3_ENDPOINT: https://object-storage:8333
       CA_BACKUP_S3_BUCKET: cyberaudit-pilot-documents
       CA_BACKUP_VAULT_TOKEN_FILE: /run/backup/vault_token
-      CA_BACKUP_VAULT_ADDR: https://172.31.250.10:8200
+      CA_BACKUP_VAULT_ADDR: https://172.31.250.10:8200,https://172.31.250.11:8200,https://172.31.250.12:8200
       CA_BACKUP_VAULT_CACERT: /run/ca/ca.crt
       CA_BACKUP_CONFIG_DIR: /pilot-config
       CA_ARCHIVE_S3_ENDPOINT: https://archive-storage:8333
@@ -688,6 +736,10 @@ volumes:
   backups: {}
   vaultdata: {}
   vaultaudit: {}
+  vaultdata2: {}
+  vaultaudit2: {}
+  vaultdata3: {}
+  vaultaudit3: {}
   vectordata: {}
   lokidata: {}
   promdata: {}

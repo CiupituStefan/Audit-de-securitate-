@@ -251,3 +251,75 @@ def test_real_vault_approle_policy_and_fail_closed(tmp_path):
     assert wrong.returncode == vault_env.EX_CONFIG
     assert "auth/approle/login" in wrong.stderr
     _vault("DELETE", f"sys/mounts/{mount}")
+
+
+# --- R30 (Sprint 06.4): several raft nodes in VAULT_ADDR ----------------------------
+class SealedVault(BaseHTTPRequestHandler):
+    def _answer(self) -> None:
+        body = json.dumps({"errors": ["Vault is sealed"]}).encode()
+        self.send_response(503)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    do_GET = do_POST = do_PUT = _answer  # noqa: N815 (http.server handler names)
+
+    def log_message(self, *args: Any) -> None:
+        pass
+
+
+def _closed_port() -> int:
+    import socket
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])  # closed again on exit: nothing listens there
+
+
+def test_failover_skips_a_lost_node_and_a_sealed_node(fake_vault):
+    sealed = HTTPServer(("127.0.0.1", 0), SealedVault)
+    threading.Thread(target=sealed.serve_forever, daemon=True).start()
+    try:
+        nodes = ",".join(
+            [
+                f"http://127.0.0.1:{_closed_port()}",  # node lost
+                f"http://127.0.0.1:{sealed.server_port}",  # node restarted, still sealed
+                fake_vault["VAULT_ADDR"],  # healthy node
+            ]
+        )
+        env = {**fake_vault, "VAULT_ADDR": nodes}
+        out = run(env, {"env": {"APP_KEY": "{{kv:app#key}}"}}, sys.executable, "-c", PRINT_ENV)
+        assert out.returncode == 0, out.stderr
+        assert json.loads(out.stdout) == {"APP_KEY": SECRET}
+        assert SECRET not in out.stderr
+    finally:
+        sealed.shutdown()
+
+
+def test_failover_fails_closed_when_no_node_answers(fake_vault):
+    sealed = HTTPServer(("127.0.0.1", 0), SealedVault)
+    threading.Thread(target=sealed.serve_forever, daemon=True).start()
+    try:
+        nodes = f"http://127.0.0.1:{_closed_port()},http://127.0.0.1:{sealed.server_port}"
+        out = run(
+            {**fake_vault, "VAULT_ADDR": nodes}, {"env": {"APP_KEY": "{{kv:app#key}}"}}, "true"
+        )
+        assert out.returncode == vault_env.EX_CONFIG
+        assert "no Vault node answered (2 tried)" in out.stderr
+    finally:
+        sealed.shutdown()
+
+
+def test_failover_does_not_hide_a_permission_error(fake_vault):
+    # A 403 from a healthy node is an answer, not a node failure: no other node is tried.
+    FakeVault.routes["/v1/cyberaudit/data/app"] = (403, {"errors": ["permission denied"]})
+    nodes = f"{fake_vault['VAULT_ADDR']},http://127.0.0.1:{_closed_port()}"
+    out = run({**fake_vault, "VAULT_ADDR": nodes}, {"env": {"APP_KEY": "{{kv:app#key}}"}}, "true")
+    assert out.returncode == vault_env.EX_CONFIG
+    assert "HTTP 403" in out.stderr and "no Vault node answered" not in out.stderr
+
+
+def test_mixed_schemes_are_refused():
+    with pytest.raises(vault_env.VaultEnvError):
+        vault_env.VaultClient("https://a:8200,http://b:8200", None)

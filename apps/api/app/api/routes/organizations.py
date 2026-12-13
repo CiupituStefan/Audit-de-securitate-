@@ -28,7 +28,7 @@ from app.api.deps import (
 from app.api.ratelimit import AdminLimit, WriteLimit
 from app.core.audit_domain import TokenPurpose
 from app.core.errors import AppError, not_found
-from app.core.rbac import PRIVILEGED_ROLES, ROLES_BY_KIND, OrganizationKind, Permission, Role
+from app.core.rbac import ROLES_BY_KIND, OrganizationKind, Permission, Role
 from app.core.security import hash_password, new_token
 from app.db.base import utcnow
 from app.models import AuditEvent, Membership, Organization, ProviderClientLink, User
@@ -391,9 +391,8 @@ def dashboard(tenant: OrgRead, db: DB) -> DashboardSummary:
         organization=OrganizationOut.model_validate(tenant.organization),
         role=tenant.role,
         member_count=len(members),
-        members_without_mfa=sum(
-            1 for role, enabled in members if not enabled and role in PRIVILEGED_ROLES
-        ),
+        # Every member must enrol MFA at the first sign-in (R34): count them all.
+        members_without_mfa=sum(1 for _role, enabled in members if not enabled),
         security_events_24h=events_24h,
         failed_logins_24h=failed_24h,
     )

@@ -1,0 +1,7 @@
+{{ greeting }}
+
+Contul dumneavoastră CYBERAUDIT PRO a fost blocat temporar pentru {{ minutes }} minute la data de {{ when }}, după mai multe încercări eșuate de autentificare (parolă sau cod de autentificare multi-factor). Toate sesiunile au fost închise.
+
+Dacă dumneavoastră ați greșit, puteți încerca din nou după expirarea blocării. Dacă nu ați încercat să vă autentificați, este posibil ca cineva să încerce să vă acceseze contul: schimbați-vă parola după deblocare și contactați echipa de securitate.
+
+— Echipa de securitate CYBERAUDIT PRO

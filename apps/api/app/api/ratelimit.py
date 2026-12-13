@@ -31,6 +31,7 @@ class Limit(StrEnum):
     RECOVERY = "recovery"  # password reset, invitation acceptance (unauthenticated)
     AGENT = "agent"  # agent API (per agent certificate + per gateway client IP)
     ENROLL = "enroll"  # agent enrolment (unauthenticated, per client IP)
+    MFA_RESET = "mfa_reset"  # administrator resets another user's MFA (Sprint 06.4)
 
 
 def budget(limit: Limit) -> tuple[int, int]:
@@ -45,6 +46,7 @@ def budget(limit: Limit) -> tuple[int, int]:
         Limit.RECOVERY: (s.rate_limit_recovery_per_hour, 3600),
         Limit.AGENT: (s.rate_limit_agent_per_minute, 60),
         Limit.ENROLL: (s.rate_limit_recovery_per_hour, 3600),
+        Limit.MFA_RESET: (s.rate_limit_mfa_reset_per_hour, 3600),
     }[limit]
 
 
@@ -104,3 +106,4 @@ UploadLimit = Depends(rate_limit(Limit.UPLOAD))
 DownloadLimit = Depends(rate_limit(Limit.DOWNLOAD))
 SensitiveLimit = Depends(rate_limit(Limit.SENSITIVE))
 SensitivePartialLimit = Depends(_sensitive_partial)
+MfaResetLimit = Depends(rate_limit(Limit.MFA_RESET))

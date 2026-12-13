@@ -26,7 +26,7 @@ scrape_configs:
     metrics_path: /v1/sys/metrics
     params: { format: [prometheus] }
     tls_config: { ca_file: /run/ca/ca.crt }
-    static_configs: [{ targets: ["172.31.251.10:8200"] }]
+    static_configs: [{ targets: ["172.31.251.10:8200", "172.31.251.11:8200", "172.31.251.12:8200"] }]
   - job_name: alertmanager
     static_configs: [{ targets: ["alertmanager:9093"] }]
   - job_name: blackbox

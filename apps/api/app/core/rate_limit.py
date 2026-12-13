@@ -21,6 +21,9 @@ class RateLimiter(Protocol):
     def hit(self, key: str, limit: int, window_seconds: int) -> bool:
         """Register a hit; return ``True`` if the request is allowed."""
 
+    def incr(self, key: str, window_seconds: int) -> int:
+        """Register a hit; return the number of hits in the current window."""
+
     def reset(self) -> None: ...
 
 
@@ -30,6 +33,9 @@ class MemoryRateLimiter:
         self._buckets: dict[str, tuple[int, float]] = {}
 
     def hit(self, key: str, limit: int, window_seconds: int) -> bool:
+        return self.incr(key, window_seconds) <= limit
+
+    def incr(self, key: str, window_seconds: int) -> int:
         now = time.monotonic()
         with self._lock:
             count, start = self._buckets.get(key, (0, now))
@@ -37,7 +43,7 @@ class MemoryRateLimiter:
                 count, start = 0, now
             count += 1
             self._buckets[key] = (count, start)
-            return count <= limit
+            return count
 
     def reset(self) -> None:
         with self._lock:
@@ -56,6 +62,9 @@ class RedisRateLimiter:
         """Fail closed: if Redis cannot be reached the request is refused with a 503,
         never let through without a limit (observed as a bare 500 in the S04.2
         Compose run before this was made explicit)."""
+        return self.incr(key, window_seconds) <= limit
+
+    def incr(self, key: str, window_seconds: int) -> int:
         bucket = f"rl:{key}:{int(time.time()) // window_seconds}"
         try:
             pipe = self._client.pipeline()
@@ -64,7 +73,7 @@ class RedisRateLimiter:
             count, _ = pipe.execute()
         except redis.RedisError as exc:
             raise AppError("server.unavailable", 503, headers={"Retry-After": "5"}) from exc
-        return int(count) <= limit
+        return int(count)
 
     def reset(self) -> None:  # pragma: no cover - only used in tests with memory backend
         pass

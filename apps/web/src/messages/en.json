@@ -103,7 +103,7 @@
     },
     "securityTitle": "Security by design",
     "securityItems": {
-      "mfa": "Mandatory multi-factor authentication for privileged accounts",
+      "mfa": "Mandatory multi-factor authentication for every account",
       "rbac": "Role-based access control per organization",
       "audit": "Append-only audit log of security events",
       "encryption": "Encryption of sensitive data at rest and in transit"
@@ -185,7 +185,7 @@
     "welcome": "Welcome, {name}",
     "kpis": {
       "members": "Active members",
-      "membersWithoutMfa": "Privileged members without MFA",
+      "membersWithoutMfa": "Members without MFA (enrolment required)",
       "events24h": "Security events (24h)",
       "failedLogins24h": "Failed sign-ins (24h)"
     },
@@ -233,7 +233,7 @@
     "auditsEmpty": "No audits have been opened for your organization yet. Questionnaires, document requests and reports will appear here.",
     "accountSecurity": "Account security",
     "mfaEnabled": "Two-step verification is active on your account.",
-    "mfaDisabled": "Two-step verification is not configured. We recommend enabling it.",
+    "mfaDisabled": "Two-step verification is not configured. It is mandatory: you will set it up at your next sign-in.",
     "wrongRole": "This portal is reserved for audited organization roles.",
     "auditsCount": "Audits opened for your organization: {total}"
   },

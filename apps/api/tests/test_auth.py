@@ -14,7 +14,8 @@ def _events(db: Session, action: str) -> list[AuditEvent]:
     return list(db.scalars(select(AuditEvent).where(AuditEvent.action == action)))
 
 
-def test_login_non_privileged_user_is_authenticated(make_org, make_user, login) -> None:
+def test_login_client_user_after_mfa_is_authenticated(make_org, make_user, login) -> None:
+    # R34 (Sprint 06.4): client users pass MFA too (fixture-enrolled authenticator).
     user = make_user(make_org(), Role.CLIENT_USER)
     s: LoggedIn = login(user)
     assert s.body["status"] == "authenticated"
@@ -62,9 +63,13 @@ def test_account_lockout_after_repeated_failures(
     for _ in range(5):
         client.post(f"{API}/auth/login", json={"email": user.email, "password": "wrong"})
     r = client.post(f"{API}/auth/login", json={"email": user.email, "password": PASSWORD})
-    assert r.status_code == 423
-    assert r.json()["error"]["code"] == "auth.account_locked"
+    # R35 (Sprint 06.4): a locked account answers exactly like a wrong password, so
+    # the lock does not reveal that the account exists; the owner is told by email.
+    assert r.status_code == 401
+    assert r.json()["error"]["code"] == "auth.invalid_credentials"
     assert _events(db, "auth.account_locked")
+    db.refresh(user)
+    assert user.locked_until is not None
 
 
 def test_login_rate_limit(client: TestClient) -> None:
@@ -92,7 +97,7 @@ def test_unauthenticated_access_rejected(client: TestClient) -> None:
 
 
 def test_privileged_user_must_enroll_mfa(make_org, make_user, login, db: Session) -> None:
-    user = make_user(make_org(), Role.CLIENT_ADMIN)
+    user = make_user(make_org(), Role.CLIENT_ADMIN, mfa=False)
     s: LoggedIn = login(user)
     assert s.body["status"] == "mfa_enrollment_required"
     blocked = s.get("/users/me")
@@ -136,7 +141,7 @@ def test_mfa_verify_flow_and_replay_protection(make_org, make_user, login) -> No
 
 
 def test_recovery_code_single_use(make_org, make_user, login, client: TestClient) -> None:
-    user = make_user(make_org(), Role.CLIENT_ADMIN)
+    user = make_user(make_org(), Role.CLIENT_ADMIN, mfa=False)
     s: LoggedIn = login(user)
     secret = s.post("/auth/mfa/enroll/start").json()["secret"]
     codes = s.post("/auth/mfa/enroll/confirm", json={"code": totp_now(secret)}).json()[
@@ -243,7 +248,7 @@ Factory = Callable[..., object]
 
 
 def test_every_recovery_code_is_usable(make_org, make_user, login, client: TestClient) -> None:
-    user = make_user(make_org(), Role.CLIENT_ADMIN)
+    user = make_user(make_org(), Role.CLIENT_ADMIN, mfa=False)
     s: LoggedIn = login(user)
     secret = s.post("/auth/mfa/enroll/start").json()["secret"]
     codes = s.post("/auth/mfa/enroll/confirm", json={"code": totp_now(secret)}).json()[

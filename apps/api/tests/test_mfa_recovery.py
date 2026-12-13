@@ -37,7 +37,7 @@ def mails(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str, str]]:
 
 
 def _enrolled(make_org: Any, make_user: Any, session_for: Any) -> tuple[User, str, list[str]]:
-    user = make_user(make_org(), Role.LEAD_AUDITOR)
+    user = make_user(make_org(), Role.LEAD_AUDITOR, mfa=False)
     s: LoggedIn = session_for(user)
     secret = s.post("/auth/mfa/enroll/start").json()["secret"]
     codes = s.post("/auth/mfa/enroll/confirm", json={"code": totp_now(secret)}).json()[
@@ -186,7 +186,7 @@ def test_admin_reset_when_every_factor_is_lost(
 
     # A second reset of a user without MFA is refused.
     db.expire_all()
-    other = make_user(make_org(), Role.CLIENT_USER)
+    other = make_user(make_org(), Role.CLIENT_USER, mfa=False)
     r = admin.post(f"/admin/users/{other.id}/mfa-reset", json={"reason": reason})
     assert r.status_code == 409
 
@@ -194,7 +194,7 @@ def test_admin_reset_when_every_factor_is_lost(
 def test_reset_endpoint_requires_platform_admin_with_mfa(
     make_org: Any, make_user: Any, client: TestClient, login: Any
 ) -> None:
-    admin = make_user(None, None, platform_admin=True)
+    admin = make_user(None, None, platform_admin=True, mfa=False)
     s: LoggedIn = login(admin)  # password only, MFA not enrolled
     target = make_user(make_org(), Role.CLIENT_USER)
     r = s.post(f"/admin/users/{target.id}/mfa-reset", json={"reason": "identity checked"})

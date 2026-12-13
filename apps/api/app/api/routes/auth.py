@@ -32,7 +32,7 @@ from app.schemas.auth import (
     TokenPasswordRequest,
     UserOut,
 )
-from app.services import account_tokens
+from app.services import account_protection, account_tokens
 from app.services.audit import record_event
 from app.services.notifications import notify_mfa_changed, notify_mfa_enabled
 from app.services.sessions import IssuedSession, issue_session, revoke_all_sessions, rotate_session
@@ -108,7 +108,9 @@ def login(body: LoginRequest, response: Response, db: DB, ctx: Ctx) -> SessionOu
     settings = get_settings()
     email = normalize_email(str(body.email))
     limiter = get_rate_limiter()
-    ip_ok = limiter.hit(f"login:ip:{ctx.ip_address}", settings.login_rate_limit_per_minute, 60)
+    # Per IP (shared office NAT tolerated) and per address (distributed guessing of one
+    # account from many IPs), Sprint 06.4 / R35.
+    ip_ok = limiter.hit(f"login:ip:{ctx.ip_address}", settings.login_ip_rate_limit_per_minute, 60)
     email_ok = limiter.hit(f"login:email:{email}", settings.login_rate_limit_per_minute, 60)
     if not (ip_ok and email_ok):
         record_event(
@@ -138,22 +140,17 @@ def login(body: LoginRequest, response: Response, db: DB, ctx: Ctx) -> SessionOu
             details={"reason": "locked"},
             commit=True,
         )
-        raise AppError("auth.account_locked", status.HTTP_423_LOCKED)
+        # Same answer as a wrong password: a lockout must not reveal that the account
+        # exists (R35). The owner learns about it from the security e-mail.
+        raise AppError("auth.invalid_credentials", status.HTTP_401_UNAUTHORIZED)
 
-    if user is None or not verify_password(body.password, user.password_hash):
+    # Always hash once, also for an unknown address (no timing difference).
+    password_ok = verify_password(body.password, user.password_hash if user else None)
+    if user is None or not password_ok:
         if user is not None:
             user.failed_login_count += 1
             if user.failed_login_count >= settings.max_failed_logins:
-                user.locked_until = now + timedelta(minutes=settings.lockout_minutes)
-                user.failed_login_count = 0
-                record_event(
-                    db,
-                    action="auth.account_locked",
-                    outcome="success",
-                    ctx=ctx,
-                    actor_user_id=user.id,
-                    actor_email=email,
-                )
+                account_protection.lock_account(db, user, ctx, reason="failed_logins")
         record_event(
             db,
             action="auth.login",
@@ -239,7 +236,11 @@ def _consume_recovery_code(db: DB, user: User, code: str) -> bool:
 
 
 def _mfa_rate_limit(db: DB, auth: Auth, ctx: Ctx) -> None:
-    if not get_rate_limiter().hit(f"mfa:{auth.user.id}", 5, 60):
+    s = get_settings()
+    limiter = get_rate_limiter()
+    user_ok = limiter.hit(f"mfa:{auth.user.id}", s.mfa_rate_limit_per_minute, 60)
+    ip_ok = limiter.hit(f"mfa:ip:{ctx.ip_address}", s.mfa_ip_rate_limit_per_minute, 60)
+    if not (user_ok and ip_ok):
         record_event(
             db,
             action="auth.mfa_verify",
@@ -278,8 +279,11 @@ def mfa_verify(
             ctx=ctx,
             actor_user_id=user.id,
             actor_email=user.email,
-            commit=True,
         )
+        # Wrong codes per hour are capped: the cap revokes every session (this one too)
+        # and locks the account with the progressive backoff (R35).
+        account_protection.register_mfa_failure(db, user, ctx)
+        db.commit()
         raise AppError("auth.mfa_invalid_code", status.HTTP_401_UNAUTHORIZED)
     issued = rotate_session(db, auth.session, ctx, mfa_verified=True)
     record_event(
@@ -488,7 +492,9 @@ def forgot_password(body: PasswordForgotRequest, db: DB, ctx: Ctx) -> Response:
 def _set_password_with_token(
     body: TokenPasswordRequest, db: DB, ctx: Ctx, purpose: TokenPurpose, action: str
 ) -> None:
-    enforce(Limit.RECOVERY, db, ctx, subject=None)
+    # Per token as well as per IP: repeated use of one (leaked) link is capped even when
+    # it comes from many addresses (R35).
+    enforce(Limit.RECOVERY, db, ctx, subject=f"token:{hash_token(body.token)[:24]}")
     row = account_tokens.consume(db, body.token, purpose)
     user = db.get(User, row.user_id) if row is not None else None
     if row is None or user is None or not user.is_active:

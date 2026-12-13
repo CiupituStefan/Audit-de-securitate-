@@ -21,6 +21,7 @@ import json
 import os
 import ssl
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -93,18 +94,33 @@ def restore_bucket(src: Path) -> None:
 
 
 def vault_snapshot(dest: Path) -> None:
+    """Raft snapshot. CA_BACKUP_VAULT_ADDR may list every node (comma separated,
+    Sprint 06.4/R30): a lost or sealed node is skipped; a standby forwards the request
+    to the active node."""
     token = Path(os.environ["CA_BACKUP_VAULT_TOKEN_FILE"]).read_text().strip()
     ctx = ssl.create_default_context(cafile=os.environ["CA_BACKUP_VAULT_CACERT"])
-    req = urllib.request.Request(
-        os.environ["CA_BACKUP_VAULT_ADDR"].rstrip("/") + "/v1/sys/storage/raft/snapshot",
-        headers={"X-Vault-Token": token},
-    )
-    with urllib.request.urlopen(req, context=ctx, timeout=120) as resp, dest.open("wb") as f:
-        while chunk := resp.read(1 << 20):
-            f.write(chunk)
+    addrs = [a.strip().rstrip("/") for a in os.environ["CA_BACKUP_VAULT_ADDR"].split(",") if a.strip()]
+    errors = []
+    for addr in addrs:
+        req = urllib.request.Request(
+            addr + "/v1/sys/storage/raft/snapshot", headers={"X-Vault-Token": token}
+        )
+        try:
+            with urllib.request.urlopen(req, context=ctx, timeout=120) as resp, dest.open("wb") as f:
+                while chunk := resp.read(1 << 20):
+                    f.write(chunk)
+            break
+        except urllib.error.HTTPError as exc:
+            if exc.code != 503:
+                raise SystemExit(f"vault snapshot refused: HTTP {exc.code}") from None
+            errors.append(f"{addr}: sealed")
+        except (urllib.error.URLError, OSError) as exc:
+            errors.append(f"{addr}: {type(getattr(exc, 'reason', exc)).__name__}")
+    else:
+        raise SystemExit("vault snapshot: no node answered (" + "; ".join(errors) + ")")
     if dest.stat().st_size < 1024:
         raise SystemExit("vault snapshot unexpectedly small")
-    print(json.dumps({"vault_snapshot_bytes": dest.stat().st_size}))
+    print(json.dumps({"vault_snapshot_bytes": dest.stat().st_size, "skipped_nodes": len(errors)}))
 
 
 def archive_put(set_dir: Path) -> None:

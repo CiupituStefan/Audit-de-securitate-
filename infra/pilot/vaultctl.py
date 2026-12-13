@@ -9,7 +9,12 @@ no port.
     vaultctl.py init                  # initialise, unseal, mounts, audit, policies,
                                       # AppRoles, administrators; imports the existing
                                       # pilot secrets (encryption keys must not change)
-    vaultctl.py unseal KEYFILE...     # custodians, after every Vault restart (3 of 5)
+    vaultctl.py unseal KEYFILE... [--node N]  # custodians, after a node restart (3 of 5),
+                                      # applied to every raft node that is sealed
+    vaultctl.py cluster --user USER   # raft peers, leader, autopilot, seal state per node
+    vaultctl.py tls-node NODE --user USER           # node certificate from the PKI
+    vaultctl.py remove-peer NODE_ID                 # drop a lost node (break-glass)
+    vaultctl.py rekey KEYFILE... [--pgp PUB...]     # new key shares (quorum)
     vaultctl.py db                    # database secrets engine (PostgreSQL must be up)
     vaultctl.py finalize              # revoke the initial root token, delete the
                                       # legacy secret files
@@ -57,7 +62,15 @@ CUSTODIANS = SECRETS / "custodians"
 APPROLE_DIR = SECRETS / "approle"
 VAULT_TLS = SECRETS / "vault-tls"
 CA_CERT = SECRETS / "pilot_ca.crt"
-ADDR = os.environ.get("VAULT_ADDR", "https://172.31.250.10:8200")
+# Sprint 06.4 (R30): the three raft nodes. Administrative calls go to the first node
+# that answers (a standby forwards to the active node); unseal goes to every node.
+NODES = {
+    "vault": "https://172.31.250.10:8200",
+    "vault-2": "https://172.31.250.11:8200",
+    "vault-3": "https://172.31.250.12:8200",
+}
+ADDRS = [a.strip() for a in os.environ.get("VAULT_ADDR", ",".join(NODES.values())).split(",")]
+ADDR = ADDRS[0]
 ROOT_TOKEN_FILE = CUSTODIANS / "root_token.initial"
 ADMIN_CIDR = os.environ.get("VAULT_ADMIN_CIDR", "172.31.250.1/32")  # the bastion
 
@@ -97,9 +110,10 @@ def _ctx() -> ssl.SSLContext:
     return ssl.create_default_context(cafile=str(CA_CERT))
 
 
-def api(method: str, path: str, body: Any = None, token: str | None = None) -> Any:
+def api_at(addr: str, method: str, path: str, body: Any = None,
+           token: str | None = None) -> Any:
     data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(f"{ADDR}/v1/{path}", data=data, method=method)  # noqa: S310
+    req = urllib.request.Request(f"{addr}/v1/{path}", data=data, method=method)  # noqa: S310
     req.add_header("Content-Type", "application/json")
     if token:
         req.add_header("X-Vault-Token", token)
@@ -117,6 +131,25 @@ def api(method: str, path: str, body: Any = None, token: str | None = None) -> A
             errors = [detail[:200]]
         raise VaultError(f"{method} {path}: HTTP {exc.code} {errors}") from None
     return json.loads(raw) if raw.strip() else None
+
+
+def api(method: str, path: str, body: Any = None, token: str | None = None) -> Any:
+    """First node that answers; a lost or sealed (503) node is skipped. Calls that
+    concern one node (unseal, seal-status of a node) use api_at."""
+    global ADDR
+    last: Exception | None = None
+    for addr in [ADDR, *[a for a in ADDRS if a != ADDR]]:
+        try:
+            out = api_at(addr, method, path, body, token)
+            ADDR = addr
+            return out
+        except VaultError as exc:
+            if "HTTP 503" not in str(exc):
+                raise
+            last = exc
+        except (urllib.error.URLError, OSError) as exc:
+            last = exc
+    raise VaultError(f"no Vault node answered: {last}")
 
 
 def _write_secret(path: Path, value: str, uid: int = 0, gid: int | None = None) -> None:
@@ -547,11 +580,111 @@ def cmd_snapshot(args: argparse.Namespace) -> None:
 
 
 def cmd_unseal(args: argparse.Namespace) -> None:
+    """Every node is sealed independently: each custodian's share goes to each node
+    (Sprint 06.4/R30). A node that is down is reported and skipped."""
+    nodes = {args.node: NODES[args.node]} if args.node else NODES
+    for name, addr in nodes.items():
+        try:
+            st = api_at(addr, "GET", "sys/seal-status")
+        except (VaultError, urllib.error.URLError, OSError) as exc:
+            print(json.dumps({"node": name, "error": type(exc).__name__}))
+            continue
+        out = st
+        for f in args.keys:
+            if not out.get("sealed"):
+                break
+            out = api_at(addr, "PUT", "sys/unseal", {"key": Path(f).read_text().strip()})
+        print(json.dumps({"node": name, "sealed": out["sealed"], "progress": out["progress"],
+                          "t": out["t"]}))
+
+
+def cmd_cluster(args: argparse.Namespace) -> None:
+    """Raft peers, the leader, autopilot health and each node's seal state."""
+    tok = admin_token(args.user)
+    nodes = {}
+    for name, addr in NODES.items():
+        try:
+            st = api_at(addr, "GET", "sys/seal-status")
+            nodes[name] = {"sealed": st.get("sealed"), "initialized": st.get("initialized")}
+        except (VaultError, urllib.error.URLError, OSError) as exc:
+            nodes[name] = {"error": type(exc).__name__}
+    peers = api("GET", "sys/storage/raft/configuration", token=tok)["data"]["config"]["servers"]
+    auto = api("GET", "sys/storage/raft/autopilot/state", token=tok)["data"]
+    print(json.dumps({
+        "nodes": nodes,
+        "peers": [{"id": p["node_id"], "leader": p["leader"], "voter": p["voter"]} for p in peers],
+        "healthy": auto.get("healthy"), "failure_tolerance": auto.get("failure_tolerance"),
+        "leader": auto.get("leader"),
+    }, indent=1))
+
+
+def cmd_tls_node(args: argparse.Namespace) -> None:
+    """Server certificate of one raft node from the Vault PKI (role internal): CN and
+    DNS name "vault" (the retry_join TLS server name), IP SANs of that node only.
+    Written to secrets/vault-tls[-N]/; the node reads it at start (restart it)."""
+    tok = admin_token(args.user)
+    n = {"vault": 0, "vault-2": 1, "vault-3": 2}[args.node]
+    ips = f"172.31.250.1{n},172.31.251.1{n},127.0.0.1"
+    out = api("POST", "pki/issue/internal",
+              {"common_name": "vault", "ip_sans": ips, "ttl": args.ttl}, tok)["data"]
+    d = SECRETS / ("vault-tls" if n == 0 else f"vault-tls-{n + 1}")
+    d.mkdir(parents=True, exist_ok=True, mode=0o750)
+    for name, value, mode in (("vault.crt", out["certificate"] + "\n" + out["issuing_ca"] + "\n", 0o444),
+                              ("vault.key", out["private_key"] + "\n", 0o400),
+                              ("ca.crt", CA_CERT.read_text(), 0o444)):
+        tmp = d / (name + ".tmp")
+        tmp.write_text(value)
+        os.chown(tmp, VAULT_UID, VAULT_GID)
+        os.chmod(tmp, mode)
+        os.replace(tmp, d / name)
+    os.chown(d, VAULT_UID, VAULT_GID)
+    print(json.dumps({"node": args.node, "serial": out["serial_number"], "ip_sans": ips,
+                      "dir": str(d.relative_to(HERE))}))
+
+
+def cmd_remove_peer(args: argparse.Namespace) -> None:
+    """Remove a lost node from the raft configuration (it is rebuilt empty and joins
+    again). Needs sudo on sys/storage/raft/remove-peer: break-glass token (quorum)."""
+    tok = _privileged_token()
+    api("POST", "sys/storage/raft/remove-peer", {"server_id": args.node_id}, tok)
+    print(json.dumps({"removed": args.node_id}))
+
+
+def cmd_rekey(args: argparse.Namespace) -> None:
+    """New unseal key shares (5, threshold 3) from a quorum of the current ones.
+    With --pgp, each new share is encrypted to one custodian's OpenPGP public key
+    (one file per custodian, in order) and only that custodian can read it; the
+    plaintext share never exists on this host. Without --pgp (pilot only) the shares
+    are written to secrets/custodians/ like the initial ones. The old shares stop
+    working when the rekey completes; a node that was down unseals with the new ones."""
+    body: dict[str, Any] = {"secret_shares": 5, "secret_threshold": 3}
+    if args.pgp:
+        if len(args.pgp) != 5:
+            sys.exit("--pgp needs one public key file per share (5)")
+        body["pgp_keys"] = [base64.b64encode(Path(f).read_bytes()).decode() for f in args.pgp]
+        body["backup"] = False
+    try:
+        api("DELETE", "sys/rekey/init")
+    except VaultError:
+        pass
+    nonce = api("PUT", "sys/rekey/init", body)["nonce"]
+    out: dict[str, Any] = {}
     for f in args.keys:
-        out = api("PUT", "sys/unseal", {"key": Path(f).read_text().strip()})
-        print(json.dumps({"sealed": out["sealed"], "progress": out["progress"], "t": out["t"]}))
-        if not out["sealed"]:
+        out = api("PUT", "sys/rekey/update", {"key": Path(f).read_text().strip(), "nonce": nonce})
+        if out.get("complete"):
             break
+    if not out.get("complete"):
+        api("DELETE", "sys/rekey/init")
+        sys.exit("quorum not reached; rekey cancelled, the old shares stay valid")
+    keys = out["keys_base64"] if not args.pgp else out["keys"]
+    for i, key in enumerate(keys, 1):
+        name = f"unseal_key_{i}" + (".pgp" if args.pgp else "")
+        _write_secret(CUSTODIANS / name, key + "\n")
+    if args.pgp:
+        for i in range(1, 6):
+            (CUSTODIANS / f"unseal_key_{i}").unlink(missing_ok=True)
+    print(json.dumps({"rekeyed": True, "shares": len(keys), "threshold": 3,
+                      "pgp_encrypted": bool(args.pgp)}))
 
 
 def cmd_generate_root(args: argparse.Namespace) -> None:
@@ -697,7 +830,19 @@ def main() -> None:
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("tls")
     sub.add_parser("init")
+    cl = sub.add_parser("cluster")
+    cl.add_argument("--user", required=True)
+    tn = sub.add_parser("tls-node")
+    tn.add_argument("node", choices=sorted(NODES))
+    tn.add_argument("--user", required=True)
+    tn.add_argument("--ttl", default="1440h")
+    rp = sub.add_parser("remove-peer")
+    rp.add_argument("node_id")
+    rk = sub.add_parser("rekey")
+    rk.add_argument("keys", nargs="+")
+    rk.add_argument("--pgp", nargs="*", default=None)
     u = sub.add_parser("unseal")
+    u.add_argument("--node", choices=sorted(NODES))
     u.add_argument("keys", nargs="+")
     d = sub.add_parser("db")
     d.add_argument("--user")
@@ -742,6 +887,8 @@ def main() -> None:
         "generate-root": cmd_generate_root, "rotate-db": cmd_rotate_db,
         "mfa-reset": cmd_mfa_reset, "revoke-breakglass": cmd_revoke_breakglass,
         "escrow": cmd_escrow, "dr-vault": cmd_dr_vault, "dr-db": cmd_dr_db,
+        "cluster": cmd_cluster, "tls-node": cmd_tls_node, "remove-peer": cmd_remove_peer,
+        "rekey": cmd_rekey,
     }[args.cmd]
     try:
         handler(args)

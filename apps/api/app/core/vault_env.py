@@ -74,12 +74,27 @@ def _fail(message: str) -> None:
     sys.exit(EX_CONFIG)
 
 
+class _NodeDownError(VaultEnvError):
+    """This node cannot answer (unreachable or sealed); another node may."""
+
+
 class VaultClient:
     def __init__(self, addr: str, cacert: str | None, timeout: float = 10.0) -> None:
-        parsed = urllib.parse.urlsplit(addr)
-        if parsed.scheme != "https" and os.environ.get("VAULT_ALLOW_HTTP") != "1":
+        # Sprint 06.4 (R30): VAULT_ADDR may list every node of the raft cluster, comma
+        # separated. A request goes to the current node; when that node is unreachable
+        # or sealed (HTTP 503), the next one is tried. Any unsealed node answers (a
+        # standby forwards to the active node), and a token is valid on every node.
+        addrs = [a.strip().rstrip("/") for a in addr.split(",") if a.strip()]
+        if not addrs:
+            raise VaultEnvError("VAULT_ADDR is not set")
+        schemes = {urllib.parse.urlsplit(a).scheme for a in addrs}
+        if schemes != {"https"} and os.environ.get("VAULT_ALLOW_HTTP") != "1":
             raise VaultEnvError("VAULT_ADDR must use https")
-        self.addr = addr.rstrip("/")
+        if len(schemes) != 1:
+            raise VaultEnvError("VAULT_ADDR mixes schemes")
+        parsed = urllib.parse.urlsplit(addrs[0])
+        self.addrs = addrs
+        self.addr = addrs[0]
         self.timeout = timeout
         try:
             self.context = (
@@ -94,6 +109,20 @@ class VaultClient:
         self.token: str | None = None
 
     def request(self, method: str, path: str, body: dict[str, Any] | None = None) -> Any:
+        last: VaultEnvError | None = None
+        start = self.addrs.index(self.addr)
+        for i in range(len(self.addrs)):
+            self.addr = self.addrs[(start + i) % len(self.addrs)]
+            try:
+                return self._request_one(method, path, body)
+            except _NodeDownError as exc:
+                last = VaultEnvError(str(exc))
+        assert last is not None
+        if len(self.addrs) > 1:
+            raise VaultEnvError(f"no Vault node answered ({len(self.addrs)} tried): {last}")
+        raise last
+
+    def _request_one(self, method: str, path: str, body: dict[str, Any] | None) -> Any:
         data = json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(  # noqa: S310 (scheme checked: https, or http in tests)
             f"{self.addr}/v1/{path}", data=data, method=method
@@ -112,10 +141,13 @@ class VaultClient:
                 429: "standby or rate limited",
                 503: "sealed or unavailable",
             }.get(exc.code, "error")
-            raise VaultEnvError(f"Vault {method} {path}: HTTP {exc.code} ({reason})") from None
+            message = f"Vault {method} {path}: HTTP {exc.code} ({reason})"
+            if exc.code == 503:
+                raise _NodeDownError(message) from None  # sealed node: try the next one
+            raise VaultEnvError(message) from None
         except (urllib.error.URLError, OSError, TimeoutError) as exc:
             name = type(getattr(exc, "reason", exc)).__name__
-            raise VaultEnvError(f"Vault unreachable at {self.addr}: {name}") from None
+            raise _NodeDownError(f"Vault unreachable at {self.addr}: {name}") from None
         return json.loads(raw) if raw else None
 
     def approle_login(self, role_id: str, secret_id: str) -> None:

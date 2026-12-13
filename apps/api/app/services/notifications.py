@@ -59,6 +59,15 @@ def notify_mfa_changed(user: User, template: str) -> None:
     _enqueue_email(user.email, email.subject, email.body, template=template)
 
 
+def notify_account_locked(user: User, *, minutes: int) -> None:
+    """Sprint 06.4 (R35): the account was locked after repeated wrong passwords or MFA
+    codes. The login itself never says so (no enumeration): this e-mail does."""
+    email = render_email(
+        "account_locked", user.locale, user.full_name, when=utcnow(), minutes=minutes
+    )
+    _enqueue_email(user.email, email.subject, email.body, template="account_locked")
+
+
 def preferences_for(db: Session, user_id: uuid.UUID) -> dict[NotificationKind, tuple[bool, bool]]:
     rows = db.scalars(
         select(NotificationPreference).where(NotificationPreference.user_id == user_id)

@@ -102,7 +102,7 @@ def test_only_platform_admin_creates_organizations(make_org, make_user, login, c
 
 
 def test_platform_admin_requires_mfa(make_user, login) -> None:
-    s: LoggedIn = login(make_user(platform_admin=True))
+    s: LoggedIn = login(make_user(platform_admin=True, mfa=False))
     assert s.body["status"] == "mfa_enrollment_required"
     assert s.get("/organizations").status_code == 403
 
@@ -111,13 +111,20 @@ def test_dashboard_reports_real_stored_figures(make_org, make_user, login, clien
     org = make_org(OrganizationKind.PROVIDER)
     secret = pyotp.random_base32()
     lead = make_user(org, Role.LEAD_AUDITOR, mfa_secret=secret)
-    make_user(org, Role.AUDITOR)  # privileged member without MFA
+    make_user(org, Role.AUDITOR, mfa=False)  # member without MFA (must enrol at first sign-in)
     client.post("/api/v1/auth/login", json={"email": lead.email, "password": "wrong"})
     s: LoggedIn = login(lead, mfa_secret=secret)
     d = s.get(f"/organizations/{org.id}/dashboard").json()
     assert d["member_count"] == 2
     assert d["members_without_mfa"] == 1
     assert d["failed_logins_24h"] == 1
+    # R34: a client user without MFA is counted as well (no role is exempt).
+    client_org = make_org(OrganizationKind.CLIENT)
+    csecret = pyotp.random_base32()
+    cadmin = make_user(client_org, Role.CLIENT_ADMIN, mfa_secret=csecret)
+    make_user(client_org, Role.CLIENT_USER, mfa=False)
+    cs: LoggedIn = login(cadmin, mfa_secret=csecret)
+    assert cs.get(f"/organizations/{client_org.id}/dashboard").json()["members_without_mfa"] == 1
     assert d["role"] == "lead_auditor"
 
 

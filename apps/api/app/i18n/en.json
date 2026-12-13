@@ -200,5 +200,6 @@
   "compliance.audit_closed": "The audit is closed; assessments can no longer change.",
   "email.mfa_replaced.subject": "Multi-factor authenticator replaced",
   "email.mfa_reset.subject": "Multi-factor authentication reset by an administrator",
-  "admin.mfa_not_enabled": "Multi-factor authentication is not set up for this user."
+  "admin.mfa_not_enabled": "Multi-factor authentication is not set up for this user.",
+  "email.account_locked.subject": "Your account was temporarily locked"
 }

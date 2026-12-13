@@ -17,7 +17,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import selectinload
 
 from app.api.deps import DB, Ctx, PlatformAdmin
-from app.api.ratelimit import AdminLimit
+from app.api.ratelimit import AdminLimit, MfaResetLimit
 from app.core.audit_domain import AuthorizationStatus, NotificationKind
 from app.core.errors import AppError, not_found
 from app.core.rbac import OrganizationKind, Permission
@@ -441,7 +441,9 @@ def reactivate_user(user_id: uuid.UUID, auth: PlatformAdmin, db: DB, ctx: Ctx) -
     return _set_user_active(user_id, True, auth, db, ctx)
 
 
-@router.post("/users/{user_id}/mfa-reset", response_model=AdminUserOut)
+@router.post(
+    "/users/{user_id}/mfa-reset", response_model=AdminUserOut, dependencies=[MfaResetLimit]
+)
 def reset_user_mfa(
     user_id: uuid.UUID, body: MfaResetRequest, auth: PlatformAdmin, db: DB, ctx: Ctx
 ) -> AdminUserOut:

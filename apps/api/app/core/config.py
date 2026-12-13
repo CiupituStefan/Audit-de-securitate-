@@ -50,11 +50,27 @@ class Settings(BaseSettings):
     # Origins allowed to perform state-changing requests (CSRF origin check + CORS).
     allowed_origins: list[str] = ["http://localhost:3000"]
 
-    # Brute-force protection
+    # Brute-force protection (Sprint 06.4 review, R35; rationale in docs/SECURITY.md).
+    # Per account: 5 wrong passwords lock it; every further lockout within 24 h doubles
+    # (15, 30, 60 ... min, capped), so guessing one account from any number of IPs
+    # stays below ~40 attempts a day. Locked accounts answer exactly like a wrong
+    # password (no enumeration) and the owner gets a security e-mail.
     max_failed_logins: int = 5
     lockout_minutes: int = 15
+    lockout_max_minutes: int = Field(default=1440, ge=1)
     rate_limit_backend: Literal["redis", "memory"] = "redis"
+    # Per e-mail address (whatever the IP: distributed guessing of one account).
     login_rate_limit_per_minute: int = 10
+    # Per client IP: large enough for an office behind one NAT signing in at 9:00.
+    login_ip_rate_limit_per_minute: int = Field(default=60, ge=1)
+    # MFA codes: per user per minute, per IP per minute, and wrong codes per user per
+    # hour; reaching the last one revokes the user's sessions and locks the account
+    # (TOTP: 5/min alone would still allow ~7 200 guesses a day).
+    mfa_rate_limit_per_minute: int = Field(default=5, ge=1)
+    mfa_ip_rate_limit_per_minute: int = Field(default=30, ge=1)
+    mfa_max_failures_per_hour: int = Field(default=10, ge=1)
+    # Administrator MFA resets: per administrator per hour.
+    rate_limit_mfa_reset_per_hour: int = Field(default=10, ge=1)
 
     # MFA
     mfa_issuer: str = "CYBERAUDIT PRO"

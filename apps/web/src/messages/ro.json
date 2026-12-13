@@ -103,7 +103,7 @@
     },
     "securityTitle": "Securitate încă din proiectare",
     "securityItems": {
-      "mfa": "Autentificare multi-factor obligatorie pentru conturile privilegiate",
+      "mfa": "Autentificare multi-factor obligatorie pentru toate conturile",
       "rbac": "Control al accesului pe bază de roluri, pentru fiecare organizație",
       "audit": "Jurnal de audit nemodificabil al evenimentelor de securitate",
       "encryption": "Criptarea datelor sensibile în repaus și în tranzit"
@@ -185,7 +185,7 @@
     "welcome": "Bun venit, {name}",
     "kpis": {
       "members": "Membri activi",
-      "membersWithoutMfa": "Membri privilegiați fără MFA",
+      "membersWithoutMfa": "Membri fără MFA (activare obligatorie)",
       "events24h": "Evenimente de securitate (24h)",
       "failedLogins24h": "Autentificări eșuate (24h)"
     },
@@ -233,7 +233,7 @@
     "auditsEmpty": "Nu a fost deschis încă niciun audit pentru organizația dumneavoastră. Chestionarele, solicitările de documente și rapoartele vor apărea aici.",
     "accountSecurity": "Securitatea contului",
     "mfaEnabled": "Verificarea în doi pași este activă pentru contul dumneavoastră.",
-    "mfaDisabled": "Verificarea în doi pași nu este configurată. Vă recomandăm să o activați.",
+    "mfaDisabled": "Verificarea în doi pași nu este configurată. Este obligatorie: o veți configura la următoarea autentificare.",
     "wrongRole": "Acest portal este rezervat rolurilor organizațiilor auditate.",
     "auditsCount": "Audituri deschise pentru organizația dumneavoastră: {total}"
   },

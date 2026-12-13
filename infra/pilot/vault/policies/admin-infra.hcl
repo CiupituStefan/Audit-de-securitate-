@@ -51,6 +51,10 @@ path "sys/leases/lookup" { capabilities = ["update"] }
 path "auth/token/revoke-accessor" { capabilities = ["update"] }
 
 path "sys/storage/raft/snapshot" { capabilities = ["read"] }
+# Sprint 06.4 (R30): read the raft cluster state (peers, autopilot health). Removing a
+# peer and restoring a snapshot stay with the break-glass quorum.
+path "sys/storage/raft/configuration" { capabilities = ["read"] }
+path "sys/storage/raft/autopilot/state" { capabilities = ["read"] }
 path "sys/audit" { capabilities = ["read", "sudo"] }
 path "sys/seal-status" { capabilities = ["read"] }
 # Emergency stop: seal Vault (every service then fails closed at its next start;

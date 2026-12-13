@@ -1,0 +1,7 @@
+{{ greeting }}
+
+Your CYBERAUDIT PRO account was temporarily locked for {{ minutes }} minutes on {{ when }}, after several failed sign-in attempts (password or multi-factor code). All sessions were closed.
+
+If you mistyped, you can try again once the lock expires. If you did not try to sign in, someone may be trying to access your account: change your password after the lock expires and contact the security team.
+
+— CYBERAUDIT PRO security team

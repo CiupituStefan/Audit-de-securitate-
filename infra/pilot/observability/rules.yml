@@ -15,7 +15,23 @@ groups:
         expr: vault_core_unsealed == 0
         for: 1m
         labels: { severity: critical }
-        annotations: { summary: "Vault is sealed: services cannot (re)start" }
+        annotations: { summary: "Vault node {{ $labels.instance }} is sealed" }
+      # Sprint 06.4 (R30): a lost raft node, and a cluster that cannot lose another one.
+      - alert: VaultNodeDown
+        expr: up{job="vault"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: "Vault node {{ $labels.instance }} not answering" }
+      - alert: VaultNoFailureTolerance
+        expr: max(vault_autopilot_failure_tolerance) < 1
+        for: 5m
+        labels: { severity: critical }
+        annotations: { summary: "Vault raft cluster cannot lose another node (quorum at risk)" }
+      - alert: VaultNoActiveNode
+        expr: absent(vault_core_active == 1) or sum(vault_core_active) < 1
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: "No active Vault node" }
       - alert: PostgresDown
         expr: pg_up == 0
         for: 1m

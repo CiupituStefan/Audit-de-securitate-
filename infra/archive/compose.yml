@@ -32,7 +32,7 @@ services:
     read_only: true
     tmpfs: [/tmp]
     environment:
-      VAULT_ADDR: https://172.31.250.10:8200
+      VAULT_ADDR: https://172.31.250.10:8200,https://172.31.250.11:8200,https://172.31.250.12:8200
       VAULT_CACERT: /run/ca/ca.crt
       VAULT_SPEC_FILE: /archive/specs/archive-agent.json
       AGENT_CERTS_FILE: /archive/specs/archive-agent-certs.json
@@ -57,14 +57,16 @@ services:
 
   archive-storage:
     image: chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
+    # Wait for the identities and the certificate rendered by archive-agent (tmpfs, empty
+    # after a host restart until Vault is unsealed) instead of exiting: a plain
+    # `docker start` after a reboot used to leave the archive down (Sprint 06.4).
+    entrypoint: ["/bin/sh", "-c"]
     command:
-      - server
-      - -dir=/data
-      - -s3
-      - -s3.port=8333
-      - -s3.config=/run/s3/s3_config.json
-      - -s3.cert.file=/run/s3/server.crt
-      - -s3.key.file=/run/s3/server.key
+      - >-
+        until [ -s /run/s3/s3_config.json ] && [ -s /run/s3/server.crt ] && [ -s /run/s3/server.key ];
+        do echo '{"service":"archive-storage","level":"WARNING","message":"waiting for the rendered S3 configuration"}'; sleep 5; done;
+        exec /entrypoint.sh server -dir=/data -s3 -s3.port=8333 -s3.config=/run/s3/s3_config.json
+        -s3.cert.file=/run/s3/server.crt -s3.key.file=/run/s3/server.key
     volumes:
       - archivedata:/data
       - archivesec:/run/s3:ro
@@ -95,7 +97,7 @@ services:
     entrypoint: ["python", "-m", "app.core.vault_env", "--"]
     command: ["python", "/archive/archive_init.py"]
     environment:
-      VAULT_ADDR: https://172.31.250.10:8200
+      VAULT_ADDR: https://172.31.250.10:8200,https://172.31.250.11:8200,https://172.31.250.12:8200
       VAULT_CACERT: /run/ca/ca.crt
       VAULT_SPEC_FILE: /archive/specs/archive-init.json
       ARCHIVE_ENDPOINT: https://archive-storage:8333
