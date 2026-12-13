@@ -1,3 +1,6 @@
 secrets/
 egress-ca/ca.crt
 .env
+
+# local egress relay process id (sandbox only)
+relay.pid
