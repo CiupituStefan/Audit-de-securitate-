@@ -1,0 +1,7 @@
+before: {"vault": {"is_self": true, "leader": "https://172.31.250.10:8200"}, "vault-2": {"is_self": false, "leader": "https://172.31.250.10:8200"}, "vault-3": {"is_self": false, "leader": "https://172.31.250.10:8200"}}
+vault-1 stopped in .705397866s
+new leader after 14.378871376s: {"vault": {"err": "URLError"}, "vault-2": {"is_self": true, "leader": "https://172.31.250.11:8200"}, "vault-3": {"is_self": false, "leader": "https://172.31.250.11:8200"}}
+worker restarted during outage: healthy after 10.465500439s
+api restarted during outage: healthy
+edge ready: 200
+cluster: {"healthy": false, "failure_tolerance": 0, "leader": "vault-2"} {'vault': {'error': 'URLError'}, 'vault-2': {'sealed': False, 'initialized': True}, 'vault-3': {'sealed': False, 'initialized': True}}

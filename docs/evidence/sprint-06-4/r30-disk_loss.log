@@ -1,0 +1,33 @@
+++ docker rm -f cyberaudit-pilot-vault-3-1
+++ docker volume rm cyberaudit-pilot_vaultdata3 cyberaudit-pilot_vaultaudit3
+cyberaudit-pilot_vaultdata3
+cyberaudit-pilot_vaultaudit3
+++ python3 vaultctl.py cluster --user infra-alice
+++ python3 -c 'import json,sys;d=json.load(sys.stdin);print(json.dumps({k:d[k] for k in ('\''healthy'\'','\''failure_tolerance'\'','\''leader'\'','\''peers'\'')}))'
+{"healthy": false, "failure_tolerance": 0, "leader": "vault-2", "peers": [{"id": "vault-1", "leader": false, "voter": true}, {"id": "vault-2", "leader": true, "voter": true}, {"id": "vault-3", "leader": false, "voter": true}]}
+++ python3 vaultctl.py generate-root secrets/custodians/unseal_key_1 secrets/custodians/unseal_key_4 secrets/custodians/unseal_key_5
+break-glass root token written to secrets/custodians/breakglass_root_token; revoke it after use: vaultctl.py revoke-breakglass
+++ python3 vaultctl.py remove-peer vault-3
+{"removed": "vault-3"}
+++ python3 vaultctl.py revoke-breakglass
+break-glass root token revoked and removed
++++ date +%s
+++ t0=1797182584
+++ docker compose -f compose.yml up -d vault-3
+++ tail -1
+ Container cyberaudit-pilot-vault-3-1 Started 
+++ sleep 4
+++ python3 vaultctl.py unseal secrets/custodians/unseal_key_2 secrets/custodians/unseal_key_3 secrets/custodians/unseal_key_4 --node vault-3
+{"node": "vault-3", "sealed": true, "progress": 0, "t": 3}
+++ sleep 12
++++ date +%s
+++ echo 'rebuild+join seconds: 19'
+rebuild+join seconds: 19
+++ python3 vaultctl.py cluster --user infra-alice
+++ python3 -c 'import json,sys;d=json.load(sys.stdin);print(json.dumps({k:d[k] for k in ('\''healthy'\'','\''failure_tolerance'\'','\''leader'\'','\''peers'\'','\''nodes'\'')}))'
+{"healthy": true, "failure_tolerance": 0, "leader": "vault-2", "peers": [{"id": "vault-1", "leader": false, "voter": true}, {"id": "vault-2", "leader": true, "voter": true}, {"id": "vault-3", "leader": false, "voter": false}], "nodes": {"vault": {"sealed": false, "initialized": true}, "vault-2": {"sealed": false, "initialized": true}, "vault-3": {"sealed": false, "initialized": true}}}
+++ docker exec cyberaudit-pilot-vault-3-1 ls -la /vault/logs
+total 12
+drwxr-xr-x    2 vault    vault         4096 Mar  5  2026 .
+drwxr-xr-x    1 vault    vault         4096 Dec 13 17:23 ..
+{"healthy": true, "failure_tolerance": 1, "leader": "vault-2", "peers": [{"id": "vault-1", "leader": false, "voter": true}, {"id": "vault-2", "leader": true, "voter": true}, {"id": "vault-3", "leader": false, "voter": true}]}

@@ -1,0 +1,18 @@
+== rejoin of the stopped node
+{"node": "vault", "sealed": false, "progress": 0, "t": 3}
+{"healthy": true, "failure_tolerance": 1, "leader": "vault-2"}
+== SIGKILL of the active node vault-2
+new leader vault after 60.908456547s
+api restarted after the kill: healthy; edge 200
+== quorum loss: second node vault stopped (one of three left)
+leader now: ''
+worker restarted without quorum: exited unhealthy
+{"level": "CRITICAL", "service": "vault-env", "message": "secrets unavailable, refusing to start: Vault POST auth/approle/login: HTTP 307 (error)"}
+api (running, not restarted) edge: 200
+== recovery
+{"node": "vault", "sealed": false, "progress": 0, "t": 3}
+{"node": "vault-2", "sealed": false, "progress": 0, "t": 3}
+{"node": "vault-3", "sealed": false, "progress": 0, "t": 3}
+worker after recovery: healthy
+{"healthy": true, "failure_tolerance": 1, "leader": "vault-3", "nodes": {"vault": {"sealed": false, "initialized": true}, "vault-2": {"sealed": false, "initialized": true}, "vault-3": {"sealed": false, "initialized": true}}}
+edge: 200

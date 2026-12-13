@@ -243,7 +243,9 @@ services:
       data: { ipv4_address: 172.31.251.20 }
     logging: *logging
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d cyberaudit"]
+      # As the OS user postgres: run as root, pg_isready failed peer authentication and
+      # logged a FATAL line every 5 s (a permanent CriticalLogEvent; Sprint 06.4).
+      test: ["CMD-SHELL", "gosu postgres pg_isready -d cyberaudit"]
       interval: 5s
       timeout: 3s
       retries: 30

@@ -118,6 +118,45 @@ services:
       archive-proxy: { condition: service_started }
     logging: *logging
 
+  # Sprint 06.4 (R31): retention monitor, its own identity (write/read canaries; no
+  # Admin, no delete). Drift is CRITICAL in the audit stream (ArchiveRetentionDrift).
+  archive-watch:
+    image: cyberaudit-pilot-api:local
+    entrypoint: ["python", "-m", "app.core.vault_env", "--"]
+    command: ["python", "/archive/archive_watch.py"]
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs: [/tmp]
+    environment:
+      VAULT_ADDR: https://172.31.250.10:8200,https://172.31.250.11:8200,https://172.31.250.12:8200
+      VAULT_CACERT: /run/ca/ca.crt
+      VAULT_SPEC_FILE: /archive/specs/archive-watch.json
+      ARCHIVE_ENDPOINT: https://archive-storage:8333
+      AWS_CA_BUNDLE: /run/ca/ca.crt
+      ARCHIVE_LOG_RETENTION_DAYS: "400"
+      ARCHIVE_BACKUP_RETENTION_DAYS: "35"
+      ARCHIVE_WATCH_INTERVAL: "3600"
+    secrets:
+      - { source: watch_role_id, target: vault_role_id }
+      - { source: watch_secret_id, target: vault_secret_id }
+    volumes:
+      - ./specs:/archive/specs:ro
+      - ./archive_watch.py:/archive/archive_watch.py:ro
+      - ../pilot/secrets/pilot_ca.crt:/run/ca/ca.crt:ro
+    networks:
+      secrets: { ipv4_address: 172.31.250.33 }
+      archive-link: {}
+    depends_on:
+      archive-proxy: { condition: service_started }
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,sys,time; sys.exit(0 if time.time() - os.path.getmtime('/tmp/watch-ready') < 7500 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
 networks:
   archive-internal: { internal: true }
   secrets: { external: true, name: cyberaudit-secrets }
@@ -132,3 +171,5 @@ secrets:
   agent_secret_id: { file: ../pilot/secrets/approle/archive-agent/secret_id }
   init_role_id: { file: ../pilot/secrets/approle/archive-init/role_id }
   init_secret_id: { file: ../pilot/secrets/approle/archive-init/secret_id }
+  watch_role_id: { file: ../pilot/secrets/approle/archive-watch/role_id }
+  watch_secret_id: { file: ../pilot/secrets/approle/archive-watch/secret_id }

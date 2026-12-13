@@ -3,17 +3,17 @@ groups:
     interval: 30s
     rules:
       - alert: VaultRootTokenGenerated
-        expr: sum(count_over_time({service="vault"} |= "sys/generate-root/update" [5m])) > 0
+        expr: sum(count_over_time({service=~"vault(-[0-9]+)?"} |= "sys/generate-root/update" [5m])) > 0
         labels: { severity: critical, tenant: audit }
         annotations:
           summary: "Break-glass: a Vault root token generation (quorum of custodians) was attempted"
       - alert: BreakglassDatabaseCredential
-        expr: sum(count_over_time({service="vault"} |= "database/creds/breakglass" |= "\"type\":\"response\"" [5m])) > 0
+        expr: sum(count_over_time({service=~"vault(-[0-9]+)?"} |= "database/creds/breakglass" |= "\"type\":\"response\"" [5m])) > 0
         labels: { severity: critical, tenant: audit }
         annotations:
           summary: "Break-glass database superuser credential issued"
       - alert: VaultPermissionDeniedBurst
-        expr: sum(count_over_time({service="vault"} |= "permission denied" [5m])) > 20
+        expr: sum(count_over_time({service=~"vault(-[0-9]+)?"} |= "permission denied" [5m])) > 20
         labels: { severity: warning, tenant: audit }
         annotations:
           summary: "More than 20 refused Vault requests in 5 minutes"
@@ -58,3 +58,30 @@ groups:
         labels: { severity: warning, tenant: audit }
         annotations:
           summary: "More than 30 password reset requests in 10 minutes (enumeration / mail bombing)"
+  # Sprint 06.4 (R31): WORM archive. The retention administrator can still lower the
+  # default rule of a bucket (new objects only); the monitor detects it within an hour
+  # and every use of that credential is a read of it from Vault, alerted here.
+  - name: archive-worm
+    interval: 1m
+    rules:
+      - alert: ArchiveRetentionDrift
+        expr: 'sum(count_over_time({service="archive-watch"} |= "archive.retention_check" |= `"outcome": "drift"` [2h])) > 0'
+        labels: { severity: critical, tenant: audit }
+        annotations:
+          summary: "WORM archive: effective retention or lock mode differs from the policy"
+      - alert: ArchiveWatchSilent
+        expr: absent_over_time({service="archive-watch"} |= "archive.retention_check" [3h])
+        labels: { severity: warning, tenant: audit }
+        annotations:
+          summary: "WORM archive monitor has not reported for 3 hours"
+      - alert: ArchiveRetentionAdminCredentialRead
+        # Reads by the two jobs that need it (secrets agent, init job) are expected.
+        expr: 'sum(count_over_time({service=~"vault(-[0-9]+)?"} |= "cyberaudit/data/archive/admin" |= `"type":"response"` != `"role_name":"archive-agent"` != `"role_name":"archive-init"` [5m])) > 0'
+        labels: { severity: critical, tenant: audit }
+        annotations:
+          summary: "The WORM archive retention-admin credential was read outside the archive jobs"
+      - alert: ArchiveLockRepair
+        expr: sum(count_over_time({service="archive-init"} |= "archive.retention_repaired" [30m])) > 0
+        labels: { severity: warning, tenant: audit }
+        annotations:
+          summary: "Retention of archive objects was extended after a misconfiguration (check the incident)"

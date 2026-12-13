@@ -1,0 +1,6 @@
+{
+ "env": {
+  "ARCHIVE_WATCH_ACCESS_KEY": "{{kv:archive/watch#access_key}}",
+  "ARCHIVE_WATCH_SECRET_KEY": "{{kv:archive/watch#secret_key}}"
+ }
+}

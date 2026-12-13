@@ -70,7 +70,7 @@ transforms:
       }
       .level = lvl
       # Vault audit device (JSON request/response records with HMAC-ed values).
-      is_vault_audit = match(to_string(.service) ?? "", r'^vault(-\d+)?$') && (.type == "request" || .type == "response")
+      is_vault_audit = match(string!(.service), r'^vault(-\d+)?$') && (.type == "request" || .type == "response")
       # PostgreSQL role changes and DDL (log_statement=ddl), R27.
       is_pg_audit = .service == "postgres" && match(raw, r'(?i)statement: *(create|alter|drop|grant|revoke|reassign)')
       .stream = if .stream == "audit" || is_vault_audit || is_pg_audit { "audit" } else { "tech" }
@@ -184,6 +184,10 @@ sinks:
     region: us-east-1
     force_path_style: true
     bucket: cyberaudit-archive-logs
+    # The log-writer identity may only write (least privilege): the start-up
+    # healthcheck (HeadBucket) is refused and logged an ERROR at every start. Delivery
+    # failures are alerted from vector_component_errors_total (rules.yml).
+    healthcheck: { enabled: false }
     key_prefix: "{{ tenant }}/%Y/%m/%d/"
     filename_time_format: "%Y%m%dT%H%M%SZ"
     compression: gzip

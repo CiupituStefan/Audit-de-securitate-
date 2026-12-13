@@ -88,6 +88,7 @@ SERVICES: dict[str, tuple[str, str, int]] = {
     "secrets-agent": ("svc-render", "172.31.250.30", 0),
     "archive-agent": ("svc-archive-render", "172.31.250.31", 0),
     "archive-init": ("svc-archive-init", "172.31.250.32", APP_UID),
+    "archive-watch": ("svc-archive-watch", "172.31.250.33", APP_UID),  # Sprint 06.4 (R31)
     "backup": ("svc-backup", "172.31.250.40/31", BACKUP_UID),  # .40 one-shot, .41 scheduler
 }
 
@@ -659,6 +660,31 @@ def cmd_tls_node(args: argparse.Namespace) -> None:
                       "dir": str(d.relative_to(HERE))}))
 
 
+def cmd_service_add(args: argparse.Namespace) -> None:
+    """Add one service to a running Vault (Sprint 06.4): its policy (from
+    vault/policies/<policy>.hcl), its AppRole bound to its address, its credential
+    files. Policies and role definitions need the break-glass quorum (the
+    administrators cannot create them: no self-escalation)."""
+    policy, ip, uid = SERVICES[args.service]
+    tok = _privileged_token()
+    api("PUT", f"sys/policies/acl/{policy}",
+        {"policy": (HERE / "vault" / "policies" / f"{policy}.hcl").read_text()}, tok)
+    api("POST", f"auth/approle/role/{args.service}", {
+        "token_policies": [policy], "token_ttl": "15m", "token_max_ttl": "1h",
+        "secret_id_ttl": "720h", "secret_id_num_uses": 0,
+        "secret_id_bound_cidrs": [_cidr(ip)], "token_bound_cidrs": [_cidr(ip)],
+    }, tok)
+    role_id = api("GET", f"auth/approle/role/{args.service}/role-id", token=tok)["data"]["role_id"]
+    secret_id = api("POST", f"auth/approle/role/{args.service}/secret-id", {}, tok)["data"]["secret_id"]
+    _write_secret(APPROLE_DIR / args.service / "role_id", role_id + "\n", uid)
+    _write_secret(APPROLE_DIR / args.service / "secret_id", secret_id + "\n", uid)
+    for extra in args.policy or []:
+        api("PUT", f"sys/policies/acl/{extra}",
+            {"policy": (HERE / "vault" / "policies" / f"{extra}.hcl").read_text()}, tok)
+    print(json.dumps({"service": args.service, "policy": policy, "bound_to": ip,
+                      "policies_updated": args.policy or []}))
+
+
 def cmd_remove_peer(args: argparse.Namespace) -> None:
     """Remove a lost node from the raft configuration (it is rebuilt empty and joins
     again). Needs sudo on sys/storage/raft/remove-peer: break-glass token (quorum)."""
@@ -861,6 +887,9 @@ def main() -> None:
     tn.add_argument("node", choices=sorted(NODES))
     tn.add_argument("--user", required=True)
     tn.add_argument("--ttl", default="1440h")
+    sa = sub.add_parser("service-add")
+    sa.add_argument("service", choices=sorted(SERVICES))
+    sa.add_argument("--policy", nargs="*", help="other policies to (re)write from vault/policies/")
     rp = sub.add_parser("remove-peer")
     rp.add_argument("node_id")
     rk = sub.add_parser("rekey")
@@ -913,7 +942,7 @@ def main() -> None:
         "mfa-reset": cmd_mfa_reset, "revoke-breakglass": cmd_revoke_breakglass,
         "escrow": cmd_escrow, "dr-vault": cmd_dr_vault, "dr-db": cmd_dr_db,
         "cluster": cmd_cluster, "tls-node": cmd_tls_node, "remove-peer": cmd_remove_peer,
-        "rekey": cmd_rekey,
+        "rekey": cmd_rekey, "service-add": cmd_service_add,
     }[args.cmd]
     try:
         handler(args)

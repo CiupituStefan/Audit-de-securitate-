@@ -44,7 +44,11 @@ scrape_configs:
       - targets:
           - "https_edge|https://edge:8443/ro"
           - "http_2xx|http://api:8000/api/v1/health/ready"
-          - "https_2xx|https://172.31.251.10:8200/v1/sys/health"
+          # Every raft node; a standby answers 429 unless standbyok (Sprint 06.4), a
+          # sealed or uninitialised node still fails the probe (503/501).
+          - "https_2xx|https://172.31.251.10:8200/v1/sys/health?standbyok=true"
+          - "https_2xx|https://172.31.251.11:8200/v1/sys/health?standbyok=true"
+          - "https_2xx|https://172.31.251.12:8200/v1/sys/health?standbyok=true"
           - "https_s3|https://object-storage:8333/"
           - "https_s3|https://archive-storage:8333/"
           - "tls_connect|redis:6379"

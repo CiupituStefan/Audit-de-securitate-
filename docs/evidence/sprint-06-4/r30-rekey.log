@@ -1,0 +1,22 @@
+{"rekeyed": true, "shares": 5, "threshold": 3, "pgp_encrypted": true, "old_shares_retired_to": "secrets/custodians/retired/20261213T172440Z"}
+admins
+dr-kit
+pgp
+retired
+root_token.initial
+session
+totp_method_id
+unseal_key_1.pgp
+unseal_key_2.pgp
+unseal_key_3.pgp
+unseal_key_4.pgp
+unseal_key_5.pgp
+-- share file is ciphertext only:
+<first 40 base64 characters of the OpenPGP ciphertext, omitted>
+-- custodian 2 cannot decrypt custodian 1's share:
+refused (PASS)
+-- restart vault-3, old shares must be refused:
+vaultctl: PUT sys/unseal: HTTP 400 ['unable to retrieve stored keys: invalid key: failed to decrypt keys from storage: error decrypting seal wrapped value\nerror decrypting using seal shamir: cipher: message authentication failed']
+-- new shares (custodians 1, 3, 5 decrypt their own):
+{"node": "vault-3", "sealed": false, "progress": 0, "t": 3}
+{"healthy": true, "failure_tolerance": 1, "leader": "vault-2", "nodes": {"vault": {"sealed": false, "initialized": true}, "vault-2": {"sealed": false, "initialized": true}, "vault-3": {"sealed": false, "initialized": true}}}

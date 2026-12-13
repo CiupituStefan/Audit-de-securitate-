@@ -1,0 +1,4 @@
+initial root token revoked; 23 legacy secret files removed
+vault initial root token refused: GET auth/token/lookup-se
+vault-2 initial root token refused: GET auth/token/lookup-se
+vault-3 initial root token refused: GET auth/token/lookup-se
