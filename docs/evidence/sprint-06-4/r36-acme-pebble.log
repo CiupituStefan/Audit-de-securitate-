@@ -1,0 +1,22 @@
+# R36 ACME HTTP-01 test against Pebble (Let's Encrypt test CA), 2026-12-13T18:13:20Z
+# Domain pilot.example.test (reserved test TLD) resolved by pebble-challtestsrv to the edge; edge = infra/pilot/edge-tls.conf; client = infra/edge/acme (certbot 5.1.0)
+# 1) first issuance from scratch: placeholder -> issued -> edge reloaded in 8 s; curl with Pebble issuance root: 200 verify=0; with another CA: curl exit 60
+# 2) HTTP :8080 -> 301 https; challenge path served from read-only webroot
+# 3) natural renewal with a 300 s profile: serial 2977EFD03054D7A2 (notAfter 18:06:38) -> 52A453D470ADF19F (notAfter 18:10:10), edge reloaded, no downtime
+# 4) CA unreachable at renewal time: ERROR 'certificate renewal failed' (alert AcmeRenewalFailed)
+# 5) hardened container (read-only rootfs, cap_drop ALL, non-root): issuance OK; restart keeps the certificate (no reissue)
+
+{"service":"acme","level":"WARNING","message":"no certificate yet: self-signed placeholder until issuance"}
+ {"service":"acme","level":"INFO","message":"certificate deployed, not after 2027-03-13T18:12:42+00:00"}
+{"ts":"2026-12-13T18:12:42+00:00","service":"edge","level":"INFO","stream":"app","correlation_id":"c03584aa730c7302e5bfa92059b3a637","remote_addr":"172.31.240.21","method":"GET","path":"/.well-known/acme-challenge/7ee27ebf2da8d056d1ef7de0d67d4bfb","status":200,"bytes":33,"duration_s":0.000,"tls":""}
+{"ts":"2026-12-13T18:12:42+00:00","service":"edge","level":"INFO","stream":"app","correlation_id":"4842a0503e0328949e2f25e75d93e18b","remote_addr":"172.31.240.3","method":"GET","path":"/.well-known/acme-challenge/7hoZbfvx7TJkapIg-31Hbh8coO9oxixJoOAdo_M3sAU","status":200,"bytes":87,"duration_s":0.000,"tls":""}
+{"ts":"2026-12-13T18:12:42+00:00","service":"edge","level":"INFO","stream":"app","correlation_id":"8d90336ed902805059d790b7b1beba3f","remote_addr":"172.31.240.3","method":"GET","path":"/.well-known/acme-challenge/Xo0wLKPWRyki0tyZTYoiuI7EJmMsxcWIDWH_oW4B5sU","status":200,"bytes":87,"duration_s":0.000,"tls":""}
+{"ts":"2026-12-13T18:12:42+00:00","service":"edge","level":"INFO","stream":"app","correlation_id":"b79490ee52ba1f4f33f6ebd83b677a84","remote_addr":"172.31.240.3","method":"GET","path":"/.well-known/acme-challenge/7hoZbfvx7TJkapIg-31Hbh8coO9oxixJoOAdo_M3sAU","status":200,"bytes":87,"duration_s":0.000,"tls":""}
+{"ts":"2026-12-13T18:12:42+00:00","service":"edge","level":"INFO","stream":"app","correlation_id":"c69655c946ea256e33644becac75fded","remote_addr":"172.31.240.3","method":"GET","path":"/.well-known/acme-challenge/Xo0wLKPWRyki0tyZTYoiuI7EJmMsxcWIDWH_oW4B5sU","status":200,"bytes":87,"duration_s":0.000,"tls":""}
+{"ts":"2026-12-13T18:12:42+00:00","service":"edge","level":"INFO","stream":"app","correlation_id":"761616a58dfb8825018c7b9079b7fd20","remote_addr":"172.31.240.3","method":"GET","path":"/.well-known/acme-challenge/Xo0wLKPWRyki0tyZTYoiuI7EJmMsxcWIDWH_oW4B5sU","status":200,"bytes":87,"duration_s":0.000,"tls":""}
+{"ts":"2026-12-13T18:12:42+00:00","service":"edge","level":"INFO","stream":"app","correlation_id":"7bbf34f1c5511a2606aded976804954d","remote_addr":"172.31.240.3","method":"GET","path":"/.well-known/acme-challenge/7hoZbfvx7TJkapIg-31Hbh8coO9oxixJoOAdo_M3sAU","status":200,"bytes":87,"duration_s":0.000,"tls":""}
+{"service":"edge","level":"INFO","message":"certificate reloaded"}
+{"ts":"2026-12-13T18:12:46+00:00","service":"edge","level":"INFO","stream":"app","correlation_id":"7b6fc5eb18c876ec6204ae9776735939","remote_addr":"172.31.240.5","method":"GET","path":"/","status":200,"bytes":877,"duration_s":0.002,"tls":"TLSv1.3"}
+{"ts":"2026-12-13T18:13:05+00:00","service":"edge","level":"INFO","stream":"app","correlation_id":"9ef2a09a2bfa2c5b0ac5821508ff93c0","remote_addr":"172.31.240.21","method":"GET","path":"/.well-known/acme-challenge/2caf435ce055cbd64fbbf8f17ce003e0","status":200,"bytes":33,"duration_s":0.000,"tls":""}
+{"service":"acme","level":"INFO","message":"certificate issued"}
+{"service":"acme","level":"INFO","message":"renewal check done"}

@@ -1,0 +1,63 @@
+# CYBERAUDIT PRO: public exposure overlay (Sprint 06.4, R36).
+#
+#   CA_PUBLIC_DOMAIN=app.example.com CA_ACME_EMAIL=ops@example.com \
+#   CA_ACME_DIRECTORY=https://acme-v02.api.letsencrypt.org/directory \
+#   docker compose -f compose.yml -f compose.public.yml up -d --build acme edge
+#
+# The edge certificate then comes from a public CA through ACME HTTP-01 (service
+# "acme", certbot) instead of the pilot's Vault PKI: the edge mounts the ACME
+# certificate volume at /run/edge (same paths, same reload loop) and publishes ports
+# 80 (challenge + redirect only) and 443. Nothing here names a real domain, account or
+# CA: the three variables are required and the overlay refuses to start without them.
+# Use the CA's staging directory first. DNS (A/AAAA of the domain to this host) and
+# the firewall (80 and 443 inbound) are the operator's.
+# Monitoring: add "https_public|https://<domain>/ro" to the blackbox targets
+# (prometheus.yml) so that CertificateExpiresSoon/Expired watch the public certificate.
+services:
+  acme:
+    build: { context: ../edge/acme }
+    image: cyberaudit-acme:local
+    restart: unless-stopped
+    environment:
+      CA_PUBLIC_DOMAIN: ${CA_PUBLIC_DOMAIN:?set CA_PUBLIC_DOMAIN}
+      CA_ACME_EMAIL: ${CA_ACME_EMAIL:?set CA_ACME_EMAIL}
+      CA_ACME_DIRECTORY: ${CA_ACME_DIRECTORY:?set CA_ACME_DIRECTORY}
+      CA_ACME_PROFILE: ${CA_ACME_PROFILE:-}
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - acmeweb:/var/www/acme
+      - acmestate:/etc/letsencrypt
+      - acmelib:/var/lib/letsencrypt
+      - acmelog:/var/log/letsencrypt
+      - acmecerts:/run/edge
+    networks: [edge]
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "10", tag: "{{.Name}}" }
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import os,sys,time; sys.exit(0 if time.time() - os.path.getmtime('/tmp/acme-ready') < 50000 else 1)"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 300s
+
+  edge:
+    ports: !override
+      - "${CA_PUBLIC_BIND:-0.0.0.0}:80:8080"
+      - "${CA_PUBLIC_BIND:-0.0.0.0}:443:8443"
+    volumes: !override
+      - ./edge-tls.conf:/etc/nginx/nginx.conf:ro
+      - acmecerts:/run/edge:ro
+      - acmeweb:/var/www/acme:ro
+    depends_on: !override
+      web: { condition: service_healthy }
+
+volumes:
+  acmeweb: {}
+  acmestate: {}
+  acmelib: {}
+  acmelog: {}
+  acmecerts: {}

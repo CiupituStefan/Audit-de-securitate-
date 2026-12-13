@@ -347,6 +347,14 @@ jobs:
           docker build -f infra/pilot/api.Dockerfile
           --build-arg API_IMAGE=cyberaudit-api --build-arg VALIDATOR_IMAGE=cyberaudit-validator:local
           -t cyberaudit-pilot-api infra/pilot
+      # Sprint 06.4 (R36): ACME client of the public edge certificate.
+      - run: docker build -t cyberaudit-acme infra/edge/acme
+      - name: Smoke-test the ACME client image (non-root, certbot, refuses to start unconfigured)
+        run: |
+          test "$(docker run --rm --entrypoint id cyberaudit-acme -u)" != "0"
+          docker run --rm --entrypoint certbot cyberaudit-acme --version
+          ! docker run --rm cyberaudit-acme 2> /tmp/acme.txt
+          grep -q "CA_PUBLIC_DOMAIN is required" /tmp/acme.txt
       - name: The validator runs inside the API image
         run: |
           docker run --rm --entrypoint /opt/cyberaudit-validator/bin/cyberaudit-validator cyberaudit-pilot-api --help 2>&1 | tee /tmp/v.txt || true

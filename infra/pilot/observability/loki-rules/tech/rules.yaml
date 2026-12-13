@@ -24,3 +24,12 @@ groups:
         labels: { severity: warning, tenant: tech }
         annotations:
           summary: "No trusted-list sync has completed in 26 hours"
+      # Sprint 06.4 (R36): public certificate through ACME (overlay compose.public.yml).
+      # A renewal that stalls without an error is caught by CertificateExpiresSoon
+      # (blackbox probe of the public name, 14 days; certbot renews at 30 days or when
+      # the CA's renewal information asks).
+      - alert: AcmeRenewalFailed
+        expr: sum(count_over_time({service="acme", level="ERROR"} [1h])) > 0
+        labels: { severity: critical, tenant: tech }
+        annotations:
+          summary: "ACME issuance or renewal of the public edge certificate failed"

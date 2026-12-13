@@ -13,6 +13,14 @@ modules:
       valid_status_codes: [200]
       fail_if_not_ssl: true
       tls_config: { ca_file: /run/ca/ca.crt, server_name: pilot.cyberaudit.test }
+  # Sprint 06.4 (R36): the public name with a public CA certificate, verified against
+  # the system trust store only (no pilot CA). Target added with compose.public.yml.
+  https_public:
+    prober: http
+    timeout: 5s
+    http:
+      valid_status_codes: [200]
+      fail_if_not_ssl: true
   https_s3:
     prober: http
     timeout: 5s
