@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_PASSWORD } from "./constants";
+import { completeMfa } from "./mfa";
 import { totp } from "./totp";
 
 async function signIn(page: Page, email: string, locale = "ro") {
@@ -33,6 +34,7 @@ test.describe("authentication", () => {
 
   test("client user reaches the client portal; language preference follows the account", async ({ page }) => {
     await signIn(page, "client.user@acme.example.com");
+    await completeMfa(page, "client.user@acme.example.com"); // R34: mandatory for client users too
     await expect(page).toHaveURL(/\/ro\/app\/client$/);
     await expect(page.getByRole("heading", { level: 1, name: "Portal client" })).toBeVisible();
     await expect(page.getByTestId("org-name")).toHaveText("ACME Industries SRL (Demo)");
@@ -49,6 +51,7 @@ test.describe("authentication", () => {
 
     // Signing in from the Romanian page lands in the saved English preference.
     await signIn(page, "client.user@acme.example.com", "ro");
+    await completeMfa(page, "client.user@acme.example.com");
     await expect(page).toHaveURL(/\/en\/app\/client$/);
 
     // Restore Romanian via settings.

@@ -1,5 +1,6 @@
 import { expect, request, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import { API_URL, E2E_PASSWORD, PLATFORM_ADMIN_EMAIL, WEB_URL } from "./constants";
+import { completeMfa } from "./mfa";
 import { totp } from "./totp";
 
 /**
@@ -324,6 +325,7 @@ test.describe.serial("audit management workflow", () => {
     await page.getByLabel("Adresă de email").fill("client.user@acme.example.com");
     await page.getByLabel("Parolă", { exact: true }).fill(E2E_PASSWORD);
     await page.getByRole("button", { name: "Autentificare", exact: true }).click();
+    await completeMfa(page, "client.user@acme.example.com"); // R34
     await expect(page).toHaveURL(/\/app\/client$/);
     const locale = new URL(page.url()).pathname.split("/")[1];
     // The API answers 404 for an unrelated organisation; the page renders "not found"

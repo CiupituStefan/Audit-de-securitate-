@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, request, test, type Browser, type Page } from "@playwright/test";
 import { AGENT_GATEWAY_SECRET, API_URL, E2E_PASSWORD, TECH_ADMIN_EMAIL, WEB_URL } from "./constants";
+import { completeMfa } from "./mfa";
 import { totp } from "./totp";
 
 /**
@@ -71,7 +72,7 @@ async function signIn(browser: Browser, email: string): Promise<Page> {
   await page.getByLabel("Adresă de email").fill(email);
   await page.getByLabel("Parolă", { exact: true }).fill(E2E_PASSWORD);
   await page.getByRole("button", { name: "Autentificare", exact: true }).click();
-  await expect(page).toHaveURL(/\/app\//);
+  await completeMfa(page, email); // R34: MFA for every account
   return page;
 }
 
