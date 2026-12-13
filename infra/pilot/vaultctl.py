@@ -579,6 +579,23 @@ def cmd_snapshot(args: argparse.Namespace) -> None:
     print(f"snapshot written: {args.out}")
 
 
+def _share(path: str) -> str:
+    """A key share file. ``unseal_key_N.pgp`` is a share encrypted to custodian N's
+    OpenPGP key (after a rekey with --pgp): custodian N decrypts it with their own key.
+    Pilot simulation: each custodian's keyring is secrets/custodians/pgp/custodian-N."""
+    f = Path(path)
+    if f.suffix != ".pgp":
+        return f.read_text().strip()
+    n = f.stem.rsplit("_", 1)[-1]
+    home = CUSTODIANS / "pgp" / f"custodian-{n}"
+    raw = base64.b64decode(f.read_text().strip())
+    out = subprocess.run(["gpg", "--homedir", str(home), "--batch", "--quiet", "-d"],
+                         input=raw, capture_output=True, check=False)
+    if out.returncode != 0:
+        raise VaultError(f"share {f.name}: custodian {n} could not decrypt it")
+    return out.stdout.decode().strip()
+
+
 def cmd_unseal(args: argparse.Namespace) -> None:
     """Every node is sealed independently: each custodian's share goes to each node
     (Sprint 06.4/R30). A node that is down is reported and skipped."""
@@ -593,7 +610,7 @@ def cmd_unseal(args: argparse.Namespace) -> None:
         for f in args.keys:
             if not out.get("sealed"):
                 break
-            out = api_at(addr, "PUT", "sys/unseal", {"key": Path(f).read_text().strip()})
+            out = api_at(addr, "PUT", "sys/unseal", {"key": _share(f)})
         print(json.dumps({"node": name, "sealed": out["sealed"], "progress": out["progress"],
                           "t": out["t"]}))
 
@@ -670,21 +687,30 @@ def cmd_rekey(args: argparse.Namespace) -> None:
     nonce = api("PUT", "sys/rekey/init", body)["nonce"]
     out: dict[str, Any] = {}
     for f in args.keys:
-        out = api("PUT", "sys/rekey/update", {"key": Path(f).read_text().strip(), "nonce": nonce})
+        out = api("PUT", "sys/rekey/update", {"key": _share(f), "nonce": nonce})
         if out.get("complete"):
             break
     if not out.get("complete"):
         api("DELETE", "sys/rekey/init")
         sys.exit("quorum not reached; rekey cancelled, the old shares stay valid")
-    keys = out["keys_base64"] if not args.pgp else out["keys"]
+    keys = out["keys_base64"]  # with pgp_keys: base64 of each OpenPGP-encrypted share
+    # The new shares are written first (they exist nowhere else), then the old ones are
+    # retired to escrow: snapshots taken before the rekey still need the OLD shares
+    # after a restore, so they are kept until those backups have expired, not deleted.
+    # Take a new snapshot right after the rekey.
+    staging = CUSTODIANS / "rekey-new"
     for i, key in enumerate(keys, 1):
-        name = f"unseal_key_{i}" + (".pgp" if args.pgp else "")
-        _write_secret(CUSTODIANS / name, key + "\n")
-    if args.pgp:
-        for i in range(1, 6):
-            (CUSTODIANS / f"unseal_key_{i}").unlink(missing_ok=True)
+        _write_secret(staging / (f"unseal_key_{i}" + (".pgp" if args.pgp else "")), key + "\n")
+    retired = CUSTODIANS / "retired" / time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+    retired.mkdir(parents=True, exist_ok=True, mode=0o700)
+    for f in sorted(CUSTODIANS.glob("unseal_key_*")):
+        os.replace(f, retired / f.name)
+    for f in sorted(staging.iterdir()):
+        os.replace(f, CUSTODIANS / f.name)
+    staging.rmdir()
     print(json.dumps({"rekeyed": True, "shares": len(keys), "threshold": 3,
-                      "pgp_encrypted": bool(args.pgp)}))
+                      "pgp_encrypted": bool(args.pgp),
+                      "old_shares_retired_to": str(retired.relative_to(HERE))}))
 
 
 def cmd_generate_root(args: argparse.Namespace) -> None:
@@ -694,8 +720,7 @@ def cmd_generate_root(args: argparse.Namespace) -> None:
     nonce = api("GET", "sys/generate-root/attempt")["nonce"]
     out: dict[str, Any] = {}
     for f in args.keys:
-        out = api("PUT", "sys/generate-root/update",
-                  {"key": Path(f).read_text().strip(), "nonce": nonce})
+        out = api("PUT", "sys/generate-root/update", {"key": _share(f), "nonce": nonce})
         if out.get("complete"):
             break
     if not out.get("complete"):

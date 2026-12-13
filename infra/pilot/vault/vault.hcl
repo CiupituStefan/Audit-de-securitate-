@@ -14,6 +14,9 @@ cluster_addr = "https://vault:8201"
 
 storage "raft" {
   path    = "/vault/file"
+  # Sprint 06.4: production raft timing (the default, 5, is tuned for development and
+  # gave a 30 s election after the loss of the active node in the first test).
+  performance_multiplier = 1
   node_id = "vault-1"
   retry_join {
     leader_api_addr       = "https://172.31.250.11:8200"

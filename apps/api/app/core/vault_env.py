@@ -142,8 +142,10 @@ class VaultClient:
                 503: "sealed or unavailable",
             }.get(exc.code, "error")
             message = f"Vault {method} {path}: HTTP {exc.code} ({reason})"
-            if exc.code == 503:
-                raise _NodeDownError(message) from None  # sealed node: try the next one
+            if exc.code in (307, 503):
+                # 503: sealed node; 307: standby that has no active node to forward to
+                # (quorum lost). Another node may answer.
+                raise _NodeDownError(message) from None
             raise VaultEnvError(message) from None
         except (urllib.error.URLError, OSError, TimeoutError) as exc:
             name = type(getattr(exc, "reason", exc)).__name__
