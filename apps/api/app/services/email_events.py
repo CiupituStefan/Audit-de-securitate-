@@ -113,7 +113,8 @@ def parse_message(raw: bytes) -> list[MailEvent]:
     msg = email.message_from_bytes(raw, policy=email.policy.compat32)
     if msg.get_content_type() != "multipart/report":
         return []
-    report_type = (msg.get_param("report-type") or "").lower()
+    param = msg.get_param("report-type")
+    report_type = param.lower() if isinstance(param, str) else ""  # RFC 2231 tuples: none
     original_id: str | None = None
     for part in msg.walk():
         if part.get_content_type() in ("message/rfc822", "text/rfc822-headers"):

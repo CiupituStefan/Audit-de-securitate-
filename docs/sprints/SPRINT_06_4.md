@@ -192,7 +192,7 @@ The details are in OPERATIONS §23.5–23.6.
 - Return-Path envelope sender.
 - `mail-dns-records` and `mail-dns-check`: the generated DKIM record was verified with
   dkimpy against a signature.
-- Tests: `test_email_events.py` (14), `test_mail_dns.py` (4), `test_mailer.py`.
+- Tests: `test_email_events.py` (13), `test_mail_dns.py` (4), `test_mailer.py`.
 - **Without a provider account and a domain, real delivery, SPF/DKIM/DMARC alignment
   and bounces were not observed: INCOMPLETE.**
 
