@@ -1,6 +1,7 @@
 {
  "env": {
   "CA_BACKUP_DATABASE_URL": "postgresql://cyberaudit_backup:{{db:static-creds/backup#password|url}}@postgres:5432/cyberaudit?sslmode=verify-full&sslrootcert=/run/ca/ca.crt",
+  "CA_BACKUP_REPLICATION_URL": "postgresql://cyberaudit_basebackup:{{db:static-creds/basebackup#password|url}}@postgres:5432/cyberaudit?sslmode=verify-full&sslrootcert=/run/ca/ca.crt",
   "CA_BACKUP_S3_ACCESS_KEY": "{{kv:s3/backup-reader#access_key}}",
   "CA_BACKUP_S3_SECRET_KEY": "{{kv:s3/backup-reader#secret_key}}",
   "CA_ARCHIVE_S3_ACCESS_KEY": "{{kv:s3/archive-backup#access_key}}",

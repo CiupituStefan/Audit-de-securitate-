@@ -100,6 +100,7 @@ STATIC_DB_ROLES = {
     "runtime": "cyberaudit_runtime",
     "worker": "cyberaudit_worker",
     "backup": "cyberaudit_backup",
+    "basebackup": "cyberaudit_basebackup",  # REPLICATION only (Sprint 06.5)
     "monitor": "cyberaudit_monitor",
 }
 
@@ -372,6 +373,10 @@ DO $$BEGIN
       NOREPLICATION CONNECTION LIMIT 3;
     GRANT pg_monitor TO cyberaudit_monitor;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'cyberaudit_basebackup') THEN
+    CREATE ROLE cyberaudit_basebackup LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
+      REPLICATION CONNECTION LIMIT 2;
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'vault_root') THEN
     CREATE ROLE vault_root LOGIN SUPERUSER CONNECTION LIMIT 5;
   END IF;
@@ -534,6 +539,7 @@ ROTATION_CONSUMERS = {
     "worker": ["worker", "beat"],
     "migrator": [],
     "backup": [],
+    "basebackup": [],
     "monitor": ["secrets-agent", "pg-exporter"],
 }
 

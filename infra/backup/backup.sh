@@ -25,7 +25,8 @@
 #   CA_BACKUP_BASEBACKUP=1     optional (Sprint 06.5): also a physical base backup
 #                              (pg_basebackup, verified with pg_verifybackup) for
 #                              point-in-time recovery with the archived WAL
-#                              (wal_ship.py); the role needs the REPLICATION attribute
+#                              (wal_ship.py); CA_BACKUP_REPLICATION_URL: a separate
+#                              login with REPLICATION only (cyberaudit_basebackup)
 #   CA_ARCHIVE_S3_ENDPOINT/_BUCKET/_ACCESS_KEY/_SECRET_KEY
 #                              optional: write-only copy of the set to the WORM archive
 #                              (separate infrastructure, Object Lock COMPLIANCE)
@@ -78,7 +79,10 @@ revision=$(psql --no-password -Atc "SELECT version_num FROM alembic_version" "$C
 
 if [ "${CA_BACKUP_BASEBACKUP:-0}" = 1 ]; then
   step=basebackup; log INFO "physical base backup started"
-  pg_basebackup --dbname "$CA_BACKUP_DATABASE_URL" --pgdata "$work/base" --format=plain \
+  # Separate login with REPLICATION only (the logical-dump role stays a plain read-only
+  # role, R27).
+  : "${CA_BACKUP_REPLICATION_URL:?CA_BACKUP_REPLICATION_URL is required for the base backup}"
+  pg_basebackup --dbname "$CA_BACKUP_REPLICATION_URL" --pgdata "$work/base" --format=plain \
     --wal-method=fetch --checkpoint=fast --label "cyberaudit-$stamp" --no-password \
     --manifest-checksums=SHA256
   pg_verifybackup --quiet "$work/base"  # files against the manifest, and the WAL it needs

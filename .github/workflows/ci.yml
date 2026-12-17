@@ -433,14 +433,17 @@ jobs:
               sys.exit(f"{sys.argv[2]}: gate failed (secrets in the image or a fixable CRITICAL vulnerability)")
           PY
           done
-          (cd release && sha256sum ./*.tar ./*.json > SHA256SUMS)
+          # Hashes of the per-image archives that were scanned (not shipped: the artifact
+          # carries one combined archive below).
+          (cd release && sha256sum ./*.tar > SCANNED-ARCHIVES.sha256)
       - name: Image archive
         run: |
           set -euo pipefail
           docker save "cyberaudit-pilot-api:$TAG" "cyberaudit-pilot-web:$TAG" "cyberaudit-pilot-backup:$TAG" \
             | gzip -1 > "release/pilot-images-$TAG.tar.gz"
           rm -f release/*.tar
-          (cd release && sha256sum "pilot-images-$TAG.tar.gz" >> SHA256SUMS && cat SHA256SUMS)
+          # SHA256SUMS lists exactly the files shipped in the artifact.
+          (cd release && sha256sum "pilot-images-$TAG.tar.gz" ./*.json ./*.txt SCANNED-ARCHIVES.sha256 > SHA256SUMS && cat SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
           name: release-images-${{ env.TAG }}

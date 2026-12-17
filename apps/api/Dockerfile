@@ -24,7 +24,12 @@ FROM base AS runtime
 # release job records the exact package versions of each build).
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends openjdk-21-jre-headless \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    # The application runs from /opt/venv (built by uv in the deps stage). The base
+    # image's system pip is not used at run time and vendors old urllib3, msgpack and
+    # pkg_resources (fixable HIGH findings in the R40 scan): removed, with its wheels.
+    && /usr/local/bin/python3 -m pip uninstall -y --root-user-action=ignore pip \
+    && rm -rf /usr/local/lib/python3.13/ensurepip/_bundled
 COPY --from=verapdf /opt/verapdf /opt/verapdf
 RUN groupadd --system --gid 10001 app && useradd --system --uid 10001 --gid app --no-create-home app
 COPY --from=deps /opt/venv /opt/venv

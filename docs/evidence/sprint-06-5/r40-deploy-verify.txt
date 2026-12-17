@@ -1,0 +1,42 @@
+== deploy verification 2026-12-17T17:57:57Z, CA_IMAGE_TAG=bf9e44b2fe26 (CI run 50117629635)
+-- running images
+api cyberaudit-pilot-api:bf9e44b2fe26 sha256:fda39d87aaab426c48189f7dfd815eee3fc73577b4e75b67b4eba973324f2e6a
+worker cyberaudit-pilot-api:bf9e44b2fe26 sha256:fda39d87aaab426c48189f7dfd815eee3fc73577b4e75b67b4eba973324f2e6a
+beat cyberaudit-pilot-api:bf9e44b2fe26 sha256:fda39d87aaab426c48189f7dfd815eee3fc73577b4e75b67b4eba973324f2e6a
+secrets-agent cyberaudit-pilot-api:bf9e44b2fe26 sha256:fda39d87aaab426c48189f7dfd815eee3fc73577b4e75b67b4eba973324f2e6a
+web cyberaudit-pilot-web:bf9e44b2fe26 sha256:33ee86255f20e5640f7a6f15e906219565cd6e7d901ed8f62ea9376f59a088b8
+backup-scheduler cyberaudit-pilot-backup:bf9e44b2fe26 sha256:40193953e3f1c439f02c01bdbeb6d10bced998777a9782acff51eada54b11b52
+wal-shipper cyberaudit-pilot-backup:bf9e44b2fe26 sha256:40193953e3f1c439f02c01bdbeb6d10bced998777a9782acff51eada54b11b52
+-- health
+api Up 3 minutes (healthy)
+edge Up About an hour (healthy)
+secrets-agent Up 4 minutes (healthy)
+web Up 2 minutes (healthy)
+worker Up 3 minutes (healthy)
+edge /api/health/ready 404
+-- migrations
+GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO "cyberaudit_runtime", "cyberaudit_worker"
+compliance catalogues: 0 added, 8 unchanged
+OK baseline 516e0437bac5898831a47a737848ac65960bea73dccddfbd184c6bcfddb68f06 (revision 0011)
+db-roles Exited (0) 3 minutes ago
+migrate Exited (0) 3 minutes ago
+-- privileges
+OK: the connected role has runtime privileges only
+OK: the connected role has runtime privileges only
+-- login + MFA
+2026-12-17T17:58:05Z post-backup marker activity: admin login + MFA -> 200 authenticated
+-- worker
+
+1 node online.
+-- db integrity
+OK 516e0437bac5898831a47a737848ac65960bea73dccddfbd184c6bcfddb68f06 matches baseline 02b1048c-7175-4ac8-bea0-703ce1b3bdb9
+-- corrected checks
+edge /api/v1/health/ready 200 {"status":"ok","checks":{"database":"ok"}}
+alembic_version (DBA read): 0011
+-- report integrity / backup-verify (latest set, includes report PDFs and signatures)
+ok True revision 0011
+  authorization_documents {'checked': 4, 'ok': 4, 'mismatch': [], 'missing_protected': []}
+  technical_evidence {'checked': 0, 'ok': 0, 'mismatch': [], 'missing_protected': []}
+  report_pdf {'checked': 3, 'ok': 3, 'mismatch': [], 'missing_protected': []}
+  report_html {'checked': 3, 'ok': 3, 'mismatch': [], 'missing_protected': []}
+  signed_reports {'checked': 0, 'ok': 0, 'mismatch': [], 'missing_protected': []}

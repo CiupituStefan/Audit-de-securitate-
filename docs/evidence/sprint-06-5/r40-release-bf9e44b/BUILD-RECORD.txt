@@ -1,0 +1,12 @@
+commit=bf9e44b2fe2604062fd196d4a674cf194faf37c7341d58a51d2773243bf6c43a
+workflow_run=https://github.com/CiupituStefan/Audit-de-securitate-/actions/runs/50117629635
+image=cyberaudit-pilot-api:bf9e44b2fe26 id=sha256:fda39d87aaab426c48189f7dfd815eee3fc73577b4e75b67b4eba973324f2e6a revision=bf9e44b2fe2604062fd196d4a674cf194faf37c7341d58a51d2773243bf6c43a
+image=cyberaudit-pilot-web:bf9e44b2fe26 id=sha256:33ee86255f20e5640f7a6f15e906219565cd6e7d901ed8f62ea9376f59a088b8 revision=bf9e44b2fe2604062fd196d4a674cf194faf37c7341d58a51d2773243bf6c43a
+image=cyberaudit-pilot-backup:bf9e44b2fe26 id=sha256:40193953e3f1c439f02c01bdbeb6d10bced998777a9782acff51eada54b11b52 revision=bf9e44b2fe2604062fd196d4a674cf194faf37c7341d58a51d2773243bf6c43a
+base: FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS base
+base: COPY --from=ghcr.io/astral-sh/uv:0.11@sha256:77280f2f771df71f90786c314fe1bbc1e023feac652969bbf139c280babf2eb7 /uv /usr/local/bin/uv
+base: FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS deps
+base: FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS build
+base: FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS runtime
+base: FROM maven:3.9.11-eclipse-temurin-21@sha256:6fdc855a6ed81d288ca7ca37ac6ff5e9308b612485c0801d70b25a858c83d237 AS build
+base: FROM postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6 AS runtime

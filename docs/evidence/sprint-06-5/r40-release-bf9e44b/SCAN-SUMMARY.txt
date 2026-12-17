@@ -1,0 +1,3 @@
+pilot-api: vulnerabilities {'LOW': 76, 'HIGH': 54, 'MEDIUM': 65, 'UNKNOWN': 21} with a fix {'LOW': 3, 'HIGH': 5, 'MEDIUM': 5, 'UNKNOWN': 0} secrets 0
+pilot-web: vulnerabilities {} with a fix {} secrets 0
+pilot-backup: vulnerabilities {} with a fix {} secrets 0
