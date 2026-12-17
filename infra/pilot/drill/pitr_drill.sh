@@ -4,6 +4,7 @@
 # volume and replayed by an isolated PostgreSQL (no network). The primary is never
 # touched; nothing here writes to the pilot.
 #
+#   PITR_SOURCE=secondary        any step: read from the secondary archive (R38, Sprint 06.6)
 #   PITR_WORK=/path pitr_drill.sh fetch SET [AS_OF]    set + WAL from the archive, verified;
 #                                   AS_OF (ISO UTC): only WAL the archive held then
 #   PITR_WORK=/path pitr_drill.sh verify-wal [WAL_DIR]  pg_waldump over the chain: refuses
@@ -25,13 +26,24 @@ W=${PITR_WORK:?set PITR_WORK}
 PG_IMAGE=postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
 S3_IMAGE=chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
 ts() { date -u +%FT%T.%3NZ; }
+# Sprint 06.6 (R38): PITR_SOURCE=secondary takes the set and the WAL from the SECONDARY
+# archive (infra/archive-replica) with its read-only identity and its own CA instead.
+R=$(cd "$P/../archive-replica" && pwd)
+if [ "${PITR_SOURCE:-primary}" = secondary ]; then
+  A_NET=cyberaudit-archive-replica_replica-link; A_EP=https://replica-storage:8333
+  A_CA="$R/secrets/ca.crt"; A_ENV=$(mktemp); trap 'rm -f "$A_ENV"' EXIT
+  sed -n 's/^REPLICA_ACCESS_KEY=/CA_ARCHIVE_S3_ACCESS_KEY=/p; s/^REPLICA_SECRET_KEY=/CA_ARCHIVE_S3_SECRET_KEY=/p' "$R/secrets/replica-reader.env" > "$A_ENV"
+else
+  A_NET=cyberaudit-archive-link; A_EP=https://archive-storage:8333
+  A_CA="$P/secrets/pilot_ca.crt"; A_ENV="$P/secrets/custodians/dr-kit/archive_reader.env"
+fi
 kit_run() {  # backup image with the DR kit only (archive read identity + passphrase)
-  docker run --rm --network cyberaudit-archive-link \
-    --env-file "$P/secrets/custodians/dr-kit/archive_reader.env" \
-    -e CA_ARCHIVE_S3_ENDPOINT=https://archive-storage:8333 -e CA_ARCHIVE_S3_BUCKET=cyberaudit-archive-backups \
+  docker run --rm --network "$A_NET" \
+    --env-file "$A_ENV" \
+    -e CA_ARCHIVE_S3_ENDPOINT="$A_EP" -e CA_ARCHIVE_S3_BUCKET=cyberaudit-archive-backups \
     -e AWS_CA_BUNDLE=/ca.crt -e CA_BACKUP_PASSPHRASE_FILE=/kit/backup_passphrase \
     -e CA_WAL_PASSPHRASE_FILE=/kit/backup_passphrase ${PITR_WAL_PREFIX:+-e CA_WAL_PREFIX="$PITR_WAL_PREFIX"} \
-    -v "$P/secrets/pilot_ca.crt:/ca.crt:ro" -v "$P/secrets/custodians/dr-kit:/kit:ro" -v "$B:/backup:ro" \
+    -v "$A_CA:/ca.crt:ro" -v "$P/secrets/custodians/dr-kit:/kit:ro" -v "$B:/backup:ro" \
     -v "$W:/work" -u 0 --entrypoint bash cyberaudit-pilot-backup:local -c "$1"
 }
 

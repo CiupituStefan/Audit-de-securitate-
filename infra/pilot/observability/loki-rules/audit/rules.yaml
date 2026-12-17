@@ -77,7 +77,10 @@ groups:
     interval: 1m
     rules:
       - alert: ArchiveRetentionDrift
-        expr: 'sum(count_over_time({service="archive-watch"} |= "archive.retention_check" |= `"outcome": "drift"` [2h])) > 0'
+        # Sprint 06.6: the events are stored as compact JSON by the log pipeline, so the
+        # earlier text match on `"outcome": "drift"` (with a space) could never match;
+        # parsed with | json instead.
+        expr: 'sum(count_over_time({service="archive-watch"} |= "archive.retention_check" | json | outcome="drift" [2h])) > 0'
         labels: { severity: critical, tenant: audit }
         annotations:
           summary: "WORM archive: effective retention or lock mode differs from the policy"
@@ -97,3 +100,31 @@ groups:
         labels: { severity: warning, tenant: audit }
         annotations:
           summary: "Retention of archive objects was extended after a misconfiguration (check the incident)"
+  # Sprint 06.6 (R38): replication to the secondary WORM archive (pull model, run on the
+  # secondary side; infra/archive-replica/replicate.py). In production the secondary has
+  # its own monitoring too; in the pilot its logs reach this Loki.
+  - name: archive-replication
+    interval: 1m
+    rules:
+      - alert: ArchiveReplicationFailed
+        # An archive unreachable or a credential refused.
+        expr: 'sum(count_over_time({service="archive-replicator"} |= "archive.replication_run" | json | outcome="failed" [15m])) > 0'
+        labels: { severity: critical, tenant: audit }
+        annotations:
+          summary: "Secondary archive replication failed (archive unreachable or credential refused)"
+      - alert: ArchiveReplicationIntegrity
+        # Missing, modified, corrupt or deleted copy on either side, wrong hash, broken ledger.
+        expr: 'sum(count_over_time({service="archive-replicator", level="CRITICAL"} |= "archive.replication_" [30m])) > 0'
+        labels: { severity: critical, tenant: audit }
+        annotations:
+          summary: "Archive integrity problem found by the replicator (see the problems field)"
+      - alert: ArchiveReplicationStale
+        expr: 'absent_over_time({service="archive-replicator"} |= "archive.replication_run" | json | outcome="ok" [1h])'
+        labels: { severity: warning, tenant: audit }
+        annotations:
+          summary: "No successful replication to the secondary archive for 1 hour"
+      - alert: ArchiveReplicationLag
+        expr: 'max(max_over_time({service="archive-replicator"} |= "archive.replication_run" | json | unwrap lag_seconds [30m])) > 3600'
+        labels: { severity: warning, tenant: audit }
+        annotations:
+          summary: "Oldest primary object not yet on the secondary is older than 1 hour"

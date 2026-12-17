@@ -36,8 +36,16 @@ x-logging: &logging
 x-app: &app
   # R40: CA_IMAGE_TAG (in .env) selects the images loaded from a release-images CI
   # artifact (tag = commit SHA); image IDs are checked against release/BUILD-RECORD.txt.
-  image: cyberaudit-pilot-api:${CA_IMAGE_TAG:-local}
+  # Sprint 06.6 (R46): CA_API_IMAGE / CA_WEB_IMAGE / CA_BACKUP_IMAGE, when set, are
+  # registry references pinned by digest, written only by infra/release/verify_deploy.sh
+  # after the signature, attestations and image ID were verified; they take precedence.
+  image: ${CA_API_IMAGE:-cyberaudit-pilot-api:${CA_IMAGE_TAG:-local}}
   entrypoint: ["python", "-m", "app.core.vault_env", "--"]
+  # Sprint 06.6 (R44): compensating measures for the unfixed HIGH of the base image
+  # (util-linux setuid helpers, docs/VULNERABILITY_EXCEPTIONS.md): no capability, and no
+  # privilege gain through a setuid/setgid binary. secrets-agent overrides cap_drop/cap_add.
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
   volumes:
     - ./vault/specs:/pilot/specs:ro
     - ./secrets/pilot_ca.crt:/run/ca/ca.crt:ro
@@ -161,7 +169,7 @@ services:
       retries: 3
 
   secrets-agent:
-    image: cyberaudit-pilot-api:${CA_IMAGE_TAG:-local}
+    image: ${CA_API_IMAGE:-cyberaudit-pilot-api:${CA_IMAGE_TAG:-local}}
     entrypoint: ["python", "-m", "app.core.secrets_agent"]
     user: "0:0"
     cap_drop: [ALL]
@@ -480,7 +488,9 @@ services:
       redis: { condition: service_healthy }
 
   web:
-    image: cyberaudit-pilot-web:${CA_IMAGE_TAG:-local}
+    image: ${CA_WEB_IMAGE:-cyberaudit-pilot-web:${CA_IMAGE_TAG:-local}}
+    cap_drop: [ALL]                                   # Sprint 06.6 (R44)
+    security_opt: ["no-new-privileges:true"]
     environment:
       API_INTERNAL_URL: http://api:8000
       TRUSTED_PROXY_HOPS: "0"
@@ -662,8 +672,10 @@ services:
   # Scheduled backup (profile "backup"): started by the backup scheduler below, or
   # by hand: docker compose -f infra/pilot/compose.yml run --rm backup
   backup: &backup
-    image: cyberaudit-pilot-backup:${CA_IMAGE_TAG:-local}
+    image: ${CA_BACKUP_IMAGE:-cyberaudit-pilot-backup:${CA_IMAGE_TAG:-local}}
     profiles: ["backup"]
+    cap_drop: [ALL]                                   # Sprint 06.6 (R44)
+    security_opt: ["no-new-privileges:true"]
     user: "1000:1000"
     entrypoint: ["python3", "/opt/vault_env.py", "--"]
     command: ["bash", "/backup/backup.sh"]
@@ -734,8 +746,10 @@ services:
   # (infra/backup/wal_ship.py). Own AppRole (svc-walship: passphrase + archive write
   # identity only), the postgres uid (owner of the WAL archive volume).
   wal-shipper:
-    image: cyberaudit-pilot-backup:${CA_IMAGE_TAG:-local}
+    image: ${CA_BACKUP_IMAGE:-cyberaudit-pilot-backup:${CA_IMAGE_TAG:-local}}
     user: "70:70"
+    cap_drop: [ALL]                                   # Sprint 06.6 (R44)
+    security_opt: ["no-new-privileges:true"]
     entrypoint: ["python3", "/opt/vault_env.py", "--"]
     command: ["python3", "/backup/wal_ship.py", "loop"]
     environment:

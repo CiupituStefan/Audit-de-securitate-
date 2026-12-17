@@ -1,0 +1,12 @@
+deploy from registry by digest: 2026-12-17T22:30:59Z
+cyberaudit-pilot-web-1 127.0.0.1:5443/cyberaudit/pilot-web id=sha256:280c73548d199bd3df1c0a85ea5584fdcec858167b2de7c40119908a36fb4999
+cyberaudit-pilot-worker-1 127.0.0.1:5443/cyberaudit/pilot-api id=sha256:62075cd34eb3184b899600473dd416c070dbae95cca64b93d15abcc4e833270a
+cyberaudit-pilot-api-1 127.0.0.1:5443/cyberaudit/pilot-api id=sha256:62075cd34eb3184b899600473dd416c070dbae95cca64b93d15abcc4e833270a
+cyberaudit-pilot-beat-1 127.0.0.1:5443/cyberaudit/pilot-api id=sha256:62075cd34eb3184b899600473dd416c070dbae95cca64b93d15abcc4e833270a
+cyberaudit-pilot-backup-scheduler-1 127.0.0.1:5443/cyberaudit/pilot-backup id=sha256:f7ec8c1db670ca1d5e71952fea16759716c32285495a197cffa0613ac8caf573
+cyberaudit-pilot-secrets-agent-1 127.0.0.1:5443/cyberaudit/pilot-api id=sha256:62075cd34eb3184b899600473dd416c070dbae95cca64b93d15abcc4e833270a
+cyberaudit-pilot-wal-shipper-1 127.0.0.1:5443/cyberaudit/pilot-backup id=sha256:f7ec8c1db670ca1d5e71952fea16759716c32285495a197cffa0613ac8caf573
+OK 516e0437bac5898831a47a737848ac65960bea73dccddfbd184c6bcfddb68f06 matches baseline 48c0e1e8-6003-47bc-b2ed-3323739b5144
+OK: the connected role has runtime privileges only
+0011
+2026-12-17T22:31:03Z post-backup marker activity: admin login + MFA -> 200 authenticated

@@ -1,0 +1,130 @@
+# CYBERAUDIT PRO — SECONDARY WORM archive and its replicator (Sprint 06.6, R38).
+#
+# Production: this project runs on ANOTHER provider / account / site, administered by
+# people who do not administer the primary (OPERATIONS.md §25). Its credentials and TLS
+# CA are its own (init-replica.sh), never in the primary's Vault.
+#
+# PILOT LIMIT: in this pilot the project runs on the SAME physical host as the primary.
+# That exercises the replication, integrity, alerting and restore logic for real, but it
+# is NOT an independent copy: whoever controls this host controls both. Independence of
+# the second copy is NOT EXECUTED until a separate provider account exists.
+#
+#   ./init-replica.sh                                  # secondary key material (once)
+#   docker compose -f infra/archive-replica/compose.yml up -d
+#   docker compose -f infra/archive-replica/compose.yml run --rm replica-init
+#
+# Networks: the replicator reaches the primary only through cyberaudit-archive-link (read
+# identity), the secondary store only through its own internal network.
+name: cyberaudit-archive-replica
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "20m", max-file: "10", tag: "{{.Name}}" }
+
+services:
+  replica-storage:
+    image: chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
+    command: ["server", "-dir=/data", "-s3", "-s3.port=8333", "-s3.config=/run/s3/s3_config.json",
+              "-s3.cert.file=/run/s3/server.crt", "-s3.key.file=/run/s3/server.key"]
+    volumes:
+      - replicadata:/data
+      - ./secrets/s3_config.json:/run/s3/s3_config.json:ro
+      - ./secrets/server.crt:/run/s3/server.crt:ro
+      - ./secrets/server.key:/run/s3/server.key:ro
+    networks:
+      replica-internal: { aliases: [replica-backend] }
+    logging: *logging
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -S --no-check-certificate -O /dev/null https://127.0.0.1:8333/ 2>&1 | grep -q 'HTTP/'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  # Only the S3 port is reachable from the replica link (SeaweedFS' gRPC / filer ports
+  # stay on the store's internal network, as on the primary).
+  replica-proxy:
+    image: nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
+    volumes: ["./s3-proxy.conf:/etc/nginx/nginx.conf:ro"]
+    networks:
+      replica-internal: {}
+      replica-link: { aliases: [replica-storage] }
+    logging: *logging
+    depends_on:
+      replica-storage: { condition: service_healthy }
+
+  # Buckets with Object Lock + default COMPLIANCE retention (same policy as the primary),
+  # with the secondary's own retention administrator. Same script as the primary.
+  replica-init:
+    image: cyberaudit-pilot-api:${CA_IMAGE_TAG:-local}
+    profiles: [init]
+    user: "0:0"          # reads the root-owned admin credential; no capability kept
+    cap_drop: [ALL]
+    read_only: true
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        set -a && . /run/cred/admin.env && set +a &&
+        ARCHIVE_ADMIN_ACCESS_KEY=$$REPLICA_ACCESS_KEY ARCHIVE_ADMIN_SECRET_KEY=$$REPLICA_SECRET_KEY
+        exec python /archive/archive_init.py
+    environment:
+      ARCHIVE_ENDPOINT: https://replica-storage:8333
+      AWS_CA_BUNDLE: /run/ca/replica-ca.crt
+      ARCHIVE_LOG_RETENTION_DAYS: "400"
+      ARCHIVE_BACKUP_RETENTION_DAYS: "35"
+    volumes:
+      - ../archive/archive_init.py:/archive/archive_init.py:ro
+      - ./secrets/replica-admin.env:/run/cred/admin.env:ro
+      - ./secrets/ca.crt:/run/ca/replica-ca.crt:ro
+    networks: [replica-link]
+    logging: *logging
+
+  replicator:
+    image: cyberaudit-pilot-api:${CA_IMAGE_TAG:-local}
+    entrypoint: ["python", "/replica/replicate.py"]
+    command: ["run"]
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # One object at a time is staged here (largest pilot object: a few hundred MB).
+    tmpfs: ["/tmp", "/work:uid=10001,gid=10001,mode=0700,size=2g"]
+    environment:
+      PRIMARY_ENDPOINT: https://archive-storage:8333
+      PRIMARY_CA: /run/ca/primary-ca.crt
+      PRIMARY_CREDENTIALS_FILE: /run/cred/primary-reader.env
+      REPLICA_ENDPOINT: https://replica-storage:8333
+      REPLICA_CA: /run/ca/replica-ca.crt
+      REPLICA_CREDENTIALS_FILE: /run/cred/replica-writer.env
+      REPLICA_WORK: /work
+      REPLICA_INTERVAL: "${REPLICA_INTERVAL:-300}"
+      REPLICA_DEEP_INTERVAL: "86400"
+      ARCHIVE_LOG_RETENTION_DAYS: "400"
+      ARCHIVE_BACKUP_RETENTION_DAYS: "35"
+    volumes:
+      - ./replicate.py:/replica/replicate.py:ro
+      # The primary's read-only identity and CA, handed over like the DR kit (no write,
+      # no delete) and imported with init-replica.sh --import-primary.
+      - ./secrets/primary-reader.env:/run/cred/primary-reader.env:ro
+      - ./secrets/primary-ca.crt:/run/ca/primary-ca.crt:ro
+      - ./secrets/replica-writer.env:/run/cred/replica-writer.env:ro
+      - ./secrets/ca.crt:/run/ca/replica-ca.crt:ro
+    networks:
+      replica-link: {}
+      archive-link: {}
+    logging: *logging
+    depends_on:
+      replica-proxy: { condition: service_started }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,sys,time; sys.exit(0 if time.time() - os.path.getmtime('/tmp/replica-ready') < 1200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 600s
+
+networks:
+  replica-internal: { internal: true }
+  replica-link: { internal: true }
+  archive-link: { external: true, name: cyberaudit-archive-link }
+
+volumes:
+  replicadata: {}

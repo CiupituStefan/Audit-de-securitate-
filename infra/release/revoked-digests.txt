@@ -1,0 +1,1 @@
+# Digests withdrawn from deployment (one sha256:... per line). See OPERATIONS.md §27.

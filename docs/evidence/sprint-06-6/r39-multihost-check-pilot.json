@@ -1,0 +1,38 @@
+{
+ "voters": 3,
+ "quorum": 2,
+ "distinct_hosts": 1,
+ "distinct_sites": 1,
+ "voters_per_host": {
+  "machine-id:86bc6de5ee66": 3
+ },
+ "survives_loss_of_host": {
+  "machine-id:86bc6de5ee66": false
+ },
+ "survives_loss_of_site": {
+  "local": false
+ },
+ "leader": "vault-2",
+ "multi_host_ready": false,
+ "problems": [
+  "loss of host machine-id:86bc6de5ee66 (3 of 3 voters) loses the quorum",
+  "loss of site local (3 of 3 voters) loses the quorum"
+ ],
+ "inventory": {
+  "vault-1": {
+   "host": "machine-id:86bc6de5ee66",
+   "site": "local",
+   "detected": "container cyberaudit-pilot-vault-1"
+  },
+  "vault-2": {
+   "host": "machine-id:86bc6de5ee66",
+   "site": "local",
+   "detected": "container cyberaudit-pilot-vault-2-1"
+  },
+  "vault-3": {
+   "host": "machine-id:86bc6de5ee66",
+   "site": "local",
+   "detected": "container cyberaudit-pilot-vault-3-1"
+  }
+ }
+}

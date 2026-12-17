@@ -1,0 +1,108 @@
+{
+ "cases": [
+  {
+   "case": "baseline replication",
+   "expected": "ok, 6 copied",
+   "got": "ok, 6 copied",
+   "result": "PASS"
+  },
+  {
+   "case": "source metadata kept (WAL authentication data)",
+   "expected": "kept",
+   "got": "kept",
+   "result": "PASS"
+  },
+  {
+   "case": "primary archive unavailable",
+   "expected": "failed: primary_unavailable",
+   "got": "failed: primary_unavailable",
+   "result": "PASS"
+  },
+  {
+   "case": "secondary archive unavailable",
+   "expected": "failed: replica_unavailable",
+   "got": "failed: replica_unavailable",
+   "result": "PASS"
+  },
+  {
+   "case": "secondary back: catch-up",
+   "expected": "ok, 5 copied",
+   "got": "ok, 5 copied",
+   "result": "PASS"
+  },
+  {
+   "case": "wrong hash on the primary",
+   "expected": "degraded CRITICAL primary_hash_mismatch, not copied",
+   "got": "degraded CRITICAL primary_hash_mismatch: set-C/part0.enc sha256 differs from its recorded value",
+   "result": "PASS"
+  },
+  {
+   "case": "premature delete on the secondary (writer, reader, retention admin)",
+   "expected": "all refused, object present",
+   "got": "all refused",
+   "result": "PASS"
+  },
+  {
+   "case": "missing object on the secondary",
+   "expected": "CRITICAL replica_missing, repaired from the primary",
+   "got": "CRITICAL replica_missing: set-A/part1.enc,primary_hash_mismatch: set-C/part0.enc sha256 differs from its recorded value copied=1",
+   "result": "PASS"
+  },
+  {
+   "case": "after repair",
+   "expected": "ok (wrong-hash primary object still reported)",
+   "got": "degraded primary_hash_mismatch: set-C/part0.enc sha256 differs from its recorded value",
+   "result": "PASS"
+  },
+  {
+   "case": "restore from the secondary of a corrupted set",
+   "expected": "refused",
+   "got": "refused part0.enc: unreadable on the secondary (InternalError)",
+   "result": "PASS"
+  },
+  {
+   "case": "corrupt object on the secondary (deep check)",
+   "expected": "CRITICAL replica_corrupt, repaired",
+   "got": "CRITICAL replica_corrupt: set-B/part0.enc (unreadable),primary_hash_mismatch: set-C/part0.enc sha256 differs from its recorded value copied=1",
+   "result": "PASS"
+  },
+  {
+   "case": "restore of a set from the secondary",
+   "expected": "ok, 3 files",
+   "got": "ok, 3 files",
+   "result": "PASS"
+  },
+  {
+   "case": "object removed from the primary",
+   "expected": "CRITICAL primary_missing",
+   "got": "CRITICAL replica_unrecorded: 1 versions not in the ledger (ignored by restore),primary_missing: set-A/part2.enc,primary_hash_mismatch: set-C/part0.enc sha256 differs from its recorded value",
+   "result": "PASS"
+  },
+  {
+   "case": "forged ledger object",
+   "expected": "CRITICAL ledger_broken, nothing copied into that bucket",
+   "got": "CRITICAL copied=0 ledger_broken: seq 999 does not continue the chain at 4,replica_unrecorded: 1 versions not in the ledger (ignored by restore)",
+   "result": "PASS"
+  },
+  {
+   "case": "forged ledger object quarantined",
+   "expected": "copying resumes (3 copied), quarantine reported",
+   "got": "3 copied, ledger_quarantined: _replica-ledger/000000000999.json,replica_unrecorded: 1 versions not in the ledger (ignored by restore)",
+   "result": "PASS"
+  },
+  {
+   "case": "secondary credential lost / revoked",
+   "expected": "failed CRITICAL replica_credentials_rejected",
+   "got": "failed CRITICAL replica_credentials_rejected",
+   "result": "PASS"
+  },
+  {
+   "case": "primary read credential lost / revoked",
+   "expected": "failed CRITICAL primary_credentials_rejected",
+   "got": "failed CRITICAL primary_credentials_rejected",
+   "result": "PASS"
+  }
+ ],
+ "passed": 17,
+ "total": 17
+}

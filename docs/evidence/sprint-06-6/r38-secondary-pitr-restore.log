@@ -1,0 +1,48 @@
+start 2026-12-17T22:19:21.010Z
+verified config.tar
+set verified and extracted into /work/out
+2026-12-17T22:19:24.942Z fetch WAL
+2026-12-17T22:19:27.275Z base backup starts in WAL file 00000001000000000000009B
+{"fetched": 7, "rejected": [], "gap_count": 0, "gaps": []}
+2026-12-17T22:19:30.263Z fetched: 7 WAL files, last 0000000100000000000000A0
+2026-12-17T22:19:37.824Z WAL chain from 0/9B000028 readable through file 0000000100000000000000A0; last file present 0000000100000000000000A0
+2026-12-17 22:19:50.525 UTC [29] LOG:  consistent recovery state reached at 0/9B004C90
+2026-12-17 22:19:50.525 UTC [1] LOG:  database system is ready to accept read-only connections
+2026-12-17 22:19:50.526 UTC [29] LOG:  redo done at 0/A00000D8 system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.08 s
+2026-12-17 22:19:50.526 UTC [29] LOG:  last completed transaction was at log time 2026-12-17 21:45:46.788655+00
+2026-12-17 22:19:50.555 UTC [29] LOG:  archive recovery complete
+2026-12-17 22:19:50.562 UTC [1] LOG:  database system is ready to accept connections
+end 2026-12-17T22:19:51.655Z
+--- recovered (from the SECONDARY archive)
+ERROR:  column "created_at" does not exist
+LINE 1: ...21:45:46', count(*)::text from audit_events where created_at...
+                                                             ^
+--- live pilot, same cut-off
+ERROR:  column "created_at" does not exist
+LINE 1: ...21:45:46', count(*)::text from audit_events where created_at...
+                                                             ^
+--- recovered (from the SECONDARY archive)
+ERROR:  column "content_sha256" does not exist
+LINE 1: ...(report_versions.content_sha256)', md5(string_agg(content_sh...
+                                                             ^
+--- live pilot, same cut-off
+ERROR:  column "content_sha256" does not exist
+LINE 1: ...(report_versions.content_sha256)', md5(string_agg(content_sh...
+                                                             ^
+--- recovered (from the SECONDARY archive)
+alembic|0011
+audits|5
+report_versions|4
+report_signatures|0
+users|47
+audit_events<=21:45:46.79|500598
+md5(report hashes)|0dfcbc2af4c3824ab39fd0f4c2c2e387
+--- live pilot, same cut-off
+alembic|0011
+audits|5
+report_versions|4
+report_signatures|0
+users|47
+audit_events<=21:45:46.79|500598
+md5(report hashes)|0dfcbc2af4c3824ab39fd0f4c2c2e387
+dropped cyberaudit-pitr-sec

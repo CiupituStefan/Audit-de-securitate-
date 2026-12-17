@@ -373,6 +373,8 @@ jobs:
   release-images:
     name: Release images (clean build, SBOM, scan)
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.build.outputs.tag }}
     env:
       SYFT_IMAGE: anchore/syft:1.58.0@sha256:1be4f32a53fdf0e20751603b88a26853044648089a017cc5cad7f5778a9fda03
       TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
@@ -389,10 +391,12 @@ jobs:
           git checkout --quiet --detach FETCH_HEAD
           git log -1 --format='checked out %H'
       - name: Clean build from the commit
+        id: build
         run: |
           set -euo pipefail
           sha=$(git rev-parse HEAD); tag=${sha:0:12}
           echo "TAG=$tag" >> "$GITHUB_ENV"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
           labels=(--label "org.opencontainers.image.revision=$sha" --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY")
           docker build --no-cache --pull "${labels[@]}" -t "cyberaudit-api:$tag" apps/api
           docker build --no-cache --pull "${labels[@]}" -t "cyberaudit-validator:$tag" apps/validator
@@ -449,3 +453,49 @@ jobs:
           name: release-images-${{ env.TAG }}
           path: release/
           retention-days: 14
+
+  # Sprint 06.6 (R46): publication of the release images to the GitHub container registry
+  # by CI, pushed from the scanned artifact and recorded by digest. OPT-IN: runs only when
+  # the repository variable PUBLISH_GHCR is "true" (the packages then live in the owner's
+  # account: visibility, storage and billing are the owner's decision). Signing is not done
+  # here: the signing key is in Vault (transit, not exportable) and the release is signed
+  # by the release signer with infra/release/promote.sh, which also re-checks the gate.
+  publish-images:
+    name: Publish images (GHCR, opt-in)
+    runs-on: ubuntu-latest
+    needs: [release-images]
+    if: github.event_name == 'push' && vars.PUBLISH_GHCR == 'true'
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-images-${{ needs.release-images.outputs.tag }}
+          path: release
+      - name: Verify the artifact
+        working-directory: release
+        run: sha256sum --quiet -c SHA256SUMS
+      - name: Push by digest
+        env:
+          TAG: ${{ needs.release-images.outputs.tag }}
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          owner=$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
+          gunzip -c "release/pilot-images-$TAG.tar.gz" | docker load -q
+          printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for i in pilot-api pilot-web pilot-backup; do
+            ref="ghcr.io/$owner/cyberaudit-$i:$TAG"
+            docker tag "cyberaudit-$i:$TAG" "$ref"
+            docker push -q "$ref" >/dev/null
+            digest=$(docker image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' "$ref" | grep "^ghcr.io/$owner/cyberaudit-$i@" | head -1)
+            docker buildx imagetools inspect "$digest" >/dev/null
+            echo "image=cyberaudit-$i:$TAG id=$(docker image inspect -f '{{.Id}}' "$ref") pushed=$digest" | tee -a release/REGISTRY-DIGESTS.txt
+          done
+          docker logout ghcr.io
+      - uses: actions/upload-artifact@v4
+        with:
+          name: registry-digests-${{ needs.release-images.outputs.tag }}
+          path: release/REGISTRY-DIGESTS.txt
+          retention-days: 90

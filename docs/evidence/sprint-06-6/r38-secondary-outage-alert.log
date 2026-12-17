@@ -1,0 +1,9 @@
+outage start (replica-storage stopped): 2026-12-17T22:05:31Z
+{"service": "archive-replicator", "stream": "audit", "event": "archive.replication_run", "level": "ERROR", "ts": "2026-12-17T22:06:07.274879+00:00", "outcome": "failed", "deep": true, "copied": 0, "copied_bytes": 0, "pending": 0, "lag_seconds": 0, "problems": 
+{"service": "archive-replicator", "stream": "audit", "event": "archive.replication_run", "level": "ERROR", "ts": "2026-12-17T22:07:19.722994+00:00", "outcome": "failed", "deep": false, "copied": 0, "copied_bytes": 0, "pending": 0, "lag_seconds": 0, "problems":
+{"service": "archive-replicator", "stream": "audit", "event": "archive.replication_run", "level": "ERROR", "ts": "2026-12-17T22:08:32.174872+00:00", "outcome": "failed", "deep": false, "copied": 0, "copied_bytes": 0, "pending": 0, "lag_seconds": 0, "problems":
+{"service": "archive-replicator", "stream": "audit", "event": "archive.replication_run", "level": "ERROR", "ts": "2026-12-17T22:09:44.715050+00:00", "outcome": "failed", "deep": false, "copied": 0, "copied_bytes": 0, "pending": 0, "lag_seconds": 0, "problems":
+--- alertmanager during outage
+ArchiveReplicationFailed critical active 2026-12-17T22:10:08.269Z
+secondary restarted: 2026-12-17T22:10:43Z
+{"service": "archive-replicator", "stream": "audit", "event": "archive.replication_run", "level": "INFO", "ts": "2026-12-17T22:11:45.762195+00:00", "outcome": "ok", "deep": false, "copied": 12, "copied_bytes": 156509, "pending": 0, "lag_seconds": 0, "problems": [], "problem_count": 0, "duration_s": 

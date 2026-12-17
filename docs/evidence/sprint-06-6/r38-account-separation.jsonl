@@ -1,0 +1,6 @@
+{"case": "secondary credential replica-writer on the PRIMARY archive (list)", "got": "refused:InvalidAccessKeyId", "result": "PASS"}
+{"case": "secondary credential replica-admin on the PRIMARY archive (list)", "got": "refused:InvalidAccessKeyId", "result": "PASS"}
+{"case": "secondary credential replica-reader on the PRIMARY archive (list)", "got": "refused:InvalidAccessKeyId", "result": "PASS"}
+{"case": "primary read identity (used by the replicator): write on the primary", "got": "refused:AccessDenied", "result": "PASS"}
+{"case": "primary read identity: delete a version on the primary", "got": "refused:AccessDenied", "result": "PASS"}
+{"case": "primary credential on the SECONDARY archive", "got": "refused:InvalidAccessKeyId", "result": "PASS"}
