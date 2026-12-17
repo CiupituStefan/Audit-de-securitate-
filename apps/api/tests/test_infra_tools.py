@@ -57,14 +57,28 @@ class FakeS3:
     def put_object(self, **kw: Any) -> dict[str, str]:
         key, body = kw["Key"], kw["Body"]
         vid = f"v{len(self.objects) + 1}"
-        self.objects.append({"Key": key, "VersionId": vid, "Body": body, "Size": len(body)})
+        self.objects.append(
+            {
+                "Key": key,
+                "VersionId": vid,
+                "Body": body,
+                "Size": len(body),
+                "Metadata": kw.get("Metadata") or {},
+            }
+        )
         return {"VersionId": vid}
 
-    def get_object(self, **kw: Any) -> dict[str, Any]:
-        o = next(
+    def head_object(self, **kw: Any) -> dict[str, Any]:
+        o = self._find(kw)
+        return {"Metadata": o["Metadata"], "ContentLength": o["Size"]}
+
+    def _find(self, kw: dict[str, Any]) -> dict[str, Any]:
+        return next(
             o for o in self.objects if o["Key"] == kw["Key"] and o["VersionId"] == kw["VersionId"]
         )
-        return {"Body": _Body(o["Body"])}
+
+    def get_object(self, **kw: Any) -> dict[str, Any]:
+        return {"Body": _Body(self._find(kw)["Body"])}
 
     def versions(self) -> list[dict[str, Any]]:
         return [
@@ -138,6 +152,33 @@ def test_ledger_of_another_bucket_is_refused() -> None:
     led.append(s3, [_entry(1)], NOW)
     loaded = replicate.Ledger.load(s3, BUCKET, s3.versions())
     assert any(p.startswith("ledger_broken") for p in loaded.problems)
+
+
+def test_interrupted_copy_is_adopted_injected_object_is_not() -> None:
+    """Sprint 06.6: a run stopped between a copy and its ledger batch leaves a locked,
+    unrecorded secondary version. It is adopted (recorded as known, never restored) only
+    if its metadata names a known primary version and its hash matches; an injected
+    object or a forged one stays ``replica_unrecorded``."""
+    primary, secondary = FakeS3(), FakeS3()
+    good = b"backup bytes"
+    sha = hashlib.sha256(good).hexdigest()
+    primary.put_object(Key="backups/s1/db.enc", Body=good)  # primary version v1
+    p_index = {("backups/s1/db.enc", "v1"): {"Key": "backups/s1/db.enc", "VersionId": "v1"}}
+    led = replicate.Ledger(BUCKET)
+    meta = {"src-version": "v1", "replica-sha256": sha}
+    secondary.put_object(Key="backups/s1/db.enc", Body=good, Metadata=meta)  # interrupted copy
+    secondary.put_object(Key="backups/s1/db.enc", Body=b"injected")  # no metadata
+    secondary.put_object(Key="backups/s1/db.enc", Body=b"forged", Metadata=meta)  # lies
+    unrecorded = [("backups/s1/db.enc", v) for v in ("v1", "v2", "v3")]
+    adopted, left = replicate.adopt_interrupted(
+        primary, secondary, BUCKET, unrecorded, p_index, led, NOW
+    )
+    assert [a["dst_version"] for a in adopted] == ["v1"] and adopted[0]["adopted"] is True
+    assert left == [("backups/s1/db.enc", "v2"), ("backups/s1/db.enc", "v3")]
+    # Recorded in the ledger as known secondary versions, never as the restore copy.
+    reloaded = replicate.Ledger.load(secondary, BUCKET, secondary.versions())
+    assert reloaded.problems == [] and ("backups/s1/db.enc", "v1") in reloaded.all_dst
+    assert reloaded.entries == {}
 
 
 def test_skipped_prefixes() -> None:

@@ -1,0 +1,27 @@
+rollback test (R45): f8edc49bd7c6 -> 264cdcbe9832 -> f8edc49bd7c6
+=== 2026-12-17T23:07:32Z gate: 264cdcbe9832
+{"event": "release.verify", "image": "*", "check": "deploy", "result": "PASS", "detail": "release 264cdcbe98329d010352a4530adb7eda831a05f98913362a132aa781a275df47 verified"}
+gate exit=0
+  cyberaudit-pilot-api-1 id=sha256:62075cd34eb3184b899600473dd416c070dbae95cca64b93d15abcc4e833270a
+  cyberaudit-pilot-worker-1 id=sha256:62075cd34eb3184b899600473dd416c070dbae95cca64b93d15abcc4e833270a
+  cyberaudit-pilot-beat-1 id=sha256:62075cd34eb3184b899600473dd416c070dbae95cca64b93d15abcc4e833270a
+  cyberaudit-pilot-web-1 id=sha256:280c73548d199bd3df1c0a85ea5584fdcec858167b2de7c40119908a36fb4999
+  cyberaudit-pilot-backup-scheduler-1 id=sha256:f7ec8c1db670ca1d5e71952fea16759716c32285495a197cffa0613ac8caf573
+  cyberaudit-pilot-secrets-agent-1 id=sha256:62075cd34eb3184b899600473dd416c070dbae95cca64b93d15abcc4e833270a
+  cyberaudit-pilot-wal-shipper-1 id=sha256:f7ec8c1db670ca1d5e71952fea16759716c32285495a197cffa0613ac8caf573
+OK 516e0437bac5898831a47a737848ac65960bea73dccddfbd184c6bcfddb68f06 matches baseline 0ca6e058-a661-498a-826b-40f559bdbec6
+  edge: 200
+2026-12-17T23:08:09Z post-backup marker activity: admin login + MFA -> 200 authenticated
+=== 2026-12-17T23:08:09Z gate: f8edc49bd7c6
+{"event": "release.verify", "image": "*", "check": "deploy", "result": "PASS", "detail": "release f8edc49bd7c600dc905c6ba86c7ee7dc555e7f231c593356f419735358b68fdb verified"}
+gate exit=0
+  cyberaudit-pilot-api-1 id=sha256:fad220dbd9cbea802b5ed738ac7d1daed76d09ca9218d82f8f6d57fe8da0b160
+  cyberaudit-pilot-worker-1 id=sha256:fad220dbd9cbea802b5ed738ac7d1daed76d09ca9218d82f8f6d57fe8da0b160
+  cyberaudit-pilot-beat-1 id=sha256:fad220dbd9cbea802b5ed738ac7d1daed76d09ca9218d82f8f6d57fe8da0b160
+  cyberaudit-pilot-web-1 id=sha256:4d2e08131d7a97e2f12ab17a3adf8c4f6c3690af397aeba2a382749fbbdef08d
+  cyberaudit-pilot-backup-scheduler-1 id=sha256:5260efd3455de1dec4ec4c977bf68e021982651694541ee7174b492c65c5e7b8
+  cyberaudit-pilot-secrets-agent-1 id=sha256:fad220dbd9cbea802b5ed738ac7d1daed76d09ca9218d82f8f6d57fe8da0b160
+  cyberaudit-pilot-wal-shipper-1 id=sha256:5260efd3455de1dec4ec4c977bf68e021982651694541ee7174b492c65c5e7b8
+OK 516e0437bac5898831a47a737848ac65960bea73dccddfbd184c6bcfddb68f06 matches baseline 0ca6e058-a661-498a-826b-40f559bdbec6
+  edge: 200
+2026-12-17T23:08:47Z post-backup marker activity: admin login + MFA -> 200 authenticated

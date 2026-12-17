@@ -1,0 +1,9 @@
+release gate: PASS
+2026-12-17T23:01:48Z loading images
+Loaded image: cyberaudit-pilot-api:f8edc49bd7c6
+Loaded image: cyberaudit-pilot-web:f8edc49bd7c6
+Loaded image: cyberaudit-pilot-backup:f8edc49bd7c6
+2026-12-17T23:01:59Z promoted and signed pilot-api sha256:fad220dbd9cbea802b5ed738ac7d1daed76d09ca9218d82f8f6d57fe8da0b160
+2026-12-17T23:02:00Z promoted and signed pilot-web sha256:4d2e08131d7a97e2f12ab17a3adf8c4f6c3690af397aeba2a382749fbbdef08d
+2026-12-17T23:02:01Z promoted and signed pilot-backup sha256:5260efd3455de1dec4ec4c977bf68e021982651694541ee7174b492c65c5e7b8
+2026-12-17T23:02:01Z release manifest: infra/release/releases/f8edc49bd7c6.json

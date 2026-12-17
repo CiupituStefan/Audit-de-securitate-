@@ -1,0 +1,14 @@
+SMTP relay outage test (pilot relay = local Mailpit catcher; synthetic recipient on example.com, no external delivery): 2026-12-17T23:04:23Z
+ Container cyberaudit-pilot-mail-relay-1 Stopped 
+mail-relay stopped: 2026-12-17T23:04:23Z
+queued task 3048e027-8292-4181-94ba-e237172eff4e
+--- worker log events (Loki, tenant tech): 5 x 'email delivery attempt failed' (WARNING, attempts 1-5), 1 x 'email delivery failed permanently' (ERROR, attempt 6); fields: recipient_domain=example.com, recipient_sha256, template, error=gaierror; no address, subject or body
+--- alertmanager during the outage
+MailDeliveryFailing warning active 2026-12-17T23:05:01.891Z
+ProbeFailed critical active 2026-12-17T23:06:56.813Z
+CriticalLogEvent critical active 2026-12-17T23:04:01.891Z
+MailDeliveryFailed critical active 2026-12-17T23:05:01.891Z
+(ProbeFailed = blackbox probe of the stopped relay; CriticalLogEvent = operator's own psql mistake at 23:03:40, see deploy log)
+ Container cyberaudit-pilot-mail-relay-1 Started 
+mail-relay restarted: 2026-12-17T23:07:13Z
+after restore: True

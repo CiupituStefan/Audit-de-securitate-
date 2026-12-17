@@ -55,7 +55,7 @@ services:
   # Buckets with Object Lock + default COMPLIANCE retention (same policy as the primary),
   # with the secondary's own retention administrator. Same script as the primary.
   replica-init:
-    image: cyberaudit-pilot-api:${CA_IMAGE_TAG:-local}
+    image: ${CA_API_IMAGE:-cyberaudit-pilot-api:${CA_IMAGE_TAG:-local}}  # R45: the gate-verified digest
     profiles: [init]
     user: "0:0"          # reads the root-owned admin credential; no capability kept
     cap_drop: [ALL]
@@ -79,9 +79,11 @@ services:
     logging: *logging
 
   replicator:
-    image: cyberaudit-pilot-api:${CA_IMAGE_TAG:-local}
+    image: ${CA_API_IMAGE:-cyberaudit-pilot-api:${CA_IMAGE_TAG:-local}}  # R45: the gate-verified digest
     entrypoint: ["python", "/replica/replicate.py"]
     command: ["run"]
+    # SIGTERM: the current object completes and its ledger batch is written (Sprint 06.6).
+    stop_grace_period: 120s
     user: "10001:10001"
     read_only: true
     cap_drop: [ALL]

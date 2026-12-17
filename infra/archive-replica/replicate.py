@@ -59,7 +59,9 @@ import hashlib
 import json
 import os
 import sys
+import signal
 import tempfile
+import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -76,6 +78,7 @@ BUCKETS = {
 SKIP_PREFIXES = ("_watch/", "_wormtest/")
 LEDGER_PREFIX = "_replica-ledger/"
 GENESIS = "0" * 64
+STOP = threading.Event()  # set by SIGTERM/SIGINT: stop between objects, keep the ledger whole
 CRED_ERRORS = {"InvalidAccessKeyId", "SignatureDoesNotMatch", "AccessDenied", "InvalidToken",
                "ExpiredToken", "Forbidden", "403"}
 INTEGRITY = {"primary_hash_mismatch", "replica_write_corrupt", "replica_missing", "replica_modified",
@@ -201,7 +204,8 @@ class Ledger:
                 led.problems.append(f"ledger_broken: seq {seq} does not continue the chain at {led.seq}")
                 break
             for e in doc.get("entries", []):
-                led.entries[(e["key"], e["src_version"])] = e
+                if not e.get("adopted"):
+                    led.entries[(e["key"], e["src_version"])] = e
                 led.all_dst.add((e["key"], e.get("dst_version") or ""))
             led.seq, led.head_sha = seq, hashlib.sha256(raw).hexdigest()
         return led
@@ -217,7 +221,8 @@ class Ledger:
         self.seq += 1
         self.head_sha = hashlib.sha256(raw).hexdigest()
         for e in entries:
-            self.entries[(e["key"], e["src_version"])] = e
+            if not e.get("adopted"):
+                self.entries[(e["key"], e["src_version"])] = e
             self.all_dst.add((e["key"], e.get("dst_version") or ""))
 
 
@@ -262,6 +267,43 @@ def copy_version(src, dst, bucket: str, v: dict, days: int, now: dt.datetime, wo
             "retain_until": until.isoformat()}, None
 
 
+def adopt_interrupted(src, dst, bucket: str, unrecorded: list[tuple[str, str]], p_index: dict,  # type: ignore[no-untyped-def]
+                      led: Ledger, now: dt.datetime) -> tuple[list[dict], list[tuple[str, str]]]:
+    """A run stopped between a copy and its ledger batch leaves locked secondary versions
+    that no entry names (they cannot be deleted). Such a version is ADOPTED, i.e.
+    recorded in the ledger as ``adopted`` (known, never used by restore), only if its
+    metadata names a primary version this replicator knows (``src-version``), its
+    re-hash equals its ``replica-sha256`` and, when the primary still holds that
+    version, the primary's own hash. Anything else stays ``replica_unrecorded``."""
+    adopted: list[dict] = []
+    left: list[tuple[str, str]] = []
+    for key, ver in unrecorded:
+        try:
+            head = _guard("replica", dst.head_object, Bucket=bucket, Key=key, VersionId=ver)
+            meta = head.get("Metadata") or {}
+            src_ver, claimed = meta.get("src-version"), meta.get("replica-sha256")
+            known = (key, src_ver) in p_index or (key, src_ver) in led.entries
+            if not (src_ver and claimed and known):
+                left.append((key, ver))
+                continue
+            sha = _hash_stream(_guard("replica", dst.get_object, Bucket=bucket, Key=key, VersionId=ver)["Body"])[0]
+            if (key, src_ver) in led.entries:
+                expected = led.entries[(key, src_ver)]["sha256"]
+            else:
+                expected = _hash_stream(_guard("primary", src.get_object, Bucket=bucket, Key=key,
+                                               VersionId=src_ver)["Body"])[0]
+            if sha != claimed or sha != expected:
+                left.append((key, ver))
+                continue
+            adopted.append({"key": key, "src_version": src_ver, "dst_version": ver, "sha256": sha,
+                            "size": head.get("ContentLength"), "adopted": True, "recorded": now.isoformat()})
+        except ClientError:
+            left.append((key, ver))
+    if adopted:
+        led.append(dst, adopted, now)
+    return adopted, left
+
+
 def replicate_bucket(src, dst, bucket: str, days: int, now: dt.datetime, *, copy: bool, deep: bool,
                      work: Path, max_copy: int) -> dict:  # type: ignore[no-untyped-def]
     problems: list[str] = []
@@ -271,7 +313,10 @@ def replicate_bucket(src, dst, bucket: str, days: int, now: dt.datetime, *, copy
     problems += led.problems
     problems += [f"ledger_quarantined: {k}" for k in led.quarantined]
     p_index = {(v["Key"], v["VersionId"]): v for v in p_versions if not _skip(v["Key"])}
-    r_index = {(v["Key"], v["VersionId"]): v for v in r_versions if not v["Key"].startswith(LEDGER_PREFIX)}
+    # Probe and test objects (``_watch/``, ``_wormtest/``: written by archive_watch and
+    # worm_test on either store) are never replicated, so they are not "unrecorded" on
+    # the secondary either; the ledger prefix is checked by Ledger.load.
+    r_index = {(v["Key"], v["VersionId"]): v for v in r_versions if not _skip(v["Key"])}
     ledger_keys = [v["Key"] for v in r_versions if v["Key"].startswith(LEDGER_PREFIX)]
     if len(ledger_keys) != len(set(ledger_keys)):
         led.problems.append("ledger_broken: a ledger object has more than one version")
@@ -301,7 +346,10 @@ def replicate_bucket(src, dst, bucket: str, days: int, now: dt.datetime, *, copy
         problems.append(f"replica_metadata_missing: {len(legacy)} copies without the source metadata, copied again")
         damaged.update(legacy)
     unrecorded = [k for k in r_index if k not in recorded_dst and k not in led.all_dst]
-    if unrecorded:  # e.g. a copy interrupted before its ledger entry, or an injected object
+    adopted: list[dict] = []
+    if unrecorded and copy and not led.problems:
+        adopted, unrecorded = adopt_interrupted(src, dst, bucket, unrecorded, p_index, led, now)
+    if unrecorded:  # e.g. an injected object, or a copy that fails the adoption checks
         problems.append(f"replica_unrecorded: {len(unrecorded)} versions not in the ledger (ignored by restore)")
     # The primary as the ledger remembers it (within the primary's retention).
     for (key, src_ver), e in led.entries.items():
@@ -312,6 +360,8 @@ def replicate_bucket(src, dst, bucket: str, days: int, now: dt.datetime, *, copy
     verified = 0
     if deep:  # re-hash both copies against the ledger
         for (key, src_ver), e in led.entries.items():
+            if STOP.is_set():
+                break
             if (key, src_ver) in damaged:
                 continue
             kw = {"VersionId": e["dst_version"]} if e.get("dst_version") else {}
@@ -338,6 +388,9 @@ def replicate_bucket(src, dst, bucket: str, days: int, now: dt.datetime, *, copy
     if copy and not led.problems:
         batch: list[dict] = []
         for v in pending[:max_copy] + repairs:
+            if STOP.is_set():  # SIGTERM: finish the ledger batch of what was copied, then exit
+                problems.append("run_interrupted: stop requested, remaining copies left for the next run")
+                break
             try:
                 entry, problem = copy_version(src, dst, bucket, v, days, now, work)
             except ClientError as exc:  # e.g. a version that vanished between list and get
@@ -360,7 +413,7 @@ def replicate_bucket(src, dst, bucket: str, days: int, now: dt.datetime, *, copy
         pending = [v for v in pending if (v["Key"], v["VersionId"]) not in led.entries]
     lag = int((now - pending[0]["LastModified"]).total_seconds()) if pending else 0
     return {"bucket": bucket, "primary_versions": len(p_index), "replicated_total": len(led.entries),
-            "copied": copied, "copied_bytes": copied_bytes, "repaired": repaired, "pending": len(pending), "lag_seconds": lag,
+            "adopted": len(adopted), "copied": copied, "copied_bytes": copied_bytes, "repaired": repaired, "pending": len(pending), "lag_seconds": lag,
             "deep_verified": verified, "ledger_seq": led.seq, "ledger_head": led.head_sha[:16],
             "problems": problems}
 
@@ -455,6 +508,11 @@ def main() -> None:
     rs.add_argument("set")
     rs.add_argument("out", type=Path)
     a = p.parse_args()
+    # Python is PID 1 in the container: without a handler SIGTERM is ignored and the run
+    # is killed (SIGKILL) mid-copy. With it, the current object completes and its ledger
+    # batch is written (compose: stop_grace_period).
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, lambda *_: STOP.set())
     if a.cmd == "verify":
         sys.exit(run_once(copy=False, deep=True))
     if a.cmd == "restore":
@@ -464,13 +522,13 @@ def main() -> None:
     interval = int(os.environ.get("REPLICA_INTERVAL", "300"))
     deep_every = int(os.environ.get("REPLICA_DEEP_INTERVAL", "86400"))
     last_deep = 0.0
-    while True:
+    while not STOP.is_set():
         deep = time.time() - last_deep >= deep_every
         run_once(copy=True, deep=deep)
         if deep:
             last_deep = time.time()
         Path(os.environ.get("REPLICA_READY_FILE", "/tmp/replica-ready")).touch()
-        time.sleep(interval)
+        STOP.wait(interval)
 
 
 if __name__ == "__main__":

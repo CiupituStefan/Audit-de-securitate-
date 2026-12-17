@@ -1,0 +1,64 @@
+gate + deploy of release f8edc49bd7c6: 2026-12-17T23:02:26Z
+{"event": "release.verify", "image": "pilot-api", "check": "signature", "result": "PASS", "detail": "signed by cyberaudit-release-v1.pub, commit f8edc49bd7c600dc905c6ba86c7ee7dc555e7f231c593356f419735358b68fdb"}
+{"event": "release.verify", "image": "pilot-api", "check": "attestation spdxjson", "result": "PASS", "detail": "signed"}
+{"event": "release.verify", "image": "pilot-api", "check": "attestation https://cyberaudit.invalid/attestations/release-gate/v1", "result": "PASS", "detail": "signed"}
+{"event": "release.verify", "image": "pilot-api", "check": "image-id", "result": "PASS", "detail": "sha256:fad220dbd9cbea802b5ed738ac7d1daed76d09ca9218d82f8f6d57fe8da0b160"}
+{"event": "release.verify", "image": "pilot-backup", "check": "signature", "result": "PASS", "detail": "signed by cyberaudit-release-v1.pub, commit f8edc49bd7c600dc905c6ba86c7ee7dc555e7f231c593356f419735358b68fdb"}
+{"event": "release.verify", "image": "pilot-backup", "check": "attestation spdxjson", "result": "PASS", "detail": "signed"}
+{"event": "release.verify", "image": "pilot-backup", "check": "attestation https://cyberaudit.invalid/attestations/release-gate/v1", "result": "PASS", "detail": "signed"}
+{"event": "release.verify", "image": "pilot-backup", "check": "image-id", "result": "PASS", "detail": "sha256:5260efd3455de1dec4ec4c977bf68e021982651694541ee7174b492c65c5e7b8"}
+{"event": "release.verify", "image": "pilot-web", "check": "signature", "result": "PASS", "detail": "signed by cyberaudit-release-v1.pub, commit f8edc49bd7c600dc905c6ba86c7ee7dc555e7f231c593356f419735358b68fdb"}
+{"event": "release.verify", "image": "pilot-web", "check": "attestation spdxjson", "result": "PASS", "detail": "signed"}
+{"event": "release.verify", "image": "pilot-web", "check": "attestation https://cyberaudit.invalid/attestations/release-gate/v1", "result": "PASS", "detail": "signed"}
+{"event": "release.verify", "image": "pilot-web", "check": "image-id", "result": "PASS", "detail": "sha256:4d2e08131d7a97e2f12ab17a3adf8c4f6c3690af397aeba2a382749fbbdef08d"}
+{"event": "release.verify", "image": "*", "check": "write-env", "result": "PASS", "detail": "infra/pilot/.env"}
+{"event": "release.verify", "image": "*", "check": "deploy", "result": "PASS", "detail": "release f8edc49bd7c600dc905c6ba86c7ee7dc555e7f231c593356f419735358b68fdb verified"}
+gate exit=0
+time="2026-12-17T23:02:41Z" level=warning msg="Found orphan containers (cyberaudit-pilot-loggen-run-a0a2f0fae5, cyberaudit-pilot-loggen-run-0a062831c4, cyberaudit-pilot-loggen-run-524486c791, cyberaudit-pilot-loggen-run-f8e36eaa75, cyberaudit-pilot-loggen-run-0a2db37a36, cyberaudit-pilot-loggen-run-4c7048e13d, cyberaudit-pilot-loggen-run-21786b02eb) for this project. If you removed or renamed this service in your compose file, you can run this command with the --remove-orphans flag to clean it up."
+ Container cyberaudit-pilot-beat-1 Recreate 
+ Container cyberaudit-pilot-backup-scheduler-1 Recreate 
+ Container cyberaudit-pilot-worker-1 Recreate 
+ Container cyberaudit-pilot-wal-shipper-1 Recreate 
+ Container cyberaudit-pilot-api-1 Recreate 
+ Container cyberaudit-pilot-secrets-agent-1 Recreate 
+ Container cyberaudit-pilot-beat-1 Recreated 
+ Container cyberaudit-pilot-wal-shipper-1 Recreated 
+ Container cyberaudit-pilot-api-1 Recreated 
+ Container cyberaudit-pilot-web-1 Recreate 
+ Container cyberaudit-pilot-web-1 Recreated 
+ Container cyberaudit-pilot-worker-1 Recreated 
+ Container cyberaudit-pilot-secrets-agent-1 Recreated 
+ Container cyberaudit-pilot-backup-scheduler-1 Recreated 
+ Container cyberaudit-pilot-worker-1 Starting 
+ Container cyberaudit-pilot-secrets-agent-1 Starting 
+ Container cyberaudit-pilot-api-1 Starting 
+ Container cyberaudit-pilot-backup-scheduler-1 Starting 
+ Container cyberaudit-pilot-wal-shipper-1 Starting 
+ Container cyberaudit-pilot-beat-1 Starting 
+ Container cyberaudit-pilot-worker-1 Started 
+ Container cyberaudit-pilot-secrets-agent-1 Started 
+ Container cyberaudit-pilot-api-1 Started 
+ Container cyberaudit-pilot-api-1 Waiting 
+ Container cyberaudit-pilot-backup-scheduler-1 Started 
+ Container cyberaudit-pilot-wal-shipper-1 Started 
+ Container cyberaudit-pilot-beat-1 Started 
+ Container cyberaudit-pilot-api-1 Healthy 
+ Container cyberaudit-pilot-web-1 Starting 
+ Container cyberaudit-pilot-web-1 Started 
+--- running containers (image, id)
+cyberaudit-pilot-api-1 127.0.0.1:5443/cyberaudit/pilot-api id=sha256:fad220dbd9cbea802b5ed738ac7d1daed76d09ca9218d82f8f6d57fe8da0b160
+cyberaudit-pilot-worker-1 127.0.0.1:5443/cyberaudit/pilot-api id=sha256:fad220dbd9cbea802b5ed738ac7d1daed76d09ca9218d82f8f6d57fe8da0b160
+cyberaudit-pilot-beat-1 127.0.0.1:5443/cyberaudit/pilot-api id=sha256:fad220dbd9cbea802b5ed738ac7d1daed76d09ca9218d82f8f6d57fe8da0b160
+cyberaudit-pilot-web-1 127.0.0.1:5443/cyberaudit/pilot-web id=sha256:4d2e08131d7a97e2f12ab17a3adf8c4f6c3690af397aeba2a382749fbbdef08d
+cyberaudit-pilot-backup-scheduler-1 127.0.0.1:5443/cyberaudit/pilot-backup id=sha256:5260efd3455de1dec4ec4c977bf68e021982651694541ee7174b492c65c5e7b8
+cyberaudit-pilot-secrets-agent-1 127.0.0.1:5443/cyberaudit/pilot-api id=sha256:fad220dbd9cbea802b5ed738ac7d1daed76d09ca9218d82f8f6d57fe8da0b160
+cyberaudit-pilot-wal-shipper-1 127.0.0.1:5443/cyberaudit/pilot-backup id=sha256:5260efd3455de1dec4ec4c977bf68e021982651694541ee7174b492c65c5e7b8
+--- setuid files in the running api container: [0]
+CapBnd:	0000000000000000
+NoNewPrivs:	1
+10001
+OK 516e0437bac5898831a47a737848ac65960bea73dccddfbd184c6bcfddb68f06 matches baseline 0ca6e058-a661-498a-826b-40f559bdbec6
+OK: the connected role has runtime privileges only
+2026-12-17T23:03:40Z post-backup marker activity: admin login + MFA -> 200 authenticated
+alembic: 0011
+note: CriticalLogEvent at 23:04 was caused by the operator's own mistaken 'psql -U postgres' check at 23:03:40 (peer authentication refused, logged FATAL by postgres); no service error

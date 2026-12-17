@@ -1,0 +1,19 @@
+{
+ "commit": "f8edc49bd7c600dc905c6ba86c7ee7dc555e7f231c593356f419735358b68fdb",
+ "images": {
+  "pilot-api": {
+   "digest": "sha256:fad220dbd9cbea802b5ed738ac7d1daed76d09ca9218d82f8f6d57fe8da0b160",
+   "image_id": "sha256:fad220dbd9cbea802b5ed738ac7d1daed76d09ca9218d82f8f6d57fe8da0b160"
+  },
+  "pilot-backup": {
+   "digest": "sha256:5260efd3455de1dec4ec4c977bf68e021982651694541ee7174b492c65c5e7b8",
+   "image_id": "sha256:5260efd3455de1dec4ec4c977bf68e021982651694541ee7174b492c65c5e7b8"
+  },
+  "pilot-web": {
+   "digest": "sha256:4d2e08131d7a97e2f12ab17a3adf8c4f6c3690af397aeba2a382749fbbdef08d",
+   "image_id": "sha256:4d2e08131d7a97e2f12ab17a3adf8c4f6c3690af397aeba2a382749fbbdef08d"
+  }
+ },
+ "registry": "127.0.0.1:5443/cyberaudit",
+ "workflow_run": "https://github.com/CiupituStefan/Audit-de-securitate-/actions/runs/50178007313"
+}

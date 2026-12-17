@@ -1578,6 +1578,18 @@ Output is one `archive.replication_run` event per run (Loki tenant `audit`).
   `REPLICA_LEDGER_QUARANTINE=<key>[,<key>]`: the object stays (it is locked) and is
   reported as quarantined.
 
+**Interrupted runs:**
+
+* `docker compose stop` sends SIGTERM. The replicator finishes the current object
+  and writes the ledger batch before it exits (grace period 120 s).
+* A copy left unrecorded by a harder interruption (SIGKILL, power loss) is adopted on
+  the next run, i.e. recorded as known and never used for restore, only if:
+  - its metadata names a primary version the replicator knows;
+  - its re-hash matches.
+
+  Otherwise it stays `replica_unrecorded`.
+* Probe and test objects (`_watch/`, `_wormtest/`) are ignored on both sides.
+
 **Restore from the secondary:**
 
 * A backup set:

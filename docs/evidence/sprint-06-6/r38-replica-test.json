@@ -75,19 +75,19 @@
   {
    "case": "object removed from the primary",
    "expected": "CRITICAL primary_missing",
-   "got": "CRITICAL replica_unrecorded: 1 versions not in the ledger (ignored by restore),primary_missing: set-A/part2.enc,primary_hash_mismatch: set-C/part0.enc sha256 differs from its recorded value",
+   "got": "CRITICAL primary_missing: set-A/part2.enc,primary_hash_mismatch: set-C/part0.enc sha256 differs from its recorded value",
    "result": "PASS"
   },
   {
    "case": "forged ledger object",
    "expected": "CRITICAL ledger_broken, nothing copied into that bucket",
-   "got": "CRITICAL copied=0 ledger_broken: seq 999 does not continue the chain at 4,replica_unrecorded: 1 versions not in the ledger (ignored by restore)",
+   "got": "CRITICAL copied=0 ledger_broken: seq 999 does not continue the chain at 4",
    "result": "PASS"
   },
   {
    "case": "forged ledger object quarantined",
    "expected": "copying resumes (3 copied), quarantine reported",
-   "got": "3 copied, ledger_quarantined: _replica-ledger/000000000999.json,replica_unrecorded: 1 versions not in the ledger (ignored by restore)",
+   "got": "3 copied, ledger_quarantined: _replica-ledger/000000000999.json",
    "result": "PASS"
   },
   {
