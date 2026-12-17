@@ -44,6 +44,14 @@ groups:
         labels: { severity: warning, tenant: tech }
         annotations:
           summary: "A Local Agent's log spool overflowed while the platform was unreachable; the oldest events were dropped"
+      # Sprint 06.5: from the logs kept in Loki (30 days), so a restart of the collector
+      # neither hides a missing backup nor raises a false one.
+      - alert: BackupMissing
+        expr: absent_over_time({service="backup"} |= "backup set" |= "written" [26h])
+        for: 30m
+        labels: { severity: critical, tenant: tech }
+        annotations:
+          summary: "No successful backup in the last 26 hours"
       # Sprint 06.5 (R8 PITR): WAL archiving and shipping. The RPO is the age of the
       # oldest WAL not yet in the WORM archive (plus the open segment, at most 60 s).
       - alert: WalArchiveFailing

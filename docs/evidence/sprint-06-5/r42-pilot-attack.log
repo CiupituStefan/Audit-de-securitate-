@@ -1,0 +1,84 @@
+# R42 controlled attack on the pilot (images bf9e44b2fe26), synthetic accounts of demo set 9d8f61
+# Each request from a throw-away container with its own address on the edge network; passwords not logged.
+2026-12-17T18:02:01Z accounts: outsider.9d8f61@example.com reviewer.9d8f61@example.com (synthetic, example.com)
+== 1. owner of A signs in from its usual source 172.20.0.50 (becomes a known source)
+2026-12-17T18:02:01Z A owner .50 {"login": 200, "body": "{\"status\":\"mfa_required\",\"user\":{\"id\":\"69cb0ad1-88f6-4225-bd2a-1c8dc61c7bc1\",\"email\":\"outsider.9d8f61@example.com\",\"full_name\":\"Radu Extern\",\"locale\":\"ro\",\"is_p", "ms": 111, "mfa": 200, "final": "authenticated"}
+== 2. attacker from 172.20.0.60: 5 wrong passwords, then the right one
+2026-12-17T18:02:02Z A attacker .60 {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 80}
+2026-12-17T18:02:02Z A attacker .60 {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 83}
+2026-12-17T18:02:02Z A attacker .60 {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 83}
+2026-12-17T18:02:02Z A attacker .60 {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 123}
+2026-12-17T18:02:02Z A attacker .60 {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 214}
+2026-12-17T18:02:02Z A attacker .60 {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 97}
+== 3. owner of A, same moment, from the known source .50
+2026-12-17T18:02:03Z A owner .50 {"login": 200, "body": "{\"status\":\"mfa_required\",\"user\":{\"id\":\"69cb0ad1-88f6-4225-bd2a-1c8dc61c7bc1\",\"email\":\"outsider.9d8f61@example.com\",\"full_name\":\"Radu Extern\",\"locale\":\"ro\",\"is_p", "ms": 119, "mfa": 401, "final": "{\"error\":{\"code\":\"auth.mfa_invalid_code\",\"message\":\"Codul de verificare este invalid sau a fost deja folosit.\"}}"}
+== 4. no enumeration: unknown address vs blocked source vs wrong password
+2026-12-17T18:02:04Z enum .61 {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 93}
+2026-12-17T18:02:04Z enum .60 blocked {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 81}
+== 5. owner of B signs in from 172.20.0.51 (known source)
+2026-12-17T18:02:04Z B owner .51 {"login": 200, "body": "{\"status\":\"mfa_required\",\"user\":{\"id\":\"939b4830-cd6e-420b-9f19-fd025fe6b1b4\",\"email\":\"reviewer.9d8f61@example.com\",\"full_name\":\"Ioana Revizor\",\"locale\":\"en\",\"is", "ms": 99, "mfa": 200, "final": "authenticated"}
+== 6. distributed guessing on B: 24 sources x 1 wrong password, paced under the per-address budget
+2026-12-17T18:02:05Z B attacker .100 {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 84}
+2026-12-17T18:02:12Z B attacker .101 {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 83}
+2026-12-17T18:02:19Z B attacker .102 {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 106}
+2026-12-17T18:02:26Z B attacker .103 {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 99}
+2026-12-17T18:02:33Z B attacker .104 {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 117}
+2026-12-17T18:02:40Z B attacker .105 {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 103}
+2026-12-17T18:02:47Z B attacker .106 {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 143}
+2026-12-17T18:02:54Z B attacker .107 {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 109}
+2026-12-17T18:03:01Z B attacker .108 {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 93}
+2026-12-17T18:03:08Z B attacker .109 {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 102}
+2026-12-17T18:03:15Z B attacker .110 {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 125}
+2026-12-17T18:03:22Z B attacker .111 {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 122}
+2026-12-17T18:03:29Z B attacker .112 {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 97}
+2026-12-17T18:03:36Z B attacker .113 {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 114}
+2026-12-17T18:03:43Z B attacker .114 {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 99}
+2026-12-17T18:03:50Z B attacker .115 {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 140}
+2026-12-17T18:03:57Z B attacker .116 {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 141}
+2026-12-17T18:04:04Z B attacker .117 {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 134}
+2026-12-17T18:04:11Z B attacker .118 {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 124}
+2026-12-17T18:04:18Z B attacker .119 {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 108}
+2026-12-17T18:04:25Z B attacker .120 {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 110}
+2026-12-17T18:04:32Z B attacker .121 {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 127}
+2026-12-17T18:04:39Z B attacker .122 {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 91}
+2026-12-17T18:04:46Z B attacker .123 {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 103}
+== 7. attack mode: right password from a new source, then from the known source
+2026-12-17T18:04:53Z B new source .140 {"login": 401, "body": "{\"error\":{\"code\":\"auth.invalid_credentials\",\"message\":\"Adresa de email sau parola este incorect\u0103.\"}}", "ms": 140}
+2026-12-17T18:04:54Z B owner .51 {"login": 200, "body": "{\"status\":\"mfa_required\",\"user\":{\"id\":\"939b4830-cd6e-420b-9f19-fd025fe6b1b4\",\"email\":\"reviewer.9d8f61@example.com\",\"full_name\":\"Ioana Revizor\",\"locale\":\"en\",\"is", "ms": 93, "mfa": 200, "final": "authenticated"}
+2026-12-17T18:04:54Z done
+== 3b. owner of A from the known source .50 again (new TOTP window; .60 is still blocked)
+2026-12-17T18:05:55Z A owner .50 {"login": 200, "body": "{\"status\":\"mfa_required\",\"user\":{\"id\":\"69cb0ad1-88f6-4225-bd2a-1c8dc61c7bc1\",\"email\":\"outsider.9d8f61@example.com\",\"full_name\":\"Radu Extern\",\"locale\":\"ro\",\"is_p", "ms": 134, "mfa": 200, "final": "authenticated"}
+
+## audit events (security-relevant, failures summarised in counts)
+18:02:01|outsider.9d8f61@example.com|auth.login|success||172.20.0.50|{"next": "mfa_required"}
+18:02:02|outsider.9d8f61@example.com|auth.source_locked|success||172.20.0.60|{"minutes": 15, "known_source": false, "source_locks_24h": 1}
+18:02:02|outsider.9d8f61@example.com|auth.login|denied|source_locked|172.20.0.60|{"reason": "source_locked"}
+18:02:03|outsider.9d8f61@example.com|auth.login|success||172.20.0.50|{"next": "mfa_required"}
+18:02:04|outsider.9d8f61@example.com|auth.login|denied|source_locked|172.20.0.60|{"reason": "source_locked"}
+18:02:04|reviewer.9d8f61@example.com|auth.login|success||172.20.0.51|{"next": "mfa_required"}
+18:04:18|reviewer.9d8f61@example.com|auth.distributed_attack_detected|success||172.20.0.119|{"minutes": 60, "failures_1h": 20}
+18:04:25|reviewer.9d8f61@example.com|auth.login|denied|attack_mode_unknown_source|172.20.0.120|{"reason": "attack_mode_unknown_source"}
+18:04:32|reviewer.9d8f61@example.com|auth.login|denied|attack_mode_unknown_source|172.20.0.121|{"reason": "attack_mode_unknown_source"}
+18:04:39|reviewer.9d8f61@example.com|auth.login|denied|attack_mode_unknown_source|172.20.0.122|{"reason": "attack_mode_unknown_source"}
+18:04:46|reviewer.9d8f61@example.com|auth.login|denied|attack_mode_unknown_source|172.20.0.123|{"reason": "attack_mode_unknown_source"}
+18:04:53|reviewer.9d8f61@example.com|auth.login|denied|attack_mode_unknown_source|172.20.0.140|{"reason": "attack_mode_unknown_source"}
+18:04:54|reviewer.9d8f61@example.com|auth.login|success||172.20.0.51|{"next": "mfa_required"}
+18:05:55|outsider.9d8f61@example.com|auth.login|success||172.20.0.50|{"next": "mfa_required"}
+
+## counts
+auth.distributed_attack_detected|success||1
+auth.login|denied|attack_mode_unknown_source|5
+auth.login|denied|source_locked|2
+auth.login|failure|invalid_credentials|26
+auth.login|success||5
+auth.mfa_verify|failure||1
+auth.mfa_verify|success||4
+auth.source_locked|success||1
+
+## mails (Mailpit)
+2026-12-17T18:02:02 outsider.9d8f61@example.com | Autentificarea de la o adresă de rețea a fost blocată
+2026-12-17T18:04:18 reviewer.9d8f61@example.com | Many failed sign-in attempts on your account
+
+## Alertmanager at 18:06
+BackupMissing active 2026-12-17T17:20:56 critical No successful backup in the last 26 hours
+DistributedLoginAttack active 2026-12-17T18:04:23 critical An account is under distributed password guessing (attack mode: only its known sources are accepted)

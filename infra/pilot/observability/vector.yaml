@@ -216,4 +216,9 @@ sinks:
     type: prometheus_exporter
     inputs: [vector_metrics, edge_metrics, job_metrics]
     address: 0.0.0.0:9598
-    flush_period_secs: 60
+    # A metric not updated within one flush period is dropped. 60 s dropped the backup
+    # counter a minute after each (daily) backup; 25 h keeps it for the 26 h rules.
+    flush_period_secs: 90000
+    # Without this the exporter stamps each sample with the time of the last update and
+    # Prometheus marks a rarely-updated counter stale 5 minutes later.
+    suppress_timestamp: true

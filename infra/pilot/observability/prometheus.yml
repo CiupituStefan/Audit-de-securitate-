@@ -11,6 +11,11 @@ scrape_configs:
   - job_name: prometheus
     static_configs: [{ targets: ["localhost:9090"] }]
   - job_name: vector
+    # Sprint 06.5: keep the "job" tag of the log-derived counters (backup, wal_ship,
+    # celery). Without it Prometheus renamed it to exported_job and the rules on
+    # cyberaudit_job_runs_total{job=...} matched nothing (WorkerNotProcessing,
+    # BackupFailed and WalShippingFailed could not fire; BackupMissing always fired).
+    honor_labels: true
     static_configs: [{ targets: ["vector:9598"] }]
   - job_name: loki
     scheme: https
