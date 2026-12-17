@@ -1533,3 +1533,222 @@ database engine.
 * Second-host DR: `docs/DR_SECOND_HOST.md`. Status **PREPARED, NOT EXECUTED**.
 * Synthetic data inventory and deletion plan: `docs/SYNTHETIC_DATA_PLAN.md`. Status
   **deletion NOT EXECUTED**.
+
+## 25. Sprint 06.6 procedures — archive resilience, signed releases, CA rotation
+
+### 25.1 Secondary WORM archive (R38)
+
+`infra/archive-replica` is a second S3 Object Lock (COMPLIANCE) store. It has its own
+TLS CA, its own identities and its own administrator credential: none of them is in
+the pilot Vault. The replicator **pulls** from the primary with the primary's
+read-only identity, so it can never write to or delete from the primary.
+
+On the secondary site, run as its administrator:
+
+```
+infra/archive-replica/init-replica.sh                       # CA, server cert, identities
+infra/archive-replica/init-replica.sh --import-primary DR_KIT/archive_reader.env PRIMARY_CA.crt
+docker compose -p cyberaudit-archive-replica -f infra/archive-replica/compose.yml --profile init run --rm replica-init
+docker compose -p cyberaudit-archive-replica -f infra/archive-replica/compose.yml up -d
+```
+
+* **Every run** (`REPLICA_INTERVAL`, default 300 s): new primary versions are copied
+  with their metadata and a COMPLIANCE lock, read back, and recorded in the
+  hash-chained ledger `_replica-ledger/`.
+* **Every day** (`REPLICA_DEEP_INTERVAL`): both sides are re-hashed against the
+  ledger.
+
+Output is one `archive.replication_run` event per run (Loki tenant `audit`).
+
+**Alerts:**
+
+| Alert | Meaning | Response |
+|---|---|---|
+| `ArchiveReplicationFailed` | a side is unreachable or a credential was refused | restore connectivity or credentials; the next run catches up |
+| `ArchiveReplicationIntegrity` | missing, modified or corrupt copy, delete marker, or broken ledger | investigate before anything else |
+| `ArchiveReplicationStale` | no successful run for 1 h | check the replicator |
+| `ArchiveReplicationLag` | the oldest unreplicated version is more than 1 h old | check the replicator and the network |
+
+**Problems found by a run:**
+
+* A damaged copy is written again from the primary as a new version, with a ledger
+  entry marked `repair`. The problem is still reported.
+* A ledger object that was injected (writer credential misuse) is reported as
+  `ledger_broken`. Once investigated, set
+  `REPLICA_LEDGER_QUARANTINE=<key>[,<key>]`: the object stays (it is locked) and is
+  reported as quarantined.
+
+**Restore from the secondary:**
+
+* A backup set:
+  ```
+  docker compose -p cyberaudit-archive-replica -f infra/archive-replica/compose.yml run --rm replicator python /replica/replicate.py restore SET OUT
+  ```
+  Each file is checked against the ledger and its metadata (exit 3 on any mismatch).
+  The set's MANIFEST HMAC is checked afterwards by `restore.sh`.
+* PITR from the secondary:
+  ```
+  PITR_SOURCE=secondary infra/pilot/drill/pitr_drill.sh ...
+  ```
+  This is the same drill as §24, reading the replica-reader credential.
+
+**Credential rotation:**
+
+* Secondary identities:
+  ```
+  init-replica.sh --rotate replica-admin|replica-writer|replica-reader
+  ```
+  then restart `replica-storage`.
+* Primary reader:
+  1. Use break-glass to write a new `secret_key` to `cyberaudit/archive/reader`.
+  2. Wait for the archive agent to re-render, then restart `archive-storage`.
+  3. Run `vaultctl.py escrow`.
+  4. Run `init-replica.sh --import-primary` with the new DR kit file.
+  5. Restart `replicator`.
+
+  Pending for R48.
+
+**Independence:** only real when the secondary runs in another account or provider,
+with an administrator who has no access to the primary host. In the pilot it shares the
+host (R38 partially mitigated).
+
+### 25.2 Registry, signed releases, deployment gate (R45)
+
+```
+infra/registry/init-registry.sh                       # CA, server cert, publisher/deployer identities
+docker compose -p cyberaudit-registry -f infra/registry/compose.yml up -d
+```
+
+1. **Promote** a CI release artifact. This runs on the release manager's machine,
+   with a Vault token of policy `release-signer`:
+   ```
+   COSIGN=/path/cosign VAULT_ADDR=... VAULT_CACERT=... VAULT_TOKEN_FILE=... \
+     infra/release/promote.sh ARTIFACT_DIR
+   ```
+   The result is `infra/release/releases/<tag>.json` (digests only). Commit it.
+2. **Deploy** through the gate:
+   ```
+   COSIGN=... infra/release/verify_deploy.sh infra/release/releases/<tag>.json --write-env infra/pilot/.env
+   ```
+   then start the pilot services. `.env` is written only if every image passed:
+   digest pin, trusted signature, SBOM and release-gate attestations, commit, not
+   revoked, image ID.
+3. **Rollback:** run the gate on the previous manifest
+   (`releases/<previous>.json --write-env ...`) and recreate the services. The
+   previous digests stay in the registry, because deletion is disabled.
+4. **Revoke an image:** append its digest to `infra/release/revoked-digests.txt`
+   with a comment, and commit. The gate then refuses it everywhere.
+5. **Revoke the signing key:**
+   1. Remove its public key from `infra/release/trusted-keys/`. Every release it
+      signed is refused from then on.
+   2. Create a new transit key `cyberaudit-release-v2` with break-glass.
+   3. Export its public key to `trusted-keys/`.
+   4. Re-promote the releases still needed.
+6. **GHCR** (optional): set the repository variable `PUBLISH_GHCR=true`. The CI job
+   then pushes the images by digest. It is not enabled: the packages would belong to
+   the repository owner's account.
+
+### 25.3 Vulnerabilities without a fix (R44)
+
+At every release, compare the scan with `docs/VULNERABILITY_EXCEPTIONS.md`:
+
+* a new HIGH or CRITICAL CVE gets a row, with status *needs investigation* until it
+  is analysed;
+* a CVE with a fix is rebuilt and moves to *fixed*.
+
+Never edit or filter the Trivy output. The compensating controls must stay in place,
+and CI checks the setuid one:
+
+* `cap_drop: [ALL]`;
+* `no-new-privileges`;
+* no setuid/setgid file in pilot-api;
+* non-root user, read-only root filesystem.
+
+### 25.4 Internal CA rotation (R37) — deadline 2027-02-12
+
+The pilot CA expires on 2027-03-12. The procedure below was tested in isolation by
+`infra/pilot/ca-rotation/ca_rotation_drill.py` (21/21). It has **not yet run on the
+pilot**.
+
+1. **Break-glass** (3 custodians), then generate the new root inside Vault:
+   ```
+   POST pki/root/generate/internal  issuer_name=pilot-ca-v2 key_name=pilot-ca-v2-key key_type=ec ttl=43800h
+   ```
+2. **Cross-sign:**
+   1. `POST pki/intermediate/cross-sign key_ref=pilot-ca-v2-key` returns a CSR.
+   2. Sign it with the old root:
+      `POST pki/issuer/<v1>/sign-intermediate use_csr_values=true`.
+   3. Import the result with `POST pki/issuers/import/cert`, as `pilot-ca-v2-cross`.
+3. **Distribute the trust bundle** (old root + new root) to every consumer **before**
+   any server certificate changes:
+   * the services' rendered `ca.crt` files;
+   * the edge;
+   * `infra/pilot/secrets/pilot_ca.crt`;
+   * the DR kit;
+   * every enrolled Local Agent's `gateway-ca.pem`, either with a re-enrolment using
+     `--server-ca BUNDLE`, or by replacing the file under its state directory.
+
+   Track agents that do not confirm: they are *offline agents*.
+4. **Switch the default issuer** (`POST pki/config/issuers default=pilot-ca-v2`), then
+   renew the server certificates. Each server serves leaf + cross-certificate, so
+   clients that still trust only the old root keep working until 2027-03-12.
+5. **Revoke the replaced old leaf certificates** (`POST pki/revoke`) once each one has
+   been re-issued, and check the CRL of issuer v1.
+6. **Offline agents:** an agent that kept only the old root fails closed after
+   2027-03-12 (`certificate has expired`) and must be re-enrolled with the bundle.
+   Nothing is weakened to keep it running.
+7. **Rollback** (any time before step 8): set the default issuer back to `pilot-ca-v1`
+   and renew. Certificates already issued by v2 stay valid for bundle clients.
+8. **Retire the old CA** only after every service and agent has confirmed the new
+   bundle and every old leaf has been re-issued. Until then the old CA is neither
+   revoked nor deleted.
+9. **Audit:** every step is in the Vault audit log. Record the dates and the list of
+   migrated agents in the change record.
+
+The **agent CA** (`CA_AGENT_CA_CERTIFICATE`, application level, 10 years) is a
+separate CA, and this rotation does not affect it.
+
+### 25.5 Multi-host readiness (R39)
+
+```
+python3 infra/pilot/vaultctl.py cluster --user ADMIN > cluster.json
+python3 infra/pilot/dr-site/multihost_check.py --cluster cluster.json --hosts hosts.json   # or --detect-local
+```
+
+Exit codes:
+
+* 0: every host and every site can be lost while keeping a quorum.
+* 1: not ready.
+* 2: input error.
+
+`dr-site/hosts.example.json` shows the inventory format. Host ids are machine
+identities, never container names. The pilot result is **not ready**: one machine.
+
+### 25.6 Mail delivery failures
+
+* `MailDeliveryFailing` (warning): more than 3 failed attempts in 15 minutes.
+* `MailDeliveryFailed` (critical): a message was abandoned after 6 attempts.
+* `MailPartlyRefused`: the relay refused a recipient.
+
+What to check: relay reachability, the TLS certificate of the relay, credentials (in
+Vault) and the provider's status. Messages are never logged with address, subject or
+body. The logs keep only the recipient domain, a hash, the template and the
+Message-ID, so the user can be identified through the application only.
+
+### 25.7 Vault changes made in Sprint 06.6
+
+Made with break-glass (custodian shares 1, 3 and 5); the root token was revoked
+afterwards.
+
+* Secrets engine `transit` mounted, with key `cyberaudit-release`:
+  * ECDSA P-256;
+  * `exportable=false`, `allow_plaintext_backup=false`;
+  * deletion not allowed.
+* Policy `release-signer` (`infra/pilot/vault/policies/release-signer.hcl`):
+  * sign/verify with that key only;
+  * read its public key.
+* Release tokens are short-lived (3 h), non-renewable orphan tokens with that policy.
+  They are issued to the release manager per promotion and kept under
+  `secrets/custodians/session/`, which is never committed.
+* The application AppRoles, the PKI and the database engine are unchanged.
+* `infra-alice` (admin-infra) still has no access to transit.

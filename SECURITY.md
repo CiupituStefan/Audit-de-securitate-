@@ -707,3 +707,49 @@ The product is **not production-ready**. QES stays disabled: no QTSP is integrat
 - **Monitoring (R43).** Rules on backup, WAL-shipping and worker counters could not fire
   because of label and timestamp handling between Vector and Prometheus; fixed and
   verified on the pilot.
+
+## Sprint 06.6 — external infrastructure, archive resilience, trust integration
+
+The product is **not production-ready**. No external service was available in this
+environment: no second host, QTSP, public domain, SMTP provider or registry account.
+Every integration that needs one is **NOT EXECUTED**, and none was simulated to claim a
+PASS.
+
+- **Second WORM copy (R38).** A separately administered Object Lock store with its own
+  CA, identities and admin credential, none of them in the pilot Vault. A replicator
+  pulls with the primary's **read-only** identity, locks each copy (COMPLIANCE), reads
+  it back, and records it in a hash-chained ledger. It detects and alerts on:
+  - missing, modified or corrupt copies;
+  - delete markers;
+  - a forged or broken ledger;
+  - an outage of either side;
+  - a refused credential.
+
+  Tested in isolation (17/17) and on the pilot: WORM test 30/30 on the secondary,
+  identity separation 6/6, outage alert and catch-up, PITR restore from the secondary.
+  It runs on the **same host**, so it is not yet independent.
+- **Signed releases (R45).** Images are deployed only by digest, after:
+  - a cosign signature with a non-exportable Vault transit key;
+  - signed SBOM and release-gate attestations;
+  - checks of the commit, the revocation list and the image ID.
+
+  The gate fails closed; a defect that let it fail open was found and fixed during
+  this sprint, with regression cases. Registry identities follow least privilege:
+  publisher push, deployer pull only, nobody can delete. No public transparency log
+  is used.
+- **Unfixed HIGH vulnerabilities (R44).** Every finding is analysed in
+  `docs/VULNERABILITY_EXCEPTIONS.md`, and the scanner output is never edited.
+  Compensating controls on every application container: no capabilities,
+  `no-new-privileges`, no setuid/setgid files in the API image (checked in CI),
+  non-root, read-only root.
+- **Internal CA rotation (R37).** The procedure (new root inside Vault, cross-signature,
+  trust bundle first, revocation of replaced leaves, rollback) passed an isolated
+  drill. Agents that are offline past the old root's expiry fail closed. The old CA is
+  not revoked before every client is migrated.
+- **QES (R24).** Unchanged: never declared without a real qualified signature validated
+  end to end by EU DSS (`TOTAL_PASSED` + `QESig`). A provider's `qualified=true` is
+  never used.
+- **Monitoring.** `ArchiveRetentionDrift` could never fire (text match against compact
+  JSON); it was fixed (R46). Mail delivery failures now alert (R47).
+- **Credential hygiene (R48).** Pilot credentials shown in an operator session were
+  rotated, except the primary archive read-only credential, which needs custodians.

@@ -1,17 +1,42 @@
 # Disaster recovery on a second host (R8, R30, R39)
 
-**Status: PREPARED, NOT EXECUTED.** No second host was available in Sprint 06.5. There
-was also no second availability zone and no second provider account. The GCP/AWS
-credentials of the environment were invalid in Sprint 06.4. A second "host" made of
-containers on the same machine is **not** a second host, so it was not used as one.
+**Status: PREPARED, NOT EXECUTED** (re-checked in Sprint 06.6). No second host was
+available, nor a second availability zone or a second provider account:
 
-Only the following was executed, on the pilot host:
+* the GCP connector of the environment answers `CREDENTIALS_MISSING` and has no
+  project;
+* the AWS credentials are invalid.
 
-- PITR from the WORM archive into a new, isolated instance;
+A second "host" made of containers on the same machine is **not** a second host, so it
+was not used as one. `infra/pilot/dr-site/multihost_check.py` confirms it: the 3 Vault
+voters are on one machine (`machine-id`), and the loss of that machine loses the
+quorum (`docs/evidence/sprint-06-6/r39-multihost-check-pilot.json`).
+
+Executed on the pilot host only:
+
+- PITR from the WORM archive into a new, isolated instance (Sprint 06.5);
+- **Sprint 06.6:** PITR from the **secondary** archive copy
+  (`infra/archive-replica`). The recovered database is identical to the live one
+  (`docs/evidence/sprint-06-6/r38-secondary-pitr-restore.log`);
 - restore of the documents bucket into a new, isolated object store;
-- the full DR drill into a new Compose project (Sprint 06.4, `dr_drill.sh`).
+- the full DR drill into a new Compose project (Sprint 06.4, `dr_drill.sh`);
+- **Sprint 06.6:** deployment of the application from the signed registry digests
+  through the deploy gate (`infra/release/verify_deploy.sh`). This is the same step
+  that site B runs.
 
 None of this proves recovery after the loss of the host itself.
+
+### Sprint 06.6 additions to the procedure
+
+* **Before step 1 of §3,** run `multihost_check.py --hosts <inventory>` against the
+  real nodes. It must exit 0 before any HA claim is made.
+* **The archive (site C)** is `infra/archive-replica` deployed by site C's own
+  administrator (`docs/OPERATIONS.md` §25.1). Recovery reads from it with
+  `PITR_SOURCE=secondary` and `replicate.py restore`.
+* **Images on site B** come from the registry by digest through the deploy gate.
+  They are not loaded from an unverified tarball (§25.2).
+* **Internal CA:** site B's services must trust the bundle during the CA rotation
+  (§25.4, before 2027-03-12).
 
 ## 1. Target topology
 
