@@ -14,7 +14,7 @@ reproduction steps and impact. We aim to acknowledge reports within 3 business d
 |---|---|---|---|
 | Passwords | Argon2id hashing, transparent rehash, policy: ≥12 chars and 3 of 4 character classes | `core/security.py` | ✅ |
 | Login | Generic error message, timing equalisation for unknown users | `routes/auth.py` | ✅ |
-| Brute force | Per-IP and per-email rate limit (Redis), account lockout after 5 failures for 15 min, MFA attempt limit | `core/rate_limit.py`, `routes/auth.py` | ✅ |
+| Brute force | Per-IP and per-email rate limit (Redis); 5 wrong passwords block the source (account + IP / IPv6 /64) with progressive backoff, distributed guessing switches the account to known-sources-only (Sprint 06.5, R42); account lockout for wrong MFA codes | `core/rate_limit.py`, `services/account_protection.py`, `routes/auth.py` | ✅ |
 | MFA | TOTP (RFC 6238), ±1 step drift, replay protection (last used step stored), 10 single-use recovery codes stored hashed | `core/mfa.py` | ✅ |
 | MFA policy | Mandatory for platform admins, `org_admin`, `lead_auditor`, `auditor`, `client_admin`; enforced once enabled for any user | `services/users.py`, `api/deps.py` | ✅ |
 | Secrets at rest | TOTP secrets encrypted with Fernet (AES-128-CBC + HMAC-SHA256) using `CA_ENCRYPTION_KEY` | `core/crypto.py` | ✅ |
@@ -666,3 +666,44 @@ production use. The pilot holds synthetic data only.
 - **Demo audit.** The demo script has no side effects on import and runs with a unique
   run id. The demo stops at publication because the publication policy requires a
   qualified signature; no status or business rule was changed to bypass it.
+
+
+## Sprint 06.5 — final deployment verification and resilience
+
+The product is **not production-ready**. QES stays disabled: no QTSP is integrated
+(R24). DR on a second physical host was NOT EXECUTED (R39).
+
+- **Lockout without denial of service (R42).** Brute-force protection is kept and is
+  now per source. Five wrong passwords block that account **from that address** (IPv4
+  address, IPv6 /64), with progressive backoff. The account itself is not locked, so
+  someone who knows a colleague's address cannot lock them out. Many failures from many
+  addresses (≥ 20 in an hour) switch the account to **attack mode** for 60 minutes:
+  only addresses where the user completed an MFA sign-in or a password reset in the
+  last 90 days are accepted. Every refusal returns the same answer as a wrong password,
+  with the same timing, so there is no enumeration. The owner is e-mailed; the audit
+  log records `auth.source_locked` and `auth.distributed_attack_detected`; the alerts
+  `DistributedLoginAttack` and `LoginSourceBlockBurst` are raised. Recovery is a
+  sign-in from a usual device, or a password reset. Wrong MFA codes still lock the
+  account: whoever sends them already holds the password. Tested by the API suite and
+  by a controlled attack on synthetic pilot accounts: the legitimate user kept access.
+  **Limits:** users behind the attacker's address (shared NAT) share its block; a new
+  device during attack mode needs a password reset.
+- **Reproducible images (R40).** Base images are pinned by digest. Release images are
+  rebuilt from scratch at the commit in CI, with an SPDX SBOM and a vulnerability and
+  secret scan per image. The gate blocks secrets and fixable CRITICAL findings. The
+  pilot runs images loaded from that artifact, checked against the build record. Tools
+  not used at run time were removed from the images: npm/corepack/yarn (web), gosu
+  (backup), the system pip (API). Images are not signed and there is no registry or
+  provenance attestation yet.
+- **Backup roles (R27).** The logical-dump role stays read-only, with no other
+  attribute. Physical base backups use a separate login: REPLICATION only, no database
+  access, replication protocol only.
+- **WAL in the archive.** WAL segments are encrypted (AES-256), authenticated (HMAC)
+  and hashed before they leave the host. Restore rejects any renamed, altered or forged
+  object (tested 4/4) and refuses a broken chain.
+- **WORM limits (R38).** Software locks hold against every S3 identity, the retention
+  administrator included. They do not hold against the storage administrator (host
+  root). There is no second archive copy.
+- **Monitoring (R43).** Rules on backup, WAL-shipping and worker counters could not fire
+  because of label and timestamp handling between Vector and Prometheus; fixed and
+  verified on the pilot.

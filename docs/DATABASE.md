@@ -689,3 +689,35 @@ and worker can read and write them; the owner holds the DDL.
 No new database login was added. `pg_hba.conf`: `vault_root` is now accepted from the
 addresses of the **three** Vault raft nodes (R30: whichever is active connects). The DR drill (OPERATIONS §23.8) restored the database at
 revision 0011, with 1.0 M synthetic rows, onto a new cluster.
+
+## Sprint 06.5 — WAL archiving and the base backup login (no schema change)
+
+Alembic head stays **`0011`**. The schema did not change. The pilot was redeployed from
+the rebuilt images, and the migration job confirmed `0011`.
+
+**Continuous archiving** (`infra/pilot/compose.yml`, service `postgres`):
+
+| Setting | Value | Why |
+|---|---|---|
+| `wal_level` | `replica` | enough for archive recovery and base backups |
+| `archive_mode` | `on` | every completed segment goes to `archive_command` |
+| `archive_command` | `/etc/cyberaudit/archive_wal.sh %p %f` | atomic copy to `/wal-archive/pending` (volume `pgwal`). A name that exists with different content is refused (exit 1); identical content exits 0 |
+| `archive_timeout` | `60` | a segment at least every minute, which bounds the RPO |
+| `wal_recycle` | `off` | a forced switch writes a short, compressible segment instead of an old recycled one (about 16–68 KB compressed instead of 16 MiB) |
+
+`wal-shipper` then encrypts and uploads each segment to the WORM archive
+(OPERATIONS §24.2). Recovery always runs into a **new** volume, in an isolated
+container. The primary is never restored in place.
+
+**Logins:**
+
+| Login | Attributes | Grants | `pg_hba.conf` |
+|---|---|---|---|
+| `cyberaudit_backup` | LOGIN, NOREPLICATION | `pg_read_all_data`, CONNECT on `cyberaudit` | `hostssl cyberaudit` from the data network |
+| `cyberaudit_basebackup` (new) | LOGIN, **REPLICATION**, connection limit 2 | none, not even CONNECT | `hostssl replication` from the data network; every other replication connection rejected |
+
+The REPLICATION attribute is kept off `cyberaudit_backup`, because `db-roles-bootstrap`
+(R27) refuses a backup role with any attribute beyond LOGIN. The clean deploy found this
+conflict when an earlier 06.5 change had put REPLICATION on it; the check was kept and
+the attribute moved to its own login. Both passwords are Vault static roles (`backup`,
+`basebackup`). A new cluster creates both roles in `postgres-init/10-roles.sh`.

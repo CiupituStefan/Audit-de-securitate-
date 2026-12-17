@@ -90,11 +90,14 @@ step 9.
      last set.
 6. **Start the application.**
    - Start everything with `docker compose up -d`, migrations included.
-   - Run `alembic current`, which must be the head (`0011`).
+   - Check that `alembic_version` holds the head (`0011`). Read it as a DBA: the runtime
+     role cannot run `alembic current`, because it cannot `SET ROLE` to the owner.
    - Run `python -m app.cli db-integrity-check` and `python -m app.cli backup-verify
      --expected-revision 0011`. Both must be OK.
 7. **Start WAL archiving and backups on B, then take a base backup at once.** The
-   restore starts a new timeline (`.history` file).
+   restore starts a new timeline (`.history` file). The base backup uses the
+   REPLICATION-only login `cyberaudit_basebackup` (Vault static role `basebackup`).
+   Its Vault static role must exist on B before the first backup (OPERATIONS §24.3).
 8. **Move the public name to B.** The ACME overlay issues the certificate.
 9. **Verify before opening:**
    - an MFA sign-in;

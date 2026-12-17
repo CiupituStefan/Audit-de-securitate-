@@ -1,0 +1,40 @@
+[01] PASS       login: wrong password 401; correct password -> mfa_enrollment_required; API before MFA 403
+[02] PASS       MFA: wrong code 401; 10 recovery codes; new login -> mfa_required -> verify -> authenticated; notification mail 'Autentificarea multi-factor a fost activată'
+[03] PASS       organizations + invitations: provider/client/other created and linked; 3 invitations delivered by SMTP and accepted (RO links: True); each user enrolled TOTP; status at first login: {'lead': 'mfa_enrollment_required', 'reviewer': 'mfa_enrollment_required', 'cadmin': 'mfa_enrollment_required', 'outsider': 'mfa_enrollment_required'}
+[04] PASS       audit: audit 4b77740c-1439-4c1c-b3d3-e7f2a4d9c4af status DRAFT
+[05] PASS       scope approval: provider approving its own scope -> 403; client approved version c81fc5b4
+[06] PASS       authorization: EICAR upload -> 415; signed PDF -> 201; ClamAV verdicts {'autorizare-semnata.pdf': 'clean'} after 4 s; client approved; audit IN_PROGRESS; reviewer added
+[07] PASS       inventory: asset + software declared by the client (Apache httpd 2.4.49, CPE); auditor verification -> 200
+[08] PASS       evidence: evidence document -> 201 (ClamAV-scanned, encrypted storage); match confirmed with note
+[09] PASS       vulnerability analysis: correlate -> created 1 rule cpe-version-rule/1; CVE-2021-41773 proposed as POTENTIAL_MATCH (never auto-confirmed); KEV True; NVD record imported offline from the official API
+[10] PASS       risk: assessment saved: {"score": null, "level": "INSUFFICIENT_DATA"}; remediation recorded
+[11] PASS       auditor review: report v1 snapshot 7c6393af93a6…; 1 item decisions; review completed
+[12] PASS       four-eyes: lead auditor approving -> 403 {'error': {'code': 'auth.forbidden', 'message': 'Nu aveți permisiunea de a efectua această; independent reviewer approved
+[13] PASS       PDF/A report: status APPROVED after 8 s; PDF 63391 bytes sha 531afb60d7f2… = stored; X-Content-SHA256 match True; PDF/A validation reported by verify (step 14)
+[14] PASS       validation: verify {"snapshot_hash_ok": true, "final": true, "artifacts_stored_ok": true, "reproducible": true, "signature_ok": null, "artifact_profile": "pdfa-2b/1", "pdfa_status": "PASSED"}; signature request -> 409 {'error': {'code': 'report.signature_unavailable', 'message': 'Nu este configura (qualified signing disabled: no QTSP)
+[15] INCOMPLETE client download: publication without the required signature refused -> 409 {'error': {'code': 'report.invalid_transition', 'message': 'Tranziția ; client sees 0 reports, download of the unpublished version -> 404; other organisation -> 404. Not presented as signed; client delivery needs a qualified signature (R24)
+password reset (EN): mail subject 'Reset your CYBERAUDIT PRO password', link /en/: True; old password -> 401; new password -> mfa_required (MFA still required); old session -> 401
+audit completion -> 403 {'error': {'code': 'auth.forbidden', 'message': 'Nu aveți permisiunea de a efectua această acțiune.'
+mails per user: {
+ "lead": [
+  "Autentificarea multi-factor a fost activată",
+  "Invitație în CYBERAUDIT PRO",
+  "Notificare CYBERAUDIT PRO"
+ ],
+ "reviewer": [
+  "Autentificarea multi-factor a fost activată",
+  "Invitație în CYBERAUDIT PRO",
+  "Notificare CYBERAUDIT PRO",
+  "Reset your CYBERAUDIT PRO password"
+ ],
+ "cadmin": [
+  "Autentificarea multi-factor a fost activată",
+  "Invitație în CYBERAUDIT PRO",
+  "Notificare CYBERAUDIT PRO"
+ ],
+ "outsider": [
+  "Autentificarea multi-factor a fost activată"
+ ]
+}
+login rate limit hits (waited Retry-After): 0
+SUMMARY [('01', 'PASS'), ('02', 'PASS'), ('03', 'PASS'), ('04', 'PASS'), ('05', 'PASS'), ('06', 'PASS'), ('07', 'PASS'), ('08', 'PASS'), ('09', 'PASS'), ('10', 'PASS'), ('11', 'PASS'), ('12', 'PASS'), ('13', 'PASS'), ('14', 'PASS'), ('15', 'INCOMPLETE')]

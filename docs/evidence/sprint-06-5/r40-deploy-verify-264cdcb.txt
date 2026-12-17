@@ -1,0 +1,29 @@
+== redeploy 2026-12-17T18:23:37Z: CA_IMAGE_TAG bf9e44b2fe26 -> 264cdcbe9832 (CI run 50120656633; SHA256SUMS OK; image IDs = BUILD-RECORD)
+-- verified backup first
+{"archived_set": "cyberaudit-20261217T182338Z", "files": 7, "retain_until": "2027-01-21T18:24:18+00:00"}
+{"ts":"2026-12-17T18:24:19.000Z","service":"backup","level":"INFO","message":"backup set cyberaudit-20261217T182338Z written (revision 0011)"}
+backup-verify ok True {'authorization_documents': (5, 5, 0), 'technical_evidence': (0, 0, 0), 'report_pdf': (4, 4, 0), 'report_html': (4, 4, 0), 'signed_reports': (0, 0, 0)}
+1
+up --wait: 55 s, rc=0
+-- running images
+api cyberaudit-pilot-api:264cdcbe9832 sha256:62075cd34eb3184b899600473dd416c070dbae95cca64b93d15abcc4e833270a
+worker cyberaudit-pilot-api:264cdcbe9832 sha256:62075cd34eb3184b899600473dd416c070dbae95cca64b93d15abcc4e833270a
+beat cyberaudit-pilot-api:264cdcbe9832 sha256:62075cd34eb3184b899600473dd416c070dbae95cca64b93d15abcc4e833270a
+secrets-agent cyberaudit-pilot-api:264cdcbe9832 sha256:62075cd34eb3184b899600473dd416c070dbae95cca64b93d15abcc4e833270a
+web cyberaudit-pilot-web:264cdcbe9832 sha256:280c73548d199bd3df1c0a85ea5584fdcec858167b2de7c40119908a36fb4999
+backup-scheduler cyberaudit-pilot-backup:264cdcbe9832 sha256:f7ec8c1db670ca1d5e71952fea16759716c32285495a197cffa0613ac8caf573
+wal-shipper cyberaudit-pilot-backup:264cdcbe9832 sha256:f7ec8c1db670ca1d5e71952fea16759716c32285495a197cffa0613ac8caf573
+api Up 27 seconds (healthy)
+db-roles Exited (0) 35 seconds ago
+migrate Exited (0) 28 seconds ago
+web Up 11 seconds (healthy)
+worker Up 27 seconds (healthy)
+edge /api/v1/health/ready {"status":"ok","checks":{"database":"ok"}} 200
+alembic_version: 0011
+api: OK: the connected role has runtime privileges only
+worker: OK: the connected role has runtime privileges only
+no pip in the image
+2026-12-17T18:25:53Z post-backup marker activity: admin login + MFA -> 200 authenticated
+1 node online.
+OK 516e0437bac5898831a47a737848ac65960bea73dccddfbd184c6bcfddb68f06 matches baseline f3b4204c-2d78-40c2-b47a-1372b02eaa24
+backup-verify ok True {'authorization_documents': (5, 5, 0), 'technical_evidence': (0, 0, 0), 'report_pdf': (4, 4, 0), 'report_html': (4, 4, 0), 'signed_reports': (0, 0, 0)}

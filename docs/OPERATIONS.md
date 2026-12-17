@@ -1166,7 +1166,7 @@ Tests `infra/archive/worm_test.py` (run `20261213T173641Z`): **30/30 PASS**
 
 | Flow | Per identity | Per IP | Justification |
 |---|---|---|---|
-| login | 10/min per e-mail; 5 wrong passwords → lockout | 60/min | 40 colleagues behind one NAT sign in within a minute (tested); spraying from one IP is capped |
+| login | 10/min per e-mail (known sources: their own budget, Sprint 06.5); 5 wrong passwords → **source** blocked (§24.5) | 60/min | 40 colleagues behind one NAT sign in within a minute (tested); spraying from one IP is capped |
 | MFA code | 5/min per user; 10 wrong per hour → lockout | 30/min | 10⁶ codes: 10/h makes guessing ≈ 1 in 10⁵ per hour |
 | recovery code | 5/h per user (`CA_RATE_LIMIT_RECOVERY_PER_HOUR`) | — | codes are single-use; a legitimate user needs one |
 | MFA reset (admin) | 10/h per administrator | — | resets are rare and alerted |
@@ -1176,8 +1176,9 @@ Tests `infra/archive/worm_test.py` (run `20261213T173641Z`): **30/30 PASS**
 | e-mail webhook | 120/min | — | provider callbacks |
 
 * **Progressive lockout:** 15 min, then 30, then 60 … within 24 h, capped at
-  `CA_LOCKOUT_MAX_MINUTES` (1440). The account's sessions are revoked, and the owner is
-  told by e-mail. The login answers **exactly like a wrong password**: same status, same
+  `CA_LOCKOUT_MAX_MINUTES` (1440). Since Sprint 06.5 (R42) wrong **passwords** block the
+  source (account + address), not the account; the account lock (sessions revoked) is
+  kept for wrong MFA codes. The owner is told by e-mail. The login answers **exactly like a wrong password**: same status, same
   body, and the same password-hash cost for an unknown address. So nobody learns whether
   the account exists or is locked.
 * **Distributed attacks:** the per-account limits hold whatever the number of IPs
@@ -1327,3 +1328,208 @@ available, and the cloud credentials in this environment were invalid. R8 stays
   fill the archive disk.
 * The synthetic volume stays in the pilot database (R41). Backup sets containing it
   expire from the archive after 35 days; nobody can delete them earlier.
+
+
+## 24. Sprint 06.5 procedures — deployment verification and resilience
+
+### 24.1 Release images and deployment from CI artifacts (R40)
+
+* Base images are pinned by digest in every Dockerfile.
+* CI job **`release-images`** (`.github/workflows/ci.yml`), on every commit:
+  * checks out the exact commit;
+  * builds `api`, `validator`, `pilot-api`, `pilot-web`, `pilot-backup` with
+    `--no-cache --pull` and the OCI labels `org.opencontainers.image.revision` and
+    `.source`;
+  * writes `BUILD-RECORD.txt` (commit, run, image IDs, base digests);
+  * for each pilot image: an SPDX SBOM (syft) and a vulnerability and secret scan
+    (trivy, JSON and a HIGH/CRITICAL table). The gate fails on any secret or any
+    fixable CRITICAL;
+  * uploads the artifact `release-images-<sha12>` (14 days): the combined
+    `pilot-images-<sha12>.tar.gz`, SBOMs, scans, `SCAN-SUMMARY.txt`, `SHA256SUMS` (the
+    shipped files) and `SCANNED-ARCHIVES.sha256`.
+* **Deploy** (pilot):
+  1. **Verified backup first:** run `docker compose run --rm backup`, then
+     `backup-verify`, and check the archive copy (its `retain_until` is printed).
+  2. Download the artifact (`gh api repos/<repo>/actions/runs/<id>/artifacts`), run
+     `sha256sum -c SHA256SUMS`, then `docker load -i pilot-images-<sha12>.tar.gz`.
+  3. Compare `docker image inspect --format '{{.Id}}'` and the revision label with
+     `BUILD-RECORD.txt`. Stop on any difference.
+  4. Set `CA_IMAGE_TAG=<sha12>` in `infra/pilot/.env` (not versioned). Configuration
+     stays outside the image: Vault specs, Compose, `.env`.
+  5. Run `docker compose -p cyberaudit-pilot up -d --no-build --pull never --wait`.
+     `db-roles` and `migrate` run first.
+  6. Verify:
+     * the edge answers `/api/v1/health/ready` with 200;
+     * `alembic_version` is the expected head;
+     * `db-check-privileges` passes for api and worker;
+     * a login with MFA succeeds;
+     * `celery inspect ping` answers;
+     * `db-integrity-check` passes;
+     * `backup-verify` reports 0 mismatches on report PDF/HTML.
+* **Rollback:** set the previous `CA_IMAGE_TAG` and run `up -d` again. Images are not
+  deleted; the database schema only moves forward, so a rollback across a migration
+  needs a restore (§14).
+* Executed 2026-12-17: artifact of `bf9e44b` (run 50117629635). All three image IDs
+  were equal to the record. Evidence: `docs/evidence/sprint-06-5/r40-deploy-verify.txt`.
+  The first `up` stopped at `db-roles` (see §24.3). The API was unavailable for about
+  90 s while the backup role was corrected; then every check passed. Redeployed the same
+  day from `264cdcb` (run 50120656633, without the system pip): verified backup first,
+  `up --wait` 55 s, every check passed (`r40-deploy-verify-264cdcb.txt`).
+
+### 24.2 Continuous WAL archiving and point-in-time recovery (R8)
+
+* **PostgreSQL settings:**
+  * `wal_level=replica`, `archive_mode=on`, `archive_timeout=60`, `wal_recycle=off`;
+  * `archive_command` runs `/etc/cyberaudit/archive_wal.sh %p %f`. It copies the
+    segment atomically into the volume `pgwal` (`/wal-archive/pending`). A name that
+    already exists with different content is refused.
+* **`wal-shipper`** (own AppRole `svc-walship`), every 20 s:
+  * gzip, then AES-256 (the backup passphrase), then upload to
+    `cyberaudit-archive-backups/wal/<segment>.enc`;
+  * object metadata: SHA-256 of the plain and the encrypted file, plus an HMAC;
+  * the COMPLIANCE lock is checked; the segment then moves to `shipped/` (7 days).
+* **Each backup set** also contains a physical base backup (`pg_basebackup`, verified
+  with `pg_verifybackup`).
+* **RPO:** the open segment (≤ 60 s) plus the shipping delay (≤ 20 s and the upload).
+  Measured worst case: **64.5 s** (`docs/evidence/sprint-06-5/r8-pitr-run2-worstcase.log`).
+* **Alerts:**
+  * `WalArchiveFailing` (archive_command), `WalShippingStalled` (no status for 5 min),
+    `WalShippingLag` (oldest pending segment) — Loki, tech tenant;
+  * `WalShippingFailed` — Prometheus.
+* **Recovery** (`infra/pilot/drill/pitr_drill.sh`, with the DR kit only):
+  1. `fetch SET [AS_OF]` takes the set and the WAL from its base backup onwards. Every
+     WAL file is verified (HMAC, ciphertext hash, decryption, plain hash); a file that
+     fails is not written and the command exits 3.
+  2. `verify-wal` runs `pg_waldump` over the chain. It refuses a chain that ends before
+     the last archived file. **Without a recovery target, PostgreSQL stops silently at
+     a missing or corrupt segment**, so this check is mandatory (`restore` runs it
+     unless `PITR_SKIP_VERIFY=1`).
+  3. `restore NAME [TARGET_TIME]` creates a new volume and an isolated container
+     (`--network none`) and replays. With a target the server stops with FATAL if the
+     WAL does not reach it.
+  4. Compare `sql NAME …` with the expected state, promote or dump as needed, then
+     `drop NAME`.
+* **Drills (2026-12-17):**
+  * run 1: every marker recovered; targeted PITR exact; missing 5A and corrupt 5B
+    detected;
+  * run 2: worst case (RPO 64.5 s, replay 23 s);
+  * forged WAL objects: 4/4 rejected;
+  * documents bucket restored into an isolated store: 2015/2015 identical;
+  * post-deploy run 3 (`r8-pitr-run3-post-deploy.log`): the demo audit created after
+    the base backup was recovered from the WAL, with a replay of 24 s.
+
+### 24.3 Base backup login (R27/R8)
+
+`db-roles-bootstrap` refuses a backup role with any attribute beyond LOGIN (R27). The
+REPLICATION that `pg_basebackup` needs therefore belongs to a separate login,
+**`cyberaudit_basebackup`**:
+
+* REPLICATION only, no CONNECT on any database;
+* `pg_hba.conf`: replication protocol only, from the data network;
+* Vault static role `basebackup`, readable by `svc-backup` only;
+* the job gets it as `CA_BACKUP_REPLICATION_URL`.
+
+`cyberaudit_backup` stays NOREPLICATION and keeps `pg_read_all_data`. Verified on the
+pilot:
+
+* the dump role is refused for replication by `pg_hba`;
+* the replication login cannot connect to the database;
+* the base backup works.
+
+Existing clusters: `vaultctl.py db --existing-cluster` creates the role, or create it
+by local peer login (see the commit). Vault changes (policy, `allowed_roles`, static
+role) need the break-glass quorum: administrators cannot change policies or the
+database engine.
+
+### 24.4 WORM archive: roles and limits (R38/R31)
+
+| Role | Holder | Can | Cannot |
+|---|---|---|---|
+| application administrator | platform admin, client admin | nothing on the archive (no credential) | read, write, delete |
+| storage administrator | root of the archive host, SeaweedFS master | everything at the disk level | — **this is the limit of WORM in software** |
+| retention administrator | `archive-init` job; humans only via the break-glass quorum (read alerted) | create buckets, set and extend locks, lower the default rule (detected hourly, repaired) | shorten or delete locked versions, bypass, downgrade, suspend versioning |
+| key custodian | 5 custodians, OpenPGP shares (3 of 5 for unseal / root) | unseal Vault; generate a break-glass token (audited, revoked after use) | read the archive without the backup passphrase in Vault; act alone |
+| auditor | archive reader identity (DR kit), audit log tenant | list, read, verify (`s3_tool archive-verify`, `logexport.py`) | write, delete |
+
+**Tests (2026-12-17):**
+
+* `worm_test` 30/30 (`r38-worm-test.json`): premature deletion, shortened retention,
+  governance bypass, downgrade, versioning, bucket deletion, other buckets, lowered
+  default rule (detected and repaired), expiry;
+* `archive-verify` 23 sets, 0 failed: MANIFEST HMAC, SHA-256 of each encrypted file,
+  lock present;
+* hash verification of restored objects: 2015/2015;
+* forged objects: 4/4 rejected.
+
+**Archive unavailable** (`r38-archive-outage-*.log`):
+
+* the backup keeps the set locally, logs ERROR `archive copy pending`, and uploads the
+  set after the next successful run;
+* WAL waits in `pending/`, `wal shipping failed` is logged within about 25 s, and the
+  shipper catches up in 36 s after recovery.
+
+**Compromise of an administrator:**
+
+* an application administrator has no archive credential;
+* the retention administrator cannot destroy locked data;
+* the storage administrator (host root) can. In the pilot this is the same host as
+  the application.
+
+**Limits:**
+
+* there is no second archive copy, so recovery after the loss of the archive is
+  **NOT IMPLEMENTED**;
+* production needs the archive in another account or provider with an independent
+  administrator, plus replication.
+
+### 24.5 Lockout without denial of service (R42)
+
+* **Wrong password:** counted per **source**, meaning the account plus the IPv4
+  address or the IPv6 /64.
+  * 5 failures block that source for 15 min, then 30, 60 … (24 h cap);
+  * audit `auth.source_locked`; mail `login_source_blocked`, at most one a day;
+  * the account itself is **not** locked.
+* **Distributed guessing:** ≥ `CA_LOGIN_DISTRIBUTED_THRESHOLD` (20) failures within an
+  hour switch the account to **attack mode** for `CA_LOGIN_ATTACK_MODE_MINUTES` (60).
+  * Only **known sources** are accepted: a source where the user completed a sign-in
+    with MFA, or a password reset, within `CA_LOGIN_KNOWN_SOURCE_DAYS` (90).
+  * Audit `auth.distributed_attack_detected`; mail `login_attack_detected`; alert
+    `DistributedLoginAttack` (critical).
+* **The same 401 `invalid_credentials`** is returned for a wrong password, an unknown
+  address, a blocked source, or an unknown source in attack mode. The timing is
+  equalised.
+* **Recovery:**
+  * the user signs in from a usual device, or resets the password, which makes the
+    reset source known;
+  * the blocks expire on their own;
+  * an administrator can see the events in the audit log;
+  * nothing needs to be unlocked by hand.
+* **Pilot test** (`docs/evidence/sprint-06-5/r42-pilot-attack.log`, synthetic accounts,
+  one container per source address):
+  * 5 wrong passwords from .60 → source blocked; the right password from .60 → 401;
+  * the owner from .50 at the same moment → signed in with MFA;
+  * unknown address, blocked source and wrong password gave identical answers;
+  * 24 sources × 1 wrong password on another account → attack mode after the 20th;
+    the right password from a new source → 401; the owner from the known source →
+    signed in;
+  * the alert fired 5 s after detection, and both mails were delivered.
+
+### 24.6 Monitoring fix (R43)
+
+* `cyberaudit_job_runs_total{job=…}` (backup, wal_ship, celery) is derived from logs
+  by Vector. Three defects made every rule on it ineffective:
+  * Prometheus renamed the tag to `exported_job` — now `honor_labels: true`;
+  * the exporter dropped a counter 60 s after its last update — now
+    `flush_period_secs: 90000`;
+  * the exporter stamped samples with the time of the last update, so Prometheus
+    marked them stale after 5 min — now `suppress_timestamp: true`.
+* `BackupMissing` is now a Loki rule: `absent_over_time` of `backup set … written` over
+  26 h. A collector restart no longer raises it falsely or hides a missing backup.
+* Verified: the backup counter is still present minutes after a backup, and
+  `WorkerNotProcessing` evaluates on a real series.
+
+### 24.7 Second host (R39) and synthetic data (R41)
+
+* Second-host DR: `docs/DR_SECOND_HOST.md`. Status **PREPARED, NOT EXECUTED**.
+* Synthetic data inventory and deletion plan: `docs/SYNTHETIC_DATA_PLAN.md`. Status
+  **deletion NOT EXECUTED**.

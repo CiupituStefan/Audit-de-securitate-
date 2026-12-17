@@ -1,0 +1,18 @@
+== 2026-12-17T18:17:49Z post-deploy restore: set cyberaudit-20261217T181241Z (base backup by cyberaudit_basebackup) + WORM WAL
+primary now: audits=5 report_versions=4 last_audit_event=2026-12-17 18:17:20.881171+00
+2026-12-17T18:19:25.919Z fetch WAL
+2026-12-17T18:19:28.529Z base backup starts in WAL file 00000001000000000000008C
+{"fetched": 5, "rejected": [], "gap_count": 0, "gaps": []}
+2026-12-17T18:19:31.822Z fetched: 5 WAL files, last 00000001000000000000008F
+2026-12-17 18:19:43.807 UTC [29] LOG:  consistent recovery state reached at 0/8C000138
+2026-12-17 18:19:43.807 UTC [1] LOG:  database system is ready to accept read-only connections
+2026-12-17 18:19:43.855 UTC [29] LOG:  redo done at 0/8F00F248 system usage: CPU: user: 0.00 s, system: 0.01 s, elapsed: 0.06 s
+2026-12-17 18:19:43.855 UTC [29] LOG:  last completed transaction was at log time 2026-12-17 18:18:20.471779+00
+2026-12-17 18:19:43.893 UTC [29] LOG:  archive recovery complete
+2026-12-17 18:19:43.909 UTC [1] LOG:  database system is ready to accept connections
+restore elapsed 24 s
+audits|5
+report_versions|4
+demo audit Audit demonstrativ 71d51c|1
+last audit event 2026-12-17 18:17:20.881171+00|0
+dropped cyberaudit-pitr-s065post

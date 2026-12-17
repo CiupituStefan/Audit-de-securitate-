@@ -1,0 +1,13 @@
+443b64af6ec32116ab510e17246e4aa21da66e763be3dcc0e44a7f831a81f60a  pilot-images-264cdcbe9832.tar.gz
+16e1504c91283c3940e8ac7d428ecde7cc2fb3409693a2532bebb3404fa209ea  ./sbom-pilot-api.spdx.json
+83038e404f0666e4f51df53264231398eedce651c28424cfe35e846bf5562236  ./sbom-pilot-backup.spdx.json
+c3acae2d9fdd1890013ef19fd6c77e497e3b97ac9524a67df4ca958742693299  ./sbom-pilot-web.spdx.json
+1acd059622b672014dcf3fe674ebf7e5b395820ac5335a03789fa993a048af1e  ./scan-pilot-api.json
+2664412ed60f98a1ac8a35b5ee991bc42284dffa0a639e02a79f2575e85f984d  ./scan-pilot-backup.json
+b9c187eca6a6c39ca81d098271a9e99be14a3059afc92c04ffd24d90cebc5611  ./scan-pilot-web.json
+a027fd2053b2a533649b8481a8f90bb74db9fbc6adccef742a84e532e70aeb31  ./BUILD-RECORD.txt
+457fe932126aa598c9bb08416f183d28782044d490069e97c0b0178f63a2958a  ./SCAN-SUMMARY.txt
+6fd97baeef48afde8d5e6bddf67c72135fbf314367c26d06b5b5968f311c7c46  ./scan-pilot-api-high.txt
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  ./scan-pilot-backup-high.txt
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  ./scan-pilot-web-high.txt
+19e958fc416aa49dfff8b9628b3f18fd54b74aaaa135720cbbc4863d3783f5f1  SCANNED-ARCHIVES.sha256
