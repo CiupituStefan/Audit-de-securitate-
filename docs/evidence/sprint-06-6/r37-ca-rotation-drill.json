@@ -1,0 +1,114 @@
+{
+  "drill": "internal CA rotation (R37)",
+  "started": "2026-12-17T22:48:30+00:00",
+  "vault_image": "hashicorp/vault:1.21@sha256:4e33b126a59c0c333b76fb4e894722462659a6bec7c48c9ee8cea56fccfd2569",
+  "isolated": "throw-away dev Vault; the pilot Vault is not used",
+  "summary": "21/21 PASS",
+  "cases": [
+    {
+      "case": "new root generated inside Vault, key not exported",
+      "result": "PASS",
+      "detail": "issuer 16509764"
+    },
+    {
+      "case": "cross-certificate: new root key signed by the old root",
+      "result": "PASS",
+      "detail": "notAfter=Dec 27 22:48:31 2026 GMT (truncated to the old root)"
+    },
+    {
+      "case": "new leaves are issued by the new root",
+      "result": "PASS",
+      "detail": "issuer=CN = CyberAudit Pilot CA v2 (drill)"
+    },
+    {
+      "case": "TLS old client (old root only) -> old server: accepted",
+      "result": "PASS",
+      "detail": "TLSv1.3 ok"
+    },
+    {
+      "case": "TLS old client (old root only) -> new server (leaf + cross): accepted",
+      "result": "PASS",
+      "detail": "TLSv1.3 ok"
+    },
+    {
+      "case": "TLS transition client (bundle) -> old server: accepted",
+      "result": "PASS",
+      "detail": "TLSv1.3 ok"
+    },
+    {
+      "case": "TLS transition client (bundle) -> new server: accepted",
+      "result": "PASS",
+      "detail": "TLSv1.3 ok"
+    },
+    {
+      "case": "TLS new client (new root only) -> new server: accepted",
+      "result": "PASS",
+      "detail": "TLSv1.3 ok"
+    },
+    {
+      "case": "TLS new client (new root only) -> old server (not yet re-issued): refused",
+      "result": "PASS",
+      "detail": "unable to get local issuer certificate"
+    },
+    {
+      "case": "offline agent, old root only, new server, before old-root expiry",
+      "result": "PASS",
+      "detail": "OK"
+    },
+    {
+      "case": "offline agent, old root only, new server, after old-root expiry (fails closed: re-enrol)",
+      "result": "PASS",
+      "detail": "certificate has expired"
+    },
+    {
+      "case": "agent with transition bundle, new server, after old-root expiry",
+      "result": "PASS",
+      "detail": "OK"
+    },
+    {
+      "case": "an old leaf is not usable after the old root expires (re-issue before)",
+      "result": "PASS",
+      "detail": "certificate has expired"
+    },
+    {
+      "case": "revoked old leaf fails a CRL check",
+      "result": "PASS",
+      "detail": "certificate revoked"
+    },
+    {
+      "case": "new leaf still valid for old clients after the revocation",
+      "result": "PASS",
+      "detail": "OK"
+    },
+    {
+      "case": "old CA neither revoked nor deleted (kept until every client migrated)",
+      "result": "PASS",
+      "detail": "issuer pilot-ca-v1 revoked=False"
+    },
+    {
+      "case": "rollback: default issuer v1 again, new leaves chain to the old root",
+      "result": "PASS",
+      "detail": "OK"
+    },
+    {
+      "case": "rollback: leaves already issued by v2 stay valid for bundle/new clients",
+      "result": "PASS",
+      "detail": "OK"
+    },
+    {
+      "case": "roll forward: default issuer v2 again",
+      "result": "PASS",
+      "detail": "16509764"
+    },
+    {
+      "case": "audit log records every CA operation",
+      "result": "PASS",
+      "detail": "21 responses audited"
+    },
+    {
+      "case": "audit log holds no private key in clear",
+      "result": "PASS",
+      "detail": ""
+    }
+  ]
+}

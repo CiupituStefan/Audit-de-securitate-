@@ -31,7 +31,14 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends \
     && /usr/local/bin/python3 -m pip uninstall -y --root-user-action=ignore pip \
     && rm -rf /usr/local/lib/python3.13/ensurepip/_bundled
 COPY --from=verapdf /opt/verapdf /opt/verapdf
-RUN groupadd --system --gid 10001 app && useradd --system --uid 10001 --gid app --no-create-home app
+RUN groupadd --system --gid 10001 app && useradd --system --uid 10001 --gid app --no-create-home app \
+    # Sprint 06.6 (R44): the base image ships setuid/setgid programs (mount, umount, su,
+    # passwd, chsh, chfn, gpasswd, newgrp, chage, expiry, unix_chkpwd) that the services
+    # never run. Several unfixed util-linux HIGH findings need such a privileged helper;
+    # without the bits they cannot raise privileges even if invoked. The packages stay
+    # installed (removing them is a dpkg-level change with no regression coverage).
+    && find / -xdev -perm /6000 -type f -exec chmod a-s {} + \
+    && test -z "$(find / -xdev -perm /6000 -type f)"
 COPY --from=deps /opt/venv /opt/venv
 COPY --chown=app:app alembic.ini ./
 COPY --chown=app:app alembic ./alembic

@@ -201,3 +201,43 @@ def test_dkim_refuses_weak_keys():
     msg = mailer.build_message("a@b.test", "S", "B", "<x@y>", settings())
     with pytest.raises(ValueError, match="2048"):
         sign_message(msg, selector="s", domain="d.test", private_key_pem=pem)
+
+
+def test_delivery_failures_are_logged_for_alerting(monkeypatch):
+    """Sprint 06.6: each failed attempt is a WARNING, the last one an ERROR (Loki rules
+    MailDeliveryFailing / MailDeliveryFailed), with no address, subject or body."""
+    import smtplib
+
+    from app import worker
+
+    def refuse(*a: Any, **kw: Any) -> str:
+        raise smtplib.SMTPServerDisconnected("relay closed the connection")
+
+    monkeypatch.setattr(mailer, "deliver", refuse)
+    handler = Collect()
+    log = logging.getLogger("cyberaudit.worker")
+    log.addHandler(handler)
+    level, disabled = log.level, log.disabled
+    log.setLevel(logging.INFO)
+    log.disabled = False
+    try:
+        result = worker.send_email.apply(
+            args=("Client.Person@Example.test", "Subject line", "secret body"),
+            kwargs={"message_id": "<m1@pilot.test>", "template": "invitation"},
+        )
+    finally:
+        log.removeHandler(handler)
+        log.setLevel(level)
+        log.disabled = disabled
+    assert result.failed()
+    records = [r for r in handler.records if hasattr(r, "mail")]
+    attempts = [r for r in records if r.getMessage() == "email delivery attempt failed"]
+    final = [r for r in records if r.getMessage() == "email delivery failed permanently"]
+    assert len(attempts) == worker.send_email.max_retries
+    assert all(r.levelno == logging.WARNING for r in attempts)
+    assert len(final) == 1 and final[0].levelno == logging.ERROR
+    assert final[0].mail["attempt"] == worker.send_email.max_retries + 1
+    assert final[0].mail["error"] == "SMTPServerDisconnected"
+    rendered = " ".join(json.dumps(r.mail) for r in records)
+    assert "client.person" not in rendered.lower()
+    assert "Subject line" not in rendered and "secret body" not in rendered

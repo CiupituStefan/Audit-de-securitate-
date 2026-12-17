@@ -1,0 +1,8 @@
+{
+  "_comment": "Example inventory for multihost_check.py --hosts. Replace each host id with the machine's real identity (e.g. /etc/machine-id or the provider's instance id) as its administrator records it. Never a container name. Three hosts on three sites: the loss of any one host or site leaves a quorum of 2.",
+  "nodes": {
+    "vault":   {"host": "REPLACE-host-id-of-machine-1", "site": "site-A"},
+    "vault-2": {"host": "REPLACE-host-id-of-machine-2", "site": "site-B"},
+    "vault-3": {"host": "REPLACE-host-id-of-machine-3", "site": "site-C"}
+  }
+}

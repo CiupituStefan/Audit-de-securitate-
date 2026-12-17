@@ -126,6 +126,7 @@ class ScanNotCompletedError(Exception):
 
 
 @celery_app.task(  # type: ignore[untyped-decorator]
+    bind=True,
     name="app.worker.send_email",
     autoretry_for=(smtplib.SMTPException, OSError),
     retry_backoff=True,
@@ -135,14 +136,34 @@ class ScanNotCompletedError(Exception):
     rate_limit=_settings.smtp_rate_limit,
 )
 def send_email(
-    to: str, subject: str, body: str, message_id: str | None = None, template: str = "generic"
+    self: Any,
+    to: str,
+    subject: str,
+    body: str,
+    message_id: str | None = None,
+    template: str = "generic",
 ) -> bool:
     """Delivery through app.services.mailer (TLS verified, idempotent by Message-ID,
     content-free delivery log). ``message_id`` is chosen when the email is queued, so
-    every retry of this task carries the same one."""
-    from app.services.mailer import deliver
+    every retry of this task carries the same one.
 
-    return deliver(to, subject, body, message_id=message_id, template=template) != "disabled"
+    Sprint 06.6: every failed attempt is logged as a WARNING ("email delivery attempt
+    failed"), and the last one as an ERROR ("email delivery failed permanently"), with
+    the content-free recipient reference only. The Loki rules MailDeliveryFailing and
+    MailDeliveryFailed alert on them."""
+    from app.services.mailer import deliver, recipient_ref
+
+    try:
+        return deliver(to, subject, body, message_id=message_id, template=template) != "disabled"
+    except (smtplib.SMTPException, OSError) as exc:
+        ref = {"template": template, "message_id": message_id, **recipient_ref(to)}
+        ref["error"] = type(exc).__name__
+        ref["attempt"] = self.request.retries + 1
+        if self.request.retries >= self.max_retries:
+            logger.error("email delivery failed permanently", extra={"mail": ref})
+        else:
+            logger.warning("email delivery attempt failed", extra={"mail": ref})
+        raise
 
 
 @celery_app.task(  # type: ignore[untyped-decorator]

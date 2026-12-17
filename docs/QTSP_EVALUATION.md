@@ -127,3 +127,59 @@ Sources consulted for section 3 (2026-12-12):
 * [certSIGN: Paperless webSIGN case study](https://www.certsign.ro/en/?p=7432)
 * [Adobe: certSIGN cloud signatures](https://helpx.adobe.com/document-cloud/digital-identity/certsign.html)
 * [Cloud Signature Consortium API specification](https://cloudsignatureconsortium.org/wp-content/uploads/2025/11/csc-api.pdf)
+
+## 6. Sprint 06.6 re-inventory (2026-12-17)
+
+Result: **NOT EXECUTED**. No real QES integration was possible: there is no QTSP
+contract, no sandbox account and no credential in this environment, and none was
+invented. QES stays **INCOMPLETE** (R24 open).
+
+| Item | State on 2026-12-17 | Source |
+|---|---|---|
+| EU Trusted List entry | RO TL sequence 86 (next update 2027-03-28) is still the current list; the granted CA/QC services listed in section 2 are unchanged | verified offline from the stored, signature-checked TL (section 1); the online TL sync of Sprint 06.3 keeps it current |
+| API documentation / sandbox | not obtained (no change since section 3) | none: requires contact with the provider |
+| Platform authentication, signer authentication (SCAL2) | unknown | provider documentation needed |
+| Timestamp (TSA) of the provider, revocation (OCSP/CRL) | unknown for the provider. The platform requires both in the signed file (B-LT minimum), and validates them itself and with EU DSS | `validate_pades`, DSS |
+| Callback authenticity | the provider's mechanism is unknown. The platform requires HMAC-SHA256 over timestamp and body, bounded skew, single-use event id, and status read back from the provider | `verify_callback_hmac`, `routes/signing.py` callback route + `workflow.refresh_signature` |
+| GDPR (processor terms, data location), contract, SLA, costs | not obtained | provider |
+
+### Adapter requirements and where the platform enforces them
+
+The adapter of a real provider only translates its API to the `SignatureProvider`
+contract (`initiate`, `status`, `fetch_signed`, `parse_callback`, `cancel`,
+`validate`). Every security decision is taken outside the adapter, so an adapter
+cannot weaken it.
+
+| Requirement (Sprint 06.6 §3) | Enforced in | Tests |
+|---|---|---|
+| Provider contract | `SignatureProvider` protocol; `remote_qes` refuses to start without an adapter (`SignatureUnavailableError`) | `test_no_real_provider_means_signing_unavailable` |
+| Callback validation | `verify_callback_hmac` (constant-time, skew), body parsed only after authentication | `test_callback_hmac` |
+| Replay protection | the event id is stored and accepted once, and the state is read back from the provider rather than taken from the callback | `test_async_qualified_flow_and_publication` (replayed callback), `test_provider_outage_during_callback_keeps_the_request_pending` |
+| Idempotency | idempotency key per request (unique); a reused key for another version or user is refused | `test_signing_flow.py` |
+| Signer identity correlated with the approver | signing policy `APPROVER` / `NOT_APPROVER`. The signer profile is administered, not self-registered, and its certificate identifier (stored as a hash) must match the signed certificate | `test_signer_policy`, `test_signer_profile_required_and_identity_checked`, `test_signer_identifier_is_hashed_and_compared`, `test_profiles_are_administered_not_self_registered` |
+| EU DSS validation: chain, timestamp, revocation | own validation (pyHanko) plus independent EU DSS 6.5.1 (`TOTAL_PASSED` and `QESig` required) | `test_incomplete_chain_fails`, `test_untrusted_timestamp_fails`, `test_revoked_signer_fails`, `test_expired_signer_certificate_fails`, `test_real_dss_does_not_trust_a_test_pki`, `test_validator_unavailable_is_never_a_pass` |
+| `qualified=true` from the provider is not proof | `qualified` is computed from the QC statements (QcCompliance, QcSSCD), a qualified anchor from the TL, and DSS `QESig` | `test_without_qc_statements_is_valid_but_not_qualified`, `test_qc_without_sscd_is_not_qualified`, `test_anchor_not_marked_qualified`, `test_valid_but_not_qualified_cannot_be_published` |
+| Audit trail | each stage and decision is an audit event; signed reports and DSS reports are stored with their hashes and are immutable in the database | `test_database_guards_on_stages_and_requests`, `test_stages_follow_the_provider` |
+
+These tests use a provider double (`FakeRemoteProvider`) and a test PKI. They test
+the platform's acceptance logic, **not** an integration. The DSS validator really
+refuses the test PKI (`test_real_dss_does_not_trust_a_test_pki`), which is why no
+test-signed document can reach `QESig`.
+
+### Go-live checklist (every item must be PASS before QES can be declared)
+
+1. Contract, DPA and data-location terms signed with one QTSP from the RO or another
+   EU Trusted List (the service is `granted`, of type CA/QC, with a QSCD). The
+   decision belongs to the product owner.
+2. Sandbox access: the adapter is written against the official documentation, and
+   its own tests run against the sandbox. A sandbox signature is never accepted as
+   real (R26).
+3. The callback secret and the platform credential are stored in Vault
+   (`cyberaudit/signing/*`), never in the image, the repository or the logs.
+4. The signer profile of a real signer is registered by an organisation
+   administrator.
+5. One real report is signed with a real qualified certificate. EU DSS (against the
+   live LOTL) gives `TOTAL_PASSED` and `QESig`, and the DSS reports are kept.
+6. Publication of that report goes through `publication_allowed` (re-validated).
+
+Until then, QES is **NOT EXECUTED** in this sprint and **INCOMPLETE** overall.

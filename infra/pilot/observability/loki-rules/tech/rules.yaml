@@ -33,6 +33,24 @@ groups:
         labels: { severity: critical, tenant: tech }
         annotations:
           summary: "ACME issuance or renewal of the public edge certificate failed"
+      # Sprint 06.6: outgoing mail. A relay that refuses or drops the connection makes
+      # send_email retry (5 times, backoff up to 10 minutes); the last failure is final.
+      # Bounces and complaints after acceptance go to the suppression list (R32).
+      - alert: MailDeliveryFailing
+        expr: sum(count_over_time({service="worker"} |= "email delivery attempt failed" [15m])) > 3
+        labels: { severity: warning, tenant: tech }
+        annotations:
+          summary: "Repeated SMTP delivery failures (relay unreachable, TLS or authentication refused)"
+      - alert: MailDeliveryFailed
+        expr: sum(count_over_time({service="worker", level="ERROR"} |= "email delivery failed permanently" [30m])) > 0
+        labels: { severity: critical, tenant: tech }
+        annotations:
+          summary: "An email (invitation, MFA, password reset or notification) could not be delivered after all retries"
+      - alert: MailPartlyRefused
+        expr: sum(count_over_time({service="worker"} |= "email partly refused by the relay" [1h])) > 0
+        labels: { severity: warning, tenant: tech }
+        annotations:
+          summary: "The SMTP relay refused a recipient"
       # Sprint 06.4 (R10): Local Agent log centralization (opt-in per organization).
       - alert: AgentLogGap
         expr: sum(count_over_time({service="api"} |= "gap in agent log sequence" [15m])) > 0

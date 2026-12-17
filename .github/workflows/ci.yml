@@ -414,6 +414,12 @@ jobs:
             done
             grep -hE '^(FROM|COPY --from=)[^ ]*' apps/api/Dockerfile apps/web/Dockerfile apps/validator/Dockerfile infra/pilot/backup.Dockerfile | grep '@sha256' | sed 's/^/base: /'
           } | tee release/BUILD-RECORD.txt
+          # R44 compensating control: the API image (also the worker/beat image) carries
+          # no setuid/setgid file and does not run as root.
+          suid=$(docker run --rm --entrypoint sh "cyberaudit-pilot-api:$tag" -c 'find / -xdev -perm /6000 -type f 2>/dev/null')
+          if [ -n "$suid" ]; then echo "setuid/setgid files in pilot-api:"; echo "$suid"; exit 1; fi
+          [ "$(docker image inspect --format '{{.Config.User}}' "cyberaudit-pilot-api:$tag")" != "" ] || { echo "pilot-api runs as root"; exit 1; }
+          echo "pilot-api: no setuid/setgid files; user $(docker image inspect --format '{{.Config.User}}' "cyberaudit-pilot-api:$tag")" | tee -a release/BUILD-RECORD.txt
       - name: SBOM (SPDX JSON) and vulnerability + secret scan
         run: |
           set -euo pipefail
