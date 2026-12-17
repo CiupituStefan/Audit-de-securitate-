@@ -93,7 +93,7 @@ if [ -f "$work/objects.tar" ]; then
   tar -C "$target_storage/objects-copy" -xf "$work/objects.tar"
   echo "object storage copy unpacked into $target_storage/objects-copy"
 fi
-for extra in vault.snap config.tar; do
+for extra in vault.snap config.tar basebackup.tar.gz; do
   [ -f "$work/$extra" ] || continue
   mkdir -p "$target_storage/recovery"
   cp "$work/$extra" "$target_storage/recovery/$extra"

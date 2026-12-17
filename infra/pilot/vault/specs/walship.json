@@ -1,0 +1,12 @@
+{
+ "env": {
+  "CA_ARCHIVE_S3_ACCESS_KEY": "{{kv:s3/archive-backup#access_key}}",
+  "CA_ARCHIVE_S3_SECRET_KEY": "{{kv:s3/archive-backup#secret_key}}"
+ },
+ "files": {
+  "/run/walship/passphrase": {
+   "value": "{{kv:backup#passphrase}}",
+   "mode": "0400"
+  }
+ }
+}

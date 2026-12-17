@@ -22,6 +22,10 @@
 #   CA_BACKUP_VAULT_TOKEN_FILE optional: Vault token of the backup AppRole; adds a Raft
 #                              snapshot of Vault (CA_BACKUP_VAULT_ADDR, CA_BACKUP_VAULT_CACERT)
 #   CA_BACKUP_CONFIG_DIR       optional: non-secret configuration to include (tar)
+#   CA_BACKUP_BASEBACKUP=1     optional (Sprint 06.5): also a physical base backup
+#                              (pg_basebackup, verified with pg_verifybackup) for
+#                              point-in-time recovery with the archived WAL
+#                              (wal_ship.py); the role needs the REPLICATION attribute
 #   CA_ARCHIVE_S3_ENDPOINT/_BUCKET/_ACCESS_KEY/_SECRET_KEY
 #                              optional: write-only copy of the set to the WORM archive
 #                              (separate infrastructure, Object Lock COMPLIANCE)
@@ -57,6 +61,16 @@ pg_dump --format=custom --compress=6 --no-password --file "$work/database.dump" 
 pg_restore --list "$work/database.dump" > /dev/null  # the dump is readable
 revision=$(psql --no-password -Atc "SELECT version_num FROM alembic_version" "$CA_BACKUP_DATABASE_URL")
 
+if [ "${CA_BACKUP_BASEBACKUP:-0}" = 1 ]; then
+  step=basebackup; log INFO "physical base backup started"
+  pg_basebackup --dbname "$CA_BACKUP_DATABASE_URL" --pgdata "$work/base" --format=plain \
+    --wal-method=fetch --checkpoint=fast --label "cyberaudit-$stamp" --no-password \
+    --manifest-checksums=SHA256
+  pg_verifybackup --quiet "$work/base"  # files against the manifest, and the WAL it needs
+  tar -C "$work/base" -czf "$work/basebackup.tar.gz" .
+  rm -rf "$work/base"
+fi
+
 if [ -n "${CA_BACKUP_STORAGE_DIR:-}" ]; then
   step=storage; log INFO "storage archive started"
   tar -C "$CA_BACKUP_STORAGE_DIR" -cf "$work/storage.tar" .
@@ -86,7 +100,7 @@ enc() {  # AES-256-CBC, PBKDF2-SHA512 600k iterations, random salt
   echo "format=cyberaudit-backup/1"
   echo "created_at=$stamp"
   echo "alembic_revision=$revision"
-  for f in "$work"/database.dump "$work"/storage.tar "$work"/objects.tar "$work"/vault.snap "$work"/config.tar; do
+  for f in "$work"/database.dump "$work"/basebackup.tar.gz "$work"/storage.tar "$work"/objects.tar "$work"/vault.snap "$work"/config.tar; do
     [ -f "$f" ] || continue
     name=$(basename "$f")
     plain=$(sha256sum "$f" | cut -d' ' -f1)

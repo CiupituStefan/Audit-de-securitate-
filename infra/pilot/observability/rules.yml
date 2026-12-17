@@ -85,6 +85,11 @@ groups:
         for: 30m
         labels: { severity: critical }
         annotations: { summary: "No successful backup in the last 26 hours" }
+      # Sprint 06.5 (R8 PITR): continuous WAL shipping to the WORM archive.
+      - alert: WalShippingFailed
+        expr: sum(increase(cyberaudit_job_runs_total{job="wal_ship",outcome="failure"}[10m])) > 0
+        labels: { severity: critical }
+        annotations: { summary: "Copying archived WAL to the WORM archive failed (RPO grows until it recovers)" }
   - name: log-pipeline
     rules:
       - alert: LogDeliveryErrors

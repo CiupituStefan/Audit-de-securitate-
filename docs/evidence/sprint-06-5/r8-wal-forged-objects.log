@@ -1,0 +1,2 @@
+prefix: wal-drill-20261217T171408Z/
+{"fetched": 1, "rejected": [{"file": "000000010000000000000065", "reason": "authentication failed"}, {"file": "000000010000000000000066", "reason": "ciphertext hash mismatch"}, {"file": "000000010000000000000067", "reason": "authentication failed"}, {"file": "000000010000000000000068", "reason": "authentication failed"}], "gap_count": 0, "gaps": []} rc=3

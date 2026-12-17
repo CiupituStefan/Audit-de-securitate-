@@ -1,0 +1,169 @@
+2026-12-17T16:58:33.966Z T_start
+marker 1 2026-12-17T16:58:34Z post-backup marker activity: admin login + MFA -> 200 authenticated
+marker 2 2026-12-17T16:59:05Z post-backup marker activity: admin login + MFA -> 200 authenticated
+marker 3 2026-12-17T16:59:36Z post-backup marker activity: admin login + MFA -> 200 authenticated
+marker 4 2026-12-17T17:00:07Z post-backup marker activity: admin login + MFA -> 200 authenticated
+marker 5 2026-12-17T17:00:38Z post-backup marker activity: admin login + MFA -> 200 authenticated
+marker 6 2026-12-17T17:01:10Z post-backup marker activity: admin login + MFA -> 200 authenticated
+marker 7 2026-12-17T17:01:41Z post-backup marker activity: admin login + MFA -> 200 authenticated
+marker 8 2026-12-17T17:02:12Z post-backup marker activity: admin login + MFA -> 200 authenticated
+2026-12-17T17:02:43.536Z T_loss: wal-shipper stopped (host loss simulated: nothing more reaches the archive)
+2026-12-17T17:02:43.957Z fetch cyberaudit-20261217T165613Z
+{"downloaded_set": "cyberaudit-20261217T165613Z", "files": 7}
+set verified and extracted into /work/out
+2026-12-17T17:02:48.681Z fetch WAL
+Traceback (most recent call last):
+  File "/backup/wal_ship.py", line 231, in <module>
+    sys.exit(main(sys.argv[1:]))
+             ~~~~^^^^^^^^^^^^^^
+  File "/backup/wal_ship.py", line 224, in main
+    return fetch(Path(args[0]), until)
+  File "/backup/wal_ship.py", line 208, in fetch
+    os.replace(plain, out / name)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 18] Cross-device link: '/tmp/tmpmm61c9tj/f' -> '/work/wal/000000010000000000000056'
+WAL fetch reported rejected files (exit 1)
+2026-12-17T17:02:49.862Z fetched: 0 WAL files, last 
+2026-12-17T17:02:50.301Z wal-shipper restarted
+2026-12-17T17:03:01.453Z fetch cyberaudit-20261217T165613Z
+{"downloaded_set": "cyberaudit-20261217T165613Z", "files": 7}
+output directory not empty: refusing to overwrite
+2026-12-17T17:03:08.340Z fetch cyberaudit-20261217T165613Z
+{"downloaded_set": "cyberaudit-20261217T165613Z", "files": 7}
+set verified and extracted into /work/out
+2026-12-17T17:03:13.117Z fetch WAL
+{"fetched": 9, "rejected": []}
+2026-12-17T17:03:18.097Z fetched: 9 WAL files, last 00000001000000000000005D
+2026-12-17T17:03:27.535Z replay start (target: end of archived WAL; 9 WAL files)
+2026-12-17T17:03:28.975Z replay finished
+2026-12-17 17:03:27.733 UTC [1] LOG:  could not create IPv6 socket for address "::": Address family not supported by protocol
+2026-12-17 17:03:27.787 UTC [29] LOG:  consistent recovery state reached at 0/58000138
+2026-12-17 17:03:27.787 UTC [1] LOG:  database system is ready to accept read-only connections
+2026-12-17 17:03:27.859 UTC [29] LOG:  redo done at 0/5D011260 system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.08 s
+2026-12-17 17:03:27.859 UTC [29] LOG:  last completed transaction was at log time 2026-12-17 17:02:12.51656+00
+2026-12-17 17:03:27.896 UTC [29] LOG:  archive recovery complete
+2026-12-17 17:03:27.904 UTC [1] LOG:  database system is ready to accept connections
+501434|2026-12-17 16:58:34.117991+00
+501436|2026-12-17 16:59:05.369634+00
+501438|2026-12-17 16:59:36.532473+00
+501440|2026-12-17 17:00:07.728996+00
+501442|2026-12-17 17:00:38.895368+00
+501444|2026-12-17 17:01:10.097452+00
+501446|2026-12-17 17:01:41.324631+00
+501448|2026-12-17 17:02:12.490959+00
+501434|2026-12-17 16:58:34.117991+00
+501436|2026-12-17 16:59:05.369634+00
+501438|2026-12-17 16:59:36.532473+00
+501440|2026-12-17 17:00:07.728996+00
+501442|2026-12-17 17:00:38.895368+00
+501444|2026-12-17 17:01:10.097452+00
+501446|2026-12-17 17:01:41.324631+00
+501448|2026-12-17 17:02:12.490959+00
+primary events in (last recovered, T_loss]: 0|
+=== targeted PITR 17:00:20
+2026-12-17T17:03:48.487Z replay start (target: 2026-12-17 17:00:20+00; 9 WAL files)
+2026-12-17T17:03:49.983Z replay finished
+2026-12-17 17:03:48.712 UTC [29] LOG:  starting point-in-time recovery to 2026-12-17 17:00:20+00
+2026-12-17 17:03:48.761 UTC [29] LOG:  consistent recovery state reached at 0/58000138
+2026-12-17 17:03:48.761 UTC [1] LOG:  database system is ready to accept read-only connections
+2026-12-17 17:03:48.839 UTC [29] LOG:  recovery stopping before commit of transaction 2094, time 2026-12-17 17:00:38.896349+00
+2026-12-17 17:03:48.839 UTC [29] LOG:  redo done at 0/5C0005C8 system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.09 s
+2026-12-17 17:03:48.839 UTC [29] LOG:  last completed transaction was at log time 2026-12-17 17:00:07.755151+00
+2026-12-17 17:03:48.861 UTC [29] LOG:  archive recovery complete
+2026-12-17 17:03:48.871 UTC [1] LOG:  database system is ready to accept connections
+501434|2026-12-17 16:58:34.117991+00
+501436|2026-12-17 16:59:05.369634+00
+501438|2026-12-17 16:59:36.532473+00
+501440|2026-12-17 17:00:07.728996+00
+=== missing segment 00000001000000000000005A
+2026-12-17T17:03:54.104Z replay start (target: end of archived WAL; 8 WAL files)
+2026-12-17T17:03:54.443Z replay finished
+2026-12-17 17:03:54.359 UTC [30] LOG:  consistent recovery state reached at 0/58000138
+2026-12-17 17:03:54.359 UTC [1] LOG:  database system is ready to accept read-only connections
+2026-12-17 17:03:54.361 UTC [30] LOG:  redo done at 0/5900E358 system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.02 s
+2026-12-17 17:03:54.362 UTC [30] LOG:  last completed transaction was at log time 2026-12-17 16:58:19.751945+00
+2026-12-17 17:03:54.400 UTC [30] LOG:  archive recovery complete
+2026-12-17 17:03:54.408 UTC [1] LOG:  database system is ready to accept connections
+2026-12-17T17:03:58.761Z replay start (target: 2026-12-17 17:02:00+00; 8 WAL files)
+2026-12-17T17:04:00.086Z replay finished
+2026-12-17 17:03:58.985 UTC [29] LOG:  starting point-in-time recovery to 2026-12-17 17:02:00+00
+2026-12-17 17:03:59.032 UTC [29] LOG:  consistent recovery state reached at 0/58000138
+2026-12-17 17:03:59.033 UTC [1] LOG:  database system is ready to accept read-only connections
+2026-12-17 17:03:59.038 UTC [29] LOG:  redo done at 0/5900E358 system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.02 s
+2026-12-17 17:03:59.038 UTC [29] LOG:  last completed transaction was at log time 2026-12-17 16:58:19.751945+00
+2026-12-17 17:03:59.038 UTC [29] FATAL:  recovery ended before configured recovery target was reached
+Exited (1) 1 second ago
+=== corrupt segment 00000001000000000000005B (8 KiB of zeros... at offset 64 KiB)
+2026-12-17T17:04:12.351Z replay start (target: end of archived WAL; 9 WAL files)
+2026-12-17T17:04:13.831Z replay finished
+2026-12-17 17:04:12.660 UTC [29] LOG:  consistent recovery state reached at 0/58000138
+2026-12-17 17:04:12.661 UTC [1] LOG:  database system is ready to accept read-only connections
+2026-12-17 17:04:12.736 UTC [29] LOG:  redo done at 0/5D011260 system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.09 s
+2026-12-17 17:04:12.736 UTC [29] LOG:  last completed transaction was at log time 2026-12-17 17:02:12.51656+00
+2026-12-17 17:04:12.775 UTC [29] LOG:  archive recovery complete
+2026-12-17 17:04:12.784 UTC [1] LOG:  database system is ready to accept connections
+501434|2026-12-17 16:58:34.117991+00
+501436|2026-12-17 16:59:05.369634+00
+501438|2026-12-17 16:59:36.532473+00
+501440|2026-12-17 17:00:07.728996+00
+501442|2026-12-17 17:00:38.895368+00
+501444|2026-12-17 17:01:10.097452+00
+501446|2026-12-17 17:01:41.324631+00
+501448|2026-12-17 17:02:12.490959+00
+2026-12-17T17:04:18.124Z replay start (target: 2026-12-17 17:02:00+00; 9 WAL files)
+2026-12-17T17:04:19.573Z replay finished
+2026-12-17 17:04:18.355 UTC [29] LOG:  starting point-in-time recovery to 2026-12-17 17:02:00+00
+2026-12-17 17:04:18.402 UTC [29] LOG:  consistent recovery state reached at 0/58000138
+2026-12-17 17:04:18.402 UTC [1] LOG:  database system is ready to accept read-only connections
+2026-12-17 17:04:18.475 UTC [29] LOG:  recovery stopping before commit of transaction 2100, time 2026-12-17 17:02:12.491917+00
+2026-12-17 17:04:18.475 UTC [29] LOG:  redo done at 0/5D00F9C0 system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.09 s
+2026-12-17 17:04:18.475 UTC [29] LOG:  last completed transaction was at log time 2026-12-17 17:01:41.352664+00
+2026-12-17 17:04:18.521 UTC [29] LOG:  archive recovery complete
+2026-12-17 17:04:18.529 UTC [1] LOG:  database system is ready to accept connections
+=== corrupt segment 00000001000000000000005B, retry: 64 bytes altered at offset 1000 (inside WAL records)
+2026-12-17T17:04:34.181Z replay start (target: end of archived WAL; 9 WAL files)
+2026-12-17T17:04:35.621Z replay finished
+2026-12-17 17:04:34.426 UTC [28] LOG:  consistent recovery state reached at 0/58000138
+2026-12-17 17:04:34.426 UTC [1] LOG:  database system is ready to accept read-only connections
+2026-12-17 17:04:34.459 UTC [28] LOG:  incorrect resource manager data checksum in record at 0/5B000348
+2026-12-17 17:04:34.459 UTC [28] LOG:  redo done at 0/5B000310 system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.04 s
+2026-12-17 17:04:34.459 UTC [28] LOG:  last completed transaction was at log time 2026-12-17 16:59:05.398571+00
+2026-12-17 17:04:34.502 UTC [28] LOG:  archive recovery complete
+2026-12-17 17:04:34.511 UTC [1] LOG:  database system is ready to accept connections
+501434|2026-12-17 16:58:34.117991+00
+501436|2026-12-17 16:59:05.369634+00
+2026-12-17T17:04:39.701Z replay start (target: 2026-12-17 17:02:00+00; 9 WAL files)
+2026-12-17T17:04:41.032Z replay finished
+2026-12-17 17:04:39.927 UTC [29] LOG:  starting point-in-time recovery to 2026-12-17 17:02:00+00
+2026-12-17 17:04:39.970 UTC [29] LOG:  consistent recovery state reached at 0/58000138
+2026-12-17 17:04:39.973 UTC [1] LOG:  database system is ready to accept read-only connections
+2026-12-17 17:04:40.009 UTC [29] LOG:  incorrect resource manager data checksum in record at 0/5B000348
+2026-12-17 17:04:40.009 UTC [29] LOG:  redo done at 0/5B000310 system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.05 s
+2026-12-17 17:04:40.009 UTC [29] LOG:  last completed transaction was at log time 2026-12-17 16:59:05.398571+00
+2026-12-17 17:04:40.009 UTC [29] FATAL:  recovery ended before configured recovery target was reached
+/home/user/Audit-de-securitate-/infra/pilot/drill/pitr_drill.sh: line 86: syntax error near unexpected token `('
+rc=2
+/home/user/Audit-de-securitate-/infra/pilot/drill/pitr_drill.sh: line 86: syntax error near unexpected token `('
+rc=2
+/home/user/Audit-de-securitate-/infra/pilot/drill/pitr_drill.sh: line 86: syntax error near unexpected token `('
+rc=2
+2026-12-17T17:05:55.150Z WAL chain from 0/58000028 readable up to ? (file 000000010000000000000000); last file present 00000001000000000000005D
+WAL chain broken before the last archived file: pg_waldump: error: could not find file "00000001000000000000005E": No such file or directory
+rc=3
+2026-12-17T17:06:02.915Z WAL chain from 0/58000028 readable up to ? (file 000000010000000000000000); last file present 00000001000000000000005D
+WAL chain broken before the last archived file: pg_waldump: error: could not find file "00000001000000000000005A": No such file or directory
+rc=3
+2026-12-17T17:06:05.661Z WAL chain from 0/58000028 readable up to 0/5B000310 (file 00000001000000000000005B); last file present 00000001000000000000005D
+WAL chain broken before the last archived file: pg_waldump: error: error in WAL record at 0/5B000310: incorrect resource manager data checksum in record at 0/5B000348
+rc=3
+== wal
+2026-12-17T17:06:22.561Z WAL chain from 0/58000028 readable through file 00000001000000000000005D; last file present 00000001000000000000005D
+rc=0
+== wal-missing
+2026-12-17T17:06:30.266Z WAL chain from 0/58000028 readable through file 000000010000000000000059; last file present 00000001000000000000005D
+WAL chain broken before the last archived file: pg_waldump: error: could not find file "00000001000000000000005A": No such file or directory
+rc=3
+== wal-corrupt
+2026-12-17T17:06:32.854Z WAL chain from 0/58000028 readable through file 00000001000000000000005B (stops at 0/5B000310); last file present 00000001000000000000005D
+WAL chain broken before the last archived file: pg_waldump: error: error in WAL record at 0/5B000310: incorrect resource manager data checksum in record at 0/5B000348
+rc=3

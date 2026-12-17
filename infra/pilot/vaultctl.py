@@ -90,6 +90,7 @@ SERVICES: dict[str, tuple[str, str, int]] = {
     "archive-init": ("svc-archive-init", "172.31.250.32", APP_UID),
     "archive-watch": ("svc-archive-watch", "172.31.250.33", APP_UID),  # Sprint 06.4 (R31)
     "backup": ("svc-backup", "172.31.250.40/31", BACKUP_UID),  # .40 one-shot, .41 scheduler
+    "wal-shipper": ("svc-walship", "172.31.250.42", 70),  # Sprint 06.5 (postgres uid)
 }
 
 ADMINS = {"infra-alice": "admin-infra", "infra-dan": "admin-infra", "dba-bob": "admin-dba"}

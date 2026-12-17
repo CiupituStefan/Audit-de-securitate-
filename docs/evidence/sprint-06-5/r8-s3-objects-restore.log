@@ -1,0 +1,4 @@
+2026-12-17T17:15:27.942Z objects: 2015 in the set INDEX
+{"restored_objects": 2015}
+{"objects_read_back_ok": 2015, "mismatch": 0, "listed_in_new_store": 2015}
+2026-12-17T17:15:50.559Z objects: isolated store removed

@@ -44,3 +44,21 @@ groups:
         labels: { severity: warning, tenant: tech }
         annotations:
           summary: "A Local Agent's log spool overflowed while the platform was unreachable; the oldest events were dropped"
+      # Sprint 06.5 (R8 PITR): WAL archiving and shipping. The RPO is the age of the
+      # oldest WAL not yet in the WORM archive (plus the open segment, at most 60 s).
+      - alert: WalArchiveFailing
+        expr: sum(count_over_time({service="postgres"} |= "archive command failed" [10m])) > 0
+        labels: { severity: critical, tenant: tech }
+        annotations:
+          summary: "PostgreSQL archive_command fails: WAL accumulates in pg_wal and is not archived"
+      - alert: WalShippingStalled
+        expr: absent_over_time({service="wal-shipper"} |= "wal shipping status" [5m])
+        for: 5m
+        labels: { severity: critical, tenant: tech }
+        annotations:
+          summary: "The WAL shipper reported no status for 5 minutes (stopped, or Vault/archive unavailable)"
+      - alert: WalShippingLag
+        expr: max(max_over_time({service="wal-shipper"} |= "wal shipping status" | json | unwrap oldest_pending_age_s [5m])) > 300
+        labels: { severity: critical, tenant: tech }
+        annotations:
+          summary: "Archived WAL waits more than 5 minutes for the WORM archive (point-in-time recovery would lose it)"

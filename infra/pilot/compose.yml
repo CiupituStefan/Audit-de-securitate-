@@ -210,8 +210,23 @@ services:
       POSTGRES_DB: cyberaudit
       POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --data-checksums
     # R27: DDL, role changes and connections are logged (to stdout, collected).
+    # Sprint 06.5 (R8): continuous WAL archiving for point-in-time recovery. A completed
+    # WAL file goes to the pgwal volume (archive_wal.sh), a segment is closed at least
+    # every 60 s while there is activity (archive_timeout), and wal-shipper copies it,
+    # encrypted, to the WORM archive.
+    entrypoint: ["/etc/cyberaudit/pg-start.sh"]
     command:
       - postgres
+      - -c
+      - wal_level=replica
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_command=/etc/cyberaudit/archive_wal.sh %p %f
+      - -c
+      - archive_timeout=60
+      - -c
+      - wal_recycle=off # new segments are zero-filled: a segment closed early compresses to KiB
       - -c
       - ssl=on
       - -c
@@ -236,6 +251,9 @@ services:
       - pgdata:/var/lib/postgresql/data
       - pgsec:/run/pg:ro
       - ./postgres/pg_hba.conf:/etc/cyberaudit/pg_hba.conf:ro
+      - ./postgres/pg-start.sh:/etc/cyberaudit/pg-start.sh:ro
+      - ./postgres/archive_wal.sh:/etc/cyberaudit/archive_wal.sh:ro
+      - pgwal:/wal-archive
       - ./postgres-init:/docker-entrypoint-initdb.d:ro
     networks:
       # Fixed address: administrators (DBA) connect from the bastion with
@@ -655,6 +673,7 @@ services:
       VAULT_ENV_PY: /opt/vault_env.py
       CA_BACKUP_PASSPHRASE_FILE: /run/backup/passphrase
       CA_BACKUP_RETENTION_DAYS: "35"
+      CA_BACKUP_BASEBACKUP: "1" # Sprint 06.5: physical base backup for PITR
       CA_BACKUP_S3_ENDPOINT: https://object-storage:8333
       CA_BACKUP_S3_BUCKET: cyberaudit-pilot-documents
       CA_BACKUP_VAULT_TOKEN_FILE: /run/backup/vault_token
@@ -709,6 +728,43 @@ services:
       data: {}
       archive-link: {}
 
+  # Sprint 06.5 (R8): ships each archived WAL file, encrypted, to the WORM archive
+  # (infra/backup/wal_ship.py). Own AppRole (svc-walship: passphrase + archive write
+  # identity only), the postgres uid (owner of the WAL archive volume).
+  wal-shipper:
+    image: cyberaudit-pilot-backup:local
+    user: "70:70"
+    entrypoint: ["python3", "/opt/vault_env.py", "--"]
+    command: ["python3", "/backup/wal_ship.py", "loop"]
+    environment:
+      VAULT_ADDR: https://172.31.250.10:8200,https://172.31.250.11:8200,https://172.31.250.12:8200
+      VAULT_CACERT: /run/ca/ca.crt
+      VAULT_SPEC_FILE: /pilot/specs/walship.json
+      CA_WAL_DIR: /wal-archive
+      CA_WAL_PASSPHRASE_FILE: /run/walship/passphrase
+      CA_WAL_SHIP_INTERVAL_SECONDS: "${CA_WAL_SHIP_INTERVAL_SECONDS:-20}"
+      CA_WAL_LOCAL_RETENTION_DAYS: "7"
+      CA_ARCHIVE_S3_ENDPOINT: https://archive-storage:8333
+      CA_ARCHIVE_S3_BUCKET: cyberaudit-archive-backups
+      AWS_CA_BUNDLE: /run/ca/ca.crt
+    secrets:
+      - { source: walship_role_id, target: vault_role_id }
+      - { source: walship_secret_id, target: vault_secret_id }
+    tmpfs: ["/run/walship:uid=70,gid=70,mode=0700", "/tmp:uid=70,gid=70,mode=0700"]
+    volumes:
+      - ../backup:/backup:ro
+      - ../../apps/api/app/core/vault_env.py:/opt/vault_env.py:ro
+      - ./vault/specs:/pilot/specs:ro
+      - ./secrets/pilot_ca.crt:/run/ca/ca.crt:ro
+      - pgwal:/wal-archive
+    restart: unless-stopped
+    networks:
+      secrets: { ipv4_address: 172.31.250.42 }
+      archive-link: {}
+    logging: *logging
+    depends_on:
+      postgres: { condition: service_healthy }
+
 networks:
   edge: {}
   app: { internal: true }
@@ -736,6 +792,7 @@ volumes:
   clamavdb: {}
   dsscache: {}
   backups: {}
+  pgwal: {} # Sprint 06.5: archived WAL (pending/ until shipped, shipped/ 7 days)
   vaultdata: {}
   vaultaudit: {}
   vaultdata2: {}
@@ -771,3 +828,5 @@ secrets:
   beat_secret_id: { file: ./secrets/approle/beat/secret_id }
   backup_role_id: { file: ./secrets/approle/backup/role_id }
   backup_secret_id: { file: ./secrets/approle/backup/secret_id }
+  walship_role_id: { file: ./secrets/approle/wal-shipper/role_id }
+  walship_secret_id: { file: ./secrets/approle/wal-shipper/secret_id }

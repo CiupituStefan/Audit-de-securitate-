@@ -1,7 +1,8 @@
 #!/bin/sh
 # First initialisation only (a new cluster, e.g. disaster recovery on new
 # infrastructure). Creates the roles that are not application roles:
-#   cyberaudit_backup   reads everything, writes nothing (pg_read_all_data)
+#   cyberaudit_backup   reads everything, writes nothing (pg_read_all_data); REPLICATION
+#                       for physical base backups (Sprint 06.5, point-in-time recovery)
 #   cyberaudit_monitor  statistics only (pg_monitor), for the metrics exporter
 #   vault_root          the login of Vault's database secrets engine; its initial
 #                       password comes from Vault (rendered on tmpfs by the secrets
@@ -12,7 +13,7 @@
 set -eu
 pw=$(tr -d '\n' < /run/pg/vault_root_password)
 psql -v ON_ERROR_STOP=1 --username postgres --dbname cyberaudit -v pw="$pw" <<'SQL'
-CREATE ROLE cyberaudit_backup LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION
+CREATE ROLE cyberaudit_backup LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE REPLICATION
   CONNECTION LIMIT 2;
 GRANT pg_read_all_data TO cyberaudit_backup;
 CREATE ROLE cyberaudit_monitor LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION

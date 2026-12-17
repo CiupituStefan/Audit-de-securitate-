@@ -133,6 +133,16 @@ transforms:
           abort
         }
         .job = "backup"
+      } else if .service == "wal-shipper" {
+        # Sprint 06.5 (R8): one success per WAL file copied to the WORM archive.
+        if match(msg, r'^wal segment shipped') {
+          .outcome = "success"
+        } else if match(msg, r'^wal shipping failed') {
+          .outcome = "failure"
+        } else {
+          abort
+        }
+        .job = "wal_ship"
       } else if .service == "worker" {
         if match(msg, r'Task \S+\[[0-9a-f-]+\] succeeded') {
           .outcome = "success"
