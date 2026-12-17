@@ -364,3 +364,85 @@ jobs:
           test "$(docker run --rm --entrypoint id cyberaudit-scanner -u)" != "0"
           docker run --rm --entrypoint nmap cyberaudit-scanner --version | head -1
           docker run --rm cyberaudit-scanner version
+
+  # Sprint 06.5 (R40): the images the pilot runs, built from scratch from this commit
+  # (no cache, base images pinned by digest), with their image IDs, an SBOM (SPDX, syft)
+  # and a vulnerability + secret scan (trivy). Gate: no secret in an image, no CRITICAL
+  # vulnerability that has a fix; HIGH and below are reported. The saved images are an
+  # artifact: the pilot is deployed from these, and their IDs are checked on load.
+  release-images:
+    name: Release images (clean build, SBOM, scan)
+    runs-on: ubuntu-latest
+    env:
+      SYFT_IMAGE: anchore/syft:1.58.0@sha256:1be4f32a53fdf0e20751603b88a26853044648089a017cc5cad7f5778a9fda03
+      TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+    steps:
+      - name: Checkout (SHA-256 repository)
+        working-directory: ${{ github.workspace }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git clone --quiet --no-checkout "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+          git remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" \
+            fetch --quiet --depth 1 origin "$GITHUB_REF"
+          git checkout --quiet --detach FETCH_HEAD
+          git log -1 --format='checked out %H'
+      - name: Clean build from the commit
+        run: |
+          set -euo pipefail
+          sha=$(git rev-parse HEAD); tag=${sha:0:12}
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          labels=(--label "org.opencontainers.image.revision=$sha" --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY")
+          docker build --no-cache --pull "${labels[@]}" -t "cyberaudit-api:$tag" apps/api
+          docker build --no-cache --pull "${labels[@]}" -t "cyberaudit-validator:$tag" apps/validator
+          docker build --no-cache "${labels[@]}" -f infra/pilot/api.Dockerfile \
+            --build-arg "API_IMAGE=cyberaudit-api:$tag" --build-arg "VALIDATOR_IMAGE=cyberaudit-validator:$tag" \
+            -t "cyberaudit-pilot-api:$tag" infra/pilot
+          docker build --no-cache --pull "${labels[@]}" -t "cyberaudit-pilot-web:$tag" apps/web
+          docker build --no-cache --pull "${labels[@]}" -f infra/pilot/backup.Dockerfile -t "cyberaudit-pilot-backup:$tag" infra/pilot
+          mkdir -p release
+          {
+            echo "commit=$sha"
+            echo "workflow_run=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            for i in pilot-api pilot-web pilot-backup; do
+              echo "image=cyberaudit-$i:$tag id=$(docker image inspect --format '{{.Id}}' "cyberaudit-$i:$tag") revision=$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "cyberaudit-$i:$tag")"
+            done
+            grep -hE '^(FROM|COPY --from=)[^ ]*' apps/api/Dockerfile apps/web/Dockerfile apps/validator/Dockerfile infra/pilot/backup.Dockerfile | grep '@sha256' | sed 's/^/base: /'
+          } | tee release/BUILD-RECORD.txt
+      - name: SBOM (SPDX JSON) and vulnerability + secret scan
+        run: |
+          set -euo pipefail
+          for i in pilot-api pilot-web pilot-backup; do
+            docker save -o "release/$i.tar" "cyberaudit-$i:$TAG"
+            docker run --rm -v "$PWD/release:/work" "$SYFT_IMAGE" "docker-archive:/work/$i.tar" -q -o "spdx-json=/work/sbom-$i.spdx.json"
+            docker run --rm -v "$PWD/release:/work" -v "$HOME/.cache/trivy:/root/.cache/trivy" "$TRIVY_IMAGE" image -q \
+              --input "/work/$i.tar" --scanners vuln,secret --format json -o "/work/scan-$i.json"
+            docker run --rm -v "$PWD/release:/work" -v "$HOME/.cache/trivy:/root/.cache/trivy" "$TRIVY_IMAGE" convert -q \
+              --format table --severity HIGH,CRITICAL "/work/scan-$i.json" > "release/scan-$i-high.txt"
+            python3 - "release/scan-$i.json" "$i" <<'PY' | tee -a release/SCAN-SUMMARY.txt
+          import collections, json, sys
+          d = json.load(open(sys.argv[1])); sev = collections.Counter(); fix = collections.Counter(); secrets = 0
+          for r in d.get("Results", []):
+              for v in r.get("Vulnerabilities") or []:
+                  sev[v["Severity"]] += 1
+                  fix[v["Severity"]] += bool(v.get("FixedVersion"))
+              secrets += len(r.get("Secrets") or [])
+          print(f"{sys.argv[2]}: vulnerabilities {dict(sev)} with a fix {dict(fix)} secrets {secrets}")
+          if secrets or fix["CRITICAL"]:
+              sys.exit(f"{sys.argv[2]}: gate failed (secrets in the image or a fixable CRITICAL vulnerability)")
+          PY
+          done
+          (cd release && sha256sum ./*.tar ./*.json > SHA256SUMS)
+      - name: Image archive
+        run: |
+          set -euo pipefail
+          docker save "cyberaudit-pilot-api:$TAG" "cyberaudit-pilot-web:$TAG" "cyberaudit-pilot-backup:$TAG" \
+            | gzip -1 > "release/pilot-images-$TAG.tar.gz"
+          rm -f release/*.tar
+          (cd release && sha256sum "pilot-images-$TAG.tar.gz" >> SHA256SUMS && cat SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-images-${{ env.TAG }}
+          path: release/
+          retention-days: 14
