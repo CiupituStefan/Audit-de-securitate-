@@ -34,6 +34,8 @@ x-logging: &logging
   options: { max-size: "20m", max-file: "10", tag: "{{.Name}}" }
 
 x-app: &app
+  # R40: CA_IMAGE_TAG (in .env) selects the images loaded from a release-images CI
+  # artifact (tag = commit SHA); image IDs are checked against release/BUILD-RECORD.txt.
   image: cyberaudit-pilot-api:${CA_IMAGE_TAG:-local}
   entrypoint: ["python", "-m", "app.core.vault_env", "--"]
   volumes:

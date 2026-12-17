@@ -1,0 +1,187 @@
+{
+ "run": "20261217T173828Z",
+ "results": [
+  {
+   "case": "reader (admin without modify rights): change the bucket lock rule",
+   "expected": "refused",
+   "got": "refused:AccessDenied",
+   "result": "PASS"
+  },
+  {
+   "case": "reader (admin without modify rights): delete a locked version",
+   "expected": "refused",
+   "got": "refused:AccessDenied",
+   "result": "PASS"
+  },
+  {
+   "case": "reader (admin without modify rights): shorten a retention",
+   "expected": "refused",
+   "got": "refused:AccessDenied",
+   "result": "PASS"
+  },
+  {
+   "case": "backup writer (limited rights): change the bucket lock rule",
+   "expected": "refused",
+   "got": "refused:AccessDenied",
+   "result": "PASS"
+  },
+  {
+   "case": "backup writer (limited rights): delete a locked version",
+   "expected": "refused",
+   "got": "refused:AccessDenied",
+   "result": "PASS"
+  },
+  {
+   "case": "backup writer (limited rights): shorten a retention",
+   "expected": "refused",
+   "got": "refused:AccessDenied",
+   "result": "PASS"
+  },
+  {
+   "case": "retention admin: shorten a retention (backups)",
+   "expected": "refused",
+   "got": "refused:AccessDenied",
+   "result": "PASS"
+  },
+  {
+   "case": "retention admin: delete a locked version (backups)",
+   "expected": "refused",
+   "got": "refused:AccessDenied",
+   "result": "PASS"
+  },
+  {
+   "case": "retention admin: delete with governance bypass (backups)",
+   "expected": "refused",
+   "got": "refused:AccessDenied",
+   "result": "PASS"
+  },
+  {
+   "case": "retention admin: downgrade to GOVERNANCE (backups)",
+   "expected": "refused",
+   "got": "refused:AccessDenied",
+   "result": "PASS"
+  },
+  {
+   "case": "retention admin: suspend versioning (backups)",
+   "expected": "refused",
+   "got": "refused:InvalidBucketState",
+   "result": "PASS"
+  },
+  {
+   "case": "retention admin: delete the bucket (backups)",
+   "expected": "refused",
+   "got": "refused:BucketNotEmpty",
+   "result": "PASS"
+  },
+  {
+   "case": "retention admin: shorten a retention (logs)",
+   "expected": "refused",
+   "got": "refused:AccessDenied",
+   "result": "PASS"
+  },
+  {
+   "case": "retention admin: delete a locked version (logs)",
+   "expected": "refused",
+   "got": "refused:AccessDenied",
+   "result": "PASS"
+  },
+  {
+   "case": "retention admin: delete with governance bypass (logs)",
+   "expected": "refused",
+   "got": "refused:AccessDenied",
+   "result": "PASS"
+  },
+  {
+   "case": "retention admin: downgrade to GOVERNANCE (logs)",
+   "expected": "refused",
+   "got": "refused:AccessDenied",
+   "result": "PASS"
+  },
+  {
+   "case": "retention admin: suspend versioning (logs)",
+   "expected": "refused",
+   "got": "refused:InvalidBucketState",
+   "result": "PASS"
+  },
+  {
+   "case": "retention admin: delete the bucket (logs)",
+   "expected": "refused",
+   "got": "refused:BucketNotEmpty",
+   "result": "PASS"
+  },
+  {
+   "case": "retention admin: administer another bucket",
+   "expected": "refused",
+   "got": "refused:AccessDenied",
+   "result": "PASS"
+  },
+  {
+   "case": "retention admin: LOWER the default rule (residual power)",
+   "expected": "allowed",
+   "got": "allowed",
+   "result": "PASS"
+  },
+  {
+   "case": "monitor detects the lowered rule",
+   "expected": "drift, exit 1",
+   "got": "exit 1, ['canary retention 1.00 days < policy 400']",
+   "result": "PASS"
+  },
+  {
+   "case": "existing locks unchanged by the lowered rule",
+   "expected": "20 unchanged",
+   "got": "unchanged",
+   "result": "PASS"
+  },
+  {
+   "case": "object written during the misconfiguration",
+   "expected": "short retention (the risk)",
+   "got": "1.00 days",
+   "result": "PASS"
+  },
+  {
+   "case": "repair: rule restored and reported",
+   "expected": "default_rule_restored (CRITICAL)",
+   "got": "exit 0, restored=True",
+   "result": "PASS"
+  },
+  {
+   "case": "repair: short retention extended to the policy",
+   "expected": ">= 400 days",
+   "got": "400.00 days, extended=2",
+   "result": "PASS"
+  },
+  {
+   "case": "monitor after the repair",
+   "expected": "ok, exit 0",
+   "got": "exit 0",
+   "result": "PASS"
+  },
+  {
+   "case": "expiry: delete before the retain-until date",
+   "expected": "refused",
+   "got": "refused:AccessDenied",
+   "result": "PASS"
+  },
+  {
+   "case": "expiry: reader still cannot delete after expiry (no right)",
+   "expected": "refused",
+   "got": "refused:AccessDenied",
+   "result": "PASS"
+  },
+  {
+   "case": "expiry: delete after the retain-until date",
+   "expected": "allowed",
+   "got": "allowed",
+   "result": "PASS"
+  },
+  {
+   "case": "locked test object unchanged at the end",
+   "expected": "2027-01-21 17:38:28+00:00",
+   "got": "2027-01-21 17:38:28+00:00",
+   "result": "PASS"
+  }
+ ],
+ "pass": 30,
+ "fail": 0
+}

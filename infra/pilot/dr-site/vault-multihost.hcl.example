@@ -1,0 +1,40 @@
+# CYBERAUDIT PRO - Vault raft node for a multi-host deployment (Sprint 06.5, R30/R39).
+# PREPARED, NOT EXECUTED: no second host was available. One file per node; replace the
+# placeholders (<...>) with the addresses of three hosts in three failure domains
+# (e.g. site A, site B, archive/witness site C). Raft needs 2 of 3 nodes: the loss of
+# any one host keeps Vault available; the loss of two needs the DR path (snapshot).
+ui = false
+disable_mlock = true
+api_addr     = "https://<THIS_HOST_PRIVATE_IP>:8200"
+cluster_addr = "https://<THIS_HOST_PRIVATE_IP>:8201"
+
+storage "raft" {
+  path    = "/vault/file"
+  node_id = "<vault-a|vault-b|vault-c>"
+  performance_multiplier = 1
+  retry_join {
+    leader_api_addr       = "https://<HOST_A_PRIVATE_IP>:8200"
+    leader_ca_cert_file   = "/vault/tls/ca.crt"
+    leader_tls_servername = "vault"
+  }
+  retry_join {
+    leader_api_addr       = "https://<HOST_B_PRIVATE_IP>:8200"
+    leader_ca_cert_file   = "/vault/tls/ca.crt"
+    leader_tls_servername = "vault"
+  }
+  retry_join {
+    leader_api_addr       = "https://<HOST_C_PRIVATE_IP>:8200"
+    leader_ca_cert_file   = "/vault/tls/ca.crt"
+    leader_tls_servername = "vault"
+  }
+}
+
+# 8200 (clients) and 8201 (raft, mutual TLS) open ONLY on the private inter-site link
+# (WireGuard or the provider's private network), never on a public interface.
+listener "tcp" {
+  address         = "0.0.0.0:8200"
+  cluster_address = "0.0.0.0:8201"
+  tls_cert_file   = "/vault/tls/vault.crt"
+  tls_key_file    = "/vault/tls/vault.key"
+  tls_min_version = "tls12"
+}
