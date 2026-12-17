@@ -1611,14 +1611,36 @@ Output is one `archive.replication_run` event per run (Loki tenant `audit`).
   init-replica.sh --rotate replica-admin|replica-writer|replica-reader
   ```
   then restart `replica-storage`.
-* Primary reader:
-  1. Use break-glass to write a new `secret_key` to `cyberaudit/archive/reader`.
+* Primary reader (R48; Sprint 06.7 status **NOT EXECUTED**, needs the people below):
+  * **Who:** the authorized infrastructure operator (`admin-infra` Vault login, MFA,
+    admin network) or break-glass with 3 of 5 custodians; the custodians also
+    replace the offline DR kit. Automation must not do this step on its own.
+  * **Before:** a verified backup (`backup-verify --expected-revision 0011` → ok);
+    note the current KV version of `cyberaudit/archive/reader` (rollback point).
+  * **Consumers:**
+    - `archive-agent`, which renders the primary's S3 identities;
+    - `replicator` (`infra/archive-replica/secrets/primary-reader.env`);
+    - `infra/pilot/logexport.py`;
+    - the DR kit (`vaultctl.py escrow`, `archive_reader.env`).
+  1. Write a new `secret_key` to `cyberaudit/archive/reader`. Keep the access key
+     and generate the value inside Vault or with `secrets.token_urlsafe`. Never
+     type it in a terminal that is logged.
   2. Wait for the archive agent to re-render, then restart `archive-storage`.
-  3. Run `vaultctl.py escrow`.
-  4. Run `init-replica.sh --import-primary` with the new DR kit file.
-  5. Restart `replicator`.
-
-  Pending for R48.
+  3. Run `vaultctl.py escrow`. The custodians replace the offline DR kit and
+     destroy the old copy.
+  4. Run `init-replica.sh --import-primary` with the new DR kit file, then restart
+     `replicator`.
+  5. **Validate:**
+     - `logexport.py` lists and reads a log object;
+     - a replicator run ends with outcome `ok` and the hash checks pass;
+     - the reader has no write path: a PUT with the new key is refused.
+  6. **The old key must fail:** a list request signed with the old key returns
+     `AccessDenied`. Test it from the copy kept until this step, then shred that
+     copy.
+  7. **Rollback:** if step 5 fails, restore the previous KV version (`kv rollback`)
+     and repeat steps 2–4.
+  8. Record the KV version numbers and the results in the operations log, never
+     the values.
 
 **Independence:** only real when the secondary runs in another account or provider,
 with an administrator who has no access to the primary host. In the pilot it shares the
@@ -1676,7 +1698,29 @@ and CI checks the setuid one:
 * no setuid/setgid file in pilot-api;
 * non-root user, read-only root filesystem.
 
-### 25.4 Internal CA rotation (R37) — deadline 2027-02-12
+### 25.4 Internal CA rotation (R37) — expiry 2027-03-12, rotation target 2027-02-12
+
+Sprint 06.7 checked the real certificate (`docs/evidence/sprint-06-7/r37-ca-facts.json`):
+
+* **Official expiry:** `CN=CyberAudit Pilot CA`, serial `1CF3A73D02AF81DCFA475CD8B61CB0BF346E648A`,
+  expires on **2027-03-12T00:36:21Z**. It is the same certificate in Vault, in
+  `pilot_ca.crt` and in the served chains, with no intermediate.
+* **Internal target:** 2027-02-12. This is the date by which the rotation must be
+  finished. It is not the expiry.
+* **Calendar:**
+  - before **2027-01-28**: renew the vault-2 and vault-3 node certificates with
+    `vaultctl.py tls-node`. They expire 2027-02-11, there is no automatic renewal,
+    and `CertificateExpiresSoon` fires on 2027-01-28;
+  - from 2027-01-15: distribute the bundle, old and new root together;
+  - by 2027-02-12: all services and agents are on the new chain.
+* **vault-1 node certificate:** valid until 2027-12-12, so it outlives the CA. Its
+  chain stops validating on 2027-03-12, and its probe does not show the CA date.
+  Reissue it from the new root during the rotation.
+* **Agent CA:** the Agent CA (client certificates) is a separate root, valid until
+  2036-12-09. Agents trust the pilot CA only for the gateway server certificate.
+  The pilot has 0 enrolled agents.
+* **Do not revoke** the old root before every client and agent is confirmed on the
+  new chain.
 
 The pilot CA expires on 2027-03-12. The procedure below was tested in isolation by
 `infra/pilot/ca-rotation/ca_rotation_drill.py` (21/21). It has **not yet run on the
@@ -1764,3 +1808,63 @@ afterwards.
   `secrets/custodians/session/`, which is never committed.
 * The application AppRoles, the PKI and the database engine are unchanged.
 * `infra-alice` (admin-infra) still has no access to transit.
+
+## 26. Sprint 06.7 — closure checks
+
+### 26.1 Primary archive stack on the release digest (R45)
+
+Sprint 06.7 found that `archive-agent` and `archive-watch` in `infra/archive` still
+ran `cyberaudit-pilot-api:local` (built 2026-12-13, before the setuid strip). Every
+other pilot container ran the gate-verified `f8edc49` digest.
+
+`infra/archive/compose.yml` now takes `CA_API_IMAGE`, the same way as the pilot and
+the secondary. Its default is unchanged, so the running stack is not affected until an
+operator redeploys it.
+
+**Prepared, not executed.** It waits for human confirmation:
+
+1. Make sure a verified backup exists (`backup-verify --expected-revision 0011` →
+   ok).
+2. Verify the release first:
+   ```
+   infra/release/verify_deploy.sh infra/release/releases/f8edc49bd7c6.json
+   ```
+   Every check must pass.
+3. Recreate the two services on the verified digest. Do not touch
+   `archive-storage`:
+   ```
+   CA_API_IMAGE=<pilot-api digest ref> docker compose -p cyberaudit-archive -f infra/archive/compose.yml up -d --no-deps archive-agent archive-watch
+   ```
+4. Check the result:
+   - both containers run the verified image ID;
+   - there are no setuid files;
+   - CapBnd is 0;
+   - the archive watch canary passes;
+   - no `ArchiveRetentionDrift` alert fires.
+5. **Rollback:** the same command with
+   `CA_API_IMAGE=cyberaudit-pilot-api:local`.
+
+### 26.2 Commits b29b02e vs f8edc49
+
+The build inputs of the images did not change between the two commits:
+
+- `apps/api` (app, alembic, pyproject, uv.lock, Dockerfile);
+- `apps/web`, `apps/validator`, `apps/agent`;
+- `infra/verapdf`, `infra/pilot`, `infra/edge`;
+- the CI workflow.
+
+There is no new migration and no dependency change. The code that did change is:
+
+- the secondary replicator, `infra/archive-replica/replicate.py` and its
+  `compose.yml`. Both are host-mounted, and the running replicator already uses the
+  `b29b02e` version (same SHA-256);
+- a test file, plus documentation and evidence.
+
+The CI image IDs are different. Each clean build records its own commit label and
+build time, and the build runs `apt-get upgrade`.
+
+The SBOMs of the two CI artifacts list the same packages with the same versions:
+768 for pilot-api, 89 for pilot-web and 87 for pilot-backup. Only the image archive
+entry differs.
+
+No rebuild or redeployment of the pilot images is needed.

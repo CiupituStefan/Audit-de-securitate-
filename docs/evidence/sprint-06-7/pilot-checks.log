@@ -1,0 +1,77 @@
+## db-integrity-check
+OK 516e0437bac5898831a47a737848ac65960bea73dccddfbd184c6bcfddb68f06 matches baseline 0ca6e058-a661-498a-826b-40f559bdbec6
+exit=0
+## backup-verify --expected-revision 0011
+{
+  "ok": true,
+  "database": {
+    "revision": "0011",
+    "expected_revision": "0011",
+    "ok": true,
+    "rows": {
+      "organizations": 27,
+      "users": 47,
+      "audits": 5,
+      "report_versions": 4,
+      "audit_events": 500606
+    }
+  },
+  "sources": {
+    "authorization_documents": {
+      "checked": 5,
+      "ok": 5,
+      "mismatch": [],
+      "missing_protected": [],
+      "missing_other": 0
+    },
+    "technical_evidence": {
+      "checked": 0,
+      "ok": 0,
+      "mismatch": [],
+      "missing_protected": [],
+      "missing_other": 0
+    },
+    "report_pdf": {
+      "checked": 4,
+      "ok": 4,
+      "mismatch": [],
+      "missing_protected": [],
+      "missing_other": 0
+    },
+    "report_html": {
+      "checked": 4,
+      "ok": 4,
+      "mismatch": [],
+      "missing_protected": [],
+      "missing_other": 0
+    },
+    "signed_reports": {
+      "checked": 0,
+      "ok": 0,
+      "mismatch": [],
+      "missing_protected": [],
+      "missing_other": 0
+    }
+  }
+}
+exit=0
+## db-check-privileges
+OK: the connected role has runtime privileges only
+exit=0
+## alembic_version
+0011
+## verify_deploy f8edc49
+{"event": "release.verify", "image": "pilot-api", "check": "signature", "result": "PASS", "detail": "signed by cyberaudit-release-v1.pub, commit f8edc49bd7c600dc905c6ba86c7ee7dc555e7f231c593356f419735358b68fdb"}
+{"event": "release.verify", "image": "pilot-api", "check": "attestation spdxjson", "result": "PASS", "detail": "signed"}
+{"event": "release.verify", "image": "pilot-api", "check": "attestation https://cyberaudit.invalid/attestations/release-gate/v1", "result": "PASS", "detail": "signed"}
+{"event": "release.verify", "image": "pilot-api", "check": "image-id", "result": "PASS", "detail": "sha256:fad220dbd9cbea802b5ed738ac7d1daed76d09ca9218d82f8f6d57fe8da0b160"}
+{"event": "release.verify", "image": "pilot-backup", "check": "signature", "result": "PASS", "detail": "signed by cyberaudit-release-v1.pub, commit f8edc49bd7c600dc905c6ba86c7ee7dc555e7f231c593356f419735358b68fdb"}
+{"event": "release.verify", "image": "pilot-backup", "check": "attestation spdxjson", "result": "PASS", "detail": "signed"}
+{"event": "release.verify", "image": "pilot-backup", "check": "attestation https://cyberaudit.invalid/attestations/release-gate/v1", "result": "PASS", "detail": "signed"}
+{"event": "release.verify", "image": "pilot-backup", "check": "image-id", "result": "PASS", "detail": "sha256:5260efd3455de1dec4ec4c977bf68e021982651694541ee7174b492c65c5e7b8"}
+{"event": "release.verify", "image": "pilot-web", "check": "signature", "result": "PASS", "detail": "signed by cyberaudit-release-v1.pub, commit f8edc49bd7c600dc905c6ba86c7ee7dc555e7f231c593356f419735358b68fdb"}
+{"event": "release.verify", "image": "pilot-web", "check": "attestation spdxjson", "result": "PASS", "detail": "signed"}
+{"event": "release.verify", "image": "pilot-web", "check": "attestation https://cyberaudit.invalid/attestations/release-gate/v1", "result": "PASS", "detail": "signed"}
+{"event": "release.verify", "image": "pilot-web", "check": "image-id", "result": "PASS", "detail": "sha256:4d2e08131d7a97e2f12ab17a3adf8c4f6c3690af397aeba2a382749fbbdef08d"}
+{"event": "release.verify", "image": "*", "check": "deploy", "result": "PASS", "detail": "release f8edc49bd7c600dc905c6ba86c7ee7dc555e7f231c593356f419735358b68fdb verified"}
+exit=0

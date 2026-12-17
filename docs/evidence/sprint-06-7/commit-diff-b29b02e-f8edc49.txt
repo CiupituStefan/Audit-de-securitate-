@@ -1,0 +1,32 @@
+# git diff --stat f8edc49 b29b02e (Sprint 06.7)
+ apps/api/tests/test_infra_tools.py                 |  49 +++-
+ docs/OPERATIONS.md                                 |  12 +
+ docs/RISK_REGISTER.md                              |   2 +-
+ docs/VULNERABILITY_EXCEPTIONS.md                   |   4 +-
+ docs/evidence/sprint-06-6/r38-replica-test.json    |   6 +-
+ docs/evidence/sprint-06-6/r45-rollback.log         |  27 +++
+ docs/evidence/sprint-06-6/r46-deploy-f8edc49.log   |  64 +++++
+ .../evidence/sprint-06-6/r46-postdeploy-backup.log |   4 +
+ docs/evidence/sprint-06-6/r46-promote-f8edc49.log  |   9 +
+ docs/evidence/sprint-06-6/r47-mail-outage.log      |  14 ++
+ docs/sprints/SPRINT_06_6.md                        | 269 +++++++++++++++++++++
+ infra/archive-replica/compose.yml                  |   6 +-
+ infra/archive-replica/replicate.py                 |  72 +++++-
+ infra/release/releases/f8edc49bd7c6.json           |  19 ++
+ 14 files changed, 538 insertions(+), 19 deletions(-)
+
+# Image build inputs (apps/api app+alembic+pyproject+uv.lock+Dockerfile, apps/web, apps/validator, apps/agent, infra/verapdf, infra/pilot, infra/edge, .github): no change
+0 changed-file lines
+# Migrations: 0 changed files; dependency files: 0 changed files
+
+# CI release artifacts
+f8edc49 (run 50178007313): pilot-api sha256:fad220db...0b160, pilot-web sha256:4d2e0813...f08d, pilot-backup sha256:5260efd3...7b8 (deployed)
+b29b02e (run 50182015314): image=cyberaudit-pilot-api:b29b02e97dc8 id=sha256:395de82c025926346a633b6da53e50a71af7956f1d3f8c12e49fee997fd68578 revision=b29b02e97dc8b198a29c65bc58a1807136c415f0a9f8bce1111c2a1dbeda9624
+b29b02e (run 50182015314): image=cyberaudit-pilot-web:b29b02e97dc8 id=sha256:d8d6d1b380def39942547eb8791d595384b7cc34c18ca0ef05324dbaf035d18a revision=b29b02e97dc8b198a29c65bc58a1807136c415f0a9f8bce1111c2a1dbeda9624
+b29b02e (run 50182015314): image=cyberaudit-pilot-backup:b29b02e97dc8 id=sha256:43572adddf73093910503d2f1963a2516e554062e204eced4250809775d07433 revision=b29b02e97dc8b198a29c65bc58a1807136c415f0a9f8bce1111c2a1dbeda9624
+SBOM package sets (name, version): identical for pilot-api (768), pilot-web (89), pilot-backup (87); only the image-archive entry differs.
+Scan b29b02e: pilot-api HIGH 49, fixable 0, same 13 CVEs; pilot-web/pilot-backup: none; secrets 0.
+
+# Host-mounted replicator script, running vs commit
+running /replica/replicate.py sha256 = 3695175f6989b79aaf23d2043b645c72c2cd4c19e174364c970804419d77b962
+b29b02e infra/archive-replica/replicate.py sha256 = 3695175f6989b79aaf23d2043b645c72c2cd4c19e174364c970804419d77b962

@@ -1,0 +1,96 @@
+{
+ "cases": [
+  {
+   "case": "signed release (3 images, SBOM + gate attestations)",
+   "expected": "accepted",
+   "got": "exit 0",
+   "result": "PASS"
+  },
+  {
+   "case": "image pushed but not signed",
+   "expected": "refused",
+   "got": "exit 4, signature: no valid signature by a trusted key for commit f8edc49bd7c600dc905c6ba86c7ee7dc555e7f231c593356f419735358b68fdb",
+   "result": "PASS"
+  },
+  {
+   "case": "image signed by an untrusted key",
+   "expected": "refused",
+   "got": "exit 4, signature: no valid signature by a trusted key for commit f8edc49bd7c600dc905c6ba86c7ee7dc555e7f231c593356f419735358b68fdb",
+   "result": "PASS"
+  },
+  {
+   "case": "signed, attestations missing",
+   "expected": "refused",
+   "got": "exit 4, attestation spdxjson: missing or not signed by test.pub",
+   "result": "PASS"
+  },
+  {
+   "case": "reference by tag (mutable)",
+   "expected": "refused",
+   "got": "exit 4, pinned: not pinned by digest: 127.0.0.1:5443/cyberaudit/pilot-api:f8edc49bd7c6",
+   "result": "PASS"
+  },
+  {
+   "case": "revoked digest",
+   "expected": "refused",
+   "got": "exit 4, revoked: sha256:fad220dbd9cbea802b5ed738ac7d1daed76d09ca9218d82f8f6d57fe8da0b160 is revoked",
+   "result": "PASS"
+  },
+  {
+   "case": "signature made for another commit",
+   "expected": "refused",
+   "got": "exit 4, signature: no valid signature by a trusted key for commit 0000000000000000000000000000000000000000000000000000000000000000",
+   "result": "PASS"
+  },
+  {
+   "case": "release key revoked (not in the trusted set)",
+   "expected": "refused",
+   "got": "exit 4, signature: no valid signature by a trusted key for commit f8edc49bd7c600dc905c6ba86c7ee7dc555e7f231c593356f419735358b68fdb",
+   "result": "PASS"
+  },
+  {
+   "case": "manifest image ID differs from the pulled image",
+   "expected": "refused",
+   "got": "exit 4, image-id: sha256:fad220dbd9cbea802b5ed738ac7d1daed76d09ca9218d82f8f6d57fe8da0b160 != sha256:0000000000000000000000000000000000000000000000000000000000000000",
+   "result": "PASS"
+  },
+  {
+   "case": "release manifest with no image",
+   "expected": "refused",
+   "got": "exit 4, manifest: unreadable release manifest",
+   "result": "PASS"
+  },
+  {
+   "case": "unreadable release manifest",
+   "expected": "refused",
+   "got": "exit 4, manifest: unreadable release manifest",
+   "result": "PASS"
+  },
+  {
+   "case": "anonymous pull",
+   "expected": "refused (401)",
+   "got": "401",
+   "result": "PASS"
+  },
+  {
+   "case": "deployer starts an upload (push)",
+   "expected": "refused (403)",
+   "got": "403",
+   "result": "PASS"
+  },
+  {
+   "case": "publisher deletes a release manifest",
+   "expected": "refused (403)",
+   "got": "403",
+   "result": "PASS"
+  },
+  {
+   "case": "deployer pulls the release manifest",
+   "expected": "allowed (200)",
+   "got": "200",
+   "result": "PASS"
+  }
+ ],
+ "passed": 15,
+ "total": 15
+}

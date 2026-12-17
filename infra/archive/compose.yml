@@ -24,7 +24,7 @@ x-logging: &logging
 
 services:
   archive-agent:
-    image: cyberaudit-pilot-api:local
+    image: ${CA_API_IMAGE:-cyberaudit-pilot-api:${CA_IMAGE_TAG:-local}}  # R45: the gate-verified digest (Sprint 06.7)
     entrypoint: ["python", "-m", "app.core.secrets_agent"]
     user: "0:0"
     cap_drop: [ALL]
@@ -93,7 +93,7 @@ services:
       archive-storage: { condition: service_healthy }
 
   archive-init:
-    image: cyberaudit-pilot-api:local
+    image: ${CA_API_IMAGE:-cyberaudit-pilot-api:${CA_IMAGE_TAG:-local}}  # R45: the gate-verified digest (Sprint 06.7)
     entrypoint: ["python", "-m", "app.core.vault_env", "--"]
     command: ["python", "/archive/archive_init.py"]
     environment:
@@ -121,7 +121,7 @@ services:
   # Sprint 06.4 (R31): retention monitor, its own identity (write/read canaries; no
   # Admin, no delete). Drift is CRITICAL in the audit stream (ArchiveRetentionDrift).
   archive-watch:
-    image: cyberaudit-pilot-api:local
+    image: ${CA_API_IMAGE:-cyberaudit-pilot-api:${CA_IMAGE_TAG:-local}}  # R45: the gate-verified digest (Sprint 06.7)
     entrypoint: ["python", "-m", "app.core.vault_env", "--"]
     command: ["python", "/archive/archive_watch.py"]
     user: "10001:10001"
