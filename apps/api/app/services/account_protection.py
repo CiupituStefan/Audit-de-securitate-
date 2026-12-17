@@ -1,13 +1,28 @@
-"""Account lockout with progressive backoff (Sprint 06.4, R35).
+"""Sign-in protection with progressive backoff (Sprint 06.4, R35; Sprint 06.5, R42).
 
-A lockout is reached by too many wrong passwords (``max_failed_logins``) or too many
-wrong MFA codes in an hour (``mfa_max_failures_per_hour``). Each lockout within 24 h
-doubles the previous one, up to ``lockout_max_minutes``. While locked, the login answers
-exactly like a wrong password (no account enumeration); the owner is told by a security
-e-mail, which is the only place the lockout is disclosed."""
+Wrong passwords block the *source* (account + client network address, IPv6 per /64):
+after ``max_failed_logins`` failures that source is refused for 15, 30, 60 ... minutes
+(``lockout_max_minutes`` cap), while the owner can still sign in from anywhere else.
+An attacker who knows someone's address therefore cannot lock them out (R42), and the
+attacker's own source is still stopped (brute force).
+
+Failures from many sources (distributed guessing, more than
+``login_distributed_threshold`` an hour) switch the account into *attack mode* for
+``login_attack_mode_minutes``: only its *known sources* (where the user completed a
+sign-in with MFA, or a password reset by e-mail, in the last ``login_known_source_days``)
+are accepted; the security team is alerted (log + audit event) and the owner e-mailed.
+
+The account itself is locked (sessions revoked) only by too many wrong MFA codes in an
+hour (``mfa_max_failures_per_hour``): whoever sends them already has the password.
+
+Every refusal answers exactly like a wrong password (no account enumeration); the owner
+is told by a security e-mail, the security team by the audit log and the alerts."""
 
 from __future__ import annotations
 
+import ipaddress
+import logging
+import uuid
 from datetime import timedelta
 
 from sqlalchemy.orm import Session
@@ -21,6 +36,44 @@ from app.services.audit import record_event
 from app.services.sessions import revoke_all_sessions
 
 LOCKOUT_COUNTER_WINDOW = 86400
+FAILURE_WINDOW = 3600
+
+logger = logging.getLogger("cyberaudit.security")
+
+
+def source_of(ip: str | None) -> str:
+    """The unit a block applies to: an IPv4 address, or an IPv6 /64 (one subscriber
+    line usually owns a whole /64; per address, rotating inside it would be free)."""
+    try:
+        addr = ipaddress.ip_address(ip or "")
+    except ValueError:
+        return "unknown"
+    if addr.version == 6:
+        mapped = addr.ipv4_mapped
+        if mapped is not None:
+            return str(mapped)
+        return str(ipaddress.ip_network(f"{addr}/64", strict=False))
+    return str(addr)
+
+
+def is_known_source(user_id: uuid.UUID, ip: str | None) -> bool:
+    return get_rate_limiter().has_flag(f"known_src:{user_id}:{source_of(ip)}")
+
+
+def remember_source(user_id: uuid.UUID, ip: str | None) -> None:
+    """After a complete sign-in (MFA verified) or a password reset by e-mail."""
+    src = source_of(ip)
+    if src != "unknown":
+        days = get_settings().login_known_source_days
+        get_rate_limiter().set_flag(f"known_src:{user_id}:{src}", days * 86400)
+
+
+def source_blocked(user_id: uuid.UUID, ip: str | None) -> bool:
+    return get_rate_limiter().has_flag(f"src_lock:{user_id}:{source_of(ip)}")
+
+
+def under_attack(user_id: uuid.UUID) -> bool:
+    return get_rate_limiter().has_flag(f"attack:{user_id}")
 
 
 def lockout_minutes_for(lockouts_in_24h: int) -> int:
@@ -56,6 +109,75 @@ def lock_account(db: Session, user: User, ctx: RequestContext, *, reason: str) -
     )
     notifications.notify_account_locked(user, minutes=minutes)
     return minutes
+
+
+def register_login_failure(
+    db: Session, user: User, ctx: RequestContext, *, known_source: bool
+) -> None:
+    """Count a wrong password (or a refused attempt in attack mode) for the source and
+    for the account (caller commits)."""
+    s = get_settings()
+    limiter = get_rate_limiter()
+    src = source_of(ctx.ip_address)
+    per_source = limiter.incr(f"login_fail:{user.id}:{src}", FAILURE_WINDOW)
+    if per_source % s.max_failed_logins == 0:
+        _block_source(db, user, ctx, src, known_source=known_source)
+    per_account = limiter.incr(f"login_fail_acct:{user.id}", FAILURE_WINDOW)
+    if per_account >= s.login_distributed_threshold:
+        _attack_mode(db, user, ctx, per_account)
+
+
+def _block_source(
+    db: Session, user: User, ctx: RequestContext, src: str, *, known_source: bool
+) -> None:
+    from app.services import notifications  # local: notifications imports models widely
+
+    limiter = get_rate_limiter()
+    count = limiter.incr(f"src_lockouts:{user.id}:{src}", LOCKOUT_COUNTER_WINDOW)
+    minutes = lockout_minutes_for(count)
+    limiter.set_flag(f"src_lock:{user.id}:{src}", minutes * 60)
+    record_event(
+        db,
+        action="auth.source_locked",
+        outcome="success",
+        ctx=ctx,
+        actor_user_id=user.id,
+        actor_email=user.email,
+        details={"minutes": minutes, "source_locks_24h": count, "known_source": known_source},
+    )
+    logger.warning(
+        "login source blocked after repeated wrong passwords",
+        extra={"user_id": str(user.id), "minutes": minutes, "source_locks_24h": count},
+    )
+    # One e-mail per account and day, not one per attacking address.
+    if limiter.incr(f"src_lock_mail:{user.id}", LOCKOUT_COUNTER_WINDOW) == 1:
+        notifications.notify_login_source_blocked(user, minutes=minutes)
+
+
+def _attack_mode(db: Session, user: User, ctx: RequestContext, failures: int) -> None:
+    from app.services import notifications
+
+    s = get_settings()
+    limiter = get_rate_limiter()
+    started = not limiter.has_flag(f"attack:{user.id}")
+    # Extended while the failures continue.
+    limiter.set_flag(f"attack:{user.id}", s.login_attack_mode_minutes * 60)
+    if not started:
+        return
+    record_event(
+        db,
+        action="auth.distributed_attack_detected",
+        outcome="success",
+        ctx=ctx,
+        actor_user_id=user.id,
+        actor_email=user.email,
+        details={"failures_1h": failures, "minutes": s.login_attack_mode_minutes},
+    )
+    logger.warning(
+        "distributed login attack detected: account in attack mode",
+        extra={"user_id": str(user.id), "failures_1h": failures},
+    )
+    notifications.notify_login_attack_detected(user, minutes=s.login_attack_mode_minutes)
 
 
 def register_mfa_failure(db: Session, user: User, ctx: RequestContext) -> bool:

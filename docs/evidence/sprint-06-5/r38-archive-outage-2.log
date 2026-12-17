@@ -1,0 +1,8 @@
+2026-12-17T17:35:47.862Z outage 2 begins (shipper with short timeouts)
+wal-shipper-1  | {"ts": "2026-12-17T17:35:37.000Z", "service": "wal-shipper", "level": "INFO", "message": "wal shipping status", "shipped": 0, "last_shipped": null, "pending": 0, "oldest_pending_age_s": 0}
+wal-shipper-1  | {"ts": "2026-12-17T17:36:13.000Z", "service": "wal-shipper", "level": "ERROR", "message": "wal shipping failed", "error": "ConnectionClosedError", "detail": ""}
+wal-shipper-1  | {"ts": "2026-12-17T17:36:47.000Z", "service": "wal-shipper", "level": "ERROR", "message": "wal shipping failed", "error": "ConnectionClosedError", "detail": ""}
+2026-12-17T17:37:03.786Z outage 2 ends
+wal-shipper-1  | {"ts": "2026-12-17T17:37:31.000Z", "service": "wal-shipper", "level": "INFO", "message": "wal segment shipped", "file": "000000010000000000000072"}
+wal-shipper-1  | {"ts": "2026-12-17T17:37:32.000Z", "service": "wal-shipper", "level": "INFO", "message": "wal segment shipped", "file": "000000010000000000000073"}
+wal-shipper-1  | {"ts": "2026-12-17T17:37:32.000Z", "service": "wal-shipper", "level": "INFO", "message": "wal shipping status", "shipped": 2, "last_shipped": "000000010000000000000073", "pending": 0,

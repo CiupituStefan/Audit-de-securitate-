@@ -1,0 +1,7 @@
+{{ greeting }}
+
+On {{ when }}, sign-in to your CYBERAUDIT PRO account from one network address was blocked for {{ minutes }} minutes, after several wrong passwords from that address. Your account itself is not locked: you can still sign in from your usual devices and networks.
+
+If this was you, wait for the block to expire or sign in from another network you usually use. If it was not you, someone is guessing your password: no action is needed from you, but consider changing your password and tell the security team.
+
+— CYBERAUDIT PRO security team

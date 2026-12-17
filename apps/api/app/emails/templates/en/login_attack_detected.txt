@@ -1,0 +1,7 @@
+{{ greeting }}
+
+On {{ when }}, we detected many failed sign-in attempts on your CYBERAUDIT PRO account from different network addresses. To protect it, for the next {{ minutes }} minutes sign-in is accepted only from devices and networks where you have already signed in completely (with your multi-factor code). Your account is not locked and your sessions stay open.
+
+If you need to sign in from a new device or network during this time, use "Forgot password": the link sent to this address lets you set a new password and trusts the network you use it from. Please tell the security team if you did not cause these attempts.
+
+— CYBERAUDIT PRO security team

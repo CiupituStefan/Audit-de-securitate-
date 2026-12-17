@@ -50,16 +50,28 @@ class Settings(BaseSettings):
     # Origins allowed to perform state-changing requests (CSRF origin check + CORS).
     allowed_origins: list[str] = ["http://localhost:3000"]
 
-    # Brute-force protection (Sprint 06.4 review, R35; rationale in docs/SECURITY.md).
-    # Per account: 5 wrong passwords lock it; every further lockout within 24 h doubles
-    # (15, 30, 60 ... min, capped), so guessing one account from any number of IPs
-    # stays below ~40 attempts a day. Locked accounts answer exactly like a wrong
-    # password (no enumeration) and the owner gets a security e-mail.
+    # Brute-force protection (Sprint 06.4 review, R35; Sprint 06.5, R42; rationale in
+    # SECURITY.md). Per source (account + IP): 5 wrong passwords block that source;
+    # every further block within 24 h doubles (15, 30, 60 ... min, capped). Blocked
+    # sources and locked accounts answer exactly like a wrong password (no
+    # enumeration) and the owner gets a security e-mail.
     max_failed_logins: int = 5
     lockout_minutes: int = 15
     lockout_max_minutes: int = Field(default=1440, ge=1)
+    # Sprint 06.5 (R42, lockout DoS): wrong passwords lock the *source* (account + IP,
+    # IPv6 per /64), not the account, so nobody can lock a colleague out by typing
+    # wrong passwords for their address. Many failures from many sources (distributed
+    # guessing) switch the account into attack mode: only sources where the user has
+    # completed a sign-in with MFA (or a password reset) are accepted, for
+    # login_attack_mode_minutes. The account lock remains for wrong MFA codes (whoever
+    # sends them already has the password) and for an administrator.
+    login_distributed_threshold: int = Field(default=20, ge=2)
+    login_attack_mode_minutes: int = Field(default=60, ge=1)
+    login_known_source_days: int = Field(default=90, ge=1)
     rate_limit_backend: Literal["redis", "memory"] = "redis"
-    # Per e-mail address (whatever the IP: distributed guessing of one account).
+    # Per e-mail address (whatever the IP: distributed guessing of one account). Known
+    # sources of the account have their own budget of the same size (R42): flooding
+    # the address does not throttle the owner.
     login_rate_limit_per_minute: int = 10
     # Per client IP: large enough for an office behind one NAT signing in at 9:00.
     login_ip_rate_limit_per_minute: int = Field(default=60, ge=1)

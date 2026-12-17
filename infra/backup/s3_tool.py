@@ -9,6 +9,10 @@
                                                 and checks that every object is locked
   s3_tool.py archive-get <set-name> <out-dir>   downloads a set from the archive
   s3_tool.py archive-list                       sets present in the archive
+  s3_tool.py archive-verify [SET ...]           Sprint 06.5 (R38): every set (or the named
+                                                ones) downloaded from the archive: MANIFEST
+                                                HMAC, each file's SHA-256, lock still in
+                                                force; exit 3 if any set fails
 
 Credentials come from the environment the Vault wrapper rendered (CA_BACKUP_S3_*,
 CA_ARCHIVE_S3_*, VAULT token file). Nothing secret is printed.
@@ -126,7 +130,7 @@ def vault_snapshot(dest: Path) -> None:
 def archive_put(set_dir: Path) -> None:
     s3, bucket = _client("CA_ARCHIVE_S3"), os.environ["CA_ARCHIVE_S3_BUCKET"]
     name = set_dir.name
-    files = sorted(p for p in set_dir.iterdir() if p.is_file())
+    files = sorted(p for p in set_dir.iterdir() if p.is_file() and p.name != "ARCHIVE_PENDING")
     # MANIFEST last: a set is complete in the archive only once its manifest is there.
     files.sort(key=lambda p: p.name in ("MANIFEST", "MANIFEST.hmac"))
     for path in files:
@@ -175,6 +179,49 @@ def archive_list() -> None:
     print("\n".join(sorted(names)))
 
 
+def archive_verify(names: list[str]) -> int:
+    import hmac as _hmac
+    import tempfile
+
+    s3, bucket = _client("CA_ARCHIVE_S3"), os.environ["CA_ARCHIVE_S3_BUCKET"]
+    secret = Path(os.environ["CA_BACKUP_PASSPHRASE_FILE"]).read_text().split("\n", 1)[0]
+    mac_key = _hmac.new(secret.encode(), b"cyberaudit-backup-manifest", hashlib.sha256).hexdigest()
+    if not names:
+        for page in s3.get_paginator("list_objects_v2").paginate(Bucket=bucket):
+            names += [o["Key"].split("/", 1)[0] for o in page.get("Contents", [])
+                      if o["Key"].endswith("/MANIFEST") and o["Key"].startswith("cyberaudit-")]
+    failed = 0
+    for name in sorted(set(names)):
+        problems: list[str] = []
+        with tempfile.TemporaryDirectory() as t:
+            man = Path(t) / "MANIFEST"
+            s3.download_file(bucket, f"{name}/MANIFEST", str(man))
+            want = s3.get_object(Bucket=bucket, Key=f"{name}/MANIFEST.hmac")["Body"].read().decode().strip()
+            got = _hmac.new(bytes.fromhex(mac_key), man.read_bytes(), hashlib.sha256).hexdigest()
+            if not _hmac.compare_digest(want, got):
+                problems.append("MANIFEST authentication failed")
+            files = 0
+            for line in man.read_text().splitlines():
+                if not line.startswith("file="):
+                    continue
+                fields = dict(kv.split("=", 1) for kv in line.split())
+                key = f"{name}/{fields['file']}.enc"
+                local = Path(t) / "f"
+                s3.download_file(bucket, key, str(local))
+                if _sha256_file(local) != fields["cipher_sha256"]:
+                    problems.append(f"{fields['file']}: hash mismatch")
+                head = s3.head_object(Bucket=bucket, Key=key)
+                if head.get("ObjectLockMode") != "COMPLIANCE":
+                    problems.append(f"{fields['file']}: not under COMPLIANCE lock")
+                local.unlink()
+                files += 1
+        failed += bool(problems)
+        print(json.dumps({"set": name, "files": files, "ok": not problems, "problems": problems,
+                          "retain_until": head["ObjectLockRetainUntilDate"].isoformat() if files else None}))
+    print(json.dumps({"sets": len(set(names)), "failed": failed}))
+    return 3 if failed else 0
+
+
 def main(argv: list[str]) -> None:
     cmd, *args = argv
     if cmd == "snapshot-bucket":
@@ -189,6 +236,8 @@ def main(argv: list[str]) -> None:
         archive_get(args[0], Path(args[1]))
     elif cmd == "archive-list":
         archive_list()
+    elif cmd == "archive-verify":
+        sys.exit(archive_verify(list(args)))
     else:
         raise SystemExit(f"unknown command {cmd}")
 

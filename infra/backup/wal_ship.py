@@ -52,7 +52,11 @@ from botocore.exceptions import ClientError
 PREFIX = os.environ.get("CA_WAL_PREFIX", "wal/")
 # WAL segment (24 hex), timeline history, backup label file; partial files are never archived.
 NAME_RE = re.compile(r"^[0-9A-F]{24}(\.[0-9A-F]{8}\.backup)?$|^[0-9A-F]{8}\.history$")
-_CFG = Config(retries={"max_attempts": 8, "mode": "standard"}, signature_version="s3v4")
+# Short timeouts and few retries (Sprint 06.5 outage test: with the defaults a pass hung
+# for minutes and logged nothing): an unreachable archive is reported within a minute
+# ("wal shipping failed", alerted) and retried at the next pass; the WAL waits in pending/.
+_CFG = Config(retries={"max_attempts": 3, "mode": "standard"}, signature_version="s3v4",
+              connect_timeout=5, read_timeout=60)
 
 
 def log(level: str, message: str, **fields: object) -> None:

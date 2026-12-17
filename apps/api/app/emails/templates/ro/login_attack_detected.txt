@@ -1,0 +1,7 @@
+{{ greeting }}
+
+La data de {{ when }} am detectat numeroase încercări eșuate de autentificare în contul dumneavoastră CYBERAUDIT PRO, de la adrese de rețea diferite. Pentru a-l proteja, în următoarele {{ minutes }} minute autentificarea este acceptată doar de pe dispozitivele și din rețelele în care v-ați autentificat deja complet (cu codul multi-factor). Contul nu este blocat, iar sesiunile rămân deschise.
+
+Dacă trebuie să vă autentificați între timp de pe un dispozitiv sau dintr-o rețea nouă, folosiți „Am uitat parola”: linkul trimis la această adresă vă permite să setați o parolă nouă și marchează ca de încredere rețeaua din care îl folosiți. Vă rugăm să anunțați echipa de securitate dacă aceste încercări nu vă aparțin.
+
+— Echipa de securitate CYBERAUDIT PRO

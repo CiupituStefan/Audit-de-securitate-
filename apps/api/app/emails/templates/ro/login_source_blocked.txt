@@ -1,0 +1,7 @@
+{{ greeting }}
+
+La data de {{ when }}, autentificarea în contul dumneavoastră CYBERAUDIT PRO de la o anumită adresă de rețea a fost blocată pentru {{ minutes }} minute, după mai multe parole greșite de la acea adresă. Contul dumneavoastră nu este blocat: vă puteți autentifica în continuare de pe dispozitivele și din rețelele obișnuite.
+
+Dacă ați fost dumneavoastră, așteptați expirarea blocării sau autentificați-vă dintr-o altă rețea pe care o folosiți de obicei. Dacă nu ați fost dumneavoastră, cineva încearcă să vă ghicească parola: nu trebuie să faceți nimic, dar vă recomandăm să vă schimbați parola și să anunțați echipa de securitate.
+
+— Echipa de securitate CYBERAUDIT PRO

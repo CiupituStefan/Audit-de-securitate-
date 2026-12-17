@@ -63,13 +63,15 @@ def test_account_lockout_after_repeated_failures(
     for _ in range(5):
         client.post(f"{API}/auth/login", json={"email": user.email, "password": "wrong"})
     r = client.post(f"{API}/auth/login", json={"email": user.email, "password": PASSWORD})
-    # R35 (Sprint 06.4): a locked account answers exactly like a wrong password, so
-    # the lock does not reveal that the account exists; the owner is told by email.
+    # R35 (Sprint 06.4): a blocked sign-in answers exactly like a wrong password, so
+    # the block does not reveal that the account exists; the owner is told by email.
+    # R42 (Sprint 06.5): what is blocked is this source (account + IP), not the account:
+    # the right password is refused from here, the account itself is not locked.
     assert r.status_code == 401
     assert r.json()["error"]["code"] == "auth.invalid_credentials"
-    assert _events(db, "auth.account_locked")
+    assert _events(db, "auth.source_locked")
     db.refresh(user)
-    assert user.locked_until is not None
+    assert user.locked_until is None
 
 
 def test_login_rate_limit(client: TestClient) -> None:

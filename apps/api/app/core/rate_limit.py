@@ -26,11 +26,17 @@ class RateLimiter(Protocol):
 
     def reset(self) -> None: ...
 
+    # Sprint 06.5 (R42): flags with an expiry (source locks, attack mode, known sources).
+    def set_flag(self, key: str, ttl_seconds: int) -> None: ...
+
+    def has_flag(self, key: str) -> bool: ...
+
 
 class MemoryRateLimiter:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._buckets: dict[str, tuple[int, float]] = {}
+        self._flags: dict[str, float] = {}
 
     def hit(self, key: str, limit: int, window_seconds: int) -> bool:
         return self.incr(key, window_seconds) <= limit
@@ -48,6 +54,21 @@ class MemoryRateLimiter:
     def reset(self) -> None:
         with self._lock:
             self._buckets.clear()
+
+    def set_flag(self, key: str, ttl_seconds: int) -> None:
+        with self._lock:
+            self._flags[key] = time.monotonic() + ttl_seconds
+
+    def has_flag(self, key: str) -> bool:
+        with self._lock:
+            until = self._flags.get(key)
+            return until is not None and until > time.monotonic()
+
+    def clear_flags(self) -> None:
+        """Tests only (``reset`` keeps flags: a per-minute budget reset must not undo a
+        lock)."""
+        with self._lock:
+            self._flags.clear()
 
 
 class RedisRateLimiter:
@@ -77,6 +98,18 @@ class RedisRateLimiter:
 
     def reset(self) -> None:  # pragma: no cover - only used in tests with memory backend
         pass
+
+    def set_flag(self, key: str, ttl_seconds: int) -> None:
+        try:
+            self._client.set(f"flag:{key}", b"1", ex=max(int(ttl_seconds), 1))
+        except redis.RedisError as exc:
+            raise AppError("server.unavailable", 503, headers={"Retry-After": "5"}) from exc
+
+    def has_flag(self, key: str) -> bool:
+        try:
+            return bool(self._client.exists(f"flag:{key}"))
+        except redis.RedisError as exc:
+            raise AppError("server.unavailable", 503, headers={"Retry-After": "5"}) from exc
 
 
 @lru_cache

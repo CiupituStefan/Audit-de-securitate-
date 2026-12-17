@@ -20,12 +20,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.audit_domain import TokenPurpose
-from app.core.rate_limit import get_rate_limiter
+from app.core.rate_limit import MemoryRateLimiter, get_rate_limiter
 from app.core.rbac import Role
 from app.db.base import utcnow
 from app.models import AuditEvent, User, UserSession
 from app.services import account_tokens
-from app.services.account_protection import lockout_minutes_for
+from app.services.account_protection import lockout_minutes_for, source_of
 from tests.conftest import PASSWORD, LoggedIn, totp_now
 
 API = "/api/v1"
@@ -87,32 +87,33 @@ def test_unknown_address_costs_a_password_hash(app, monkeypatch: pytest.MonkeyPa
 
 
 def test_progressive_lockout_and_security_mail(app, make_user, db: Session, mails) -> None:
+    """Sprint 06.5 (R42): the progressive block applies to the source (account + IP)."""
     user = make_user()
     c = _from(app, "198.51.100.12")
     for _ in range(5):
         assert _login(c, user.email, "wrong-password").status_code == 401
-    db.refresh(user)
-    assert user.locked_until is not None
-    first = user.locked_until - utcnow()
-    assert timedelta(minutes=14) < first <= timedelta(minutes=15)
-    assert [m[1] for m in mails] == ["account_locked"]
+    # Blocked: even the right password is refused from this address.
+    assert _login(c, user.email, PASSWORD).status_code == 401
+    assert [m[1] for m in mails] == ["login_source_blocked"]
     assert "15" in mails[0][2]
-    # Lock expires; five more wrong passwords within 24 h -> twice as long.
-    user.locked_until = utcnow() - timedelta(seconds=1)
-    db.flush()
-    get_rate_limiter().reset()  # per-minute address budget only; the lockout counter
-    get_rate_limiter().incr(f"lockouts:{user.id}", 86400)  # survives in Redis (24 h)
+    # Block expires; five more wrong passwords within 24 h -> twice as long.
+    limiter = get_rate_limiter()
+    assert isinstance(limiter, MemoryRateLimiter)
+    limiter.clear_flags()  # the 15 min block has expired
+    limiter.reset()  # per-minute budgets and the 1 h failure window
+    limiter.incr(f"src_lockouts:{user.id}:198.51.100.12", 86400)  # kept 24 h in Redis
+    limiter.incr(f"src_lock_mail:{user.id}", 86400)
     for _ in range(5):
         _login(c, user.email, "wrong-password")
-    db.refresh(user)
-    assert user.locked_until - utcnow() > timedelta(minutes=29)
     events = db.scalars(
         select(AuditEvent.details).where(
-            AuditEvent.action == "auth.account_locked", AuditEvent.actor_user_id == user.id
+            AuditEvent.action == "auth.source_locked", AuditEvent.actor_user_id == user.id
         )
     ).all()
     assert [e["minutes"] for e in events] == [15, 30]
-    assert [e["reason"] for e in events] == ["failed_logins", "failed_logins"]
+    assert [m[1] for m in mails] == ["login_source_blocked"]  # one e-mail per day
+    db.refresh(user)
+    assert user.locked_until is None  # the account itself is never locked by passwords
 
 
 def test_backoff_schedule_is_capped() -> None:
@@ -126,8 +127,8 @@ def test_attack_spread_over_many_ips_is_still_limited_per_account(app, make_user
         _login(_from(app, f"203.0.113.{i}"), user.email, f"guess-{i}").status_code
         for i in range(1, 21)
     ]
-    # 5 wrong passwords lock the account; the address budget (10/min) then refuses
-    # whatever the IP: at most 10 attempts reach the password check per minute.
+    # The address budget (10/min, unknown sources) refuses whatever the IP: at most 10
+    # attempts reach the password check per minute.
     assert statuses[:10] == [401] * 10
     assert set(statuses[10:]) == {429}
 
@@ -336,3 +337,130 @@ def test_client_enrolment_gives_recovery_codes_single_use(app, make_user, make_o
         == 401
     )
     assert isinstance(LoggedIn, type)
+
+
+# --- Sprint 06.5 (R42): no denial of service through lockout ------------------------
+
+
+def _signed_in_from(app: Any, make_user: Any, ip: str):  # type: ignore[no-untyped-def]
+    """A user who completed a sign-in with MFA from ``ip`` (a known source)."""
+    secret = pyotp.random_base32()
+    user = make_user(mfa_secret=secret)
+    c = _from(app, ip)
+    assert _login(c, user.email, PASSWORD).json()["status"] == "mfa_required"
+    r = c.post(f"{API}/auth/mfa/verify", json={"code": totp_now(secret)}, headers=_csrf(c))
+    assert r.status_code == 200 and r.json()["status"] == "authenticated"
+    return user, c
+
+
+def test_attacker_cannot_lock_out_the_owner(app, make_user, db: Session) -> None:
+    user, owner = _signed_in_from(app, make_user, "192.0.2.10")
+    attacker = _from(app, "203.0.113.66")
+    for _ in range(7):
+        assert _login(attacker, user.email, "guess-guess").status_code == 401
+    # The attacker's source is blocked, even with the right password ...
+    assert _login(attacker, user.email, PASSWORD).status_code == 401
+    # ... the owner signs in from their usual network and from a new one.
+    assert _login(_from(app, "192.0.2.10"), user.email, PASSWORD).status_code == 200
+    assert _login(_from(app, "198.51.100.77"), user.email, PASSWORD).status_code == 200
+    assert owner.get(f"{API}/auth/session").json()["status"] == "authenticated"
+    db.refresh(user)
+    assert user.locked_until is None
+    reasons = db.scalars(
+        select(AuditEvent.details).where(
+            AuditEvent.action == "auth.login",
+            AuditEvent.actor_user_id == user.id,
+            AuditEvent.outcome == "denied",
+        )
+    ).all()
+    assert {"reason": "source_locked"} in reasons
+
+
+def test_distributed_attack_keeps_known_sources_working(app, make_user, db: Session, mails) -> None:
+    user, owner = _signed_in_from(app, make_user, "192.0.2.20")
+    limiter = get_rate_limiter()
+    statuses = []
+    for i in range(1, 25):  # 24 guesses from 24 addresses (budgets reset: > 1 minute)
+        if i % 9 == 0:
+            limiter.reset()
+            for _ in range(i - 1):  # the failure window is one hour: keep its count
+                limiter.incr(f"login_fail_acct:{user.id}", 3600)
+        statuses.append(_login(_from(app, f"203.0.113.{i}"), user.email, f"g-{i}").status_code)
+    assert set(statuses) == {401}
+    detected = db.scalars(
+        select(AuditEvent).where(
+            AuditEvent.action == "auth.distributed_attack_detected",
+            AuditEvent.actor_user_id == user.id,
+        )
+    ).all()
+    assert len(detected) == 1  # once, not per attempt
+    assert "login_attack_detected" in [m[1] for m in mails]
+    limiter.reset()
+    # Attack mode: a new source is refused even with the right password, answering like
+    # a wrong password; the known source signs in; the open session is untouched.
+    new_source = _login(_from(app, "198.51.100.200"), user.email, PASSWORD)
+    wrong = _login(_from(app, "198.51.100.201"), user.email, "still-wrong")
+    assert new_source.status_code == wrong.status_code == 401
+    assert new_source.json() == wrong.json()
+    assert _login(_from(app, "192.0.2.20"), user.email, PASSWORD).status_code == 200
+    assert owner.get(f"{API}/auth/session").json()["status"] == "authenticated"
+    db.refresh(user)
+    assert user.locked_until is None
+
+
+def test_flooding_the_address_does_not_throttle_known_sources(app, make_user) -> None:
+    user, _ = _signed_in_from(app, make_user, "192.0.2.30")
+    flood = [
+        _login(_from(app, f"203.0.113.{100 + i}"), user.email, "x-wrong").status_code
+        for i in range(12)
+    ]
+    assert 429 in flood  # the shared address budget is exhausted for unknown sources
+    assert _login(_from(app, "192.0.2.30"), user.email, PASSWORD).status_code == 200
+
+
+def test_password_reset_is_the_recovery_path_in_attack_mode(app, make_user, db: Session) -> None:
+    user = make_user()
+    limiter = get_rate_limiter()
+    limiter.set_flag(f"attack:{user.id}", 3600)  # attack mode in force
+    phone = _from(app, "198.51.100.90")  # new network: refused
+    assert _login(phone, user.email, PASSWORD).status_code == 401
+    token = account_tokens.issue(db, user, TokenPurpose.PASSWORD_RESET)
+    db.flush()
+    r = phone.post(
+        f"{API}/auth/password/reset",
+        json={"token": token, "new_password": "N3w-Passw0rd-long!"},
+    )
+    assert r.status_code == 204
+    # The e-mail link proved the owner: this network is now trusted (MFA still asked).
+    assert _login(phone, user.email, "N3w-Passw0rd-long!").json()["status"] == "mfa_required"
+
+
+def test_sources_are_per_ipv4_address_and_per_ipv6_64() -> None:
+    assert source_of("192.0.2.7") == "192.0.2.7"
+    assert source_of("2001:db8:1:2:aaaa::1") == source_of("2001:db8:1:2:bbbb::9")
+    assert source_of("2001:db8:1:2::1") != source_of("2001:db8:1:3::1")
+    assert source_of("::ffff:192.0.2.7") == "192.0.2.7"
+    assert source_of(None) == source_of("not-an-ip") == "unknown"
+
+
+def test_rotating_inside_an_ipv6_64_does_not_reset_the_block(app, make_user) -> None:
+    user = make_user()
+    for i in range(5):
+        _login(_from(app, f"2001:db8:5:6::{i + 1}"), user.email, "wrong-wrong")
+    assert _login(_from(app, "2001:db8:5:6::ffff"), user.email, PASSWORD).status_code == 401
+    assert _login(_from(app, "2001:db8:5:7::1"), user.email, PASSWORD).status_code == 200
+
+
+def test_brute_force_from_one_source_stays_capped(app, make_user, db: Session) -> None:
+    """The brute-force protection is kept: from one source, 5 guesses per block."""
+    user = make_user()
+    c = _from(app, "203.0.113.200")
+    checked = [_login(c, user.email, "guess-again").status_code for _ in range(10)]
+    assert set(checked) == {401}
+    outcomes = db.scalars(
+        select(AuditEvent.outcome).where(
+            AuditEvent.action == "auth.login", AuditEvent.actor_user_id == user.id
+        )
+    ).all()
+    # Only the first 5 reached the password check; the rest were refused as blocked.
+    assert outcomes.count("failure") == 5 and outcomes.count("denied") == 5

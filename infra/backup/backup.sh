@@ -46,7 +46,22 @@ log() { printf '{"ts":"%s","service":"backup","level":"%s","message":"%s"}\n' \
 # Any failure is logged in a fixed form that the log pipeline turns into the
 # cyberaudit_job_runs_total{job="backup",outcome="failure"} metric (alert BackupFailed);
 # an incomplete set is removed so it can never be mistaken for a good one.
-on_err() { [ "$BASH_SUBSHELL" -eq 0 ] || return 0; log ERROR "backup failed at step $step (exit $1)"; rm -rf "$set_dir"; }
+on_err() {
+  [ "$BASH_SUBSHELL" -eq 0 ] || return 0
+  if [ "$step" = archive ]; then
+    # Sprint 06.5 (R38): the archive is unreachable but the set is complete and verified
+    # locally: keep it, marked, so it is copied to the archive by the next run
+    # (schedule.sh) instead of losing the day's backup. Still a failure (alerted).
+    touch "$set_dir/ARCHIVE_PENDING"
+    log ERROR "backup failed at step archive (exit $1): set $(basename "$set_dir") kept locally, archive copy pending"
+    return 0
+  fi
+  if [ "$step" = archive-pending ]; then  # this run's set is archived; an older one is not
+    log ERROR "backup failed at step archive (exit $1): an older pending set is still not archived"
+    return 0
+  fi
+  log ERROR "backup failed at step $step (exit $1)"; rm -rf "$set_dir"
+}
 trap 'on_err $?' ERR
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$set_dir"
@@ -114,6 +129,14 @@ openssl dgst -sha256 -mac HMAC -macopt "hexkey:$hmac_key" "$set_dir/MANIFEST" | 
 if [ -n "${CA_ARCHIVE_S3_BUCKET:-}" ]; then
   step=archive; log INFO "archive upload started"
   python3 "$here/s3_tool.py" archive-put "$set_dir"
+  # Sets an earlier run could not copy (archive unavailable then), oldest first.
+  step=archive-pending
+  for pending in $(ls -d "$CA_BACKUP_DEST"/cyberaudit-*/ARCHIVE_PENDING 2>/dev/null | sort); do
+    old_set=$(dirname "$pending")
+    python3 "$here/s3_tool.py" archive-put "$old_set"
+    rm -f "$pending"
+    log INFO "pending set $(basename "$old_set") copied to the archive"
+  done
 fi
 step=done
 log INFO "backup set $(basename "$set_dir") written (revision $revision)"

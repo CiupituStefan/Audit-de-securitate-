@@ -20,7 +20,10 @@ COPY infra/verapdf /tmp/verapdf-install
 RUN /tmp/verapdf-install/install.sh /opt/verapdf && rm -rf /tmp/verapdf-install
 
 FROM base AS runtime
-RUN apt-get update && apt-get install -y --no-install-recommends openjdk-21-jre-headless \
+# Sprint 06.5 (R40): Debian security updates on top of the pinned base (the SBOM of the
+# release job records the exact package versions of each build).
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends openjdk-21-jre-headless \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=verapdf /opt/verapdf /opt/verapdf
 RUN groupadd --system --gid 10001 app && useradd --system --uid 10001 --gid app --no-create-home app

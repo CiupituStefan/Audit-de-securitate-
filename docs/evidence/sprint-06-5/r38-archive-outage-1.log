@@ -1,0 +1,27 @@
+2026-12-17T17:29:35.572Z START pending=0
+ Container cyberaudit-archive-archive-storage-1 Stopped 
+2026-12-17T17:29:45.986Z archive-storage STOPPED (outage begins)
+2026-12-17T17:31:02.245Z during outage: pending WAL files on the primary host = 3
+2026-12-17T17:31:02.370Z shipper 'wal shipping failed' log lines (2 min): 0
+2026-12-17T17:31:02.428Z backup during the outage:
+2026-12-17T17:32:58.490Z backup rc=0
+{"ts":"2026-12-17T17:32:58.000Z","service":"backup","level":"ERROR","message":"backup failed at step archive (exit 1): set cyberaudit-20261217T173103Z kept locally, archive copy pending"}
+/backups/cyberaudit-20261217T173103Z/ARCHIVE_PENDING
+2026-12-17T17:33:30.110Z prometheus alerts: [('BackupMissing', 'firing'), ('ProbeFailed', 'firing')]
+ Container cyberaudit-archive-archive-storage-1 Started 
+2026-12-17T17:33:30.536Z archive-storage STARTED (outage ends)
+2026-12-17T17:34:06.757Z pending WAL after recovery = 0
+wal-shipper-1  | {"ts": "2026-12-17T17:34:01.000Z", "service": "wal-shipper", "level": "INFO", "message": "wal segment shipped", "file": "0000000100000000000000
+wal-shipper-1  | {"ts": "2026-12-17T17:34:02.000Z", "service": "wal-shipper", "level": "INFO", "message": "wal segment shipped", "file": "0000000100000000000000
+wal-shipper-1  | {"ts": "2026-12-17T17:34:02.000Z", "service": "wal-shipper", "level": "INFO", "message": "wal segment shipped", "file": "0000000100000000000000
+wal-shipper-1  | {"ts": "2026-12-17T17:34:02.000Z", "service": "wal-shipper", "level": "INFO", "message": "wal segment shipped", "file": "0000000100000000000000
+wal-shipper-1  | {"ts": "2026-12-17T17:34:03.000Z", "service": "wal-shipper", "level": "INFO", "message": "wal segment shipped", "file": "0000000100000000000000
+2026-12-17T17:34:06.975Z next backup (copies the pending set too):
+2026-12-17T17:34:53.954Z backup rc=0
+{"archived_set": "cyberaudit-20261217T173407Z", "files": 7, "retain_until": "2027-01-21T17:34:49+00:00"}
+{"archived_set": "cyberaudit-20261217T173103Z", "files": 7, "retain_until": "2027-01-21T17:34:53+00:00"}
+{"ts":"2026-12-17T17:34:53.000Z","service":"backup","level":"INFO","message":"pending set cyberaudit-20261217T173103Z copied to the archive"}
+{"ts":"2026-12-17T17:34:53.000Z","service":"backup","level":"INFO","message":"backup set cyberaudit-20261217T173407Z written (revision 0011)"}
+2026-12-17T17:34:53.965Z sets still pending: 0
+2026-12-17T17:34:55.215Z END
+NOTE (harness bug): the two 'backup rc=0' lines above were mis-captured by the test harness ($(ts) in the same echo reset $?); the backup logged 'backup failed at step archive' (ERROR) and the script exits 1 on that path (reproduced).

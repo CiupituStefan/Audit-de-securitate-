@@ -37,7 +37,19 @@ groups:
         expr: sum(count_over_time({stream="audit"} |= "audit action=auth.account_locked " [15m])) > 5
         labels: { severity: critical, tenant: audit }
         annotations:
-          summary: "More than 5 account lockouts in 15 minutes (possible distributed attack)"
+          summary: "More than 5 account lockouts in 15 minutes (since Sprint 06.5 only wrong MFA codes lock an account: the password is known)"
+      # Sprint 06.5 (R42): wrong passwords block a source (account + IP), not the account;
+      # distributed guessing puts the account into attack mode (known sources only).
+      - alert: DistributedLoginAttack
+        expr: sum(count_over_time({stream="audit"} |= "audit action=auth.distributed_attack_detected " [15m])) > 0
+        labels: { severity: critical, tenant: audit }
+        annotations:
+          summary: "An account is under distributed password guessing (attack mode: only its known sources are accepted)"
+      - alert: LoginSourceBlockBurst
+        expr: sum(count_over_time({stream="audit"} |= "audit action=auth.source_locked " [15m])) > 10
+        labels: { severity: warning, tenant: audit }
+        annotations:
+          summary: "More than 10 sign-in sources blocked in 15 minutes (credential stuffing / password spraying)"
       - alert: LoginFailureSpike
         expr: sum(count_over_time({stream="audit"} |= "audit action=auth.login outcome=failure" [10m])) > 50
         labels: { severity: warning, tenant: audit }

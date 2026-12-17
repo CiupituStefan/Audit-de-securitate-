@@ -108,10 +108,17 @@ def login(body: LoginRequest, response: Response, db: DB, ctx: Ctx) -> SessionOu
     settings = get_settings()
     email = normalize_email(str(body.email))
     limiter = get_rate_limiter()
+    user = get_user_by_email(db, email)
+    # R42: a source where this user already signed in completely has its own budget, so
+    # flooding the address from elsewhere does not throttle the owner.
+    known = user is not None and account_protection.is_known_source(user.id, ctx.ip_address)
     # Per IP (shared office NAT tolerated) and per address (distributed guessing of one
     # account from many IPs), Sprint 06.4 / R35.
     ip_ok = limiter.hit(f"login:ip:{ctx.ip_address}", settings.login_ip_rate_limit_per_minute, 60)
-    email_ok = limiter.hit(f"login:email:{email}", settings.login_rate_limit_per_minute, 60)
+    email_key = f"login:email:{email}"
+    if known:
+        email_key += f":known:{account_protection.source_of(ctx.ip_address)}"
+    email_ok = limiter.hit(email_key, settings.login_rate_limit_per_minute, 60)
     if not (ip_ok and email_ok):
         record_event(
             db,
@@ -126,7 +133,6 @@ def login(body: LoginRequest, response: Response, db: DB, ctx: Ctx) -> SessionOu
             "rate_limit.exceeded", status.HTTP_429_TOO_MANY_REQUESTS, headers={"Retry-After": "60"}
         )
 
-    user = get_user_by_email(db, email)
     now = utcnow()
     if user is not None and user.locked_until and user.locked_until > now:
         verify_password(body.password, None)  # equalise timing
@@ -144,13 +150,37 @@ def login(body: LoginRequest, response: Response, db: DB, ctx: Ctx) -> SessionOu
         # exists (R35). The owner learns about it from the security e-mail.
         raise AppError("auth.invalid_credentials", status.HTTP_401_UNAUTHORIZED)
 
+    # R42: a blocked source, or an unknown source while the account is under a
+    # distributed attack, is refused before the password is checked (the attacker gets
+    # no more guesses), with the same answer as a wrong password.
+    refusal = None
+    if user is not None:
+        if account_protection.source_blocked(user.id, ctx.ip_address):
+            refusal = "source_locked"
+        elif not known and account_protection.under_attack(user.id):
+            refusal = "attack_mode_unknown_source"
+    if user is not None and refusal is not None:
+        verify_password(body.password, None)  # equalise timing
+        if refusal == "attack_mode_unknown_source":
+            account_protection.register_login_failure(db, user, ctx, known_source=False)
+        record_event(
+            db,
+            action="auth.login",
+            outcome="denied",
+            ctx=ctx,
+            actor_user_id=user.id,
+            actor_email=email,
+            details={"reason": refusal},
+            commit=True,
+        )
+        raise AppError("auth.invalid_credentials", status.HTTP_401_UNAUTHORIZED)
+
     # Always hash once, also for an unknown address (no timing difference).
     password_ok = verify_password(body.password, user.password_hash if user else None)
     if user is None or not password_ok:
         if user is not None:
             user.failed_login_count += 1
-            if user.failed_login_count >= settings.max_failed_logins:
-                account_protection.lock_account(db, user, ctx, reason="failed_logins")
+            account_protection.register_login_failure(db, user, ctx, known_source=known)
         record_event(
             db,
             action="auth.login",
@@ -286,6 +316,7 @@ def mfa_verify(
         db.commit()
         raise AppError("auth.mfa_invalid_code", status.HTTP_401_UNAUTHORIZED)
     issued = rotate_session(db, auth.session, ctx, mfa_verified=True)
+    account_protection.remember_source(user.id, ctx.ip_address)  # R42: known source
     record_event(
         db,
         action="auth.mfa_verify",
@@ -362,6 +393,7 @@ def mfa_enroll_confirm(
         for c in codes
     )
     issued = rotate_session(db, auth.session, ctx, mfa_verified=True)
+    account_protection.remember_source(user.id, ctx.ip_address)  # R42: known source
     revoked = 0
     if replacing:
         revoked = revoke_all_sessions(db, user.id, except_id=issued.session.id)
@@ -511,6 +543,9 @@ def _set_password_with_token(
     user.failed_login_count = 0
     user.locked_until = None
     revoked = revoke_all_sessions(db, user.id)
+    # R42: the e-mail link proves the owner: this network becomes a known source (the
+    # recovery path during attack mode). MFA is still required at the next sign-in.
+    account_protection.remember_source(user.id, ctx.ip_address)
     record_event(
         db,
         action=action,

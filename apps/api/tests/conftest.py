@@ -79,7 +79,7 @@ from sqlalchemy import Connection, event, text, update
 from sqlalchemy.orm import Session
 
 from alembic import command
-from app.core.rate_limit import get_rate_limiter
+from app.core.rate_limit import MemoryRateLimiter, get_rate_limiter
 from app.core.rbac import OrganizationKind, Role
 from app.core.security import hash_password
 from app.db.session import get_db, get_engine
@@ -214,7 +214,10 @@ def db(connection: Connection) -> Iterator[Session]:
 def app(db: Session):  # type: ignore[no-untyped-def]
     application = create_app()
     application.dependency_overrides[get_db] = lambda: db
-    get_rate_limiter().reset()
+    limiter = get_rate_limiter()
+    limiter.reset()
+    if isinstance(limiter, MemoryRateLimiter):
+        limiter.clear_flags()  # source locks, attack mode, known sources (R42)
     return application
 
 

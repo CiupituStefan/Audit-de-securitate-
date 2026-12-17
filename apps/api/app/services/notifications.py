@@ -68,6 +68,22 @@ def notify_account_locked(user: User, *, minutes: int) -> None:
     _enqueue_email(user.email, email.subject, email.body, template="account_locked")
 
 
+def notify_login_source_blocked(user: User, *, minutes: int) -> None:
+    """Sprint 06.5 (R42): sign-in from one address was blocked; the account is not."""
+    email = render_email(
+        "login_source_blocked", user.locale, user.full_name, when=utcnow(), minutes=minutes
+    )
+    _enqueue_email(user.email, email.subject, email.body, template="login_source_blocked")
+
+
+def notify_login_attack_detected(user: User, *, minutes: int) -> None:
+    """Sprint 06.5 (R42): distributed guessing; only known sources are accepted."""
+    email = render_email(
+        "login_attack_detected", user.locale, user.full_name, when=utcnow(), minutes=minutes
+    )
+    _enqueue_email(user.email, email.subject, email.body, template="login_attack_detected")
+
+
 def preferences_for(db: Session, user_id: uuid.UUID) -> dict[NotificationKind, tuple[bool, bool]]:
     rows = db.scalars(
         select(NotificationPreference).where(NotificationPreference.user_id == user_id)
