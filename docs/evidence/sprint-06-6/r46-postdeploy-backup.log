@@ -1,0 +1,4 @@
+post-deploy backup on release f8edc49bd7c6: 2026-12-17T23:18:02Z
+{"archived_set": "cyberaudit-20261217T231802Z", "files": 7, "retain_until": "2027-01-21T23:18:38+00:00"}
+{"ts":"2026-12-17T23:18:38.000Z","service":"backup","level":"INFO","message":"backup set cyberaudit-20261217T231802Z written (revision 0011)"}
+backup-verify --expected-revision 0011: ok=True

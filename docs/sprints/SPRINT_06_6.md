@@ -212,14 +212,14 @@ recorded in the section *Final verification* below.
 |---|---|
 | API (local, PG16 + Redis): `pytest` | **PASS**: 764 passed, 22 skipped (opt-in live/VM/real-DSS tests) |
 | API lint/format/types | **PASS** (ruff, ruff format, mypy: 150 files) |
-| New API tests: `test_infra_tools.py` (ledger chain, multi-host quorum, manifest refs), mail delivery failure test | **PASS** 11 + 1 |
+| New API tests: `test_infra_tools.py` (ledger chain, multi-host quorum, manifest refs), mail delivery failure test | **PASS** 12 + 1 |
 | Agent (local) | **PASS**: 139 passed, 8 skipped (no local ZAP/targets); ruff and mypy clean |
 | Web (local): vitest, tsc, lint | **PASS**: 28/28 |
 | E2E (Playwright, local, production build, veraPDF) | **PASS**: 48/48 |
 | Replicator acceptance | **PASS 17/17** |
 | Release gate | **PASS 15/15** |
 | CA rotation drill | **PASS 21/21** |
-| CI | see *Final verification* |
+| CI | see *Final verification* (GitHub Actions, 6 jobs) |
 
 No existing test was deleted, skipped or weakened.
 
@@ -249,3 +249,21 @@ Updated:
 6. Custodians (3 of 5) for:
    - the pilot CA rotation (before 2027-02-12);
    - the rotation of the primary archive read-only credential (R48).
+
+## Final verification
+
+Pilot, release `f8edc49bd7c6` deployed from registry digests
+(`infra/release/releases/f8edc49bd7c6.json`):
+
+| Check | Result | Evidence |
+|---|---|---|
+| Promotion + release gate + deploy from digests | **PASS** | `r46-promote-f8edc49.log`, `r46-deploy-f8edc49.log` |
+| Running api image: no setuid/setgid files, CapBnd 0, NoNewPrivs 1, uid 10001 | **PASS** | `r46-deploy-f8edc49.log` |
+| db-integrity-check, runtime privileges, alembic 0011, MFA login | **PASS** | `r46-deploy-f8edc49.log` |
+| Rollback 264cdcb ↔ f8edc49 through the gate | **PASS** | `r45-rollback.log` |
+| Mail outage: failures logged without PII, `MailDeliveryFailing` / `MailDeliveryFailed` fired, delivery recovered (local catcher, synthetic recipient) | **PASS** | `r47-mail-outage.log` |
+| Replicator on the release image: graceful stop, run outcome `ok` | **PASS** | `r38-replica-test.json` |
+| Post-deploy backup `cyberaudit-20261217T231802Z` + `backup-verify --expected-revision 0011` | **PASS** | `r46-postdeploy-backup.log` |
+
+CI on commit `3460d02` (part 4) and on the commit that adds this section: see
+the GitHub Actions run of the branch; the final report gives each job's result.
