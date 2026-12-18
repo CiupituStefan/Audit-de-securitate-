@@ -180,6 +180,11 @@ separate Vault, or an HSM (PKCS#11, needs Vault Enterprise).
 
 ## 4. Recommendation
 
+**Decision (2026-12-18):** the administrator **approved Model 2** for the pilot stage.
+Implementation plan: `VAULT_CUSTODY_MODEL2_PLAN.md`. The implementation is **NOT
+EXECUTED**: it needs the holders, the hardware and the ceremony go-ahead.
+
+
 **Pilot stage, single administrator: Model 2.** Keep Shamir 3 of 5 and change custody.
 
 Do not lower the threshold:
@@ -387,7 +392,7 @@ Vault's own audit log records every `sys/unseal`, `sys/generate-root` and token 
 | # | Proposed action | Why | Needs |
 |---|---|---|---|
 | H1 | Bring the pilot back (`start-after-reboot.sh`) | the pilot is down; Vault is sealed | 3 shares; administrator decision |
-| H2 | Choose Model 2 for the pilot stage and name the holders of shares 4 and 5 | removes the single point of compromise and of loss | administrator decision; escrow agreement |
+| H2 | Choose Model 2 for the pilot stage (**approved 2026-12-18**) and name the holders of shares 4 and 5 (pending) | removes the single point of compromise and of loss | administrator decision; escrow agreement |
 | H3 | Move each custodian private key off the host onto its own hardware token (OpenPGP smartcard), then delete the on-host keyrings **only after** a verified unseal with the off-host material | today root on the host means 1-of-1 | 5 tokens; a ceremony; one rekey with `--pgp` to the token keys (keeps 5/3) |
 | H4 | Store the DR kit (backup passphrase, archive reader credential) and a copy of the share register off-host (bank box) | the DR kit is on the host | administrator |
 | H5 | Destroy the plaintext retired shares after the last backup set made before the rekey has expired (about 2027-01-17; confirm against the archive listing) | a second, unencrypted set of unseal keys for old snapshots | administrator; check of the oldest backup set first |
