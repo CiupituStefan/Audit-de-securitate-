@@ -237,4 +237,17 @@ No existing test was deleted, skipped or weakened.
 
 ## Final verification
 
-Filled in at the end of the sprint (below).
+CI on commit `36e694e` (the sprint's changes), run 50186872267, all on that exact SHA:
+
+| Job | Result |
+|---|---|
+| API | **PASS** |
+| Agent | **PASS** |
+| Web | **PASS** |
+| Docker images build | **PASS** |
+| Release images (clean build, SBOM, scan, setuid check) | **PASS** |
+| End-to-end (Playwright) | **PASS** |
+| Publish images (GHCR, opt-in) | **NOT EXECUTED** (skipped) |
+
+This section was added in a documentation-only commit after that run. The final
+report gives that commit's CI.
