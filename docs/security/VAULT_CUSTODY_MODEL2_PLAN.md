@@ -1,5 +1,9 @@
 # Vault custody — Model 2 implementation plan (pilot stage)
 
+> **Superseded in detail** by `VAULT_CUSTODY_IMPLEMENTATION_PLAN.md` (Sprint 06.9). That
+> plan holds the share distribution, key protection, retired shares, the DR kit and
+> migration stages A–H. This file keeps the decision record and the approvals table.
+
 **Decision:** on 2026-12-18 the platform administrator approved **Model 2** for the pilot
 stage:
 
