@@ -137,13 +137,17 @@ Scale: likelihood and impact are Low / Medium / High.
 Shamir 3 of 5 is **kept**. The change is who holds the shares and where:
 
 - share 1: the administrator, on hardware token 1 (on the person);
-- share 2: the administrator, on hardware token 2, at a second location (home safe);
-- share 3: a bank safe-deposit box (sealed envelope: encrypted share + hardware token
+- share 2: the administrator, on hardware token 2, at a second location (`PLACEHOLDER-LOC-2`);
+- share 3: an access-controlled safe with a visit record, such as a rented
+  safe-deposit box (sealed envelope: encrypted share + hardware token
   or paper backup);
-- share 4: an independent trusted holder, for example a notary or lawyer, under a
+- share 4: an independent trusted holder (type to be chosen by the administrator) under a
   written escrow agreement with release conditions;
-- share 5: a second independent holder, for example a co-founder, company officer or
-  external security advisor.
+- share 5: a second independent holder (type to be chosen by the administrator).
+
+  These are holder **types**, not chosen people or institutions; see
+  `VAULT_CUSTODY_REGISTERS.md`. The administrator can still obtain shares 1 + 2 + 3
+  alone.
 
 No location and no person holds 3 shares.
 
@@ -152,7 +156,7 @@ No location and no person holds 3 shares.
 | **Advantages** | the administrator can recover alone within hours (shares 1 + 2 + 3), while **no single place** has the threshold; scenario E has a path (shares 4 + 5 + 3, with the succession letter); scenario F is survivable (shares 3, 4, 5 are off-site) |
 | **Disadvantages** | the administrator can still reach the threshold alone, so there is **no dual control against the administrator** (accepted while there is one administrator, compensated by alerts and WORM audit logs); the bank box needs access hours |
 | **Cost / dependencies** | 3–5 hardware tokens; a safe-deposit box; an escrow agreement; a rekey ceremony (needs 3 current shares) |
-| **Compromise risk** | medium: theft from one place is not enough; coercion of the administrator or of the bank box + 1 location would be |
+| **Compromise risk** | medium: theft from one place is not enough; coercion of the administrator would be (the administrator alone reaches 1 + 2 + 3); the safe plus one administrator location gives only 2 |
 | **Loss risk** | low, if the inventory and the drills are kept |
 | **Operations** | a share register (who, where, token serial, seal number, date checked); a 6-monthly proof of each share; a sealed succession letter; logged envelope opening |
 | **Fit for enterprise SaaS** | acceptable **only for the pilot stage**; enterprise customers will ask for dual control and auto-unseal |
@@ -236,7 +240,8 @@ Two facts make this possible:
      that 3 people are present together.
 2. **Spread the shares by location and holder (Model 2).**
    - The administrator alone reaches 3 shares only by visiting 3 places, one of them
-     a bank box with access control and a visit record.
+     a safe with access control and a visit record. This is still the
+     administrator acting alone: it is detected afterwards, not prevented.
    - A thief needs 3 places.
    - If the administrator is unavailable, a successor reaches 3 shares through the
      escrow holders.
@@ -394,7 +399,7 @@ Vault's own audit log records every `sys/unseal`, `sys/generate-root` and token 
 | H1 | Bring the pilot back (`start-after-reboot.sh`) | the pilot is down; Vault is sealed | 3 shares; administrator decision |
 | H2 | Choose Model 2 for the pilot stage (**approved 2026-12-18**) and name the holders of shares 4 and 5 (pending) | removes the single point of compromise and of loss | administrator decision; escrow agreement |
 | H3 | Move each custodian private key off the host onto its own hardware token (OpenPGP smartcard), then delete the on-host keyrings **only after** a verified unseal with the off-host material | today root on the host means 1-of-1 | 5 tokens; a ceremony; one rekey with `--pgp` to the token keys (keeps 5/3) |
-| H4 | Store the DR kit (backup passphrase, archive reader credential) and a copy of the share register off-host (bank box) | the DR kit is on the host | administrator |
+| H4 | Store the DR kit (backup passphrase, archive reader credential) and a copy of the share register off-host (the safe at LOC-3) | the DR kit is on the host | administrator |
 | H5 | Destroy the plaintext retired shares after the last backup set made before the rekey has expired (about 2027-01-17; confirm against the archive listing) | a second, unencrypted set of unseal keys for old snapshots | administrator; check of the oldest backup set first |
 | H6 | Remove the expired session tokens from `custodians/session/`; keep the administrator TOTP seeds off the host | they are leftovers on the host | administrator |
 | H7 | Correct `docs/OPERATIONS.md` §15: the DR kit does not contain shares | documentation is wrong | approval of the change (no configuration change) |

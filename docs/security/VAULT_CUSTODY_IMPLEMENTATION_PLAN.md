@@ -56,28 +56,38 @@ hardware tokens. They are not migrated.
 
 ## 2. Planned distribution of the five shares
 
-**Rule:** no person and no location can obtain three shares alone. Two shares are the
-most that any single person or place may hold.
+**Rule (corrected, Sprint 06.9):**
+
+- **No single location** holds more than two shares.
+- **No person other than the administrator** can obtain three shares alone.
+- **The administrator can obtain three shares alone:** shares 1 + 2 + 3, by visiting
+  LOC-1, LOC-2 and the safe at LOC-3. This is a deliberate property of Model 2 while
+  there is one administrator. It is the price of a recovery that does not depend on
+  other people.
+
+**There is no dual control against the administrator.** The administrator is a single
+point of compromise (§2.2).
 
 | | Share 1 | Share 2 | Share 3 | Share 4 | Share 5 |
 |---|---|---|---|---|---|
-| **Holder** | administrator (`PLACEHOLDER-ADMIN-NAME`) | administrator | `PLACEHOLDER-SAFE-CUSTODIAN` (e.g. a bank; the administrator is the box renter) | `PLACEHOLDER-HOLDER-4` (independent of the administrator; **not yet named**) | `PLACEHOLDER-HOLDER-5` (independent of the administrator and of holder 4; **not yet named**) |
-| **Physical location** | `PLACEHOLDER-LOC-1` (carried, or the administrator's primary site) | `PLACEHOLDER-LOC-2` (a second site; different building, not with LOC-1) | `PLACEHOLDER-LOC-3` (safe-deposit box) | `PLACEHOLDER-LOC-4` (holder 4's safe) | `PLACEHOLDER-LOC-5` (holder 5's safe) |
-| **Protection** | hardware token T1: the private key is generated on the card and cannot be exported; user PIN; the encrypted share file is kept with it | token T2 in a tamper-evident envelope `PLACEHOLDER-ENV-2` | token T3 + the share file in envelope `PLACEHOLDER-ENV-3`; the token PIN in a separate envelope, kept at LOC-2 | token T4 + the share file, sealed envelope `PLACEHOLDER-ENV-4`; holder 4 sets the PIN | token T5 + the share file, sealed envelope `PLACEHOLDER-ENV-5`; holder 5 sets the PIN |
-| **Authorised access** | administrator | administrator | the box renter; a successor named in the succession letter (`PLACEHOLDER-SUCCESSOR`), under the bank's rules | holder 4 only; released under the escrow agreement (§2.1) | holder 5 only; released under the escrow agreement |
-| **Recovery use** | holder decrypts locally on T1, submits the share | the same, with T2 | the administrator collects the envelope (the bank records the visit) | holder 4 decrypts on T4 and submits, or hands over T4 against a receipt | as share 4 |
-| **Loss risk** | M (carried device: loss, theft, damage) | L | L (but bank hours limit availability) | M (person availability, change of employer or office) | M |
+| **Holder** | administrator (`PLACEHOLDER-ADMIN-NAME`) | administrator | `PLACEHOLDER-SAFE-PROVIDER` (an access-controlled safe chosen by the administrator; the administrator is the renter) | `PLACEHOLDER-HOLDER-4` (independent of the administrator; **not yet named**) | `PLACEHOLDER-HOLDER-5` (independent of the administrator and of holder 4; **not yet named**) |
+| **Physical location** | `PLACEHOLDER-LOC-1` (carried, or the administrator's primary site) | `PLACEHOLDER-LOC-2` (a second site; different building, not with LOC-1) | `PLACEHOLDER-LOC-3` (the safe of `PLACEHOLDER-SAFE-PROVIDER`) | `PLACEHOLDER-LOC-4` (holder 4's safe) | `PLACEHOLDER-LOC-5` (holder 5's safe) |
+| **Protection** | hardware token T1: the private key is generated on the card and cannot be exported; user PIN; the encrypted share file is kept with it | token T2 in a tamper-evident envelope `PLACEHOLDER-ENV-2` | token T3 + the share file in envelope `PLACEHOLDER-ENV-3`. T3's PIN is **not** in the safe: the administrator memorises it, and a sealed copy (`PLACEHOLDER-ENV-3-PIN`) is held by holder 5 for the succession path (§2.3) | token T4 + the share file, sealed envelope `PLACEHOLDER-ENV-4`; holder 4 sets the PIN | token T5 + the share file, sealed envelope `PLACEHOLDER-ENV-5`; holder 5 sets the PIN |
+| **Authorised access** | administrator | administrator | the renter (administrator); the successor (`PLACEHOLDER-SUCCESSOR`) **only if registered in advance** with `PLACEHOLDER-SAFE-PROVIDER` as an authorised person (§2.3) | holder 4 only; released under the escrow agreement (§2.1) | holder 5 only; released under the escrow agreement |
+| **Recovery use** | holder decrypts locally on T1, submits the share | the same, with T2 | the administrator or the registered successor collects the envelope; the provider records the visit | holder 4 decrypts on T4 and submits, or hands over T4 against a receipt | as share 4 |
+| **Loss risk** | M (carried device: loss, theft, damage) | L | L (but the provider's access hours limit availability) | M (person availability, change of employer or office) | M |
 | **Periodic check** | every 6 months: decrypt test on an isolated test Vault (§6, E) | every 6 months (envelope opened under the log, re-sealed with a new number) | every 6 months: envelope integrity; decrypt test every 12 months | every 6 months: holder confirms possession and envelope integrity; decrypt test every 12 months | as share 4 |
 
 **Who can reach the threshold:**
 
 | Combination | Can unseal? | Comment |
 |---|---|---|
-| Administrator alone: 1 + 2 + 3 | **Yes**, within the bank's access hours | accepted while there is one administrator; there is no dual control against the administrator |
-| A thief at LOC-1 or LOC-2 | **No**: 1 share, and the PIN is held elsewhere | |
-| The bank box alone | **No**: 1 share | |
+| Administrator alone: 1 + 2 + 3 | **Yes**, within the safe's access hours | **by design**: there is no dual control against the administrator (§2.2) |
+| A thief at LOC-1 or LOC-2 | **No**: at most 1 share; the T1/T2 PINs are memorised by the administrator | |
+| The safe at LOC-3 alone | **No**: 1 share, without its PIN | |
 | Holders 4 + 5 together | **No**: 2 shares | |
-| Holders 4 + 5 + the successor (with share 3) | **Yes** | the succession path (administrator unavailable) |
+| Holders 4 + 5 + the successor (share 3 from the safe, T3's PIN from holder 5) | **Yes** | the succession path (administrator unavailable, §2.3) |
+| Holder 5 alone (share 5 + T3's PIN envelope) | **No**: 1 share; the PIN is useless without T3 | |
 | Administrator + 1 cooperating holder: 1 + 2 + 4 | **Yes** | **separation does not stop an administrator who gets one holder to cooperate**. Only real dual control (Model 1 or 3, with more than one administrator) does |
 
 ### 2.1 Escrow conditions (holders 4 and 5)
@@ -98,6 +108,86 @@ releases a share only when **all** of these hold:
 
 ---
 
+### 2.2 Risk: compromise of the administrator
+
+Model 2 does **not** protect against the administrator. Physical separation protects
+against theft from **one** place and against the loss of the administrator. It does not
+protect against the administrator's own will, coercion or the takeover of their
+accounts or devices.
+
+| Threat | Can it reach 3 shares? | What exists | What is missing |
+|---|---|---|---|
+| Malicious or coerced administrator | **Yes**: 1 + 2 + 3, alone | detective only: the `VaultRootTokenGenerated` alert, the Vault audit log in WORM, the safe provider's visit record, the holders' notification duty | preventive dual control. It needs a second, independent administrator (Model 1) or auto-unseal with KMS administration held by someone else (Model 3) |
+| Administrator + one cooperating holder | **Yes**: 1 + 2 + 4 or 1 + 2 + 5 | as above, plus the other holder is informed when a share is released (§2.1) | the same |
+| Takeover of the administrator's devices (theft of T1 and T2 plus their PINs) | 2 shares; a third needs the safe (visit record) | PINs are memorised, with a 3-try lock | — |
+| Administrator account compromise (Vault login) | does not give shares; it gives what the `admin-infra` policy allows | TOTP MFA, admin CIDR, audit log | — |
+
+**Consequence:**
+
+- The detective controls show **after the fact** that the threshold was used.
+- Nothing in Model 2 stops the administrator from using it.
+- This limitation stays as long as the administrator is the only person with
+  administrative rights. It is part of R49, and the administrator accepts it in
+  writing (decision D10, `VAULT_CUSTODY_REGISTERS.md` §10).
+
+### 2.3 Successor access to share 3 (administrator unavailable)
+
+Share 3 is in a safe rented by the administrator. When the administrator is
+unavailable (illness, incapacity, death, unreachable), the successor can open the safe
+**only** in one of these ways:
+
+1. **Preferred:** the successor is registered **in advance** with
+   `PLACEHOLDER-SAFE-PROVIDER` as an authorised co-user or proxy for the safe, under
+   the provider's own rules (`PLACEHOLDER-SAFE-ACCESS-RULES`, to be obtained from the
+   provider in writing). With this, access needs only the successor's identification
+   at the provider.
+2. **Without advance registration:** access goes through the provider's procedure for
+   an unavailable or deceased renter. It may need a court or notarial act. **Its
+   duration is unknown and may be long.** This is not acceptable as the only path;
+   registration (1) is a precondition of stage C
+   (`VAULT_CUSTODY_REGISTERS.md` §11).
+
+**Procedure:**
+
+1. **The trigger.** One of:
+   - the administrator cannot be reached for `PLACEHOLDER-UNAVAILABILITY-PERIOD`;
+   - a documented incapacity.
+   Holder 4 or 5 confirms the trigger with the other.
+2. **The successor opens the succession letter** (`PLACEHOLDER-SUCCESSION-LETTER`
+   location) and follows it.
+3. **The successor retrieves envelope `PLACEHOLDER-ENV-3`** from the safe, as a
+   registered authorised person. The provider records the visit.
+4. **Holder 5 releases the sealed envelope with T3's PIN** to the successor, under
+   §2.1: identity check, a record, and a notice to holder 4.
+5. **Holders 4 and 5 release their shares** under §2.1, by entering them themselves
+   or by handing over the token against a receipt.
+6. **Recovery** follows `VAULT_SINGLE_ADMIN_RECOVERY_ASSESSMENT.md` §5, including the
+   stop criteria.
+7. **Afterwards:** a rekey to new holders as soon as possible (it needs 3 shares). The
+   successor becomes the administrator or appoints one.
+
+**Note:** the successor alone holds at most share 3. Holder 5 holds share 5 and T3's
+PIN, but not T3. Nobody in the succession path reaches 3 shares without the other two
+parties.
+
+### 2.4 The sixth hardware token (T6)
+
+T6 is a **spare device only**:
+
+- **No key.** It is bought together with T1–T5 and kept factory-new, sealed, with no
+  key generated on it. It is not a sixth share and cannot decrypt anything.
+- **Location.** It is stored at `PLACEHOLDER-LOC-T6`, which must not be LOC-3; for
+  example LOC-2, sealed and recorded in the register.
+- **Use.** Only to replace a token that is lost, broken or used up (PIN blocked):
+  1. a new key is generated **on T6**, at a ceremony (stage C conditions);
+  2. a **rekey** (stage D, needs 3 working shares) encrypts a new share to T6's key;
+  3. T6 then takes the place of the lost token in the register.
+- **Never a copy.** A copy of another token's private key is never put on T6; the
+  keys cannot be exported, by design.
+- **Replacement.** Once T6 is used, buy and record a new spare.
+
+**No key is generated or imported on any token in this sprint.**
+
 ## 3. Protection of the PGP private keys
 
 ### 3.1 Current state (analysis)
@@ -113,7 +203,7 @@ releases a share only when **all** of these hold:
 
 ### 3.2 Proposal
 
-1. **Hardware tokens, one per share** (T1–T5, plus 1 spare):
+1. **Hardware tokens, one per share** (T1–T5, plus the spare T6, which holds no key, §2.4):
    - OpenPGP smartcards or USB tokens that generate the key **on the device** and
      keep it non-exportable;
    - for example a YubiKey 5 series (OpenPGP applet) or a Nitrokey 3, or an
@@ -205,7 +295,7 @@ Until then the **risk stays open**. Nothing is deleted in this sprint.
 **Meanwhile (proposal, needs approval):**
 
 - move the retired set **off the host**, as a sealed archive, to `PLACEHOLDER-LOC-3`
-  (the bank box);
+  (the safe at LOC-3);
 - keep it there until the conditions above are met, then destroy it with a witness or
   under the log.
 
@@ -224,13 +314,13 @@ physical existence and a full recovery from it have been shown (§6, F).
 | # | Component | What it is | Where it is kept | Protection |
 |---|---|---|---|---|
 | K1 | Unseal shares | the **shares themselves are not in the kit**. The kit lists which holders to call (§2), and recovery needs 3 holders | holders | tokens + envelopes |
-| K2 | Backup passphrase | decrypts every backup set, including `vault.snap.enc` (today in `secrets/custodians/dr-kit/` on the host) | `PLACEHOLDER-LOC-3` (bank) + `PLACEHOLDER-LOC-2` | printed or on encrypted USB media, in a sealed envelope; **never** with 3 shares |
+| K2 | Backup passphrase | decrypts every backup set, including `vault.snap.enc` (today in `secrets/custodians/dr-kit/` on the host) | `PLACEHOLDER-LOC-3` (safe) + `PLACEHOLDER-LOC-2` | printed or on encrypted USB media, in a sealed envelope; **never** with 3 shares |
 | K3 | Archive reader credential | read-only access to the WORM archive (rotation pending, R48) | as K2 | as K2 |
 | K4 | Share register | holder, location, token serial number, key fingerprint, envelope numbers, dates. **No values** | LOC-1, LOC-3, holder 5 | paper, signed |
 | K5 | Recovery runbook | `VAULT_SINGLE_ADMIN_RECOVERY_ASSESSMENT.md` §5, `docs/OPERATIONS.md` §15 and §23, this plan | with K4; also in the repository | printed copy |
 | K6 | Tooling | `vaultctl.py`, `infra/backup/restore.sh`, pinned image digests, `pilot_ca.crt` | repository (read-only clone on encrypted media) | read-only medium |
 | K7 | Off-site copy of the backups | the backup sets (Vault snapshot, database, objects, WAL) on infrastructure **not on the pilot host** | **NOT AVAILABLE**: needs an independent archive (R38) | WORM at another provider |
-| K8 | Contact list | holders, successor, bank, legal contact | with K4 | paper |
+| K8 | Contact list | holders, successor, safe provider, legal contact | with K4 | paper |
 | K9 | Retired-share archive (temporary) | §4.2 | `PLACEHOLDER-LOC-3` | sealed, with a destruction date |
 
 **Rule:** K2/K3 are never stored together with two or more shares. A person holding
@@ -249,7 +339,7 @@ K2 plus 3 shares could decrypt every backup and unseal Vault.
 ### 5.3 Access control
 
 - Whoever opens an envelope records the date, the reason and the new envelope number.
-- The bank box has a visit record.
+- The safe at LOC-3 has a visit record kept by its provider.
 - A kit that is opened without a record is treated as compromised: run a rekey and
   rotate K2/K3.
 
@@ -276,9 +366,9 @@ go on to the next stage. **Nothing is destroyed before stage G.**
   - the date is fixed (`PLACEHOLDER-DATE`).
 - **Actions:**
   1. Read the plan and the assessment.
-  2. Order tokens T1–T5 plus a spare, tamper-evident envelopes and encrypted USB
+  2. Order tokens T1–T5 plus the spare T6 (no key, §2.4), tamper-evident envelopes and encrypted USB
      media.
-  3. Rent the safe-deposit box.
+  3. Rent the safe at LOC-3 and obtain its access rules in writing (§2.3).
   4. Prepare an **air-gapped workstation**: live OS, no network, no persistent disk.
      Tokens are initialised on it.
 - **Expected result:**
@@ -325,7 +415,9 @@ go on to the next stage. **Nothing is destroyed before stage G.**
   4. Set the PINs:
      - holders 4 and 5 set theirs themselves;
      - the administrator sets T1 to T3;
-     - T3's PIN goes into a separate envelope kept at LOC-2.
+     - T3's PIN is memorised by the administrator; a sealed copy
+       (`PLACEHOLDER-ENV-3-PIN`) goes to holder 5 (§2.3), never into the safe with T3.
+  5. T6 stays factory-new and sealed (§2.4).
 - **Expected result:** 5 public keys, each fingerprint recorded in the register.
 - **Checks:**
   - each public key is imported on the pilot bastion and its fingerprint matches
@@ -488,17 +580,17 @@ Only after F has passed, and under the §4.2 conditions for the retired sets.
 
 | Risk | Effect under Model 2 | Remaining exposure |
 |---|---|---|
-| **Compromised administrator** (malicious, coerced, or account takeover) | can reach 1 + 2 + 3 alone, or 1 + 2 + one cooperating holder | **Not mitigated by physical separation.** Compensations: the `VaultRootTokenGenerated` alert, the Vault audit log in WORM, the bank visit record, holders' notification duties. Real dual control needs a second administrator (Model 1) or auto-unseal with separate KMS administration (Model 3) |
+| **Compromised administrator** (malicious, coerced, or account takeover) | can reach 1 + 2 + 3 alone, or 1 + 2 + one cooperating holder | **Not mitigated by physical separation.** Compensations: the `VaultRootTokenGenerated` alert, the Vault audit log in WORM, the safe provider's visit record, holders' notification duties. Real dual control needs a second administrator (Model 1) or auto-unseal with separate KMS administration (Model 3) |
 | **Loss of one device** (token or envelope) | 4 shares remain; Vault still recoverable | rekey within 30 days to restore the margin; until then a second loss leaves exactly 3 |
 | **Loss of two shares** | 3 remain: recovery possible but with **no margin** | an **immediate** rekey (needs exactly those 3; if one of them fails, Vault and every snapshot made under these shares are lost) |
 | **Holder unavailable** | the others still make 3 (for example 1 + 2 + 3) | if the administrator **and** one holder are unavailable, 3 + one holder gives only 2: no recovery. Mitigation: a holder replaced quickly through a rekey |
 | **Loss of the main host** | with the shares off the host, Vault **can** be recovered **only if** an off-host backup exists (K7) | **open**: no independent archive exists (R38/R39). Today the loss of the host loses the backups too |
 | **DR kit compromised** (K2/K3) | backups can be decrypted, but Vault secrets inside the snapshot still need 3 shares; the database dump, objects and configuration in the set are exposed, because K2 decrypts them | rotate K2 (new passphrase; new backups) and K3; consider the data in existing backups exposed |
-| **Physical theft** | one place gives at most 1 share; T3's PIN is kept apart | burglary of LOC-1 and LOC-2 (the administrator's places) gives 2 shares: still below 3 |
+| **Physical theft** | one place gives at most 1 share; T3's PIN is kept apart (memorised, and a copy with holder 5) | burglary of LOC-1 and LOC-2 (the administrator's places) gives 2 tokens, which need the memorised PINs: still below 3 |
 | **Loss of the PGP keys** | a token's key cannot be backed up by design, so its share is lost | covered by the 5/3 redundancy; rekey on loss |
 | **Old snapshots cannot be recovered** | after the retired shares are destroyed, a pre-rekey snapshot cannot be unsealed | accepted only under §4.2 (after retention, a verified newer restore, and an administrator decision) |
 | **Rekey goes wrong** (new shares broken) | the running Vault cannot be unsealed with the old shares after a restart | the new shares are tested on an isolated copy before any production restart (E); D.2 verification; the old shares are kept until G |
-| **Bank access hours** | recovery outside opening hours needs holders 4 or 5 | longer RTO at night or on weekends; accept, or move toward Model 3 |
+| **Safe access hours** | recovery outside the provider's hours needs holders 4 and 5 | longer RTO at night or on weekends; accept, or move toward Model 3 |
 | **Test identities** | the current keys are test keys on the host until stage G | R49 open |
 
 ---
@@ -509,13 +601,19 @@ Only after F has passed, and under the §4.2 conditions for the retired sets.
 |---|---|---|
 | D1 | Approve this plan as written | everything |
 | D2 | Name holders 4 and 5 and the successor; sign the escrow agreement | B |
-| D3 | Choose LOC-1 to LOC-5 and the bank | B |
-| D4 | Budget and purchase: 6 tokens, envelopes, encrypted media, a bank box | A |
+| D3 | Choose LOC-1 to LOC-5, LOC-T6, the safe provider; register the successor with the provider | B |
+| D4 | Budget and purchase: 6 tokens (5 + spare T6 without a key), envelopes, encrypted media, a safe | A |
 | D5 | Bring the pilot back with the current shares (H1) | D |
 | D6 | Optional code change: rekey verification in `vaultctl.py` | D (recommended) |
 | D7 | Move the retired set and the DR kit off the host before the migration (temporary, sealed) | reduces R49 now |
 | D8 | Plan for an independent off-host archive (K7, R38) | F (without it, DR after host loss is impossible) |
 | D9 | Date of the ceremony (stages C–F) | C–F |
+| D10 | Accept in writing that Model 2 gives **no dual control against the administrator** (§2.2) | C |
+| D11 | Choose the holder of T3's PIN copy (holder 5 proposed, §2.3) and LOC-T6 (§2.4) | B |
+| D12 | Define the unavailability trigger (`PLACEHOLDER-UNAVAILABILITY-PERIOD`) and the succession letter's location | B |
+
+The registers to fill and the full list of requirements before stage C are in
+`VAULT_CUSTODY_REGISTERS.md`.
 
 No stage starts without its decision. Sprint 07 is not started. The product is **not
 production-ready**.

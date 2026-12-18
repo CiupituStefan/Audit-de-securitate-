@@ -3,6 +3,16 @@
 > **Superseded in detail** by `VAULT_CUSTODY_IMPLEMENTATION_PLAN.md` (Sprint 06.9). That
 > plan holds the share distribution, key protection, retired shares, the DR kit and
 > migration stages A–H. This file keeps the decision record and the approvals table.
+>
+> **Correction (Sprint 06.9, stages A–B preparation):**
+>
+> - The administrator **can obtain shares 1 + 2 + 3 alone**. There is **no dual control
+>   against the administrator** (implementation plan §2, §2.2).
+> - Holder types below ("notary", "bank", "co-founder" and similar) were examples only.
+>   No person, institution, agreement or location has been chosen. The real choices are
+>   the placeholders in `VAULT_CUSTODY_REGISTERS.md`.
+> - Successor access to share 3 and T3's PIN: implementation plan §2.3.
+> - The spare token T6 holds no key: implementation plan §2.4.
 
 **Decision:** on 2026-12-18 the platform administrator approved **Model 2** for the pilot
 stage:
@@ -23,16 +33,18 @@ any log. The threshold, the policies, the raft settings and break-glass do not c
 | Share | Holder | Location | Protection | Released to |
 |---|---|---|---|---|
 | 1 | administrator | carried by the administrator | OpenPGP hardware token 1 (PIN, key generated on the card, not exportable) | administrator |
-| 2 | administrator | second location (home safe) | hardware token 2, in a tamper-evident envelope | administrator |
-| 3 | bank | safe-deposit box | hardware token 3 + PIN in a separate sealed envelope; a box visit leaves a bank record | administrator, or a successor with the succession letter |
-| 4 | independent holder A (e.g. notary or lawyer, under a written escrow agreement) | holder's office safe | hardware token 4 or encrypted share + token, sealed | only under the escrow conditions (§5) |
-| 5 | independent holder B (e.g. company officer, co-founder or external security advisor) | holder's own safe | hardware token 5, sealed | only under the escrow conditions (§5) |
+| 2 | administrator | second location (`PLACEHOLDER-LOC-2`) | hardware token 2, in a tamper-evident envelope | administrator |
+| 3 | administrator, as renter of a safe (`PLACEHOLDER-SAFE-PROVIDER`) | the safe at `PLACEHOLDER-LOC-3` | hardware token 3; its PIN is **not** in the safe (implementation plan §2.3); the provider records each visit | administrator, or the successor if registered in advance with the provider |
+| 4 | independent holder A (`PLACEHOLDER-HOLDER-4`, type to be chosen; written escrow agreement required) | `PLACEHOLDER-LOC-4` | hardware token 4 or encrypted share + token, sealed | only under the escrow conditions (§5) |
+| 5 | independent holder B (`PLACEHOLDER-HOLDER-5`, type to be chosen) | `PLACEHOLDER-LOC-5` | hardware token 5, sealed | only under the escrow conditions (§5) |
 
 Properties:
 
-- No location and no person holds 3 shares.
+- No location holds 3 shares, and no person **other than the administrator** can
+  obtain 3 shares.
 - The administrator alone can recover within hours with shares 1 + 2 + 3. A visit to
-  the bank box is needed, and it is recorded.
+  the safe is needed, and the provider records it. This is the administrator acting
+  **alone**.
 - If the administrator is unavailable, a successor can recover with shares 3 + 4 + 5.
 - A theft from one location gives at most 1 share. Two locations still give fewer
   than 3.
@@ -41,7 +53,7 @@ Properties:
   - compensations:
     - the `VaultRootTokenGenerated` alert;
     - the Vault audit log copied to the WORM archive;
-    - the bank visit record;
+    - the safe provider's visit record;
     - the twice-yearly review by holder B.
 
 ## 2. Prerequisites (all required before the ceremony)
@@ -50,8 +62,8 @@ Properties:
 |---|---|---|---|
 | P1 | Names of holders A and B, and their written acceptance | administrator | **NOT EXECUTED** |
 | P2 | Escrow agreement for shares 4 and 5: release conditions, identity checks, notification duty | administrator, legal advice | **NOT EXECUTED** |
-| P3 | 5 OpenPGP hardware tokens (plus 1 spare), with serial numbers recorded | administrator | **NOT EXECUTED** |
-| P4 | Bank safe-deposit box | administrator | **NOT EXECUTED** |
+| P3 | 5 OpenPGP hardware tokens (plus spare T6, which holds no key), with serial numbers recorded | administrator | **NOT EXECUTED** |
+| P4 | Safe at `PLACEHOLDER-LOC-3` (provider not chosen) | administrator | **NOT EXECUTED** |
 | P5 | Tamper-evident envelopes with serial numbers | administrator | **NOT EXECUTED** |
 | P6 | Pilot running and Vault unsealed with the current shares (H1) | administrator | **NOT EXECUTED** (pilot stopped) |
 | P7 | Verified backup just before the ceremony (`backup-verify` ok) | operator | after P6 |
@@ -105,14 +117,14 @@ their sealed envelopes in person or by registered hand delivery.
    the host.
 2. Remove the on-host share files (`unseal_key_N.pgp`). Their copies now sit with the
    holders.
-3. Move the **pre-ceremony** shares off the host to the bank box, as a sealed archive.
+3. Move the **pre-ceremony** shares off the host to the safe at LOC-3, as a sealed archive.
    - This covers both the retired plaintext set and the set the ceremony replaces.
    - The snapshots taken before the ceremony need these shares until those backups
      expire (35 days).
    - Destroy that archive after the last such backup set has expired. Write the
      destruction date in the register.
 4. Move the DR kit (backup passphrase, archive reader credential) and a copy of the
-   share register to the bank box. Remove the DR kit from the host.
+   share register to the safe at LOC-3. Remove the DR kit from the host.
 5. Move the administrators' TOTP seeds and passwords to the administrator's own
    devices or password manager, and remove them from the host. Remove the expired
    session tokens.
@@ -136,7 +148,7 @@ their sealed envelopes in person or by registered hand delivery.
 Keep this register:
 
 - with the administrator;
-- in the bank box;
+- in the safe at LOC-3;
 - with holder B (fingerprints and serial numbers only).
 
 ## 5. Release conditions for the independent holders (template)
@@ -182,7 +194,7 @@ then.
 |---|---|---|
 | A1 | Model 2 for the pilot stage | **Given** (2026-12-18) |
 | A2 | Names of holders A and B, and the escrow agreement (P1, P2) | pending |
-| A3 | Purchase of tokens, envelopes and the bank box (P3–P5) | pending |
+| A3 | Purchase of tokens, envelopes and the safe (P3–P5) | pending |
 | A4 | Restart the pilot with the current shares (P6 / H1) | pending |
 | A5 | Ceremony date and go-ahead (§3) | pending |
 | A6 | Rekey verification in `vaultctl.py` (P9) | pending (optional, a code change) |
