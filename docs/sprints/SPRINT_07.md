@@ -441,3 +441,13 @@ The full backend suite, unit tests, the E2E suites of Sprints 02–06 and CI cov
 - PostgreSQL role separation, backup and recovery.
 
 Vault and the pilot were not touched. See the final report for the measured results.
+
+## 10. Acceptance
+
+- **Decision:** Sprint 07 was accepted by the product owner on 2026-12-23, after
+  evaluating the final report.
+- **State at acceptance:** commit `168e73e`, CI run 51407682254 all green.
+- **Still open:** the declared limitations (§8) and risks R50–R53.
+- **Not changed by this acceptance:**
+  - the product is **not production-ready**;
+  - Sprint 08 starts only on an explicit request.
