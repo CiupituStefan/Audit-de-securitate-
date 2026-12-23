@@ -104,6 +104,8 @@ class Settings(BaseSettings):
     email_webhook_secret: SecretStr | None = None
     # Messages per minute per worker process (Celery rate limit of send_email).
     smtp_rate_limit: str = "60/m"
+    # Sprint 07: per-user e-mail budget for notifications (beyond it: in-app only).
+    notification_email_per_hour: int = 30
     # DKIM signing (all three, or none): key from the secret manager, PEM RSA >= 2048.
     smtp_dkim_selector: str | None = None
     smtp_dkim_domain: str | None = None

@@ -131,6 +131,12 @@ def _set_status(
     v.status = to
     v.status_changed_at = utcnow()
     _event(db, v, "status", actor, from_status=before, to_status=to, **kw)
+    if to in (VersionStatus.REVIEWER_APPROVAL, VersionStatus.PUBLISHED):
+        # Sprint 07: "approval required" / "report ready" notifications (notify only).
+        from app.services.operations import hooks
+
+        db.flush()
+        hooks.report_status(db, v, actor)
 
 
 set_status = _set_status

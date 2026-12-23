@@ -615,3 +615,91 @@ All commands are `python -m app.cli <command>`.
 | `db-integrity-baseline` / `db-integrity-check` | R27 watchdog baseline (as the migrator) and comparison. The check exits 1 on drift |
 | `audit-export [--after-id N --prev-hash H --out f]` / `audit-verify f` | R10 hash-chained audit export, and its verification |
 | `backup-verify [--expected-revision 0010]` | R8: after a restore, every stored object against its recorded SHA-256 |
+
+## Sprint 07 — audit operations
+
+All endpoints require an authenticated session with MFA and the CSRF header on writes.
+- **Errors:** 404 for audits or objects outside the caller's tenant; 403 for a missing
+  permission; 409 for a version conflict, an overlap or a wrong state; 422 for
+  validation errors.
+- **Creates:** they accept an optional `Idempotency-Key` header (8–100 characters
+  `[A-Za-z0-9_.:-]`). The same key from the same user returns the first result.
+
+**Team**
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| PATCH | `/audits/{id}/team/{member}` | team:manage | role, responsibilities, domains[], starts_on, ends_on |
+| POST | `/audits/{id}/team/{member}/status` | team:manage | `{status: active\|suspended\|withdrawn, reason}`; no self-change |
+| GET | `/audits/{id}/team/history` | audit read | append-only events |
+
+**Calendar**
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/audits/{id}/calendar?from&to&include_cancelled` | audit read | clients: `engagement` events only |
+| POST | `/audits/{id}/calendar` | calendar:manage | `starts_at` / `ends_at` with offset, `timezone` (IANA); 409 `calendar.overlap` |
+| PATCH | `/audits/{id}/calendar/{event}` | calendar:manage | `version` required; rescheduling re-checks overlaps |
+| POST | `/audits/{id}/calendar/{event}/cancel` | calendar:manage | `{version, reason}` |
+| GET | `/audits/{id}/calendar/{event}/history` | audit read | |
+| GET | `/calendar?from&to&audit_id&client_id&user_id&include_cancelled` | session | general / per-auditor / per-client views; range ≤ 93 days |
+
+**Tasks**
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/audits/{id}/tasks?status&assignee_id&priority&q&overdue&page&page_size` | audit read | clients: `client_visible` tasks only |
+| POST | `/audits/{id}/tasks` | task:manage | owner must be a working team member |
+| PATCH | `/audits/{id}/tasks/{task}` | task:manage | `version` required |
+| POST | `/audits/{id}/tasks/{task}/transition` | task:manage or task:work (own tasks) | `{version, status, note}`; note required for BLOCKED / CANCELLED |
+| GET | `/audits/{id}/tasks/{task}/history` | audit read | |
+| GET | `/tasks/mine` | session | the caller's tasks across audits |
+
+**Client requests**
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/audits/{id}/requests?status&q&page&page_size` | audit read | |
+| POST | `/audits/{id}/requests` | request:manage | `{kind, title, due_date ≥ today, …}` |
+| GET | `/audits/{id}/requests/{req}` | audit read | |
+| POST | `/audits/{id}/requests/{req}/files` | request:respond | multipart `file`, `description`, `version` (new version of a file) |
+| POST | `/audits/{id}/requests/{req}/respond` | request:respond | `{version, text}` |
+| POST | `/audits/{id}/requests/{req}/review` | request:manage | → UNDER_REVIEW |
+| POST | `/audits/{id}/requests/{req}/decide` | request:manage | `{version, accept, note}`; accepting a document or evidence needs a CLEAN file; rejecting needs a note |
+| POST | `/audits/{id}/requests/{req}/reopen` | request:manage | EXPIRED → OPEN with a new `due_date` |
+| GET | `/audits/{id}/requests/{req}/history` | audit read | |
+| GET | `/audits/{id}/requests/{req}/files/{file}/download` | audit read | 409 while the scan is pending, 410 if infected; CSP sandbox, nosniff |
+
+**Remediation lifecycle**
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/audits/{id}/vulnerabilities/{match}/remediation/lifecycle` | audit read | status, measure, owner, due date, history |
+| POST | `…/remediation/plan` | vuln:remediate (client) | → PLANNED |
+| POST | `…/remediation/request-retest` | finding:review (auditor) | IMPLEMENTED → RETEST_REQUIRED |
+
+**Conversations**
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/audits/{id}/conversations` | audit read | internal ones are hidden from the client |
+| POST | `/audits/{id}/conversations` | message:post | `{subject_type, subject_id, title, internal}`; 201 if created, 200 if it exists |
+| GET | `/audits/{id}/conversations/{c}/messages?page&page_size` | audit read | |
+| POST | `/audits/{id}/conversations/{c}/messages` | message:post | `{body, attachment_ids[], requires_ack}`; no edit or delete |
+| POST | `/audits/{id}/conversations/{c}/attachments` | message:post | AV-scanned file, attachable once it is CLEAN |
+| GET | `/audits/{id}/conversations/{c}/attachments/{f}/download` | audit read | |
+| POST | `/audits/{id}/conversations/{c}/messages/{m}/receipts` | participant | `{kind: read\|acknowledged}`; 204; not for the platform admin |
+
+**Notifications and dashboards**
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/notifications/email-delivery` | session | `{email_delivery: available\|unavailable}` |
+| GET | `/dashboards/platform` | platform admin | otherwise 404 |
+| GET | `/dashboards/lead` | lead / provider org admin | otherwise 404 |
+| GET | `/dashboards/reviewer` | active reviewer | otherwise 404 |
+| GET | `/dashboards/client` | client member | otherwise 404 |
+
+`GET /audits/{id}` → `permissions` gains UI hints: `manage_tasks`, `work_tasks`,
+`manage_calendar`, `manage_requests`, `respond_requests`, `post_messages`,
+`remediate`.

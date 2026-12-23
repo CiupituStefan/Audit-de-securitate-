@@ -36,15 +36,58 @@ from app.models import (
 logger = logging.getLogger("cyberaudit.notifications")
 
 
-def _enqueue_email(to: str, subject: str, body: str, template: str = "generic") -> None:
+def _enqueue_email(
+    to: str,
+    subject: str,
+    body: str,
+    template: str = "generic",
+    notification_id: uuid.UUID | None = None,
+) -> bool:
     try:
         from app.services.mailer import new_message_id
         from app.worker import send_email
 
+        kwargs: dict[str, Any] = {"message_id": new_message_id(), "template": template}
+        if notification_id is not None:
+            kwargs["notification_id"] = str(notification_id)
         # The Message-ID is the idempotency key: fixed here, reused by every retry.
-        send_email.delay(to, subject, body, message_id=new_message_id(), template=template)
+        send_email.delay(to, subject, body, **kwargs)
+        return True
     except Exception:  # broker unavailable must not break the business flow
         logger.exception("Could not enqueue notification email")
+        return False
+
+
+def email_channel_available() -> bool:
+    """Sprint 07: e-mail goes out only through the configured relay. Without one,
+    notifications stay in-app and their e-mail status reads ``unavailable``."""
+    return bool(get_settings().smtp_host)
+
+
+def _email_budget_ok(user_id: uuid.UUID) -> bool:
+    """Per-user e-mail budget for notifications (bursts become in-app only)."""
+    from app.core.rate_limit import get_rate_limiter
+
+    limit = get_settings().notification_email_per_hour
+    return get_rate_limiter().hit(f"notif-email:{user_id}", limit, 3600)
+
+
+def mark_email(
+    db: Session, notification_id: uuid.UUID, state: str, error: str | None = None
+) -> None:
+    """Record the delivery outcome reported by the worker (no content, no address)."""
+    from sqlalchemy import update
+
+    db.execute(
+        update(Notification)
+        .where(Notification.id == notification_id)
+        .values(
+            email_status=state,
+            email_error=error,
+            email_attempts=Notification.email_attempts + 1,
+            email_updated_at=utcnow(),
+        )
+    )
 
 
 def notify_mfa_enabled(user: User) -> None:
@@ -137,6 +180,16 @@ def notify(
         if new_id is None:
             continue  # same operation already notified
         created += 1
+        state = "disabled"
+        if email and not email_channel_available():
+            state = "unavailable"
+        elif email and not _email_budget_ok(user.id):
+            state = "rate_limited"
+        elif email:
+            state = "queued"
+        if state != "queued":
+            _set_state(db, new_id, state)
+            continue
         if email:
             loc = normalize_locale(user.locale) or "ro"
             body = "\n\n".join(
@@ -147,10 +200,25 @@ def notify(
                     t("email.notification.footer", loc),
                 ]
             ).strip()
-            _enqueue_email(
-                user.email, t("email.notification.subject", loc), body + "\n", template=kind.value
+            queued = _enqueue_email(
+                user.email,
+                t("email.notification.subject", loc),
+                body + "\n",
+                template=kind.value,
+                notification_id=new_id,
             )
+            _set_state(db, new_id, "queued" if queued else "failed", None if queued else "broker")
     return created
+
+
+def _set_state(db: Session, nid: uuid.UUID, state: str, error: str | None = None) -> None:
+    from sqlalchemy import update
+
+    db.execute(
+        update(Notification)
+        .where(Notification.id == nid, Notification.email_status.is_(None))
+        .values(email_status=state, email_error=error, email_updated_at=utcnow())
+    )
 
 
 # ---------------------------------------------------------------------------

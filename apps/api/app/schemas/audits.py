@@ -17,6 +17,7 @@ from app.core.audit_domain import (
     ScopeStatus,
     TeamRole,
 )
+from app.core.operations import TeamMemberStatus, TechnicalDomain
 from app.schemas.common import ApiModel
 from app.schemas.validators import (
     clean_list,
@@ -119,6 +120,14 @@ class AuditPermissions(ApiModel):
     # Sprint 06 — UI hints only; every report endpoint re-checks server-side.
     manage_reports: bool = False
     assess_compliance: bool = False
+    # Sprint 07 — UI hints only; every operations endpoint re-checks server-side.
+    manage_tasks: bool = False
+    work_tasks: bool = False
+    manage_calendar: bool = False
+    manage_requests: bool = False
+    respond_requests: bool = False
+    post_messages: bool = False
+    remediate: bool = False
 
 
 class AuditOut(ApiModel):
@@ -368,19 +377,59 @@ AssignableTeamRole = Literal[
 ]
 
 
-class TeamMemberCreate(ApiModel):
+class _TeamAssignment(ApiModel):
+    # Sprint 07: responsibilities, technical domains and assignment period.
+    responsibilities: str | None = Field(default=None, max_length=4000)
+    domains: list[TechnicalDomain] | None = Field(default=None, max_length=11)
+    starts_on: date | None = None
+    ends_on: date | None = None
+
+    @model_validator(mode="after")
+    def _period(self) -> _TeamAssignment:
+        _check_dates(self.starts_on, self.ends_on)
+        return self
+
+
+class TeamMemberCreate(_TeamAssignment):
     user_id: uuid.UUID
     role: AssignableTeamRole
 
 
-class TeamMemberUpdate(ApiModel):
-    role: AssignableTeamRole
+class TeamMemberUpdate(_TeamAssignment):
+    role: AssignableTeamRole | None = None
+
+
+class TeamMemberStatusChange(ApiModel):
+    status: TeamMemberStatus
+    reason: str = Field(min_length=3, max_length=2000)
 
 
 class TeamMemberOut(ApiModel):
     id: uuid.UUID
     user: UserRef
     role: TeamRole
+    role_label: str = ""
     permissions: list[str]
     added_by: UserRef | None
+    created_at: datetime
+    responsibilities: str | None = None
+    domains: list[str] = []
+    starts_on: date | None = None
+    ends_on: date | None = None
+    status: TeamMemberStatus = TeamMemberStatus.ACTIVE
+    status_reason: str | None = None
+    status_changed_at: datetime | None = None
+    # True when the member's team rights are in force today (active, within period).
+    effective: bool = True
+
+
+class TeamEventOut(ApiModel):
+    id: uuid.UUID
+    member: UserRef
+    action: str
+    actor: UserRef | None
+    from_status: str | None
+    to_status: str | None
+    note: str | None
+    details: dict[str, Any]
     created_at: datetime

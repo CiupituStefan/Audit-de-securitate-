@@ -6,7 +6,16 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, String, UniqueConstraint, text
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -27,6 +36,7 @@ class Notification(UUIDPrimaryKey, Base):
     __table_args__ = (
         UniqueConstraint("user_id", "dedupe_key", name="uq_notification_user_dedupe"),
         Index("ix_notifications_user_unread", "user_id", "read_at"),
+        Index("ix_notifications_email_status", "email_status"),
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
@@ -44,6 +54,13 @@ class Notification(UUIDPrimaryKey, Base):
     in_app: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     emailed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Sprint 07: e-mail delivery state. ``disabled`` (preference off), ``unavailable``
+    # (no SMTP relay configured: in-app only), ``rate_limited`` (per-user e-mail budget
+    # exhausted), ``queued``, ``sent``, ``suppressed`` (bounce list) or ``failed``.
+    email_status: Mapped[str | None] = mapped_column(String(20))
+    email_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    email_error: Mapped[str | None] = mapped_column(String(64))
+    email_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=text("now()"), nullable=False
     )

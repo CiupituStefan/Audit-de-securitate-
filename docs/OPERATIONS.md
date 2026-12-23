@@ -1868,3 +1868,43 @@ The SBOMs of the two CI artifacts list the same packages with the same versions:
 entry differs.
 
 No rebuild or redeployment of the pilot images is needed.
+
+## 27. Sprint 07 — audit operations
+
+- **Migration.** Revision `0012` adds tables and nullable or defaulted columns only.
+  Deploy order, unchanged:
+  1. `alembic upgrade head` (migrator role);
+  2. `python -m app.cli db-grants` (grants for the new tables: APPEND_ONLY /
+     NO_DELETE / DML);
+  3. start the API and the worker.
+
+  Rollback: `alembic downgrade 0011`. It drops the Sprint 07 tables and columns,
+  with loss of the operations data: take a backup first.
+- **Scheduled work.** The Celery beat entry `operations-maintenance` runs every
+  15 minutes (`app.worker.operations_maintenance`). It:
+  - sends meeting reminders (once per event);
+  - notifies deadlines of tasks due by tomorrow (once a day);
+  - expires OPEN / REJECTED requests past their deadline and notifies the ones
+    about to expire;
+  - notifies overdue remediations (once a day).
+
+  It returns its counts in the task result and the worker log.
+- **Antivirus.** Request evidence and message attachments use `operation_scan_file_task`
+  (retries while the scanner is unavailable). Files stay `pending` and cannot be
+  downloaded, attached or accepted until they are clean. `rescan_quarantined` also
+  covers them.
+- **E-mail.** Without `CA_SMTP_HOST` the platform reports e-mail delivery as
+  `unavailable` (`GET /api/v1/notifications/email-delivery`, platform dashboard
+  limitation). Notifications are stored with `email_status = unavailable`, and in-app
+  delivery is unaffected. The per-user e-mail budget is set by
+  `CA_NOTIFICATION_EMAIL_PER_HOUR` (default 30); above it, `rate_limited`. Failed
+  sends are `failed` (alerting from Sprint 06.6, R47).
+- **Concurrency suite.** CI runs `tests/test_operations_concurrency.py` together with
+  `tests/test_report_concurrency.py` (`CA_RUN_CONCURRENCY=1`, committed data). Run it
+  locally the same way, on a fresh test database.
+- **What to watch.** On the platform dashboard (`/app/operations`):
+  - failed notifications, failed render, technical and feed jobs in the last 7 days;
+  - overdue remediations and requests;
+  - blocked audits.
+- **No external services.** There is no external calendar, push or chat service to
+  operate.

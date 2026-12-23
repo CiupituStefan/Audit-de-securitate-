@@ -135,6 +135,22 @@ def _move(
     )
 
 
+def _lifecycle(
+    db: Session,
+    match: VulnerabilityMatch,
+    target: str,
+    actor: uuid.UUID | None,
+    side: str,
+    note: str | None = None,
+    details: dict[str, Any] | None = None,
+) -> None:
+    """Sprint 07: keep the operational remediation lifecycle in step (history only)."""
+    from app.core.operations import RemediationLifecycle
+    from app.services.operations import remediation as rem_ops
+
+    rem_ops.sync(db, match, RemediationLifecycle(target), actor, side, note, details)
+
+
 def require_open(audit: Audit, *, report_stage: bool = False) -> None:
     frozen = REPORT_FINAL if report_stage else FROZEN_AUDIT
     if audit.status in frozen:
@@ -406,6 +422,10 @@ def decide(
     match.decision_note = note.strip()
     match.needs_review = False
     match.needs_review_reason = None
+    if to == VulnStatus.CONFIRMED:
+        from app.services.operations import hooks
+
+        hooks.finding_confirmed(db, audit, match, actor)
 
 
 def acknowledge_review(db: Session, match: VulnerabilityMatch, note: str, actor: uuid.UUID) -> None:
@@ -700,6 +720,7 @@ def require_remediation(
     if due_date is None and suggestion.get("due"):
         due_date = date.fromisoformat(str(suggestion["due"]))
     rem = db.scalar(select(Remediation).where(Remediation.match_id == match.id))
+    reopened = rem is not None
     basis = {
         "assessment_id": str(latest.id),
         "suggested": suggestion,
@@ -735,6 +756,15 @@ def require_remediation(
         side="provider",
         note=justification,
         details={"priority": chosen.value, "due_date": due_date.isoformat() if due_date else None},
+    )
+    _lifecycle(
+        db,
+        match,
+        "REOPENED" if reopened else "OPEN",
+        actor,
+        "provider",
+        justification,
+        {"priority": chosen.value},
     )
     notifications.notify(
         db,
@@ -779,6 +809,7 @@ def client_update(
             side="client",
             note=note,
         )
+        _lifecycle(db, match, "IN_PROGRESS", actor, "client", note)
     elif new_status == RemediationStatus.DECLARED_FIXED:
         if match.status not in (
             VulnStatus.REMEDIATION_REQUIRED,
@@ -802,6 +833,10 @@ def client_update(
             side="client",
             note=note,
             details={"declared_fixed_at": when.isoformat()},
+        )
+        # A declaration, not a verification: IMPLEMENTED, never VERIFIED.
+        _lifecycle(
+            db, match, "IMPLEMENTED", actor, "client", note, {"declared_fixed_at": when.isoformat()}
         )
         notifications.notify(
             db,
@@ -883,6 +918,7 @@ def retest(
             note=note,
             details=details,
         )
+        _lifecycle(db, match, "VERIFIED", actor, "provider", note, details)
     elif result == RetestResult.NOT_FIXED:
         if rem:
             rem.status = RemediationStatus.NOT_FIXED
@@ -896,6 +932,7 @@ def retest(
             note=note,
             details=details,
         )
+        _lifecycle(db, match, "REOPENED", actor, "provider", note, details)
     else:
         _event(db, match, "retest", actor=actor, side="provider", note=note, details=details)
     return row
@@ -1063,6 +1100,17 @@ def decide_exception(
         note=note,
         details={"exception_id": str(exc.id)},
     )
+    if approve and exc.kind == ExceptionKind.RISK_ACCEPTANCE:
+        # Four-eyes approved risk acceptance: ACCEPTED_RISK; the finding is kept.
+        _lifecycle(
+            db,
+            match,
+            "ACCEPTED_RISK",
+            actor,
+            "client",
+            note,
+            {"exception_id": str(exc.id), "exception_kind": exc.kind.value},
+        )
 
 
 def revoke_exception(
@@ -1091,6 +1139,23 @@ def revoke_exception(
         note=note,
         details={"exception_id": str(exc.id)},
     )
+    _reopen_accepted(db, match, actor, side, note, exc)
+
+
+def _reopen_accepted(
+    db: Session,
+    match: VulnerabilityMatch,
+    actor: uuid.UUID | None,
+    side: str,
+    note: str | None,
+    exc: VulnerabilityException,
+) -> None:
+    """Sprint 07: an accepted risk whose exception ends is open again."""
+    from app.core.operations import RemediationLifecycle
+
+    rem = db.scalar(select(Remediation).where(Remediation.match_id == match.id))
+    if rem is not None and rem.lifecycle_status == RemediationLifecycle.ACCEPTED_RISK:
+        _lifecycle(db, match, "REOPENED", actor, side, note, {"exception_id": str(exc.id)})
 
 
 def exception_maintenance(db: Session, today: date | None = None) -> dict[str, int]:
@@ -1121,6 +1186,7 @@ def exception_maintenance(db: Session, today: date | None = None) -> dict[str, i
             side="system",
             details={"exception_id": str(exc.id), "expires_on": exc.expires_on.isoformat()},
         )
+        _reopen_accepted(db, match, None, "system", "exception expired", exc)
         recipients: list[User] = [
             *notifications.org_users_with(
                 db, match.organization_id, Permission.VULN_EXCEPTION_APPROVE

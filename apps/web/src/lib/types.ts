@@ -178,6 +178,14 @@ export interface AuditPermissions {
   review_findings: boolean;
   manage_reports: boolean;
   assess_compliance: boolean;
+  // Sprint 07 — UI hints only; the API re-checks every operation.
+  manage_tasks?: boolean;
+  work_tasks?: boolean;
+  manage_calendar?: boolean;
+  manage_requests?: boolean;
+  respond_requests?: boolean;
+  post_messages?: boolean;
+  remediate?: boolean;
 }
 
 export interface AuditDetail extends Audit {
@@ -349,6 +357,27 @@ export interface TeamMember {
   permissions: string[];
   added_by: UserRef | null;
   created_at: string;
+  // Sprint 07
+  responsibilities?: string | null;
+  domains?: string[];
+  starts_on?: string | null;
+  ends_on?: string | null;
+  status?: "active" | "suspended" | "withdrawn";
+  status_reason?: string | null;
+  status_changed_at?: string | null;
+  effective?: boolean;
+}
+
+export interface TeamEvent {
+  id: string;
+  member: UserRef;
+  action: string;
+  actor: UserRef | null;
+  from_status: string | null;
+  to_status: string | null;
+  note: string | null;
+  details: Record<string, unknown>;
+  created_at: string;
 }
 
 export const NOTIFICATION_KINDS = [
@@ -367,6 +396,20 @@ export const NOTIFICATION_KINDS = [
   "vuln_exception_requested",
   "vuln_exception_expired",
   "vuln_exception_review_due",
+  // Sprint 07 — audit operations
+  "task_assigned",
+  "deadline_approaching",
+  "document_requested",
+  "document_received",
+  "evidence_rejected",
+  "finding_confirmed",
+  "remediation_overdue",
+  "retest_required",
+  "report_ready",
+  "approval_required",
+  "message_received",
+  "meeting_scheduled",
+  "meeting_cancelled",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

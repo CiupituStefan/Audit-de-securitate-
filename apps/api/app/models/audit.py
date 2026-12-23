@@ -39,6 +39,7 @@ from app.core.audit_domain import (
     ScopeStatus,
     TeamRole,
 )
+from app.core.operations import TeamMemberStatus
 from app.db.base import Base, Timestamps, UUIDPrimaryKey
 from app.models.organization import Organization, _enum
 from app.models.user import User
@@ -328,7 +329,13 @@ class AuditTeamMember(UUIDPrimaryKey, Base):
     """A provider user assigned to an audit with an engagement role (Sprint 03)."""
 
     __tablename__ = "audit_team_members"
-    __table_args__ = (UniqueConstraint("audit_id", "user_id", name="uq_audit_team_member"),)
+    __table_args__ = (
+        UniqueConstraint("audit_id", "user_id", name="uq_audit_team_member"),
+        CheckConstraint(
+            "ends_on IS NULL OR starts_on IS NULL OR ends_on >= starts_on",
+            name="assignment_dates_ordered",
+        ),
+    )
 
     audit_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("audits.id", ondelete="CASCADE"), index=True, nullable=False
@@ -342,6 +349,25 @@ class AuditTeamMember(UUIDPrimaryKey, Base):
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=text("now()"), nullable=False
+    )
+    # Sprint 07: responsibilities, technical domains, assignment period and status.
+    # Rights apply only while status = active and today is within the period.
+    responsibilities: Mapped[str | None] = mapped_column(Text)
+    domains: Mapped[list[str]] = mapped_column(
+        JSONB, default=list, server_default=text("'[]'::jsonb"), nullable=False
+    )
+    starts_on: Mapped[date | None] = mapped_column(Date)
+    ends_on: Mapped[date | None] = mapped_column(Date)
+    status: Mapped[TeamMemberStatus] = mapped_column(
+        _enum(TeamMemberStatus, "team_member_status"),
+        default=TeamMemberStatus.ACTIVE,
+        server_default=TeamMemberStatus.ACTIVE.value,
+        nullable=False,
+    )
+    status_reason: Mapped[str | None] = mapped_column(Text)
+    status_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    status_changed_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
     )
 
     user: Mapped[User] = relationship(foreign_keys=[user_id])

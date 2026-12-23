@@ -753,3 +753,48 @@ PASS.
   JSON); it was fixed (R46). Mail delivery failures now alert (R47).
 - **Credential hygiene (R48).** Pilot credentials shown in an operator session were
   rotated, except the primary archive read-only credential, which needs custodians.
+
+## Sprint 07 — audit operations
+
+- **Authorization.** Every endpoint goes through `load_audit_access` (404 outside
+  the tenant), then the permission check, then the closed-audit check.
+  - Team-gated rights need an **effective** team role: active, and today within the
+    assignment period.
+  - Suspension or withdrawal takes effect on the next request; there is no cache.
+  - Clients cannot write to the team (403).
+  - The lead cannot change themselves; four-eyes on reports is unchanged.
+- **No authority over conclusions:**
+  - task status, uploads and messages never change findings, risk scores or report
+    content;
+  - VERIFIED is reached only by an auditor's evidence-based retest;
+  - ACCEPTED_RISK only by the four-eyes exception approval, and it keeps the finding.
+- **History.**
+  - Append-only tables (team, calendar, task, request and remediation events;
+    messages; receipts) give the runtime role `SELECT, INSERT` only, and a trigger
+    blocks `UPDATE` / `DELETE` / `TRUNCATE`.
+  - Workflow tables are `NO_DELETE`.
+  - The security audit log records every write, upload, download and denial.
+- **Files:**
+  - mandatory AV scan before any download, attachment or acceptance;
+  - type detected from the content, size limits, SHA-256, provenance, versions;
+  - tenant prefix in the storage key;
+  - downloads served with `Content-Disposition: attachment`, `CSP: sandbox`,
+    `nosniff` and `no-store`.
+- **Input and output.**
+  - Pydantic models with `extra=forbid` and length limits on every text field.
+  - Client and message text is stored verbatim and rendered as text by React, never
+    as HTML (tested in unit and E2E tests).
+- **CSRF, rate limits, idempotency:**
+  - the existing double-submit CSRF and Origin checks apply;
+  - every new router has `WriteLimit`, uploads `UploadLimit`, downloads
+    `DownloadLimit`;
+  - e-mail notifications are limited per user and hour;
+  - `Idempotency-Key` is scoped to the user and the audit or conversation, and
+    serialised with an advisory lock.
+- **Communication.** Conversations belong to one engagement: there is no public chat
+  and no messaging between tenants. Internal conversations are hidden from the
+  client. Finding and task conversations are provider-only.
+- **Background tasks** run with the worker database role. They take ids from the
+  database only (no user input) and put no secrets in notification parameters.
+- **Technical operations.** Sprint 07 adds no operation on assets; the authorization
+  gate and scope verification (Sprint 04) are unchanged.

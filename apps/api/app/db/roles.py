@@ -63,11 +63,25 @@ TABLE_CLASSES: dict[str, str] = {
     "compliance_mappings": APPEND_ONLY,
     "trusted_list_snapshots": APPEND_ONLY,
     "trusted_list_services": APPEND_ONLY,
+    # Sprint 07: operations history and messages
+    "audit_team_events": APPEND_ONLY,
+    "calendar_event_history": APPEND_ONLY,
+    "audit_task_events": APPEND_ONLY,
+    "document_request_events": APPEND_ONLY,
+    "remediation_events": APPEND_ONLY,
+    "messages": APPEND_ONLY,
+    "message_receipts": APPEND_ONLY,
     # state machines guarded by triggers: updated, never deleted
     "report_versions": NO_DELETE,
     "report_signatures": NO_DELETE,
     "report_render_jobs": NO_DELETE,
     "report_signer_profiles": NO_DELETE,  # revoked once, never deleted (trigger)
+    # Sprint 07: workflow rows (status changes), never deleted
+    "calendar_events": NO_DELETE,  # cancelled, never deleted
+    "audit_tasks": NO_DELETE,  # cancelled, never deleted
+    "document_requests": NO_DELETE,
+    "operation_files": NO_DELETE,  # scan status / purge marker; content purged by key
+    "conversations": NO_DELETE,
     # written by migrations only
     "alembic_version": READ_ONLY,
     # R27 watchdog baselines: recorded by the migrator (db-grants), never by the
@@ -82,6 +96,7 @@ TABLE_CLASSES: dict[str, str] = {
     "asset_criticality_history": DML,
     "asset_software": DML,
     "assets": DML,
+    "calendar_event_attendees": DML,  # Sprint 07: replaced when an event is rescheduled
     "audit_authorizations": DML,
     "audit_scope_versions": DML,
     "audit_team_members": DML,

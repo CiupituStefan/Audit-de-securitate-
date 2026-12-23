@@ -4,6 +4,33 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.7.0] — 2026-12-23 — Sprint 07: audit operations, client delivery & platform workflow
+
+### Added
+- Migration `0012`: team assignment details and status with `audit_team_events`;
+  calendar events with attendees and history; audit tasks and events; document
+  requests and events; operation files; conversations, messages and receipts;
+  remediation lifecycle and events; notification e-mail state. History tables are
+  append-only (grants and trigger); workflow tables are never deleted.
+- Services and API for team status and history, calendar (explicit time zone,
+  overlap prevention, reschedule and cancel, general / per-auditor / per-client
+  views), tasks, client requests (AV-scanned versioned files, review and decision,
+  expiry), remediation lifecycle (plan, retest request; VERIFIED only by auditor
+  retest), conversations, and role dashboards. `Idempotency-Key` on creates.
+- Notifications: 13 new kinds, e-mail delivery state (unavailable without SMTP),
+  per-user e-mail budget, the maintenance beat task (reminders, due and overdue
+  notices, request expiry).
+- Web (RO/EN): audit "Operations" tab (tasks, calendar, requests, conversations),
+  team operations and history, remediation lifecycle card, global calendar,
+  operations dashboard.
+- Tests: `test_operations.py`, `test_operations_concurrency.py`, Vitest unit and
+  component tests, E2E `operations.spec.ts`; `vuln.spec.ts` checks the lifecycle.
+
+### Changed
+- The web proxy forwards `Idempotency-Key`.
+- `AuditPermissions` gains operations UI hints.
+- The migration downgrade test re-applies grants after `upgrade head`.
+
 ## [0.6.0] — 2026-12-11 — Sprint 06: audit reporting, evidence consolidation & human approval
 
 ### Added

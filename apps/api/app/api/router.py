@@ -11,9 +11,12 @@ from app.api.routes import (
     audits,
     auth,
     compliance,
+    conversations,
+    dashboards,
     email_events,
     health,
     notifications,
+    operations,
     organizations,
     ownership,
     reports,
@@ -34,6 +37,10 @@ api_router.include_router(audits.router)
 api_router.include_router(audit_scope.router)
 api_router.include_router(audit_authorizations.router)
 api_router.include_router(audit_team.router)
+api_router.include_router(operations.router)
+api_router.include_router(operations.global_router)
+api_router.include_router(conversations.router)
+api_router.include_router(dashboards.router)
 api_router.include_router(assets.router)
 api_router.include_router(ownership.router)
 api_router.include_router(notifications.router)

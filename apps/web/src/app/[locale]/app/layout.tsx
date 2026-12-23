@@ -28,6 +28,8 @@ export default async function AppLayout({ children, params }: LayoutProps<"/[loc
     ...(workspaces.has("auditor") ? [{ href: "/app/auditor", label: "auditorDashboard" } as const] : []),
     ...(workspaces.has("client") ? [{ href: "/app/client", label: "clientPortal" } as const] : []),
     // Every organisation member can list the audits they participate in; access is resolved by the API.
+    ...(user.memberships.length > 0 || user.is_platform_admin ? [{ href: "/app/operations", label: "operations" } as const] : []),
+    ...(user.memberships.length > 0 || user.is_platform_admin ? [{ href: "/app/calendar", label: "calendar" } as const] : []),
     ...(user.memberships.length > 0 || user.is_platform_admin ? [{ href: "/app/audits", label: "audits" } as const] : []),
     ...(user.memberships.length > 0 ? [{ href: "/app/assets", label: "assets" } as const] : []),
     // Sprint 04: technical audit engine (every endpoint re-checks access server-side).

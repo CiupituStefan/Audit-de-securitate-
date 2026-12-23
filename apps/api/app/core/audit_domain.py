@@ -183,6 +183,20 @@ class NotificationKind(StrEnum):
     VULN_EXCEPTION_REQUESTED = "vuln_exception_requested"
     VULN_EXCEPTION_EXPIRED = "vuln_exception_expired"
     VULN_EXCEPTION_REVIEW_DUE = "vuln_exception_review_due"
+    # Sprint 07 — audit operations.
+    TASK_ASSIGNED = "task_assigned"
+    DEADLINE_APPROACHING = "deadline_approaching"
+    DOCUMENT_REQUESTED = "document_requested"
+    DOCUMENT_RECEIVED = "document_received"
+    EVIDENCE_REJECTED = "evidence_rejected"
+    FINDING_CONFIRMED = "finding_confirmed"
+    REMEDIATION_OVERDUE = "remediation_overdue"
+    RETEST_REQUIRED = "retest_required"
+    REPORT_READY = "report_ready"
+    APPROVAL_REQUIRED = "approval_required"
+    MESSAGE_RECEIVED = "message_received"
+    MEETING_SCHEDULED = "meeting_scheduled"
+    MEETING_CANCELLED = "meeting_cancelled"
 
 
 class DomainVerificationStatus(StrEnum):

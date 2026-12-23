@@ -10,6 +10,7 @@ const TABS = [
   { key: "authorizations", suffix: "/authorizations" },
   { key: "assets", suffix: "/assets" },
   { key: "team", suffix: "/team" },
+  { key: "operations", suffix: "/operations" },
   { key: "technical", suffix: "/technical" },
   { key: "vulnerabilities", suffix: "/vulnerabilities" },
   { key: "reports", suffix: "/reports" },

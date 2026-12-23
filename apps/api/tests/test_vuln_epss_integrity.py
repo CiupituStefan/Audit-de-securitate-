@@ -169,4 +169,22 @@ def test_migration_downgrade_and_upgrade() -> None:
         assert not (_trigger_names() & TRIGGERS)
     finally:
         command.upgrade(cfg, "head")
+        _reapply_grants()
     assert _trigger_names() >= TRIGGERS
+
+
+def _reapply_grants() -> None:
+    """Tables re-created by the upgrade carry no grants until ``db-grants`` runs (the
+    deployment order: migrate, then grant). Done here as the test administrator so the
+    tests that follow see the same privileges as after ``prepare_database``."""
+    from app.db.roles import apply_grants
+    from tests.conftest import test_role_names
+
+    roles = test_role_names()
+    with get_engine().connect() as conn:
+        conn.execute(text("RESET ROLE"))
+        apply_grants(conn, roles)
+        conn.commit()
+        # Back to the runtime role before the connection returns to the pool.
+        conn.execute(text(f'SET ROLE "{roles.runtime}"'))
+        conn.commit()

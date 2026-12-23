@@ -23,16 +23,18 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Literal
 
 from fastapi import status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import Auth
 from app.core.audit_domain import TeamRole
 from app.core.context import RequestContext
 from app.core.errors import AppError, not_found
+from app.core.operations import TeamMemberStatus
 from app.core.rbac import (
     CLIENT_ONLY_PERMISSIONS,
     PROVIDER_ONLY_PERMISSIONS,
@@ -175,14 +177,27 @@ TEAM_GATED: frozenset[Permission] = frozenset(
         Permission.TECHNICAL_STOP,
         Permission.REPORT_MANAGE,
         Permission.COMPLIANCE_ASSESS,
+        Permission.TASK_MANAGE,
+        Permission.TASK_WORK,
+        Permission.CALENDAR_MANAGE,
+        Permission.REQUEST_MANAGE,
+        Permission.MESSAGE_POST,
     }
 )
 
 
 def team_role_of(db: Session, audit_id: uuid.UUID, user_id: uuid.UUID) -> TeamRole | None:
+    """The member's team role, only while the assignment is in force (Sprint 07): an
+    active status and, when set, today within ``starts_on``..``ends_on``. A suspended or
+    withdrawn member, or one outside the assignment period, has no team rights."""
+    today = date.today()
     return db.scalar(
         select(AuditTeamMember.role).where(
-            AuditTeamMember.audit_id == audit_id, AuditTeamMember.user_id == user_id
+            AuditTeamMember.audit_id == audit_id,
+            AuditTeamMember.user_id == user_id,
+            AuditTeamMember.status == TeamMemberStatus.ACTIVE,
+            or_(AuditTeamMember.starts_on.is_(None), AuditTeamMember.starts_on <= today),
+            or_(AuditTeamMember.ends_on.is_(None), AuditTeamMember.ends_on >= today),
         )
     )
 

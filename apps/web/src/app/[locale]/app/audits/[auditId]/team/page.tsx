@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { load, loadAudit } from "@/lib/audit-data";
-import type { Member, TeamMember } from "@/lib/types";
+import type { Member, TeamEvent, TeamMember } from "@/lib/types";
 import { AuditHeader } from "@/components/audits/audit-header";
 import { TeamManager } from "@/components/team/team-manager";
+import { TeamOperations } from "@/components/team/team-operations";
 import { Alert } from "@/components/ui/alert";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/app/audits/[auditId]/team">): Promise<Metadata> {
@@ -27,6 +28,8 @@ export default async function AuditTeamPage({ params }: PageProps<"/[locale]/app
   const teamRes = await load<TeamMember[]>(`/audits/${audit.id}/team`, locale);
   const canManage = audit.permissions.manage_team && !closed;
   // Candidate members come from the provider's member list (needs members:read).
+  // Append-only team history (provider side only; the API answers 404 otherwise).
+  const historyRes = audit.viewer_side !== "client" ? await load<TeamEvent[]>(`/audits/${audit.id}/team/history`, locale) : null;
   const candidates = canManage ? await load<Member[]>(`/organizations/${audit.provider_organization.id}/members`, locale) : null;
 
   return (
@@ -50,6 +53,15 @@ export default async function AuditTeamPage({ params }: PageProps<"/[locale]/app
           }
         />
       )}
+      {teamRes.ok ? (
+        <TeamOperations
+          auditId={audit.id}
+          members={teamRes.data}
+          history={historyRes && historyRes.ok ? historyRes.data : null}
+          canManage={canManage}
+          clientView={audit.viewer_side === "client"}
+        />
+      ) : null}
     </div>
   );
 }

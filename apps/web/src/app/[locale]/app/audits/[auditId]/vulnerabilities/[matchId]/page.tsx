@@ -6,6 +6,8 @@ import { Link } from "@/i18n/navigation";
 import { load, loadAudit } from "@/lib/audit-data";
 import { EXCEPTION_ELIGIBLE, REVIEW_TRANSITIONS, paramText, type Justification, type MatchDetail, type RiskPreview } from "@/lib/vuln";
 import { AuditHeader } from "@/components/audits/audit-header";
+import { RemediationLifecycle } from "@/components/operations/remediation-lifecycle";
+import type { RemediationLifecycleView } from "@/lib/operations";
 import { ScanStatusBadge } from "@/components/audits/status-badges";
 import { CvssValue, EpssValue, ExceptionStatusBadge, KevBadge, MatchClassBadge, RiskLevelBadge, VulnStatusBadge } from "@/components/vuln/badges";
 import {
@@ -74,6 +76,8 @@ export default async function MatchPage({ params }: PageProps<"/[locale]/app/aud
   const sw = (m.evidence.software ?? {}) as Record<string, unknown>;
   const activeException = m.exceptions.some((x) => x.status === "PENDING" || x.status === "ACTIVE");
   const latest = m.assessments[0] ?? null;
+  // Sprint 07: operational lifecycle (404 while no remediation exists).
+  const lifecycle = m.remediation ? await load<RemediationLifecycleView>(`${base}/remediation/lifecycle`, locale) : null;
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
@@ -284,6 +288,15 @@ export default async function MatchPage({ params }: PageProps<"/[locale]/app/aud
           )}
           {isProvider && p.review && m.status === "RISK_ASSESSED" ? <RemediationAction auditId={audit.id} matchId={m.id} /> : null}
           {!isProvider && p.remediate && ["REMEDIATION_REQUIRED", "REMEDIATION_IN_PROGRESS"].includes(m.status) ? <ProgressAction auditId={audit.id} matchId={m.id} /> : null}
+          {m.remediation ? (
+            <RemediationLifecycle
+              auditId={audit.id}
+              matchId={m.id}
+              view={lifecycle && lifecycle.ok ? lifecycle.data : null}
+              canPlan={!isProvider && !!p.remediate}
+              canRequestRetest={isProvider && !!p.review}
+            />
+          ) : null}
           {m.retests.length > 0 ? (
             <ul className="flex flex-col gap-1 text-sm" data-testid="retests">
               {m.retests.map((r) => (

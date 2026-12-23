@@ -66,6 +66,14 @@ class Permission(StrEnum):
     # reuses audit:review (team reviewer, never the lead, never the author).
     REPORT_MANAGE = "report:manage"  # generate versions, edit drafts, submit, sign, publish
     COMPLIANCE_ASSESS = "compliance:assess"  # record control assessments
+    # Sprint 07 — audit operations. Provider-side rights are team-gated; client-side
+    # rights only ever come from the client membership.
+    TASK_MANAGE = "task:manage"  # create, assign, edit, cancel and close audit tasks
+    TASK_WORK = "task:work"  # move one's own assigned tasks through the workflow
+    CALENDAR_MANAGE = "calendar:manage"  # schedule, reschedule and cancel events
+    REQUEST_MANAGE = "request:manage"  # request documents / clarifications, review answers
+    REQUEST_RESPOND = "request:respond"  # answer requests, upload evidence (client)
+    MESSAGE_POST = "message:post"  # write in the engagement's conversations (both sides)
 
 
 ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
@@ -89,6 +97,11 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.TECHNICAL_STOP,
             Permission.REPORT_MANAGE,
             Permission.COMPLIANCE_ASSESS,
+            Permission.TASK_MANAGE,
+            Permission.TASK_WORK,
+            Permission.CALENDAR_MANAGE,
+            Permission.REQUEST_MANAGE,
+            Permission.MESSAGE_POST,
         }
     ),
     Role.AUDITOR: frozenset(
@@ -120,6 +133,8 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.TECHNICAL_STOP,
             Permission.VULN_REMEDIATE,
             Permission.VULN_EXCEPTION_APPROVE,
+            Permission.REQUEST_RESPOND,
+            Permission.MESSAGE_POST,
         }
     ),
     Role.CLIENT_USER: frozenset(
@@ -128,6 +143,10 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.DASHBOARD_CLIENT,
             Permission.AUDIT_READ,
             Permission.ASSET_READ,
+            # Sprint 07: client staff answer document requests and take part in the
+            # engagement's conversations; they approve nothing.
+            Permission.REQUEST_RESPOND,
+            Permission.MESSAGE_POST,
         }
     ),
     Role.VIEWER: frozenset({Permission.ORG_READ, Permission.AUDIT_READ, Permission.ASSET_READ}),
@@ -167,6 +186,10 @@ PROVIDER_ONLY_PERMISSIONS: frozenset[Permission] = frozenset(
         Permission.AUDIT_REVIEW,
         Permission.TECHNICAL_EXECUTE,
         Permission.FINDING_REVIEW,
+        Permission.TASK_MANAGE,
+        Permission.TASK_WORK,
+        Permission.CALENDAR_MANAGE,
+        Permission.REQUEST_MANAGE,
     }
 )
 CLIENT_ONLY_PERMISSIONS: frozenset[Permission] = frozenset(
@@ -179,6 +202,7 @@ CLIENT_ONLY_PERMISSIONS: frozenset[Permission] = frozenset(
         Permission.TECHNICAL_CONSENT,
         Permission.VULN_REMEDIATE,
         Permission.VULN_EXCEPTION_APPROVE,
+        Permission.REQUEST_RESPOND,
     }
 )
 
@@ -207,6 +231,11 @@ TEAM_ROLE_PERMISSIONS: dict[TeamRole, frozenset[Permission]] = {
             Permission.TECHNICAL_STOP,
             Permission.REPORT_MANAGE,
             Permission.COMPLIANCE_ASSESS,
+            Permission.TASK_MANAGE,
+            Permission.TASK_WORK,
+            Permission.CALENDAR_MANAGE,
+            Permission.REQUEST_MANAGE,
+            Permission.MESSAGE_POST,
         }
     ),
     TeamRole.AUDITOR: frozenset(
@@ -215,15 +244,33 @@ TEAM_ROLE_PERMISSIONS: dict[TeamRole, frozenset[Permission]] = {
             Permission.FINDING_REVIEW,
             Permission.REPORT_MANAGE,
             Permission.COMPLIANCE_ASSESS,
+            Permission.TASK_WORK,
+            Permission.REQUEST_MANAGE,
+            Permission.MESSAGE_POST,
         }
     ),
+    # Sprint 07 display name: "Compliance Auditor".
     TeamRole.COMPLIANCE_SPECIALIST: frozenset(
-        {Permission.SCOPE_MANAGE, Permission.COMPLIANCE_ASSESS}
+        {
+            Permission.SCOPE_MANAGE,
+            Permission.COMPLIANCE_ASSESS,
+            Permission.TASK_WORK,
+            Permission.REQUEST_MANAGE,
+            Permission.MESSAGE_POST,
+        }
     ),
     # Technical verification of assets comes from the organisation role (asset:verify);
     # Sprint 04: the technical specialist runs authorized checks and triages findings.
+    # Sprint 07 display name: "Technical Auditor".
     TeamRole.TECHNICAL_SPECIALIST: frozenset(
-        {Permission.TECHNICAL_EXECUTE, Permission.FINDING_REVIEW, Permission.TECHNICAL_STOP}
+        {
+            Permission.TECHNICAL_EXECUTE,
+            Permission.FINDING_REVIEW,
+            Permission.TECHNICAL_STOP,
+            Permission.TASK_WORK,
+            Permission.REQUEST_MANAGE,
+            Permission.MESSAGE_POST,
+        }
     ),
     TeamRole.REVIEWER: frozenset({Permission.AUDIT_REVIEW}),
     TeamRole.OBSERVER: frozenset(),

@@ -1,0 +1,139 @@
+# Ghid de utilizare — operațiunile auditului (Sprint 07)
+
+Acest ghid descrie lucrul zilnic într-un audit: echipa, calendarul, sarcinile,
+solicitările către client, remedierea, notificările și conversațiile. Platforma
+verifică pe server fiecare acțiune. Butoanele afișate depind de rolul dumneavoastră,
+dar serverul are ultimul cuvânt.
+
+## Echipa auditului (fila „Echipă”)
+
+- **Cine o gestionează.** Auditorul principal (sau administratorul organizației
+  furnizoare) adaugă membri și le alege rolul: auditor, specialist tehnic,
+  specialist conformitate, revizor sau observator.
+- **Detalii.** Din „Detalii” se completează pentru fiecare membru:
+  - responsabilitățile;
+  - domeniile tehnice;
+  - data de început și termenul limită.
+
+  Drepturile din echipă sunt valabile doar în această perioadă.
+- **Suspendare, retragere, reactivare.** Fiecare cere un motiv. Drepturile se
+  opresc imediat.
+- **Istoricul echipei** păstrează toate modificările; nimic nu se rescrie.
+- **Clientul** vede echipa, dar nu o poate modifica.
+- **Patru ochi.** Auditorul principal nu își poate aproba propriul raport; revizorul
+  trebuie să fie altă persoană.
+
+## Operațiuni (fila „Operațiuni”)
+
+### Sarcini
+
+- **Creare.** „Sarcină nouă”: titlu, descriere, responsabil (un membru activ al
+  echipei), prioritate, termen.
+- **Vizibilitate pentru client.** Bifați „Vizibilă clientului” pentru ca sarcina să
+  apară în portalul clientului.
+- **Stări:** De făcut, În lucru, Blocată, Așteaptă clientul, Așteaptă revizuirea,
+  Finalizată, Anulată.
+  - „Blocată” și „Anulată” cer un motiv.
+  - O sarcină care așteaptă revizuirea este închisă de altă persoană decât
+    responsabilul.
+- **Responsabilul** își mută singur doar propriile sarcini.
+- **Filtre:** stare, căutare, „Doar depășite”; rezultatele sunt paginate.
+- **Important.** Închiderea unei sarcini nu validează o vulnerabilitate și nu
+  modifică concluziile auditului.
+
+### Calendar
+
+- **Tipuri de evenimente:**
+  - ședință de deschidere, întâlnire tehnică, prezentarea rezultatelor, altă
+    întâlnire;
+  - etapă, termen de livrare, termen de remediere.
+- **Fusul orar** este explicit (de ex. `Europe/Bucharest`). Orele se afișează
+  mereu împreună cu fusul.
+- **Suprapuneri.** Un participant nu poate fi în două întâlniri în același timp;
+  platforma refuză programarea.
+- **Vizibilitate.** „Doar echipa de audit” sau „Echipa și clientul”.
+- **Reprogramare și anulare.** „Reprogramează” păstrează durata dacă schimbați doar
+  începutul. „Anulează evenimentul” cere un motiv. Ambele rămân în istoric.
+- **Memento.** Se trimite cu numărul de minute ales înainte de început.
+- **Calendarul general** (meniul „Calendar”) are vederile:
+  - generală;
+  - agenda mea;
+  - pe auditor;
+  - pe client.
+- Nu există sincronizare cu calendare externe.
+
+### Solicitări către client
+
+- **Echipa de audit** creează o solicitare (document, clarificare sau dovadă) cu
+  termen de răspuns.
+- **Clientul:**
+  - încarcă fișiere (scanate antivirus, cu tipul verificat după conținut și
+    dimensiune limitată; se pot încărca versiuni noi);
+  - și/sau scrie un răspuns.
+- **Echipa** începe analiza, apoi acceptă sau respinge.
+  - Un document se acceptă doar cu un fișier curat.
+  - Respingerea cere o notă.
+- **Expirare.** Solicitările nerezolvate expiră după termen și pot fi redeschise
+  cu un termen nou.
+- **Descărcare.** Fișierele se pot descărca doar după ce scanarea antivirus le
+  declară curate.
+- Încărcările nu modifică scorul de risc sau verdictul auditului.
+
+### Conversații
+
+- **Subiect.** Fiecare conversație este legată de audit, o solicitare, o remediere,
+  un raport sau (doar pentru echipă) o constatare sau o sarcină.
+- **Conversațiile interne** sunt vizibile doar echipei de audit.
+- **Mesajele** nu pot fi editate sau șterse.
+- **Atașamente.** Se pot adăuga fișiere (scanate antivirus).
+- **Confirmare de primire.** Se poate cere pentru un mesaj; destinatarul apasă
+  „Confirmă primirea”.
+
+## Remedierea (pagina unei vulnerabilități)
+
+Cardul „Ciclul de remediere” arată etapa curentă:
+
+| Etapă | Cine o atinge |
+|---|---|
+| Deschisă | cerută de auditor |
+| Planificată | clientul descrie măsura și termenul |
+| În lucru | clientul raportează progresul |
+| Implementată | clientul declară remedierea |
+| Necesită retestare | cerută de auditor |
+| Verificată | doar după retestarea auditorului, cu dovadă |
+| Risc acceptat | prin aprobarea cu patru ochi; constatarea se păstrează |
+| Redeschisă | retestare eșuată sau acceptare revocată |
+
+Clientul nu poate declara singur o vulnerabilitate ca remediată.
+
+## Notificări
+
+- **În aplicație** (clopoțelul):
+  - sarcini atribuite, termene apropiate;
+  - documente solicitate sau primite, dovezi respinse;
+  - constatări confirmate, remedieri depășite, retestări necesare;
+  - rapoarte disponibile, aprobări necesare;
+  - mesaje noi;
+  - întâlniri programate sau anulate.
+- **Preferințe** pentru fiecare tip: în aplicație și e-mail.
+- **E-mail.** Dacă nu este configurat un server de e-mail, notificările se livrează
+  doar în aplicație, iar platforma arată livrarea e-mail ca indisponibilă.
+
+## Panoul operațional (meniul „Panou operațional”)
+
+Fiecare utilizator vede doar panourile rolului său, calculate de server:
+- **Administrarea platformei:** audituri active sau blocate, clienți, auditori,
+  încărcarea echipei, notificări și joburi eșuate, riscuri operaționale;
+- **Auditor principal:** audituri alocate, progres, sarcini, termene, răspunsuri
+  client de analizat, constatări de revizuit;
+- **Revizor:** rapoarte în așteptarea aprobării, decizii, constatări care necesită
+  revizuire;
+- **Client:** progres, solicitări deschise, documente lipsă, remedieri, rapoarte
+  publicate.
+
+## Limitări cunoscute
+
+- Nu există un flux formal de contestare a constatărilor.
+- Nu există calendar extern și nici notificări push.
+- Filtrele „pe auditor” și „pe client” din calendarul general primesc un
+  identificator.

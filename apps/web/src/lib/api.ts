@@ -26,9 +26,15 @@ function readCookie(name: string): string | null {
  */
 export async function apiFetch<T>(
   path: string,
-  { method = "GET", body, locale }: { method?: string; body?: unknown; locale: string },
+  {
+    method = "GET",
+    body,
+    locale,
+    idempotencyKey,
+  }: { method?: string; body?: unknown; locale: string; idempotencyKey?: string },
 ): Promise<T> {
   const headers: Record<string, string> = { "Accept-Language": locale, Accept: "application/json" };
+  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (method !== "GET") {
     const csrf = readCookie("ca_csrf");

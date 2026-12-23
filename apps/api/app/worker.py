@@ -83,6 +83,11 @@ celery_app.conf.update(
             "task": "app.worker.vuln_exception_maintenance",
             "schedule": crontab(hour=5, minute=47),
         },
+        # Sprint 07: reminders, deadlines, request expiry, overdue remediations.
+        "operations-maintenance": {
+            "task": "app.worker.operations_maintenance",
+            "schedule": crontab(minute="*/15"),
+        },
     },
 )
 
@@ -142,6 +147,7 @@ def send_email(
     body: str,
     message_id: str | None = None,
     template: str = "generic",
+    notification_id: str | None = None,
 ) -> bool:
     """Delivery through app.services.mailer (TLS verified, idempotent by Message-ID,
     content-free delivery log). ``message_id`` is chosen when the email is queued, so
@@ -154,16 +160,41 @@ def send_email(
     from app.services.mailer import deliver, recipient_ref
 
     try:
-        return deliver(to, subject, body, message_id=message_id, template=template) != "disabled"
+        result = deliver(to, subject, body, message_id=message_id, template=template)
     except (smtplib.SMTPException, OSError) as exc:
         ref = {"template": template, "message_id": message_id, **recipient_ref(to)}
         ref["error"] = type(exc).__name__
         ref["attempt"] = self.request.retries + 1
         if self.request.retries >= self.max_retries:
             logger.error("email delivery failed permanently", extra={"mail": ref})
+            _notification_state(notification_id, "failed", type(exc).__name__)
         else:
             logger.warning("email delivery attempt failed", extra={"mail": ref})
         raise
+    _notification_state(
+        notification_id,
+        {"disabled": "unavailable", "duplicate": "sent"}.get(result, result),
+        None,
+    )
+    return result != "disabled"
+
+
+def _notification_state(notification_id: str | None, state: str, error: str | None) -> None:
+    """Sprint 07: record a notification e-mail's delivery outcome (failures are listed
+    on the platform dashboard). Best effort: delivery itself never depends on it."""
+    if not notification_id:
+        return
+    import uuid
+
+    from app.db.session import get_sessionmaker
+    from app.services.notifications import mark_email
+
+    try:
+        with get_sessionmaker()() as db:
+            mark_email(db, uuid.UUID(notification_id), state, error)
+            db.commit()
+    except Exception:
+        logger.exception("could not record notification e-mail state")
 
 
 @celery_app.task(  # type: ignore[untyped-decorator]
@@ -203,7 +234,13 @@ def rescan_quarantined() -> int:
         scan_document_task.delay(str(doc_id))
     for doc_id in vuln_ids:
         vuln_scan_document_task.delay(str(doc_id))
-    return len(ids) + len(vuln_ids)
+    from app.services.operations.files import pending as pending_operation_files
+
+    with get_sessionmaker()() as db:
+        op_ids = pending_operation_files(db)
+    for file_id in op_ids:
+        operation_scan_file_task.delay(str(file_id))
+    return len(ids) + len(vuln_ids) + len(op_ids)
 
 
 @celery_app.task(  # type: ignore[untyped-decorator]
@@ -326,6 +363,42 @@ def vuln_manual_sync(source: str, params: dict[str, str], user_id: str) -> str:
             kwargs["virtual_match"] = params["virtual_match"]
     with get_sessionmaker()() as db:
         return _run_sync(db, source, **kwargs)
+
+
+@celery_app.task(  # type: ignore[untyped-decorator]
+    name="app.worker.operation_scan_file",
+    autoretry_for=(ScanNotCompletedError,),
+    retry_backoff=30,
+    retry_backoff_max=900,
+    max_retries=6,
+)
+def operation_scan_file_task(file_id: str) -> str:
+    """Antivirus scan of one quarantined request / message file (Sprint 07)."""
+    import uuid
+
+    from app.core.audit_domain import DocumentScanStatus
+    from app.db.session import get_sessionmaker
+    from app.services.operations.files import scan
+
+    with get_sessionmaker()() as db:
+        row = scan(db, uuid.UUID(file_id))
+        db.commit()
+        status = row.scan_status if row else None
+    if status == DocumentScanStatus.ERROR:
+        raise ScanNotCompletedError(file_id)
+    return str(status)
+
+
+@celery_app.task(name="app.worker.operations_maintenance")  # type: ignore[untyped-decorator]
+def operations_maintenance() -> dict[str, int]:
+    """Sprint 07: reminders, deadlines, request expiry and overdue remediations."""
+    from app.db.session import get_sessionmaker
+    from app.services.operations.maintenance import run
+
+    with get_sessionmaker()() as db:
+        result = run(db)
+        db.commit()
+    return result
 
 
 @celery_app.task(name="app.worker.vuln_exception_maintenance")  # type: ignore[untyped-decorator]

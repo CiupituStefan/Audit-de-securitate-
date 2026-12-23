@@ -69,11 +69,25 @@ def notify_assigned(
 
 
 def sync_lead(db: Session, audit: Audit, actor_id: uuid.UUID) -> None:
-    """Make the team reflect ``audit.lead_auditor_id`` (one lead, old lead demoted)."""
+    """Make the team reflect ``audit.lead_auditor_id`` (one lead, old lead demoted).
+
+    Sprint 07: every change is appended to the team history, and a lead who had been
+    suspended or withdrawn as a member is active again (the lead always has rights)."""
+    from app.core.operations import TeamMemberStatus
+    from app.services.operations import team as team_ops
+
     rows = members(db, audit.id)
     for m in rows:
         if m.role == TeamRole.LEAD_AUDITOR and m.user_id != audit.lead_auditor_id:
             m.role = TeamRole.AUDITOR
+            team_ops.record(
+                db,
+                audit.id,
+                m.user_id,
+                "role",
+                actor_id,
+                details={"from": TeamRole.LEAD_AUDITOR.value, "to": TeamRole.AUDITOR.value},
+            )
     current = next((m for m in rows if m.user_id == audit.lead_auditor_id), None)
     if current is None:
         db.add(
@@ -84,8 +98,29 @@ def sync_lead(db: Session, audit: Audit, actor_id: uuid.UUID) -> None:
                 added_by_user_id=actor_id,
             )
         )
-    else:
+        team_ops.record(
+            db,
+            audit.id,
+            audit.lead_auditor_id,
+            "add",
+            actor_id,
+            details={"role": TeamRole.LEAD_AUDITOR.value},
+        )
+    elif current.role != TeamRole.LEAD_AUDITOR or current.status != TeamMemberStatus.ACTIVE:
+        team_ops.record(
+            db,
+            audit.id,
+            current.user_id,
+            "role",
+            actor_id,
+            from_status=current.status.value,
+            to_status=TeamMemberStatus.ACTIVE.value,
+            details={"from": current.role.value, "to": TeamRole.LEAD_AUDITOR.value},
+        )
         current.role = TeamRole.LEAD_AUDITOR
+        current.status = TeamMemberStatus.ACTIVE
+        current.ends_on = None
+        current.starts_on = None
     db.flush()
     lead = db.get(User, audit.lead_auditor_id)
     if lead is not None:

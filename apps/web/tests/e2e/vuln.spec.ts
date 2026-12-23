@@ -235,6 +235,9 @@ test.describe.serial("Sprint 05 — vulnerability intelligence", () => {
     await expect(client.getByTestId("vuln-status").first()).toHaveText("Pregătită pentru retestare");
     // A declaration alone does not close anything.
     await expect(client.getByTestId("close-form")).toHaveCount(0);
+    // Sprint 07: the operational lifecycle shows IMPLEMENTED, never VERIFIED, after a client declaration.
+    await expect(client.getByTestId("lifecycle-status")).toHaveText("Implementată");
+    await expect(client.getByTestId("remediation-request-retest")).toHaveCount(0);
 
     await lead.goto(`/ro${matchUrl}`);
     const upload = lead.getByTestId("document-form");
@@ -249,6 +252,8 @@ test.describe.serial("Sprint 05 — vulnerability intelligence", () => {
     await retest.getByLabel("Ce a fost verificat *").fill("Bannerul și pachetul instalat indică 2.4.58.");
     await retest.getByRole("button", { name: "Salvează retestarea" }).click();
     await expect(lead.getByTestId("vuln-status").first()).toHaveText("Retestată");
+    // Sprint 07: VERIFIED only after the auditor's retest with evidence.
+    await expect(lead.getByTestId("lifecycle-status")).toHaveText("Verificată");
     const close = lead.getByTestId("close-form");
     await close.getByLabel("Notă de închidere *").fill("Remediere verificată prin retestare documentată.");
     await close.getByRole("button", { name: "Închide vulnerabilitatea" }).click();

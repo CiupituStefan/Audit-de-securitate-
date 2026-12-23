@@ -1,0 +1,205 @@
+"""Periodic operations maintenance (Sprint 07; Celery beat, every 15 minutes).
+
+* reminders before calendar events (``remind_minutes``), once per scheduled time;
+* task and document-request deadlines approaching (due today or tomorrow), once;
+* document requests past their due date while still waiting for the client: EXPIRED;
+* remediations past their due date and not implemented / verified / accepted:
+  "remediation overdue", once per due date.
+
+Idempotent: every notification has an operation key and each row records that it was
+handled, so a re-run (or two beat instances) never notifies twice. Never extends or
+closes anything else.
+"""
+
+from __future__ import annotations
+
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.audit_domain import NotificationKind, TeamRole
+from app.core.operations import (
+    TASK_TERMINAL,
+    CalendarEventStatus,
+    RemediationLifecycle,
+    RequestStatus,
+)
+from app.core.rbac import Permission
+from app.db.base import utcnow
+from app.models import (
+    Audit,
+    AuditTask,
+    CalendarEvent,
+    DocumentRequest,
+    Remediation,
+    User,
+    VulnerabilityMatch,
+)
+from app.services import notifications
+from app.services.operations import calendar as cal
+from app.services.operations import requests as req_ops
+
+_OVERDUE_EXEMPT = frozenset(
+    {
+        RemediationLifecycle.IMPLEMENTED,
+        RemediationLifecycle.RETEST_REQUIRED,
+        RemediationLifecycle.VERIFIED,
+        RemediationLifecycle.ACCEPTED_RISK,
+    }
+)
+
+
+def run(db: Session, now: datetime | None = None) -> dict[str, int]:
+    now = now or utcnow()
+    today = now.date()
+    counts = {"reminders": 0, "tasks_due": 0, "requests_due": 0, "expired": 0, "overdue": 0}
+
+    # 1. Calendar reminders.
+    events = db.scalars(
+        select(CalendarEvent)
+        .where(
+            CalendarEvent.status == CalendarEventStatus.SCHEDULED,
+            CalendarEvent.reminded_at.is_(None),
+            CalendarEvent.remind_minutes.is_not(None),
+            CalendarEvent.starts_at > now,
+            CalendarEvent.starts_at <= now + timedelta(days=14),
+        )
+        .with_for_update(skip_locked=True)
+    ).all()
+    for ev in events:
+        assert ev.remind_minutes is not None
+        if ev.starts_at - timedelta(minutes=ev.remind_minutes) > now:
+            continue
+        audit = db.get(Audit, ev.audit_id)
+        assert audit is not None
+        users = [u for uid in cal.attendee_ids(db, ev.id) if (u := db.get(User, uid))]
+        if not users:
+            users = notifications.team_users(db, audit.id, [TeamRole.LEAD_AUDITOR])
+        notifications.notify(
+            db,
+            users,
+            NotificationKind.DEADLINE_APPROACHING,
+            dedupe_key=f"deadline:event:{ev.id}:{ev.starts_at.isoformat()}",
+            audit_id=audit.id,
+            params={
+                "reference": audit.reference,
+                "title": ev.title,
+                "due": ev.starts_at.astimezone(ZoneInfo(ev.timezone)).strftime("%Y-%m-%d %H:%M")
+                + f" ({ev.timezone})",
+            },
+            link=f"/app/audits/{audit.id}/operations?tab=calendar",
+        )
+        ev.reminded_at = now
+        counts["reminders"] += 1
+
+    # 2. Task deadlines.
+    tasks = db.scalars(
+        select(AuditTask)
+        .where(
+            AuditTask.status.not_in(list(TASK_TERMINAL)),
+            AuditTask.due_date.is_not(None),
+            AuditTask.due_date <= today + timedelta(days=1),
+            AuditTask.due_notified_on.is_(None),
+            AuditTask.assignee_user_id.is_not(None),
+        )
+        .with_for_update(skip_locked=True)
+    ).all()
+    for task in tasks:
+        audit = db.get(Audit, task.audit_id)
+        user = db.get(User, task.assignee_user_id) if task.assignee_user_id else None
+        if audit is not None and user is not None:
+            notifications.notify(
+                db,
+                [user],
+                NotificationKind.DEADLINE_APPROACHING,
+                dedupe_key=f"deadline:task:{task.id}:{task.due_date}",
+                audit_id=audit.id,
+                params={
+                    "reference": audit.reference,
+                    "title": task.title,
+                    "due": str(task.due_date),
+                },
+                link=f"/app/audits/{audit.id}/operations?tab=tasks",
+            )
+            counts["tasks_due"] += 1
+        task.due_notified_on = today
+
+    # 3. Document requests: expiry, then approaching deadlines.
+    waiting = [RequestStatus.OPEN, RequestStatus.REJECTED]
+    for req in db.scalars(
+        select(DocumentRequest)
+        .where(DocumentRequest.status.in_(waiting), DocumentRequest.due_date < today)
+        .with_for_update(skip_locked=True)
+    ).all():
+        if req_ops.expire(db, req):
+            counts["expired"] += 1
+    for req in db.scalars(
+        select(DocumentRequest)
+        .where(
+            DocumentRequest.status.in_(waiting),
+            DocumentRequest.due_date <= today + timedelta(days=1),
+            DocumentRequest.due_notified_on.is_(None),
+        )
+        .with_for_update(skip_locked=True)
+    ).all():
+        audit = db.get(Audit, req.audit_id)
+        assert audit is not None
+        users = notifications.org_users_with(
+            db, audit.client_organization_id, Permission.REQUEST_RESPOND
+        )
+        if req.assignee_user_id and (u := db.get(User, req.assignee_user_id)):
+            users = [u]
+        notifications.notify(
+            db,
+            users,
+            NotificationKind.DEADLINE_APPROACHING,
+            dedupe_key=f"deadline:request:{req.id}:{req.due_date}",
+            audit_id=audit.id,
+            params={
+                "reference": audit.reference,
+                "title": f"{req_ops.label(req)} {req.title}",
+                "due": str(req.due_date),
+            },
+            link=f"/app/audits/{audit.id}/operations?tab=requests",
+        )
+        req.due_notified_on = today
+        counts["requests_due"] += 1
+
+    # 4. Overdue remediations.
+    for rem in db.scalars(
+        select(Remediation)
+        .where(
+            Remediation.due_date.is_not(None),
+            Remediation.due_date < today,
+            Remediation.lifecycle_status.not_in(list(_OVERDUE_EXEMPT)),
+            Remediation.overdue_notified_on.is_(None),
+        )
+        .with_for_update(skip_locked=True)
+    ).all():
+        match = db.get(VulnerabilityMatch, rem.match_id)
+        audit = db.get(Audit, match.audit_id) if match else None
+        if match is not None and audit is not None:
+            notifications.notify(
+                db,
+                [
+                    *notifications.org_users_with(
+                        db, rem.organization_id, Permission.VULN_REMEDIATE
+                    ),
+                    *notifications.team_users(db, audit.id, [TeamRole.LEAD_AUDITOR]),
+                ],
+                NotificationKind.REMEDIATION_OVERDUE,
+                dedupe_key=f"remediation_overdue:{rem.id}:{rem.due_date}",
+                audit_id=audit.id,
+                params={"reference": audit.reference, "due": str(rem.due_date)},
+                link=f"/app/audits/{audit.id}/vulnerabilities/{match.id}",
+            )
+            counts["overdue"] += 1
+        rem.overdue_notified_on = today
+    db.flush()
+    return counts
+
+
+def today_utc() -> date:
+    return utcnow().date()

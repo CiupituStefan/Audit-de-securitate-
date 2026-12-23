@@ -202,3 +202,45 @@ runs `technical_maintenance` every minute (lease expiry, task expiry, nonce purg
 Configuration is environment-variable only (`CA_*`), following twelve-factor principles.
 Secrets come from the platform's secret manager in staging/production (never from files in
 the repository).
+
+## Sprint 07 — audit operations
+
+Full description: `docs/sprints/SPRINT_07.md`.
+
+- **Backend.** `app/services/operations/` holds one module per area:
+  - `team`, `calendar`, `tasks`, `requests`, `files`, `remediation`,
+    `conversations`, `dashboards`, `maintenance`;
+  - `hooks` links them to the Sprint 05/06 workflows;
+  - `common` holds versions, idempotency and errors.
+
+  Enums and transition maps are in `app/core/operations.py`. Routes:
+  - `app/api/routes/operations.py`: calendar, tasks, requests, remediation lifecycle;
+  - `app/api/routes/conversations.py`;
+  - `app/api/routes/dashboards.py`;
+  - `audit_team.py`, extended.
+- **Access model.** It is unchanged: `load_audit_access` (404 to outsiders), then
+  RBAC and the team role. The new permissions are:
+  - `task:manage`, `task:work`, `calendar:manage`, `request:manage` (provider side);
+  - `request:respond` (client side);
+  - `message:post` (both sides).
+
+  For team-scoped roles (AUDITOR) they come only from an **effective** team role:
+  active, and today within `starts_on`–`ends_on`.
+- **Hooks into existing workflows:**
+  - the vulnerability workflow sets the remediation `lifecycle_status`
+    (`_lifecycle`);
+  - confirming a finding notifies the lead and reviewers;
+  - report status changes notify reviewers (approval required) and the client
+    (report ready).
+
+  Hooks never change audit conclusions or risk scores.
+- **Background processing.** Celery beat `operations-maintenance` (every 15 minutes)
+  sends reminders and due/overdue notices and expires requests.
+  `operation_scan_file_task` scans request evidence and message attachments; the
+  quarantine rescan includes them. `send_email` records the delivery state on the
+  notification.
+- **Frontend.** The audit tab "Operations" (`/app/audits/[id]/operations`), the global
+  `/app/calendar` and `/app/operations` (role dashboards). Components are in
+  `src/components/operations/` and `src/components/team/team-operations.tsx`; types
+  and pure helpers are in `src/lib/operations.ts`. The same-origin proxy forwards
+  `Idempotency-Key`.

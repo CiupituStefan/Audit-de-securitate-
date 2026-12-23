@@ -1,13 +1,15 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Bell, Bug, ClipboardList, FileText, Fingerprint, LayoutDashboard, Radar, Server, Settings, ShieldHalf, UserCog, Users } from "lucide-react";
+import { Bell, Bug, CalendarDays, ClipboardList, Gauge, FileText, Fingerprint, LayoutDashboard, Radar, Server, Settings, ShieldHalf, UserCog, Users } from "lucide-react";
 import { Link, usePathname } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
 
 export interface NavItem {
   href:
     | "/app/auditor"
+    | "/app/operations"
+    | "/app/calendar"
     | "/app/client"
     | "/app/audits"
     | "/app/assets"
@@ -19,12 +21,14 @@ export interface NavItem {
     | "/app/notifications"
     | "/app/admin"
     | "/app/settings";
-  label: "auditorDashboard" | "clientPortal" | "audits" | "assets" | "technical" | "vulnerabilities" | "reports" | "ownership" | "members" | "notifications" | "admin" | "settings";
+  label: "auditorDashboard" | "clientPortal" | "operations" | "calendar" | "audits" | "assets" | "technical" | "vulnerabilities" | "reports" | "ownership" | "members" | "notifications" | "admin" | "settings";
 }
 
 const ICONS = {
   auditorDashboard: LayoutDashboard,
   clientPortal: Users,
+  operations: Gauge,
+  calendar: CalendarDays,
   audits: ClipboardList,
   assets: Server,
   technical: Radar,
