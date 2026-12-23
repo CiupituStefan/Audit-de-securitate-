@@ -183,6 +183,7 @@ place.
 | Date | Change | Register version | Signature |
 |---|---|---|---|
 | 2026-12-18 | Placeholder registers created (Sprint 06.9, stages A–B preparation) | 0 (empty) | — |
+| 2026-12-23 | The administrator wrote "Aprob etapa C" (in the work session, not on paper). Under §12 this authorisation takes effect only when C-01 to C-17 are PASS with evidence. They are not, so stage C stays **NOT EXECUTED**. Nothing was generated, bought or changed, and nobody was named. | 0 (empty) | pending, paper copy |
 
 ## 10. Decisions the administrator must provide
 
