@@ -124,7 +124,7 @@ jobs:
           CA_RUN_CONCURRENCY: "1"
           CA_CONCURRENCY_REPORT: ${{ runner.temp }}/concurrency.json
         run: |
-          uv run pytest tests/test_report_concurrency.py tests/test_operations_concurrency.py --no-cov -q
+          uv run pytest tests/test_report_concurrency.py tests/test_operations_concurrency.py tests/test_questionnaire_concurrency.py --no-cov -q
           cat "$CA_CONCURRENCY_REPORT"
       - name: Migrations match models
         env:

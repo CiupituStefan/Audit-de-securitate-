@@ -186,6 +186,8 @@ export interface AuditPermissions {
   respond_requests?: boolean;
   post_messages?: boolean;
   remediate?: boolean;
+  manage_questionnaires?: boolean;
+  answer_questionnaires?: boolean;
 }
 
 export interface AuditDetail extends Audit {

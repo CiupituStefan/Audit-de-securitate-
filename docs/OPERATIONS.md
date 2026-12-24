@@ -1908,3 +1908,24 @@ No rebuild or redeployment of the pilot images is needed.
   - blocked audits.
 - **No external services.** There is no external calendar, push or chat service to
   operate.
+
+## 28. Sprint 08 — questionnaires
+
+- **Migration.** Revision `0013` adds tables only (templates, versions, control links,
+  template events, audit questionnaires, answers, questionnaire events) and the
+  function `questionnaire_version_guard()`. Deploy order, unchanged:
+  1. `alembic upgrade head` (migrator role);
+  2. `python -m app.cli db-grants` (APPEND_ONLY for the event and link tables,
+     NO_DELETE for the others);
+  3. start the API and the worker.
+
+  Rollback: `alembic downgrade 0012` drops the questionnaire data: take a backup first.
+- **Scheduled work.** The existing `operations-maintenance` task now also sends
+  questionnaire deadline reminders (once per due date; `questionnaires_due` in its
+  counts).
+- **Antivirus.** File answers use the Sprint 07 operation-file pipeline
+  (`operation_scan_file_task`, quarantine rescan). A file counts as an answer only
+  once it is clean.
+- **Concurrency suite.** CI runs `tests/test_questionnaire_concurrency.py` with the
+  other concurrency suites (`CA_RUN_CONCURRENCY=1`).
+- **No external services** are added.

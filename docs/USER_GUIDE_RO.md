@@ -91,6 +91,38 @@ dar serverul are ultimul cuvânt.
 - **Confirmare de primire.** Se poate cere pentru un mesaj; destinatarul apasă
   „Confirmă primirea”.
 
+### Chestionare
+
+- **Șabloanele** (meniul „Chestionare”; administratorii organizației și auditorii
+  coordonatori ai furnizorului): creați un șablon gol sau pornind de la chestionarul de
+  start al platformei. Acesta este un exemplu sintetic scris pentru platformă;
+  adaptați-l înainte de folosire.
+- **Editarea.** O ciornă are secțiuni și întrebări în română și engleză. Tipuri: da /
+  nu / nu se aplică, o variantă, mai multe variante, text scurt, text lung, număr,
+  dată, încărcare fișier. O întrebare poate fi obligatorie, poate avea text de ajutor,
+  o condiție de afișare față de o întrebare anterioară și legături la controale de
+  conformitate. „Previzualizare” arată întrebările în oricare limbă.
+- **Publicarea.** „Publică” îngheață versiunea: nu mai poate fi modificată, doar
+  retrasă. Pentru modificări, creați o versiune nouă. Chestionarele deja trimise își
+  păstrează versiunea.
+- **Trimiterea** (fila „Operațiuni” a auditului, „Chestionare”): alegeți o versiune
+  publicată, termenul și, opțional, un respondent al clientului. „Trimite acum
+  clientului” îl trimite imediat; altfel rămâne ciornă până la „Trimite”.
+- **Clientul** răspunde întrebare cu întrebare; fiecare răspuns se salvează separat. O
+  întrebare apare doar cât timp condiția ei este îndeplinită; un răspuns care nu se mai
+  aplică este șters. Fișierele sunt scanate antivirus; un fișier respins nu contează.
+  „Transmite răspunsurile” verifică întrebările obligatorii afișate.
+- **Revizuirea** (echipa de audit): fiecare răspuns este „Acceptat”, „Necesită
+  clarificări” sau „Neverificabil” (ultimele două cer o notă). O clarificare poate
+  deschide și o solicitare de clarificare. „Returnează” trimite chestionarul înapoi cu o
+  notă; clientul vede doar răspunsurile de clarificat și notele lor. După ce toate
+  răspunsurile sunt revizuite, „Marchează revizuirea ca finalizată”.
+- **Important.** Răspunsurile sunt informații de la client. Nu stabilesc singure un
+  statut de conformitate, un scor de risc sau verdictul. Pe pagina de conformitate,
+  „Răspunsurile clientului pe controale” le arată lângă formularul de evaluare;
+  statutul este întotdeauna decizia auditorului. Raportul de conformitate are secțiunea
+  „Informații furnizate de client”.
+
 ## Remedierea (pagina unei vulnerabilități)
 
 Cardul „Ciclul de remediere” arată etapa curentă:
@@ -137,3 +169,4 @@ Fiecare utilizator vede doar panourile rolului său, calculate de server:
 
 - Nu există un flux formal de contestare a constatărilor.
 - Nu există calendar extern și nici notificări push.
+- Șabloanele de chestionare nu pot fi importate sau exportate; răspunsurile nu sunt punctate.

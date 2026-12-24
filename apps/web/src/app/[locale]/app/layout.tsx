@@ -3,6 +3,7 @@ import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { Link, redirect } from "@/i18n/navigation";
 import { getSession } from "@/lib/server-api";
 import { MEMBERS_READ_ROLES, workspaceFor } from "@/lib/roles";
+import { auditManagerMemberships } from "@/lib/audits";
 import { Logo } from "@/components/brand/logo";
 import { Badge } from "@/components/ui/badge";
 import { AppNav, type NavItem } from "@/components/layout/app-nav";
@@ -36,6 +37,8 @@ export default async function AppLayout({ children, params }: LayoutProps<"/[loc
     ...(user.memberships.length > 0 || user.is_platform_admin ? [{ href: "/app/technical", label: "technical" } as const] : []),
     ...(user.memberships.length > 0 || user.is_platform_admin ? [{ href: "/app/vulnerabilities", label: "vulnerabilities" } as const] : []),
     ...(user.memberships.length > 0 || user.is_platform_admin ? [{ href: "/app/reports", label: "reports" } as const] : []),
+    // Sprint 08: questionnaire templates (UI hint; the API re-checks every call).
+    ...(auditManagerMemberships(user.memberships).length > 0 ? [{ href: "/app/questionnaires", label: "questionnaires" } as const] : []),
     // Proof of asset control lives on client organisations (own or linked).
     ...(user.memberships.length > 0 ? [{ href: "/app/ownership", label: "ownership" } as const] : []),
     ...(user.memberships.some((m) => MEMBERS_READ_ROLES.includes(m.role)) ? [{ href: "/app/members", label: "members" } as const] : []),

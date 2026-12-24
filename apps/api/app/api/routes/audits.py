@@ -117,6 +117,8 @@ def _detail(db: DB, access: AuditAccess) -> AuditDetail:
             respond_requests=access.can(Permission.REQUEST_RESPOND),
             post_messages=access.can(Permission.MESSAGE_POST),
             remediate=access.can(Permission.VULN_REMEDIATE),
+            manage_questionnaires=access.can(Permission.QUESTIONNAIRE_MANAGE),
+            answer_questionnaires=access.can(Permission.QUESTIONNAIRE_ANSWER),
         ),
         allowed_transitions=svc.allowed_transitions(db, access),
         progress=list(AUDIT_PROGRESS),

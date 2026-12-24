@@ -25,6 +25,7 @@ from app.core.operations import (
     TaskStatus,
     TeamMemberStatus,
 )
+from app.core.questionnaires import WAITING_CLIENT_Q, QuestionnaireStatus
 from app.core.rbac import OrganizationKind, Role
 from app.core.reports import RenderJobStatus, VersionStatus
 from app.core.technical import FindingStatus
@@ -33,6 +34,7 @@ from app.core.vuln import CLIENT_VISIBLE, SyncStatus, VulnStatus
 from app.db.base import utcnow
 from app.models import (
     Audit,
+    AuditQuestionnaire,
     AuditTask,
     AuditTeamMember,
     DocumentRequest,
@@ -260,6 +262,31 @@ def lead(db: Session, auth: Auth) -> tuple[dict[str, int], dict[str, list[dict[s
                 DocumentRequest.audit_id.in_(audits), DocumentRequest.status.in_(WAITING_CLIENT)
             ),
         ),
+        # Sprint 08: questionnaires.
+        "questionnaires_open": _count(
+            db,
+            select(AuditQuestionnaire.id).where(
+                AuditQuestionnaire.audit_id.in_(audits),
+                AuditQuestionnaire.status.in_(list(WAITING_CLIENT_Q)),
+            ),
+        ),
+        "questionnaires_overdue": _count(
+            db,
+            select(AuditQuestionnaire.id).where(
+                AuditQuestionnaire.audit_id.in_(audits),
+                AuditQuestionnaire.status.in_(list(WAITING_CLIENT_Q)),
+                AuditQuestionnaire.due_date < today,
+            ),
+        ),
+        "questionnaires_to_review": _count(
+            db,
+            select(AuditQuestionnaire.id).where(
+                AuditQuestionnaire.audit_id.in_(audits),
+                AuditQuestionnaire.status.in_(
+                    [QuestionnaireStatus.SUBMITTED, QuestionnaireStatus.UNDER_REVIEW]
+                ),
+            ),
+        ),
         "findings_to_review": _count(
             db,
             select(TechnicalFinding.id).where(
@@ -404,9 +431,18 @@ def client(db: Session, auth: Auth) -> tuple[dict[str, int], dict[str, list[dict
             .limit(20)
         ).all()
     )
+    open_questionnaires = select(AuditQuestionnaire).where(
+        AuditQuestionnaire.audit_id.in_(audits),
+        AuditQuestionnaire.client_organization_id.in_(orgs),
+        AuditQuestionnaire.status.in_(list(WAITING_CLIENT_Q)),
+    )
     counters = {
         "audits": len(audits),
         "open_requests": _count(db, open_requests),
+        "open_questionnaires": _count(db, open_questionnaires),
+        "overdue_questionnaires": _count(
+            db, open_questionnaires.where(AuditQuestionnaire.due_date < date.today())
+        ),
         "missing_documents": _count(
             db,
             open_requests.where(DocumentRequest.kind != "clarification"),
@@ -447,6 +483,16 @@ def client(db: Session, auth: Auth) -> tuple[dict[str, int], dict[str, list[dict
                 "status": r.status.value,
             }
             for r in db.scalars(open_requests.order_by(DocumentRequest.due_date).limit(20))
+        ],
+        "questionnaires": [
+            {
+                "questionnaire_id": str(q.id),
+                "audit_id": str(q.audit_id),
+                "reference": f"QST-{q.number:03d}",
+                "due_date": q.due_date.isoformat(),
+                "status": q.status.value,
+            }
+            for q in db.scalars(open_questionnaires.order_by(AuditQuestionnaire.due_date).limit(20))
         ],
         "published_reports": [
             {

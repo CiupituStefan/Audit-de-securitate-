@@ -3,6 +3,8 @@
 * reminders before calendar events (``remind_minutes``), once per scheduled time;
 * task and document-request deadlines approaching (due today or tomorrow), once;
 * document requests past their due date while still waiting for the client: EXPIRED;
+* questionnaires waiting for the client: deadline approaching (due today or tomorrow), once
+  per due date (Sprint 08; a questionnaire never expires by itself);
 * remediations past their due date and not implemented / verified / accepted:
   "remediation overdue", once per due date.
 
@@ -26,10 +28,12 @@ from app.core.operations import (
     RemediationLifecycle,
     RequestStatus,
 )
+from app.core.questionnaires import WAITING_CLIENT_Q
 from app.core.rbac import Permission
 from app.db.base import utcnow
 from app.models import (
     Audit,
+    AuditQuestionnaire,
     AuditTask,
     CalendarEvent,
     DocumentRequest,
@@ -54,7 +58,14 @@ _OVERDUE_EXEMPT = frozenset(
 def run(db: Session, now: datetime | None = None) -> dict[str, int]:
     now = now or utcnow()
     today = now.date()
-    counts = {"reminders": 0, "tasks_due": 0, "requests_due": 0, "expired": 0, "overdue": 0}
+    counts = {
+        "reminders": 0,
+        "tasks_due": 0,
+        "requests_due": 0,
+        "expired": 0,
+        "overdue": 0,
+        "questionnaires_due": 0,
+    }
 
     # 1. Calendar reminders.
     events = db.scalars(
@@ -167,7 +178,40 @@ def run(db: Session, now: datetime | None = None) -> dict[str, int]:
         req.due_notified_on = today
         counts["requests_due"] += 1
 
-    # 4. Overdue remediations.
+    # 4. Questionnaire deadlines (Sprint 08).
+    for q in db.scalars(
+        select(AuditQuestionnaire)
+        .where(
+            AuditQuestionnaire.status.in_(list(WAITING_CLIENT_Q)),
+            AuditQuestionnaire.due_date <= today + timedelta(days=1),
+            AuditQuestionnaire.due_notified_on.is_(None),
+        )
+        .with_for_update(skip_locked=True)
+    ).all():
+        audit = db.get(Audit, q.audit_id)
+        assert audit is not None
+        users = notifications.org_users_with(
+            db, audit.client_organization_id, Permission.QUESTIONNAIRE_ANSWER
+        )
+        if q.assignee_user_id and (u := db.get(User, q.assignee_user_id)):
+            users = [u]
+        notifications.notify(
+            db,
+            users,
+            NotificationKind.DEADLINE_APPROACHING,
+            dedupe_key=f"deadline:questionnaire:{q.id}:{q.due_date}",
+            audit_id=audit.id,
+            params={
+                "reference": audit.reference,
+                "title": f"QST-{q.number:03d}",
+                "due": str(q.due_date),
+            },
+            link=f"/app/audits/{audit.id}/operations?tab=questionnaires",
+        )
+        q.due_notified_on = today
+        counts["questionnaires_due"] += 1
+
+    # 5. Overdue remediations.
     for rem in db.scalars(
         select(Remediation)
         .where(

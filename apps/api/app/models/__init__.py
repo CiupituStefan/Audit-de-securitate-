@@ -35,6 +35,15 @@ from app.models.operations import (
     RemediationEvent,
 )
 from app.models.organization import Membership, Organization
+from app.models.questionnaire import (
+    AuditQuestionnaire,
+    QuestionnaireAnswer,
+    QuestionnaireControlLink,
+    QuestionnaireEvent,
+    QuestionnaireTemplate,
+    QuestionnaireTemplateEvent,
+    QuestionnaireTemplateVersion,
+)
 from app.models.report import (
     ComplianceAssessment,
     Report,
@@ -100,6 +109,7 @@ __all__ = [
     "Audit",
     "AuditAuthorization",
     "AuditEvent",
+    "AuditQuestionnaire",
     "AuditScopeVersion",
     "AuditTask",
     "AuditTaskEvent",
@@ -136,6 +146,12 @@ __all__ = [
     "Organization",
     "ProfileConsent",
     "ProviderClientLink",
+    "QuestionnaireAnswer",
+    "QuestionnaireControlLink",
+    "QuestionnaireEvent",
+    "QuestionnaireTemplate",
+    "QuestionnaireTemplateEvent",
+    "QuestionnaireTemplateVersion",
     "Remediation",
     "RemediationEvent",
     "Report",

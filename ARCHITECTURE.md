@@ -244,3 +244,27 @@ Full description: `docs/sprints/SPRINT_07.md`.
   `src/components/operations/` and `src/components/team/team-operations.tsx`; types
   and pure helpers are in `src/lib/operations.ts`. The same-origin proxy forwards
   `Idempotency-Key`.
+
+## Sprint 08 — questionnaires
+
+Full description: `docs/sprints/SPRINT_08.md`.
+
+- **Core.** `app/core/questionnaires.py`: question types, statuses, transitions, the
+  condition grammar (validation, evaluation, visibility) and answer normalisation.
+  The web mirror is `src/lib/questionnaire.ts`; both are checked against the same
+  cases.
+- **Storage choice.** A template version stores its definition as one JSONB document
+  (hashed when published) plus a `questionnaire_control_links` table for the control
+  mapping, instead of separate section and question tables. A version is edited and
+  frozen as a whole, the hash covers exactly what the client saw, and the control
+  links stay queryable.
+- **Services.** `app/services/questionnaires/templates.py` (library, versions,
+  publication) and `engagement.py` (audit questionnaires, answers, review, reporting
+  helpers). Routes: `app/api/routes/questionnaires.py`.
+- **Links to other modules.** Clarifications can open a Sprint 07 document request;
+  file answers use the operation-file pipeline; the report snapshot gains
+  `client_information` (compliance template v2; v1 unchanged for earlier reports);
+  dashboards and the maintenance task gain questionnaire counters and reminders.
+- **Frontend.** `/app/questionnaires` (library and editor), the audit operations tab
+  `questionnaires`, and "Client answers by control" on the compliance page. Components
+  are in `src/components/questionnaires/`.

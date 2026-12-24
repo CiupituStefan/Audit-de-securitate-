@@ -924,6 +924,75 @@ def sec_interpretation(c: Context) -> list[Block]:
     return [*blocks, bullets(items) if items else p(c.t("interpretation.none"))]
 
 
+# --- information provided by the client (Sprint 08) ----------------------------------------
+
+
+def _answer_text(c: Context, a: dict[str, Any]) -> str:
+    if a["type"] == "file":
+        names = [f"{f['filename']} ({f['sha256'][:12]}…, {f['scan_status']})" for f in a["files"]]
+        return ", ".join(names) if names else c.t("client_info.no_answer")
+    value = a["value"]
+    if value is None or value == "" or value == []:
+        return c.t("client_info.no_answer")
+    labels = {o["key"]: o["label"] for o in a.get("options") or []}
+    if a["type"] == "yes_no_na":
+        return c.t(f"client_info.{value}")
+    if a["type"] == "single_choice":
+        return str(c.v(labels.get(value, {}).get(c.lang, value)))
+    if a["type"] == "multi_choice":
+        return ", ".join(str(labels.get(v, {}).get(c.lang, v)) for v in value)
+    return str(c.v(value))
+
+
+def sec_client_information(c: Context) -> list[Block]:
+    """Answers provided by the client in questionnaires: information, not verified
+    evidence; the review column shows the auditor's decision on each answer."""
+    items: list[dict[str, Any]] = c.snapshot.get("client_information") or []
+    blocks: list[Block] = [
+        h(1, c.t("sec.client_information")),
+        p(c.t("client_info.disclaimer"), "warning"),
+    ]
+    if not items:
+        return [*blocks, p(c.t("client_info.none"))]
+    for q in items:
+        title = q["title"].get(c.lang) or q["title"]["en"]
+        blocks.append(
+            h(
+                2,
+                c.t(
+                    "client_info.questionnaire",
+                    label=q["label"],
+                    title=title,
+                    version=q["template_version"],
+                    status=c.t(f"client_info.status.{q['status']}"),
+                ),
+            )
+        )
+        rows = [
+            [
+                a["text"].get(c.lang) or a["text"]["en"],
+                _answer_text(c, a),
+                c.t(f"client_info.review.{a['review'] or 'none'}")
+                + (f" — {a['review_note']}" if a.get("review_note") else ""),
+                ", ".join(f"{x['framework']} {x['control_id']}" for x in a["controls"]) or "—",
+            ]
+            for a in q["answers"]
+        ]
+        blocks.append(
+            table(
+                [
+                    c.t("col.question"),
+                    c.t("col.client_answer"),
+                    c.t("col.review"),
+                    c.t("col.controls"),
+                ],
+                rows,
+                widths=[2.6, 2.2, 1.6, 1.4],
+            )
+        )
+    return blocks
+
+
 # --- registry ------------------------------------------------------------------------------
 
 Section = Callable[[Context], list[Block]]
@@ -998,6 +1067,29 @@ TEMPLATES: dict[tuple[str, int], Template] = {
         ),
         frozenset({"identification", "frameworks", "interpretation", "limitations"}),
     ),
+    # Sprint 08: version 2 adds "information provided by the client" (questionnaires).
+    # Version 1 stays unchanged, so earlier report versions render exactly as before.
+    ("compliance", 2): Template(
+        "compliance",
+        2,
+        (
+            ("identification", sec_identification),
+            ("scope", sec_scope),
+            ("frameworks", sec_frameworks),
+            ("controls", sec_controls),
+            ("compliance_deficiencies", sec_compliance_deficiencies),
+            ("compliance_recommendations", sec_compliance_recommendations),
+            ("not_applicable", sec_not_applicable),
+            ("client_information", sec_client_information),
+            ("interpretation", sec_interpretation),
+            ("limitations", sec_limitations),
+            ("conclusion", sec_conclusion),
+            ("annex", sec_annex),
+        ),
+        frozenset(
+            {"identification", "frameworks", "client_information", "interpretation", "limitations"}
+        ),
+    ),
     ("evidence_annex", 1): Template(
         "evidence_annex",
         1,
@@ -1013,7 +1105,7 @@ TEMPLATES: dict[tuple[str, int], Template] = {
 CURRENT_TEMPLATE: dict[ReportKind, tuple[str, int]] = {
     ReportKind.EXECUTIVE: ("executive", 1),
     ReportKind.TECHNICAL: ("technical", 1),
-    ReportKind.COMPLIANCE: ("compliance", 1),
+    ReportKind.COMPLIANCE: ("compliance", 2),
     ReportKind.EVIDENCE_ANNEX: ("evidence_annex", 1),
 }
 

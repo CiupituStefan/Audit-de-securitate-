@@ -323,6 +323,49 @@ TEXT: dict[str, dict[str, str]] = {
         "ro": "(text nereprodus — standard licențiat)",
         "en": "(text not reproduced — licensed standard)",
     },
+    # information provided by the client (Sprint 08)
+    "sec.client_information": {
+        "ro": "Informații furnizate de client (chestionare)",
+        "en": "Information provided by the client (questionnaires)",
+    },
+    "client_info.disclaimer": {
+        "ro": "Răspunsurile de mai jos au fost furnizate de client. Nu sunt dovezi verificate "
+        "și nu stabilesc conformitatea; coloana „Revizuire” arată decizia auditorului pentru "
+        "fiecare răspuns, iar evaluarea controalelor rămâne cea din secțiunile de mai sus.",
+        "en": "The answers below were provided by the client. They are not verified evidence "
+        'and do not establish compliance; the "Review" column shows the auditor\'s decision on '
+        "each answer, and the control assessment is the one in the sections above.",
+    },
+    "client_info.none": {
+        "ro": "Niciun chestionar trimis de client.",
+        "en": "No questionnaire submitted by the client.",
+    },
+    "client_info.questionnaire": {
+        "ro": "{label} — {title} (versiunea {version} a șablonului; {status})",
+        "en": "{label} — {title} (template version {version}; {status})",
+    },
+    "client_info.no_answer": {"ro": "fără răspuns", "en": "no answer"},
+    "client_info.yes": {"ro": "Da", "en": "Yes"},
+    "client_info.no": {"ro": "Nu", "en": "No"},
+    "client_info.na": {"ro": "Nu se aplică", "en": "Not applicable"},
+    "client_info.status.SUBMITTED": {"ro": "trimis, nerevizuit", "en": "submitted, not reviewed"},
+    "client_info.status.UNDER_REVIEW": {"ro": "în revizuire", "en": "under review"},
+    "client_info.status.RETURNED": {
+        "ro": "returnat clientului pentru clarificări",
+        "en": "returned to the client for clarification",
+    },
+    "client_info.status.COMPLETED": {"ro": "revizuire încheiată", "en": "review completed"},
+    "client_info.review.ACCEPTED": {"ro": "acceptat", "en": "accepted"},
+    "client_info.review.CLARIFICATION_NEEDED": {
+        "ro": "necesită clarificări",
+        "en": "clarification needed",
+    },
+    "client_info.review.NOT_VERIFIABLE": {"ro": "neverificabil", "en": "not verifiable"},
+    "client_info.review.none": {"ro": "nerevizuit", "en": "not reviewed"},
+    "col.question": {"ro": "Întrebare", "en": "Question"},
+    "col.client_answer": {"ro": "Răspunsul clientului", "en": "Client's answer"},
+    "col.review": {"ro": "Revizuire", "en": "Review"},
+    "col.controls": {"ro": "Controale", "en": "Controls"},
     # annex
     "sec.annex": {"ro": "Anexa dovezilor", "en": "Evidence annex"},
     "annex.none": {"ro": "Nicio dovadă tehnică.", "en": "No technical evidence."},

@@ -714,3 +714,48 @@ All endpoints require an authenticated session with MFA and the CSRF header on w
 
 **Change:** a client can open or see a conversation on a vulnerability or remediation
 only when the match has been confirmed by an auditor.
+
+## Sprint 08 — questionnaires
+
+Full description: `docs/sprints/SPRINT_08.md`. Answers never set a compliance status,
+a risk score or the verdict.
+
+### Template library (provider organisation administrators and lead auditors)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/questionnaire-templates?include_archived=` | templates of the provider organisations where the caller has `questionnaire:manage` (others: empty list) |
+| POST | `/organizations/{org_id}/questionnaire-templates` | `{name, from_starter?, definition?}`; version 1 is a DRAFT. Not a member: 404; client organisation or no permission: 403 |
+| GET | `/questionnaire-templates/{id}` | with version summaries; 404 outside the caller's organisations |
+| GET / PUT | `/questionnaire-templates/{id}/versions/{vid}` | PUT `{revision, definition}` only on a DRAFT (409 `questionnaire.version_frozen` otherwise; stale revision 409) |
+| POST | `.../versions/{vid}/publish` | `{revision}`; computes the SHA-256 of the canonical definition and the control links |
+| POST | `.../versions/{vid}/retire` | PUBLISHED → RETIRED |
+| POST | `/questionnaire-templates/{id}/versions` | new DRAFT copied from the latest version (409 `questionnaire.draft_exists`) |
+| POST | `/questionnaire-templates/{id}/archive` | |
+| GET | `/questionnaire-templates/{id}/history` | append-only |
+
+The definition is a closed JSON grammar (`app/core/questionnaires.py`): `title`,
+`description`, `sections[]` → `questions[]` with `key`, `type`, `text {ro,en}`,
+`help`, `required`, `options`, `min`/`max`, `condition`, `controls[]`. Conditions:
+`all` / `any` / `not` / `{q, op, value}`; only earlier questions; at most depth 4 and
+25 nodes. Errors carry `where` (the section or question key).
+
+### In an audit (`/audits/{audit_id}`)
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/questionnaires` | audit read | the client sees only sent ones |
+| GET | `/questionnaire-versions` | questionnaire:manage | published versions of the audit's provider |
+| POST | `/questionnaires` | questionnaire:manage | `{template_version_id, due_date, assignee_user_id?, instructions?, send?}`, `Idempotency-Key` |
+| GET / PATCH | `/questionnaires/{qid}` | read / manage | PATCH only in DRAFT |
+| POST | `/questionnaires/{qid}/send` · `cancel` · `return` · `complete` | questionnaire:manage | `{version}` (`return` also `note`) |
+| POST | `/questionnaires/{qid}/answers/{key}/review` | questionnaire:manage (+ request:manage with `open_request`) | `{version, decision, note?, open_request?, request_due_date?}` |
+| PUT | `/questionnaires/{qid}/answers/{key}` | questionnaire:answer (client) | `{version, value}`; returns the cleared answers |
+| POST | `/questionnaires/{qid}/answers/{key}/files` | questionnaire:answer | multipart; quarantined and scanned |
+| GET | `/questionnaires/{qid}/files/{file_id}/download` | audit read | clean files only |
+| POST | `/questionnaires/{qid}/submit` | questionnaire:answer | 422 `questionnaire.incomplete` naming the missing questions |
+| GET | `/questionnaires/{qid}/history` | provider side | 404 for the client |
+| GET | `/questionnaires/linked?framework=&control_id=` | provider side | submitted answers linked to a control |
+| GET | `/questionnaires/control-counts` | provider side | |
+
+New audit permission hints: `manage_questionnaires`, `answer_questionnaires`.

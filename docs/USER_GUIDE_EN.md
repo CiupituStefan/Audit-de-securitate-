@@ -89,6 +89,37 @@ has the final say.
 - **Acknowledgement.** You can ask for one on a message; the recipient clicks
   "Acknowledge".
 
+### Questionnaires
+
+- **Templates** (the "Questionnaires" menu; organisation administrators and lead
+  auditors of the provider): create a template, blank or from the platform's starter
+  questionnaire. The starter is a synthetic example written for this platform; adapt it
+  before use.
+- **Editing.** A draft has sections and questions in Romanian and English. Question
+  types: yes / no / not applicable, single choice, multiple choice, short text, long
+  text, number, date, file upload. A question can be required, have help text, a
+  display condition on an earlier question, and links to compliance controls.
+  "Preview" shows the questions in either language.
+- **Publishing.** "Publish" freezes the version: it can no longer be changed, only
+  retired. To change it, create a new version. Questionnaires already sent keep the
+  version they were sent with.
+- **Sending** (the audit's "Operations" tab, "Questionnaires"): choose a published
+  version, a due date and, optionally, one respondent of the client. "Send to the
+  client now" sends it at once; otherwise it stays a draft until "Send".
+- **The client** answers question by question; each answer is saved on its own. A
+  question appears only while its condition holds; an answer that no longer applies is
+  cleared. File answers are scanned by the antivirus first; a rejected file does not
+  count. "Submit answers" checks that every required visible question is answered.
+- **Review** (audit team): each answer is "Accepted", "Clarification needed" or "Not
+  verifiable" (the last two need a note). A clarification can also open a
+  clarification request. "Return" sends the questionnaire back with a note; the client
+  sees only the answers that need clarification and their notes. When every answer is
+  reviewed, "Mark review complete".
+- **Important.** Answers are information from the client. They never set a compliance
+  status, a risk score or the verdict. On the compliance page, "Client answers by
+  control" shows them next to the assessment form; the status is always the auditor's
+  decision. The compliance report has a section "Information provided by the client".
+
 ## Remediation (vulnerability page)
 
 The "Remediation lifecycle" card shows the current stage:
@@ -134,3 +165,4 @@ Each user sees only the dashboards of their role, computed by the server:
 
 - There is no formal contestation workflow for findings.
 - There is no external calendar and no push notifications.
+- Questionnaire templates cannot be imported or exported; answers are not scored.

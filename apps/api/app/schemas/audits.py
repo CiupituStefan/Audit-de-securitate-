@@ -128,6 +128,9 @@ class AuditPermissions(ApiModel):
     respond_requests: bool = False
     post_messages: bool = False
     remediate: bool = False
+    # Sprint 08 — UI hints only; every questionnaire endpoint re-checks server-side.
+    manage_questionnaires: bool = False
+    answer_questionnaires: bool = False
 
 
 class AuditOut(ApiModel):

@@ -13,10 +13,10 @@ A module is marked done only when it works against real data and has automated t
 | 4 | Client portal | 🟡 skeleton with real account/org data, honest empty states | 1 |
 | 5 | Auditor dashboard | 🟡 skeleton with real KPIs and security log | 1 |
 | 6 | Audit project management | ✅ audits, status machine, versioned scope with client approval, authorizations, asset inventory, active-testing gate (Sprint 02), teams with independent reviewer, proof of asset control (Sprint 03); team assignment details, status and history, calendar, tasks, client requests (Sprint 07, 07.1) | 2–3 |
-| 7 | Intelligent questionnaires | ⬜ | 4 |
+| 7 | Intelligent questionnaires | ✅ versioned RO/EN templates with a closed condition grammar, frozen publication (SHA-256, DB trigger), client completion with conditional questions and AV-scanned file answers, auditor review with clarification requests, report section (Sprint 08) · ⬜ template import/export, AI assistance | 4 |
 | 8 | Document management | 🟡 validated uploads, ClamAV scanning with quarantine, encrypted tenant-separated S3 storage, integrity checks, retention (Sprint 03); versioned request evidence and message attachments (Sprint 07) · ⬜ general document library | 4 |
 | 9 | Technical audit engine | ✅ hybrid engine: gate, signed tasks, cloud scanner + local agent (mTLS), 7 low-impact profiles, evidence, emergency stop (Sprint 04) · ⬜ Greenbone (INCOMPLETE), agent auto-update | 6 |
-| 10 | Compliance assessment engine | 🟡 compliance assessments per control with six statuses, applicability from the approved scope and append-only history; versioned catalogue (Sprint 06, 06.1) · ⬜ full content of licensed standards (identifiers only), mapping to questionnaires | 5 |
+| 10 | Compliance assessment engine | 🟡 compliance assessments per control with six statuses, applicability from the approved scope and append-only history; versioned catalogue (Sprint 06, 06.1) · questionnaire answers linked to controls as information for the auditor (Sprint 08) · ⬜ full content of licensed standards (identifiers only) | 5 |
 | 11 | Vulnerability management | ✅ rule-based findings with human review (Sprint 04); NVD / KEV / EPSS, CVE–asset correlation with review, risk model, remediation, retest, four-eyes exceptions (Sprint 05); agent software inventory, EPSS import (Sprint 05.1); report integration (Sprint 06); remediation lifecycle (Sprint 07) · ⬜ de-duplication across audits, formal contestation workflow (R51) | 6 |
 | 12 | Risk assessment engine | 🟡 explainable versioned risk model for vulnerabilities (Sprint 05, 05.1) · ⬜ organisational risk register (likelihood × impact) | 5 |
 | 13 | AI document analysis | ⬜ | 7 |
@@ -75,13 +75,19 @@ overlap prevention; tasks; client requests with AV-scanned versioned files; reme
 lifecycle; conversations; role dashboards. Sprint 07.1 closed the declared UI gaps and
 added one continuous end-to-end engagement test.
 
+### Sprint 08 — Questionnaires and evidence feeding compliance 🟡 delivered, awaiting acceptance (see docs/sprints/SPRINT_08.md)
+Versioned questionnaire templates, client completion with conditional questions and
+file answers, auditor review with clarifications, answers shown next to the compliance
+assessment (never setting a status) and in the compliance report.
+
 ### Remaining work (not started unless stated)
 - **Needs an external resource** (cannot be completed in the repository): a real QTSP
   (R24), an SMTP provider and domain (R32, R36), a second host (R8, R39), the Vault
   custody ceremony (stages C–H), independent archive account (R38).
 - **Needs a product decision:** read access after a team suspension (R50); a formal
-  finding contestation workflow (R51).
-- **Not started:** OIDC login; questionnaires (Phase 4); organisational risk register
+  finding contestation workflow (R51); review of the starter questionnaire by a
+  qualified person (R55).
+- **Not started:** OIDC login; organisational risk register
   (Phase 5); AI document analysis (Phase 7); SIEM export; legal pages; Greenbone
   integration (INCOMPLETE since Sprint 04); agent auto-update.
 

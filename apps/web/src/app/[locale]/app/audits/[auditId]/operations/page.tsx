@@ -13,6 +13,8 @@ import { ConversationsPanel } from "@/components/operations/conversations-panel"
 import { OpsTabs } from "@/components/operations/ops-tabs";
 import { RequestsPanel } from "@/components/operations/requests-panel";
 import { TaskBoard } from "@/components/operations/task-board";
+import { AuditQuestionnaires } from "@/components/questionnaires/audit-questionnaires";
+import type { PublishedVersion, QuestionnaireDetail, QuestionnaireSummary } from "@/lib/questionnaire";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -68,7 +70,10 @@ export default async function AuditOperationsPage({ params, searchParams }: Prop
   }
   // Client contacts, for request assignees and engagement meetings (provider side only).
   let clientPeople: UserRef[] = [];
-  if (!clientView && ((tab === "requests" && p.manage_requests) || (tab === "calendar" && p.manage_calendar))) {
+  if (
+    !clientView &&
+    ((tab === "requests" && p.manage_requests) || (tab === "calendar" && p.manage_calendar) || (tab === "questionnaires" && p.manage_questionnaires))
+  ) {
     const contacts = await load<UserRef[]>(`/audits/${audit.id}/client-contacts`, locale);
     if (contacts.ok) clientPeople = contacts.data;
   }
@@ -153,6 +158,33 @@ export default async function AuditOperationsPage({ params, searchParams }: Prop
         </>
       );
     }
+  } else if (tab === "questionnaires") {
+    const qid = one(sp.qid);
+    const validQid = qid && /^[0-9a-f-]{36}$/i.test(qid) ? qid : null;
+    const canManage = !!p.manage_questionnaires && !closed;
+    const [list, detail, versions] = await Promise.all([
+      load<QuestionnaireSummary[]>(`/audits/${audit.id}/questionnaires`, locale),
+      validQid ? load<QuestionnaireDetail>(`/audits/${audit.id}/questionnaires/${validQid}`, locale) : Promise.resolve(null),
+      canManage ? load<PublishedVersion[]>(`/audits/${audit.id}/questionnaire-versions`, locale) : Promise.resolve(null),
+    ]);
+    body = !list.ok ? (
+      <Alert variant="error">{t("loadError")}</Alert>
+    ) : (
+      <>
+        {detail && !detail.ok ? <Alert variant="error">{t("loadError")}</Alert> : null}
+        <AuditQuestionnaires
+          auditId={audit.id}
+          items={list.data}
+          selected={detail && detail.ok ? detail.data : null}
+          versions={versions && versions.ok ? versions.data : []}
+          clientPeople={clientPeople}
+          canManage={canManage}
+          canAnswer={!!p.answer_questionnaires && !closed}
+          clientView={clientView}
+          today={today}
+        />
+      </>
+    );
   } else if (tab === "calendar") {
     const { from, to } = calendarWindow();
     const res = await load<CalendarEvent[]>(`/audits/${audit.id}/calendar${buildQuery({ from, to, include_cancelled: "true" })}`, locale);

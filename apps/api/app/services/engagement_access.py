@@ -182,6 +182,7 @@ TEAM_GATED: frozenset[Permission] = frozenset(
         Permission.CALENDAR_MANAGE,
         Permission.REQUEST_MANAGE,
         Permission.MESSAGE_POST,
+        Permission.QUESTIONNAIRE_MANAGE,
     }
 )
 

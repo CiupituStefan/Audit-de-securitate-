@@ -208,7 +208,7 @@ export interface Dashboard {
   limitations: string[];
 }
 
-export const OPS_TABS = ["tasks", "calendar", "requests", "messages"] as const;
+export const OPS_TABS = ["tasks", "calendar", "requests", "questionnaires", "messages"] as const;
 export type OpsTab = (typeof OPS_TABS)[number];
 
 export function parseTab(raw: string | string[] | undefined): OpsTab {

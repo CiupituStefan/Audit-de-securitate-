@@ -303,6 +303,9 @@ class LoggedIn:
     def get(self, path: str, **kw):  # type: ignore[no-untyped-def]
         return self.client.get(f"{API}{path}", **kw)
 
+    def put(self, path: str, **kw):  # type: ignore[no-untyped-def]
+        return self.client.put(f"{API}{path}", headers=self.headers(), **kw)
+
 
 def totp_now(secret: str) -> str:
     return str(pyotp.TOTP(secret).now())

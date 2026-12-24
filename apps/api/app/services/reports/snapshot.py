@@ -631,10 +631,19 @@ def build_snapshot(db: Session, audit: Audit, *, as_of: datetime) -> dict[str, A
             "notice": catalog["notice"],
             "frameworks": frameworks,
         },
+        # Sprint 08: answers provided by the client, kept apart from verified evidence.
+        "client_information": _client_information(db, audit),
     }
     # Tuples (methods) become lists, everything else is already JSON-compatible.
     result: dict[str, Any] = json.loads(canonical(_v(snapshot)))
     return result
+
+
+def _client_information(db: Session, audit: Audit) -> list[dict[str, Any]]:
+    # Imported here: the questionnaire services use this module's catalogue helpers.
+    from app.services.questionnaires.engagement import snapshot_section
+
+    return snapshot_section(db, audit)
 
 
 def dataset_summary(snapshot: dict[str, Any]) -> dict[str, Any]:

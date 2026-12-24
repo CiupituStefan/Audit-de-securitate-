@@ -811,3 +811,31 @@ PASS.
   - `/calendar/filters`: the same scope as `/calendar`;
   - `/audits/{id}/client-contacts`: provider side, request or calendar managers only;
   - `/conversations/subjects`: the same rules as opening a conversation.
+
+## Sprint 08 — questionnaires
+
+- **No authority over conclusions.** Answers never create or change a compliance
+  assessment, a finding, a risk score or the verdict; tested in
+  `test_full_cycle_client_answers_auditor_reviews_nothing_decided_automatically` and in
+  E2E (the assessment list stays empty).
+- **Access.** Templates: provider organisation administrators and lead auditors only;
+  other organisations get 404. Questionnaires: `load_audit_access` (404 outside the
+  tenant), `questionnaire:manage` (provider, team-gated) and `questionnaire:answer`
+  (client). The client never sees drafts, the history, internal review notes, linked
+  controls or control views; review notes reach the client only for answers returned
+  for clarification.
+- **Integrity.**
+  - A published version is frozen by the service and by the trigger
+    `questionnaire_version_guard` (definition, hash, number, publication fields;
+    only PUBLISHED → RETIRED); its SHA-256 is computed over the canonical JSON.
+  - Template and questionnaire events and control links are append-only (grants and
+    trigger); the other tables are NO_DELETE.
+  - Answers and transitions use optimistic versions (stale → 409).
+- **Input.** The definition is a closed grammar with size limits (30 sections,
+  300 questions, 50 options, condition depth 4 / 25 nodes, no forward references, so
+  no cycles). Answers are normalised per type; text is stored verbatim and rendered as
+  text (React, and escaped in the report HTML); tested with an HTML payload in unit,
+  report and E2E tests.
+- **Files.** Same pipeline as Sprint 07: real type, size, SHA-256, quarantine,
+  mandatory scan, tenant prefix, safe download headers.
+- **Audit log.** Writes are recorded without answer values.

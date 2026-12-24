@@ -6,6 +6,8 @@ import { load, loadAudit } from "@/lib/audit-data";
 import type { Assessment, ComplianceCatalog } from "@/lib/reports";
 import { AuditHeader } from "@/components/audits/audit-header";
 import { AssessmentForm } from "@/components/reports/report-actions";
+import { LinkedAnswers } from "@/components/questionnaires/linked-answers";
+import type { ControlCount } from "@/lib/questionnaire";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,6 +33,8 @@ export default async function CompliancePage({ params }: PageProps<"/[locale]/ap
   if (audit.viewer_side === "client") notFound();
   const catalog = await load<ComplianceCatalog>("/compliance/catalog", locale);
   const history = await load<Assessment[]>(`/audits/${audit.id}/compliance/assessments`, locale);
+  const counts = await load<ControlCount[]>(`/audits/${audit.id}/questionnaires/control-counts`, locale);
+  const tq = await getTranslations("Questionnaires");
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
       <AuditHeader audit={audit} />
@@ -76,6 +80,16 @@ export default async function CompliancePage({ params }: PageProps<"/[locale]/ap
           </CardHeader>
           <CardContent>
             <AssessmentForm auditId={audit.id} frameworks={catalog.data.frameworks} locale={locale} />
+          </CardContent>
+        </Card>
+      ) : null}
+      {counts.ok ? (
+        <Card data-testid="linked-answers-card">
+          <CardHeader>
+            <CardTitle>{tq("linkedTitle")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <LinkedAnswers auditId={audit.id} counts={counts.data} />
           </CardContent>
         </Card>
       ) : null}

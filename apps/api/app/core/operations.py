@@ -235,6 +235,7 @@ class ReceiptKind(StrEnum):
 class FileOwnerKind(StrEnum):
     DOCUMENT_REQUEST = "document_request"
     CONVERSATION = "conversation"
+    QUESTIONNAIRE_ANSWER = "questionnaire_answer"  # Sprint 08: evidence for a question
 
 
 MAX_MESSAGE_LENGTH = 10_000

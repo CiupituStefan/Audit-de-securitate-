@@ -71,6 +71,10 @@ TABLE_CLASSES: dict[str, str] = {
     "remediation_events": APPEND_ONLY,
     "messages": APPEND_ONLY,
     "message_receipts": APPEND_ONLY,
+    # Sprint 08: questionnaire history and published question -> control links
+    "questionnaire_template_events": APPEND_ONLY,
+    "questionnaire_events": APPEND_ONLY,
+    "questionnaire_control_links": APPEND_ONLY,
     # state machines guarded by triggers: updated, never deleted
     "report_versions": NO_DELETE,
     "report_signatures": NO_DELETE,
@@ -82,6 +86,12 @@ TABLE_CLASSES: dict[str, str] = {
     "document_requests": NO_DELETE,
     "operation_files": NO_DELETE,  # scan status / purge marker; content purged by key
     "conversations": NO_DELETE,
+    # Sprint 08: templates are archived, versions frozen (trigger), questionnaires
+    # cancelled, answers cleared: never deleted
+    "questionnaire_templates": NO_DELETE,
+    "questionnaire_template_versions": NO_DELETE,
+    "audit_questionnaires": NO_DELETE,
+    "questionnaire_answers": NO_DELETE,
     # written by migrations only
     "alembic_version": READ_ONLY,
     # R27 watchdog baselines: recorded by the migrator (db-grants), never by the

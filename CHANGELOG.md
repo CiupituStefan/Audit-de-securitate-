@@ -4,6 +4,35 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.8.0] — 2026-12-24 — Sprint 08: questionnaires and evidence feeding compliance
+
+### Added
+- Migration `0013`: questionnaire templates, versions (definition JSONB, SHA-256 when
+  published), control links, template events, audit questionnaires, answers and
+  questionnaire events. Published versions are frozen by the trigger
+  `questionnaire_version_guard`; event and link tables are append-only.
+- A closed definition grammar with eight question types, RO/EN texts, required
+  questions, display conditions (`all` / `any` / `not` / comparisons on earlier
+  questions only) and links to compliance controls; a synthetic starter questionnaire.
+- Template library API (create, edit draft, publish, retire, new version, archive,
+  history) for provider organisation administrators and lead auditors.
+- Questionnaires in an audit: send, client answers (conditional questions, cleared
+  answers that no longer apply, AV-scanned file answers), submit, per-answer review
+  (accepted / clarification needed / not verifiable), clarification requests (Sprint 07
+  requests), return and completion; `Idempotency-Key` on creation.
+- Compliance: answers linked to a control shown to the auditor; compliance report
+  template v2 with the section "Information provided by the client" (v1 unchanged).
+- Dashboards and maintenance: questionnaire counters and deadline reminders; four
+  notification kinds.
+- Web (RO/EN): `/app/questionnaires` library and editor with preview, the audit tab
+  "Questionnaires" (client form and auditor review), "Client answers by control" on the
+  compliance page.
+- Tests: `tests/test_questionnaires.py`, `tests/test_questionnaire_concurrency.py`
+  (in CI), Vitest for the evaluator and the components, E2E `questionnaires.spec.ts`.
+
+### Not changed
+- No compliance status, risk score or verdict is ever set from an answer.
+
 ## [0.7.1] — 2026-12-24 — Sprint 07.1: repairs
 
 ### Added

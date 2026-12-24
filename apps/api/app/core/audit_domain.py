@@ -197,6 +197,11 @@ class NotificationKind(StrEnum):
     MESSAGE_RECEIVED = "message_received"
     MEETING_SCHEDULED = "meeting_scheduled"
     MEETING_CANCELLED = "meeting_cancelled"
+    # Sprint 08 — questionnaires.
+    QUESTIONNAIRE_SENT = "questionnaire_sent"
+    QUESTIONNAIRE_SUBMITTED = "questionnaire_submitted"
+    QUESTIONNAIRE_RETURNED = "questionnaire_returned"
+    QUESTIONNAIRE_COMPLETED = "questionnaire_completed"
 
 
 class DomainVerificationStatus(StrEnum):

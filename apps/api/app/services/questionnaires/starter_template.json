@@ -1,0 +1,187 @@
+{
+  "title": {
+    "ro": "Exemplu: controale de bază (acces, copii de siguranță, incidente, MFA)",
+    "en": "Example: baseline controls (access, backups, incidents, MFA)"
+  },
+  "description": {
+    "ro": "Șablon de exemplu scris pentru această platformă. Nu reproduce textul vreunui standard; trimiterile la controale sunt doar identificatori. Adaptați-l înainte de folosire.",
+    "en": "Example template written for this platform. It does not reproduce the text of any standard; control references are identifiers only. Adapt it before use."
+  },
+  "sections": [
+    {
+      "key": "access",
+      "title": {"ro": "Controlul accesului", "en": "Access control"},
+      "questions": [
+        {
+          "key": "access_policy",
+          "type": "yes_no_na",
+          "text": {
+            "ro": "Există o procedură scrisă pentru acordarea și retragerea drepturilor de acces?",
+            "en": "Is there a written procedure for granting and removing access rights?"
+          },
+          "required": true,
+          "controls": [
+            {"framework": "iso_27001", "control_id": "A.5.15"},
+            {"framework": "nis2", "control_id": "Art. 21(2)(i)"},
+            {"framework": "cis_controls", "control_id": "CIS 6"}
+          ]
+        },
+        {
+          "key": "access_policy_doc",
+          "type": "file",
+          "text": {
+            "ro": "Încărcați procedura (sau un extras relevant).",
+            "en": "Upload the procedure (or a relevant extract)."
+          },
+          "required": true,
+          "condition": {"q": "access_policy", "op": "eq", "value": "yes"},
+          "controls": [{"framework": "iso_27001", "control_id": "A.5.15"}]
+        },
+        {
+          "key": "access_review_frequency",
+          "type": "single_choice",
+          "text": {
+            "ro": "Cât de des sunt revizuite drepturile de acces privilegiate?",
+            "en": "How often are privileged access rights reviewed?"
+          },
+          "required": true,
+          "options": [
+            {"key": "monthly", "label": {"ro": "Lunar", "en": "Monthly"}},
+            {"key": "quarterly", "label": {"ro": "Trimestrial", "en": "Quarterly"}},
+            {"key": "yearly", "label": {"ro": "Anual", "en": "Yearly"}},
+            {"key": "never", "label": {"ro": "Nu sunt revizuite", "en": "Not reviewed"}}
+          ],
+          "controls": [{"framework": "iso_27001", "control_id": "A.5.18"}]
+        },
+        {
+          "key": "privileged_accounts",
+          "type": "number",
+          "text": {
+            "ro": "Câte conturi cu drepturi de administrator există în sistemele din domeniul auditului?",
+            "en": "How many accounts with administrator rights exist in the systems in scope?"
+          },
+          "required": false,
+          "min": 0,
+          "max": 100000
+        }
+      ]
+    },
+    {
+      "key": "mfa",
+      "title": {"ro": "Autentificare multifactor", "en": "Multi-factor authentication"},
+      "questions": [
+        {
+          "key": "mfa_scope",
+          "type": "multi_choice",
+          "text": {
+            "ro": "Pentru ce tipuri de acces este impusă autentificarea multifactor?",
+            "en": "For which kinds of access is multi-factor authentication enforced?"
+          },
+          "required": true,
+          "options": [
+            {"key": "remote", "label": {"ro": "Acces de la distanță (VPN)", "en": "Remote access (VPN)"}},
+            {"key": "email", "label": {"ro": "E-mail și aplicații în cloud", "en": "E-mail and cloud applications"}},
+            {"key": "admin", "label": {"ro": "Conturi de administrator", "en": "Administrator accounts"}},
+            {"key": "none", "label": {"ro": "Niciunul", "en": "None"}}
+          ],
+          "controls": [
+            {"framework": "iso_27001", "control_id": "A.8.5"},
+            {"framework": "nis2", "control_id": "Art. 21(2)(j)"},
+            {"framework": "nist_csf", "control_id": "PR.AA"}
+          ]
+        },
+        {
+          "key": "mfa_exceptions",
+          "type": "long_text",
+          "text": {
+            "ro": "Descrieți excepțiile de la autentificarea multifactor pentru conturile de administrator și motivul lor.",
+            "en": "Describe the exceptions to multi-factor authentication for administrator accounts and their reason."
+          },
+          "required": true,
+          "condition": {"not": {"q": "mfa_scope", "op": "includes", "value": "admin"}}
+        }
+      ]
+    },
+    {
+      "key": "backup",
+      "title": {"ro": "Copii de siguranță", "en": "Backups"},
+      "questions": [
+        {
+          "key": "backup_exists",
+          "type": "yes_no_na",
+          "text": {
+            "ro": "Datele critice sunt copiate periodic într-o locație separată?",
+            "en": "Are critical data copied regularly to a separate location?"
+          },
+          "required": true,
+          "controls": [
+            {"framework": "iso_27001", "control_id": "A.8.13"},
+            {"framework": "nis2", "control_id": "Art. 21(2)(c)"},
+            {"framework": "cis_controls", "control_id": "CIS 11"}
+          ]
+        },
+        {
+          "key": "backup_last_restore_test",
+          "type": "date",
+          "text": {
+            "ro": "Data ultimului test de restaurare documentat.",
+            "en": "Date of the last documented restore test."
+          },
+          "required": true,
+          "condition": {"q": "backup_exists", "op": "eq", "value": "yes"},
+          "controls": [{"framework": "iso_27001", "control_id": "A.8.13"}]
+        },
+        {
+          "key": "backup_restore_evidence",
+          "type": "file",
+          "text": {
+            "ro": "Încărcați raportul ultimului test de restaurare.",
+            "en": "Upload the report of the last restore test."
+          },
+          "required": false,
+          "condition": {"q": "backup_last_restore_test", "op": "answered", "value": true}
+        }
+      ]
+    },
+    {
+      "key": "incidents",
+      "title": {"ro": "Gestionarea incidentelor", "en": "Incident handling"},
+      "questions": [
+        {
+          "key": "incident_plan",
+          "type": "yes_no_na",
+          "text": {
+            "ro": "Există un plan de răspuns la incidente aprobat de conducere?",
+            "en": "Is there an incident response plan approved by management?"
+          },
+          "required": true,
+          "controls": [
+            {"framework": "iso_27001", "control_id": "A.5.24"},
+            {"framework": "nis2", "control_id": "Art. 21(2)(b)"},
+            {"framework": "nist_csf", "control_id": "RS.MA"},
+            {"framework": "cis_controls", "control_id": "CIS 17"}
+          ]
+        },
+        {
+          "key": "incident_contact",
+          "type": "short_text",
+          "text": {
+            "ro": "Cine (funcția) coordonează răspunsul la incidente?",
+            "en": "Who (role) coordinates the incident response?"
+          },
+          "required": true,
+          "condition": {"q": "incident_plan", "op": "eq", "value": "yes"}
+        },
+        {
+          "key": "incident_notes",
+          "type": "long_text",
+          "text": {
+            "ro": "Alte informații pe care doriți să le transmiteți auditorului.",
+            "en": "Any other information you want to give the auditor."
+          },
+          "required": false
+        }
+      ]
+    }
+  ]
+}

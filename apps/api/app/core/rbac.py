@@ -74,6 +74,10 @@ class Permission(StrEnum):
     REQUEST_MANAGE = "request:manage"  # request documents / clarifications, review answers
     REQUEST_RESPOND = "request:respond"  # answer requests, upload evidence (client)
     MESSAGE_POST = "message:post"  # write in the engagement's conversations (both sides)
+    # Sprint 08 — questionnaires. Authoring templates is an organisation-level right of
+    # the provider (org_admin, lead_auditor); inside an audit it is team-gated.
+    QUESTIONNAIRE_MANAGE = "questionnaire:manage"  # templates; send, review, return, close
+    QUESTIONNAIRE_ANSWER = "questionnaire:answer"  # fill in, upload evidence, submit (client)
 
 
 ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
@@ -102,6 +106,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.CALENDAR_MANAGE,
             Permission.REQUEST_MANAGE,
             Permission.MESSAGE_POST,
+            Permission.QUESTIONNAIRE_MANAGE,
         }
     ),
     Role.AUDITOR: frozenset(
@@ -135,6 +140,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.VULN_EXCEPTION_APPROVE,
             Permission.REQUEST_RESPOND,
             Permission.MESSAGE_POST,
+            Permission.QUESTIONNAIRE_ANSWER,
         }
     ),
     Role.CLIENT_USER: frozenset(
@@ -147,6 +153,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             # engagement's conversations; they approve nothing.
             Permission.REQUEST_RESPOND,
             Permission.MESSAGE_POST,
+            Permission.QUESTIONNAIRE_ANSWER,
         }
     ),
     Role.VIEWER: frozenset({Permission.ORG_READ, Permission.AUDIT_READ, Permission.ASSET_READ}),
@@ -190,6 +197,7 @@ PROVIDER_ONLY_PERMISSIONS: frozenset[Permission] = frozenset(
         Permission.TASK_WORK,
         Permission.CALENDAR_MANAGE,
         Permission.REQUEST_MANAGE,
+        Permission.QUESTIONNAIRE_MANAGE,
     }
 )
 CLIENT_ONLY_PERMISSIONS: frozenset[Permission] = frozenset(
@@ -203,6 +211,7 @@ CLIENT_ONLY_PERMISSIONS: frozenset[Permission] = frozenset(
         Permission.VULN_REMEDIATE,
         Permission.VULN_EXCEPTION_APPROVE,
         Permission.REQUEST_RESPOND,
+        Permission.QUESTIONNAIRE_ANSWER,
     }
 )
 
@@ -236,6 +245,7 @@ TEAM_ROLE_PERMISSIONS: dict[TeamRole, frozenset[Permission]] = {
             Permission.CALENDAR_MANAGE,
             Permission.REQUEST_MANAGE,
             Permission.MESSAGE_POST,
+            Permission.QUESTIONNAIRE_MANAGE,
         }
     ),
     TeamRole.AUDITOR: frozenset(
@@ -247,6 +257,7 @@ TEAM_ROLE_PERMISSIONS: dict[TeamRole, frozenset[Permission]] = {
             Permission.TASK_WORK,
             Permission.REQUEST_MANAGE,
             Permission.MESSAGE_POST,
+            Permission.QUESTIONNAIRE_MANAGE,
         }
     ),
     # Sprint 07 display name: "Compliance Auditor".
@@ -257,6 +268,7 @@ TEAM_ROLE_PERMISSIONS: dict[TeamRole, frozenset[Permission]] = {
             Permission.TASK_WORK,
             Permission.REQUEST_MANAGE,
             Permission.MESSAGE_POST,
+            Permission.QUESTIONNAIRE_MANAGE,
         }
     ),
     # Technical verification of assets comes from the organisation role (asset:verify);
