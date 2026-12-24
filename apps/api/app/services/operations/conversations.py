@@ -33,6 +33,7 @@ from app.core.operations import (
 )
 from app.core.rbac import Permission
 from app.core.reports import VersionStatus
+from app.core.vuln import CLIENT_VISIBLE
 from app.db.base import utcnow
 from app.models import (
     Audit,
@@ -47,6 +48,7 @@ from app.models import (
     ReportVersion,
     TechnicalFinding,
     User,
+    Vulnerability,
     VulnerabilityMatch,
 )
 from app.services import notifications
@@ -98,7 +100,82 @@ def client_may_see_subject(
     if subject == ConversationSubject.TASK:
         task = db.get(AuditTask, subject_id)
         return task is not None and task.client_visible
+    if subject in (ConversationSubject.VULNERABILITY, ConversationSubject.REMEDIATION):
+        # Only matches a human auditor confirmed are visible to the client.
+        match_id = subject_id
+        if subject == ConversationSubject.REMEDIATION:
+            rem = db.get(Remediation, subject_id)
+            if rem is None:
+                return False
+            match_id = rem.match_id
+        match = db.get(VulnerabilityMatch, match_id)
+        return match is not None and match.status in CLIENT_VISIBLE
     return True
+
+
+def subject_options(
+    db: Session, audit: Audit, subject: ConversationSubject, side: str
+) -> list[tuple[uuid.UUID, str]]:
+    """Subjects of this audit a conversation can be opened on, as (id, label), with the
+    same visibility rules as ``open_conversation`` (most recent first, at most 200)."""
+    if side == "client" and subject in PROVIDER_ONLY_SUBJECTS:
+        return []
+    out: list[tuple[uuid.UUID, str]] = []
+    if subject == ConversationSubject.AUDIT:
+        return [(audit.id, audit.title)]
+    if subject == ConversationSubject.FINDING:
+        for f in db.scalars(
+            select(TechnicalFinding)
+            .where(TechnicalFinding.audit_id == audit.id)
+            .order_by(TechnicalFinding.last_seen_at.desc())
+            .limit(200)
+        ):
+            out.append((f.id, f"{f.severity} · {f.external_title or f.rule_id} · {f.target}"))
+    elif subject in (ConversationSubject.VULNERABILITY, ConversationSubject.REMEDIATION):
+        stmt = (
+            select(VulnerabilityMatch, Vulnerability.cve_id)
+            .join(Vulnerability, Vulnerability.id == VulnerabilityMatch.vulnerability_id)
+            .where(VulnerabilityMatch.audit_id == audit.id)
+        )
+        if side == "client":
+            stmt = stmt.where(VulnerabilityMatch.status.in_(CLIENT_VISIBLE))
+        if subject == ConversationSubject.REMEDIATION:
+            rows = db.execute(
+                stmt.add_columns(Remediation.id)
+                .join(Remediation, Remediation.match_id == VulnerabilityMatch.id)
+                .order_by(VulnerabilityMatch.matched_at.desc())
+                .limit(200)
+            ).all()
+            out = [(rid, f"{cve} · {m.product} {m.version}") for m, cve, rid in rows]
+        else:
+            rows2 = db.execute(stmt.order_by(VulnerabilityMatch.matched_at.desc()).limit(200)).all()
+            out = [(m.id, f"{cve} · {m.product} {m.version}") for m, cve in rows2]
+    elif subject == ConversationSubject.DOCUMENT_REQUEST:
+        for r in db.scalars(
+            select(DocumentRequest)
+            .where(DocumentRequest.audit_id == audit.id)
+            .order_by(DocumentRequest.number.desc())
+            .limit(200)
+        ):
+            out.append((r.id, f"REQ-{r.number:03d} · {r.title}"))
+    elif subject == ConversationSubject.TASK:
+        for t in db.scalars(
+            select(AuditTask)
+            .where(AuditTask.audit_id == audit.id)
+            .order_by(AuditTask.created_at.desc())
+            .limit(200)
+        ):
+            out.append((t.id, t.title))
+    elif subject == ConversationSubject.REPORT:
+        stmt3 = select(Report).where(Report.audit_id == audit.id)
+        if side == "client":
+            published = select(ReportVersion.report_id).where(
+                ReportVersion.status == VersionStatus.PUBLISHED
+            )
+            stmt3 = stmt3.where(Report.id.in_(published))
+        for rep in db.scalars(stmt3.order_by(Report.created_at.desc()).limit(200)):
+            out.append((rep.id, f"{rep.kind} · {rep.created_at:%Y-%m-%d}"))
+    return out
 
 
 def open_conversation(

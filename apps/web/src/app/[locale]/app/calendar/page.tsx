@@ -3,7 +3,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { load } from "@/lib/audit-data";
 import { buildQuery } from "@/lib/audits";
 import { getSession } from "@/lib/server-api";
-import type { CalendarEvent } from "@/lib/operations";
+import type { CalendarEvent, CalendarFilters } from "@/lib/operations";
 import { EventList } from "@/components/operations/calendar-panel";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -49,7 +49,12 @@ export default async function CalendarPage({ params, searchParams }: Props) {
     user_id: view === "mine" ? session?.user.id : view === "auditor" && UUID.test(auditor) ? auditor : undefined,
     client_id: view === "client" && UUID.test(client) ? client : undefined,
   });
-  const res = await load<CalendarEvent[]>(`/calendar${query}`, locale);
+  const [res, filters] = await Promise.all([
+    load<CalendarEvent[]>(`/calendar${query}`, locale),
+    load<CalendarFilters>("/calendar/filters", locale),
+  ]);
+  const auditors = filters.ok ? filters.data.auditors : [];
+  const clients = filters.ok ? filters.data.clients : [];
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
@@ -78,11 +83,25 @@ export default async function CalendarPage({ params, searchParams }: Props) {
         </label>
         <label className="flex flex-col gap-1 text-sm">
           {t("auditor")}
-          <Input name="user_id" defaultValue={auditor} maxLength={36} />
+          <Select name="user_id" defaultValue={auditor} data-testid="cal-auditor">
+            <option value="">{t("any")}</option>
+            {auditors.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.full_name} ({a.email})
+              </option>
+            ))}
+          </Select>
         </label>
         <label className="flex flex-col gap-1 text-sm">
           {t("client")}
-          <Input name="client_id" defaultValue={client} maxLength={36} />
+          <Select name="client_id" defaultValue={client} data-testid="cal-client">
+            <option value="">{t("any")}</option>
+            {clients.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </Select>
         </label>
         <div className="flex flex-col gap-2">
           <label className="flex items-center gap-2 text-sm">

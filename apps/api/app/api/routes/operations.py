@@ -46,15 +46,18 @@ from app.models import (
     DocumentRequest,
     Membership,
     OperationFile,
+    Organization,
     Remediation,
+    User,
     VulnerabilityMatch,
 )
-from app.schemas.audits import Page, UserRef
+from app.schemas.audits import OrgRef, Page, UserRef
 from app.schemas.operations import (
     CalendarCancel,
     CalendarEventCreate,
     CalendarEventOut,
     CalendarEventUpdate,
+    CalendarFiltersOut,
     EmailDeliveryOut,
     HistoryOut,
     OperationFileOut,
@@ -321,6 +324,75 @@ def event_history(
     return _history_out(db, cal.history(db, ev.id))
 
 
+def _calendar_scope(
+    auth: Any,
+) -> tuple[list[uuid.UUID], list[uuid.UUID], list[uuid.UUID]]:
+    """The caller's organisations split by how far the calendar reaches in each:
+    provider managers, team-scoped provider auditors, client users."""
+    managed: list[uuid.UUID] = []
+    scoped: list[uuid.UUID] = []
+    client: list[uuid.UUID] = []
+    for m in auth.user.memberships:
+        if not (m.is_active and m.organization.is_active):
+            continue
+        role = active_role_in(auth, m.organization_id)
+        if role in (Role.CLIENT_ADMIN, Role.CLIENT_USER, Role.VIEWER):
+            client.append(m.organization_id)
+        elif role in TEAM_SCOPED_ROLES:
+            scoped.append(m.organization_id)
+        elif role is not None:
+            managed.append(m.organization_id)
+    return managed, scoped, client
+
+
+@global_router.get("/calendar/filters", response_model=CalendarFiltersOut)
+def calendar_filters(auth: CurrentAuth, db: DB) -> CalendarFiltersOut:
+    """Choices for the per-auditor and per-client views, limited to what the caller
+    may filter by: the auditors whose agenda ``GET /calendar`` would show them, and
+    the client organisations of the audits they can see."""
+    me = auth.user
+    if me.is_platform_admin:
+        auditor_ids = select(Membership.user_id).where(
+            Membership.is_active.is_(True),
+            Membership.role.not_in([Role.CLIENT_ADMIN, Role.CLIENT_USER, Role.VIEWER]),
+        )
+        clients_q = select(Audit.client_organization_id)
+    else:
+        managed, scoped, client = _calendar_scope(auth)
+        auditor_ids = select(Membership.user_id).where(
+            Membership.organization_id.in_(managed), Membership.is_active.is_(True)
+        )
+        team_audits = select(AuditTeamMember.audit_id).where(
+            AuditTeamMember.user_id == me.id,
+            AuditTeamMember.status == TeamMemberStatus.ACTIVE,
+        )
+        clients_q = select(Audit.client_organization_id).where(
+            or_(
+                Audit.provider_organization_id.in_(managed),
+                Audit.provider_organization_id.in_(scoped) & Audit.id.in_(team_audits),
+                Audit.client_organization_id.in_(client),
+            )
+        )
+    users = db.scalars(
+        select(User)
+        .where(User.id.in_(auditor_ids), User.is_active.is_(True))
+        .order_by(User.full_name, User.id)
+        .limit(500)
+    ).all()
+    auditors = [UserRef(id=u.id, full_name=u.full_name, email=u.email) for u in users]
+    if not me.is_platform_admin and not any(a.id == me.id for a in auditors):
+        auditors.insert(0, UserRef(id=me.id, full_name=me.full_name, email=me.email))
+    orgs = db.scalars(
+        select(Organization)
+        .where(Organization.id.in_(clients_q))
+        .order_by(Organization.name, Organization.id)
+        .limit(500)
+    ).all()
+    return CalendarFiltersOut(
+        auditors=auditors, clients=[OrgRef(id=o.id, name=o.name) for o in orgs]
+    )
+
+
 @global_router.get("/calendar", response_model=list[CalendarEventOut])
 def my_calendar(
     auth: CurrentAuth,
@@ -349,19 +421,7 @@ def my_calendar(
         .where(CalendarEvent.starts_at < end, CalendarEvent.ends_at >= start)
     )
     if not me.is_platform_admin:
-        managed: list[uuid.UUID] = []
-        scoped: list[uuid.UUID] = []
-        client: list[uuid.UUID] = []
-        for m in me.memberships:
-            if not (m.is_active and m.organization.is_active):
-                continue
-            role = active_role_in(auth, m.organization_id)
-            if role in (Role.CLIENT_ADMIN, Role.CLIENT_USER, Role.VIEWER):
-                client.append(m.organization_id)
-            elif role in TEAM_SCOPED_ROLES:
-                scoped.append(m.organization_id)
-            elif role is not None:
-                managed.append(m.organization_id)
+        managed, scoped, client = _calendar_scope(auth)
         team_audits = select(AuditTeamMember.audit_id).where(
             AuditTeamMember.user_id == me.id,
             AuditTeamMember.status == TeamMemberStatus.ACTIVE,
@@ -726,6 +786,29 @@ def _request(
     ):
         raise not_found()
     return r
+
+
+@router.get("/client-contacts", response_model=list[UserRef])
+def client_contacts(audit_id: uuid.UUID, auth: CurrentAuth, db: DB, ctx: Ctx) -> list[UserRef]:
+    """Active members of the audit's client organisation, so that the audit team can
+    address a request or invite the client to an engagement meeting. Only for provider
+    users who manage requests or the calendar of this audit; nobody else."""
+    access = load_audit_access(db, auth, audit_id)
+    if access.side != "provider":
+        access.require(Permission.REQUEST_MANAGE, db, ctx)  # records the denial
+    require_any(access, db, ctx, Permission.REQUEST_MANAGE, Permission.CALENDAR_MANAGE)
+    users = db.scalars(
+        select(User)
+        .join(Membership, Membership.user_id == User.id)
+        .where(
+            Membership.organization_id == access.audit.client_organization_id,
+            Membership.is_active.is_(True),
+            User.is_active.is_(True),
+        )
+        .order_by(User.full_name, User.id)
+        .limit(200)
+    ).all()
+    return [UserRef(id=u.id, full_name=u.full_name, email=u.email) for u in users]
 
 
 @router.get("/requests", response_model=Page[RequestOut])

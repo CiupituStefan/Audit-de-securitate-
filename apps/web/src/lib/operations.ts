@@ -95,6 +95,11 @@ export interface AuditTask {
   allowed_transitions: TaskStatus[];
 }
 
+export interface CalendarFilters {
+  auditors: UserRef[];
+  clients: { id: string; name: string }[];
+}
+
 export interface CalendarEvent {
   id: string;
   audit_id: string;

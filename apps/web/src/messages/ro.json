@@ -2402,10 +2402,10 @@
         "document_request": "Solicitare de document",
         "remediation": "Remediere",
         "report": "Raport",
-        "task": "Sarcină"
+        "task": "Sarcină",
+        "vulnerability": "Vulnerabilitate"
       },
-      "subjectId": "ID-ul elementului legat",
-      "subjectIdHelp": "Pentru auditul însuși se folosește ID-ul auditului.",
+      "subjectId": "Subiect",
       "titleField": "Titlu",
       "internal": "Internă (doar echipa de audit)",
       "internalBadge": "Internă",
@@ -2426,7 +2426,10 @@
         "provider": "Auditor",
         "client": "Client",
         "platform": "Platformă"
-      }
+      },
+      "subjectsLoading": "Se încarcă…",
+      "subjectsEmpty": "Nu există încă nimic de acest tip în audit.",
+      "subjectsError": "Lista nu a putut fi încărcată."
     }
   },
   "Remediation": {
@@ -2525,11 +2528,12 @@
     "to": "Până la",
     "audit": "Audit",
     "client": "Organizația client",
-    "auditor": "ID auditor",
+    "auditor": "Auditor",
     "includeCancelled": "Include anulate",
     "apply": "Afișează",
     "rangeHelp": "Cel mult 93 de zile.",
     "empty": "Niciun eveniment în această perioadă.",
-    "loadError": "Calendarul nu a putut fi încărcat."
+    "loadError": "Calendarul nu a putut fi încărcat.",
+    "any": "Toate"
   }
 }

@@ -12,19 +12,19 @@ A module is marked done only when it works against real data and has automated t
 | 3 | Organization management | ✅ tenants, memberships, RBAC, member administration UI, deactivation/reactivation, provider↔client links with revocation (Sprint 03) | 1 / 2 |
 | 4 | Client portal | 🟡 skeleton with real account/org data, honest empty states | 1 |
 | 5 | Auditor dashboard | 🟡 skeleton with real KPIs and security log | 1 |
-| 6 | Audit project management | ✅ audits, status machine, versioned scope with client approval, authorizations with documents, asset inventory, active-testing gate (Sprint 02), audit teams with explicit roles and independent reviewer, proof of asset control (Sprint 03) · ⬜ timeline/milestones | 2–3 |
+| 6 | Audit project management | ✅ audits, status machine, versioned scope with client approval, authorizations, asset inventory, active-testing gate (Sprint 02), teams with independent reviewer, proof of asset control (Sprint 03); team assignment details, status and history, calendar, tasks, client requests (Sprint 07, 07.1) | 2–3 |
 | 7 | Intelligent questionnaires | ⬜ | 4 |
-| 8 | Document management | 🟡 validated uploads, ClamAV scanning with quarantine, encrypted tenant-separated S3 storage, integrity checks, retention (Sprint 03) · ⬜ general documents | 4 |
+| 8 | Document management | 🟡 validated uploads, ClamAV scanning with quarantine, encrypted tenant-separated S3 storage, integrity checks, retention (Sprint 03); versioned request evidence and message attachments (Sprint 07) · ⬜ general document library | 4 |
 | 9 | Technical audit engine | ✅ hybrid engine: gate, signed tasks, cloud scanner + local agent (mTLS), 7 low-impact profiles, evidence, emergency stop (Sprint 04) · ⬜ Greenbone (INCOMPLETE), agent auto-update | 6 |
-| 10 | Compliance assessment engine | ⬜ | 5 |
-| 11 | Vulnerability management | 🟡 rule-based findings with 7 statuses and human review (Sprint 04); CVE intelligence (NVD, KEV, EPSS), CVE–asset correlation with review, risk model v1, remediation, retest, exceptions (Sprint 05) · ⬜ agent software inventory, report integration, de-duplication across audits | 6 |
-| 12 | Risk assessment engine | ⬜ | 5 |
+| 10 | Compliance assessment engine | 🟡 compliance assessments per control with six statuses, applicability from the approved scope and append-only history; versioned catalogue (Sprint 06, 06.1) · ⬜ full content of licensed standards (identifiers only), mapping to questionnaires | 5 |
+| 11 | Vulnerability management | ✅ rule-based findings with human review (Sprint 04); NVD / KEV / EPSS, CVE–asset correlation with review, risk model, remediation, retest, four-eyes exceptions (Sprint 05); agent software inventory, EPSS import (Sprint 05.1); report integration (Sprint 06); remediation lifecycle (Sprint 07) · ⬜ de-duplication across audits, formal contestation workflow (R51) | 6 |
+| 12 | Risk assessment engine | 🟡 explainable versioned risk model for vulnerabilities (Sprint 05, 05.1) · ⬜ organisational risk register (likelihood × impact) | 5 |
 | 13 | AI document analysis | ⬜ | 7 |
-| 14 | Report generation | ⬜ | 7 |
-| 15 | Digital signature integration | ⬜ | 8 |
-| 16 | Notifications | ✅ in-app + email notifications for audit events, preferences, de-duplication, expiry warnings (Sprint 03) | 2 |
-| 17 | Security monitoring | 🟡 append-only audit log, tenant security log, failed-login KPIs, rate-limit events · ⬜ alerting, SIEM export | 2 |
-| 18 | Administrative dashboard | 🟡 platform administration console: organisations, links, users, history (Sprint 03) · ⬜ metrics | 2 |
+| 14 | Report generation | ✅ frozen snapshots, templates A–D, RO/EN HTML and PDF/A, four-eyes approval, versions and corrections, async rendering (Sprint 06, 06.1) | 7 |
+| 15 | Digital signature integration | 🟡 signature provider interface, independent DSS validation, EU trusted lists (Sprint 06.1–06.3) · ⬜ a real qualified provider (QTSP contract needed, R24) | 8 |
+| 16 | Notifications | ✅ in-app + e-mail, preferences, de-duplication, expiry warnings (Sprint 03); operations kinds, e-mail delivery state, per-user budget (Sprint 07) · ⬜ real SMTP provider (R32) | 2 |
+| 17 | Security monitoring | 🟡 append-only audit log, tenant security log, central logs with WORM archive, alert rules (Sprint 06.2–06.6) · ⬜ SIEM export | 2 |
+| 18 | Administrative dashboard | ✅ platform administration console (Sprint 03); role dashboards for platform, lead, reviewer and client (Sprint 07) | 2 |
 
 ## Phases
 
@@ -62,6 +62,28 @@ validation, conservative CPE/version correlation (six match classes, never auto-
 explainable versioned risk model `cyberaudit-risk/1`, auditor workflow, remediation and
 retest with evidence, exceptions with four-eyes approval, RO/EN pages. Not implemented:
 agent software inventory, EPSS file import, report integration.
+
+### Sprints 05.1–06.9 — intelligence, reporting, pilot hardening (see docs/sprints/)
+Agent software inventory, EPSS import and risk model v2 (05.1, 05.2); reporting with
+four-eyes approval, PDF/A and signature interface (06, 06.1, 06.2); pilot with Vault,
+central logs, backups and DR drills (06.3–06.7); Vault custody plan (06.8, 06.9; ceremony
+stages C–H not executed).
+
+### Sprint 07 / 07.1 — Audit operations ✅ accepted (see docs/sprints/SPRINT_07.md, SPRINT_07_1.md)
+Team assignment details, status and history; calendar with explicit time zones and
+overlap prevention; tasks; client requests with AV-scanned versioned files; remediation
+lifecycle; conversations; role dashboards. Sprint 07.1 closed the declared UI gaps and
+added one continuous end-to-end engagement test.
+
+### Remaining work (not started unless stated)
+- **Needs an external resource** (cannot be completed in the repository): a real QTSP
+  (R24), an SMTP provider and domain (R32, R36), a second host (R8, R39), the Vault
+  custody ceremony (stages C–H), independent archive account (R38).
+- **Needs a product decision:** read access after a team suspension (R50); a formal
+  finding contestation workflow (R51).
+- **Not started:** OIDC login; questionnaires (Phase 4); organisational risk register
+  (Phase 5); AI document analysis (Phase 7); SIEM export; legal pages; Greenbone
+  integration (INCOMPLETE since Sprint 04); agent auto-update.
 
 ### Phase 2 — Identity, administration, notifications (remaining)
 - OIDC login (authorization code + PKCE) per organisation, JIT provisioning, account linking.

@@ -49,7 +49,8 @@ has the final say.
   shown with their zone.
 - **Overlaps.** A person cannot attend two meetings at the same time; the platform
   refuses the booking.
-- **Visibility.** "Audit team only" or "Team and client".
+- **Visibility.** "Audit team only" or "Team and client". Client people can be invited
+  only to events the client can see.
 - **Reschedule and cancel.** "Reschedule" keeps the duration if you change only the
   start. "Cancel event" needs a reason. Both stay in the history.
 - **Reminders** go out the chosen number of minutes before the start.
@@ -63,7 +64,7 @@ has the final say.
 ### Client requests
 
 - **The audit team** creates a request (document, clarification or evidence) with a
-  response deadline.
+  response deadline and, optionally, a responsible person on the client side.
 - **The client:**
   - uploads files (antivirus-scanned, type checked from the content, size limited;
     new versions are possible);
@@ -79,8 +80,9 @@ has the final say.
 
 ### Conversations
 
-- **Subject.** Each conversation is linked to the audit, a request, a remediation, a
-  report or (team only) a finding or a task.
+- **Subject.** Each conversation is linked to the audit, a request, a vulnerability,
+  a remediation, a report or (team only) a finding or a task. The subject is chosen
+  from a list that holds only what you are allowed to see.
 - **Internal conversations** are visible to the audit team only.
 - **Messages** cannot be edited or deleted.
 - **Attachments.** Files can be attached (antivirus-scanned).
@@ -132,5 +134,3 @@ Each user sees only the dashboards of their role, computed by the server:
 
 - There is no formal contestation workflow for findings.
 - There is no external calendar and no push notifications.
-- The "per auditor" and "per client" filters of the global calendar take an
-  identifier.

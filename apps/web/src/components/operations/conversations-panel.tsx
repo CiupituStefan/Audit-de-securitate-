@@ -16,7 +16,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useAction } from "./use-action";
 
-const SUBJECTS = ["audit", "document_request", "remediation", "report", "finding", "task"] as const;
+const SUBJECTS = ["audit", "document_request", "vulnerability", "remediation", "report", "finding", "task"] as const;
 const PROVIDER_ONLY = new Set(["finding", "task"]);
 
 /**
@@ -80,6 +80,9 @@ function NewConversation({ auditId, clientView, onOpened }: { auditId: string; c
   const [open, setOpen] = useState(false);
   const [subject, setSubject] = useState<(typeof SUBJECTS)[number]>("audit");
   const [subjectId, setSubjectId] = useState("");
+  // Choices come from the API, already limited to what this user may see.
+  const [options, setOptions] = useState<{ id: string; label: string }[] | null>(null);
+  const [optionsError, setOptionsError] = useState(false);
   const [title, setTitle] = useState("");
   const [internal, setInternal] = useState(false);
   const [titleError, setTitleError] = useState<string | null>(null);
@@ -103,6 +106,7 @@ function NewConversation({ auditId, clientView, onOpened }: { auditId: string; c
           onSubmit={(e) => {
             e.preventDefault();
             if (title.trim().length < 3 || title.trim().length > 200) return setTitleError(t("errors.titleLength"));
+            if (subject !== "audit" && !subjectId) return;
             setTitleError(null);
             void run("open", async () => {
               const conv = await apiFetch<Conversation>(`/audits/${auditId}/conversations`, {
@@ -122,7 +126,24 @@ function NewConversation({ auditId, clientView, onOpened }: { auditId: string; c
             </div>
           ) : null}
           <Field id="cv-subject" label={t("messages.subject")}>
-            <Select value={subject} onChange={(e) => setSubject(e.target.value as (typeof SUBJECTS)[number])}>
+            <Select
+              value={subject}
+              onChange={(e) => {
+                const next = e.target.value as (typeof SUBJECTS)[number];
+                setSubject(next);
+                setSubjectId("");
+                setOptions(null);
+                setOptionsError(false);
+                if (next === "audit") return;
+                apiFetch<{ id: string; label: string }[]>(`/audits/${auditId}/conversations/subjects?subject_type=${next}`, { locale })
+                  .then((rows) => {
+                    setOptions(rows);
+                    if (rows.length > 0) setSubjectId(rows[0].id);
+                  })
+                  .catch(() => setOptionsError(true));
+              }}
+              data-testid="conversation-subject"
+            >
               {subjects.map((s) => (
                 <option key={s} value={s}>
                   {t(`messages.subjects.${s}` as Parameters<typeof t>[0])}
@@ -131,8 +152,22 @@ function NewConversation({ auditId, clientView, onOpened }: { auditId: string; c
             </Select>
           </Field>
           {subject !== "audit" ? (
-            <Field id="cv-subject-id" label={t("messages.subjectId")} help={t("messages.subjectIdHelp")} error={fields.subject_id}>
-              <Input value={subjectId} onChange={(e) => setSubjectId(e.target.value.trim())} maxLength={36} />
+            <Field id="cv-subject-id" label={t("messages.subjectId")} error={optionsError ? t("messages.subjectsError") : fields.subject_id}>
+              {options === null && !optionsError ? (
+                <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
+                  <Loader2 className="size-4 animate-spin" aria-hidden /> {t("messages.subjectsLoading")}
+                </p>
+              ) : options && options.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{t("messages.subjectsEmpty")}</p>
+              ) : (
+                <Select value={subjectId} onChange={(e) => setSubjectId(e.target.value)} data-testid="conversation-subject-id">
+                  {(options ?? []).map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.label}
+                    </option>
+                  ))}
+                </Select>
+              )}
             </Field>
           ) : (
             <span />

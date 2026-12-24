@@ -2402,10 +2402,10 @@
         "document_request": "Document request",
         "remediation": "Remediation",
         "report": "Report",
-        "task": "Task"
+        "task": "Task",
+        "vulnerability": "Vulnerability"
       },
-      "subjectId": "Linked item ID",
-      "subjectIdHelp": "For the audit itself the audit ID is used.",
+      "subjectId": "Subject",
       "titleField": "Title",
       "internal": "Internal (audit team only)",
       "internalBadge": "Internal",
@@ -2426,7 +2426,10 @@
         "provider": "Auditor",
         "client": "Client",
         "platform": "Platform"
-      }
+      },
+      "subjectsLoading": "Loading…",
+      "subjectsEmpty": "Nothing of this kind in the audit yet.",
+      "subjectsError": "The list could not be loaded."
     }
   },
   "Remediation": {
@@ -2525,11 +2528,12 @@
     "to": "To",
     "audit": "Audit",
     "client": "Client organization",
-    "auditor": "Auditor ID",
+    "auditor": "Auditor",
     "includeCancelled": "Include cancelled",
     "apply": "Show",
     "rangeHelp": "At most 93 days.",
     "empty": "No events in this period.",
-    "loadError": "The calendar could not be loaded."
+    "loadError": "The calendar could not be loaded.",
+    "any": "All"
   }
 }

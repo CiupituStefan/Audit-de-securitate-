@@ -17,3 +17,5 @@ export const INTEL_ADMIN_EMAIL = "platform.intel@e2e.example.com";
 export const REPORTS_ADMIN_EMAIL = "platform.reports@e2e.example.com";
 /** Sprint 07: administrator of the audit-operations suite (independent MFA enrolment). */
 export const OPS_ADMIN_EMAIL = "platform.ops@e2e.example.com";
+/** Sprint 07.1: administrator of the continuous-engagement suite (independent MFA enrolment). */
+export const FLOW_ADMIN_EMAIL = "platform.flow@e2e.example.com";

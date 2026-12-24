@@ -421,6 +421,32 @@ def test_calendar_visibility_by_role_and_tenant(
     )
 
 
+def test_calendar_filters_are_scoped(
+    eng: Engagement,  # noqa: F811
+    audit: str,
+    make_org: Any,
+    privileged: Any,  # noqa: F811
+) -> None:
+    lead = eng.lead.get("/calendar/filters").json()
+    lead_ids = {a["id"] for a in lead["auditors"]}
+    assert {str(eng.lead.user.id), str(eng.auditor.user.id)} <= lead_ids
+    assert str(eng.client_admin.user.id) not in lead_ids
+    assert [c["id"] for c in lead["clients"]] == [str(eng.client.id)]
+    # A team-scoped auditor is offered only their own agenda.
+    scoped = eng.auditor.get("/calendar/filters").json()
+    assert [a["id"] for a in scoped["auditors"]] == [str(eng.auditor.user.id)]
+    assert [c["id"] for c in scoped["clients"]] == [str(eng.client.id)]
+    # A client sees only its own organisation and nobody's agenda but its own.
+    client = eng.client_user.get("/calendar/filters").json()
+    assert [c["id"] for c in client["clients"]] == [str(eng.client.id)]
+    assert [a["id"] for a in client["auditors"]] == [str(eng.client_user.user.id)]
+    # Another tenant learns nothing about this engagement.
+    stranger = privileged(make_org(OrganizationKind.PROVIDER, name="Other Firm"), Role.LEAD_AUDITOR)
+    other = stranger.get("/calendar/filters").json()
+    assert other["clients"] == []
+    assert str(eng.auditor.user.id) not in {a["id"] for a in other["auditors"]}
+
+
 def test_calendar_reminders_are_sent_once(eng: Engagement, audit: str, db: Session) -> None:  # noqa: F811
     soon = datetime.now(UTC) + timedelta(minutes=30)
     r = meeting(
@@ -623,6 +649,26 @@ def test_requests_are_tenant_isolated(
     other = create_audit(eng)["id"]
     foreign = new_request(eng, other)
     assert eng.lead.get(f"/audits/{audit}/requests/{foreign['id']}").status_code == 404
+
+
+def test_client_contacts_for_the_audit_team_only(
+    eng: Engagement,  # noqa: F811
+    audit: str,
+    make_org: Any,
+    privileged: Any,  # noqa: F811
+) -> None:
+    r = eng.lead.get(f"/audits/{audit}/client-contacts")
+    assert r.status_code == 200, r.text
+    ids = {u["id"] for u in r.json()}
+    assert {str(eng.client_admin.user.id), str(eng.client_user.user.id)} <= ids
+    assert str(eng.lead.user.id) not in ids
+    # The listed contact can be assigned a request.
+    req = new_request(eng, audit, assignee_user_id=str(eng.client_user.user.id))
+    assert req["assignee"]["id"] == str(eng.client_user.user.id)
+    # The client side does not use this list; another tenant gets 404.
+    assert eng.client_admin.get(f"/audits/{audit}/client-contacts").status_code == 403
+    outsider = privileged(make_org(OrganizationKind.CLIENT, name="Other Client"), Role.CLIENT_ADMIN)
+    assert outsider.get(f"/audits/{audit}/client-contacts").status_code == 404
 
 
 # --------------------------------------------------------------------------- notifications
@@ -915,6 +961,35 @@ def test_remediation_lifecycle_requires_auditor_verification(
     assert all(h["actor_side"] in ("provider", "client") for h in life["history"])
     verified_by = next(h for h in life["history"] if h["to_status"] == "VERIFIED")
     assert verified_by["actor_side"] == "provider"
+
+
+def test_conversation_subjects_follow_client_visibility(vuln_env: Any) -> None:
+    from tests.test_vuln_workflow import confirm
+
+    env = vuln_env
+    env.correlate()
+    mid = env.only_match()["id"]
+    conv = f"/audits/{env.audit_id}/conversations"
+    # Before confirmation the match is invisible to the client: not offered, and a
+    # conversation on it is refused even with the id.
+    lead_opts = env.e.lead.get(f"{conv}/subjects?subject_type=vulnerability").json()
+    assert [o["id"] for o in lead_opts] == [mid] and lead_opts[0]["label"].startswith("CVE-")
+    assert env.e.client_admin.get(f"{conv}/subjects?subject_type=vulnerability").json() == []
+    r = env.e.client_admin.post(
+        conv, json={"subject_type": "vulnerability", "subject_id": mid, "title": "Question"}
+    )
+    assert r.status_code == 422 and code(r) == "conversation.invalid_subject"
+    confirm(env, mid)
+    client_opts = env.e.client_admin.get(f"{conv}/subjects?subject_type=vulnerability").json()
+    assert [o["id"] for o in client_opts] == [mid]
+    r = env.e.client_admin.post(
+        conv, json={"subject_type": "vulnerability", "subject_id": mid, "title": "Question"}
+    )
+    assert r.status_code in (200, 201), r.text
+    # Provider-only subjects are never offered to the client.
+    assert env.e.client_admin.get(f"{conv}/subjects?subject_type=finding").json() == []
+    audit_opts = env.e.client_admin.get(f"{conv}/subjects?subject_type=audit").json()
+    assert [o["id"] for o in audit_opts] == [env.audit_id]
 
 
 def test_failed_retest_reopens_and_accepted_risk_keeps_finding(

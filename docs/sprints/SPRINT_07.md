@@ -451,3 +451,14 @@ Vault and the pilot were not touched. See the final report for the measured resu
 - **Not changed by this acceptance:**
   - the product is **not production-ready**;
   - Sprint 08 starts only on an explicit request.
+
+## 11. Follow-up
+
+The declared UI limitations of §8 were repaired in Sprint 07.1
+(`docs/sprints/SPRINT_07_1.md`):
+- the calendar filter pickers;
+- client contacts as request assignees and meeting attendees;
+- the conversation subject picker;
+- one continuous E2E flow.
+
+The other limitations remain.

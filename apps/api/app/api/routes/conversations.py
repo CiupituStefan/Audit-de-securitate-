@@ -26,6 +26,7 @@ from app.schemas.operations import (
     OperationFileOut,
     ReceiptCreate,
     ReceiptOut,
+    SubjectOption,
 )
 from app.services import audits as svc
 from app.services.engagement_access import AuditAccess, load_audit_access
@@ -142,6 +143,19 @@ def list_conversations(
             c for c in rows if conv_ops.client_may_see_subject(db, c.subject_type, c.subject_id)
         ]
     return _conv_out(db, rows, auth.user.id)
+
+
+@router.get("/subjects", response_model=list[SubjectOption])
+def conversation_subjects(
+    audit_id: uuid.UUID, auth: CurrentAuth, db: DB, subject_type: ConversationSubject
+) -> list[SubjectOption]:
+    """What a conversation can be opened on, for the subject picker: only subjects of
+    this audit that the caller may see."""
+    access = load_audit_access(db, auth, audit_id)
+    return [
+        SubjectOption(id=i, label=label)
+        for i, label in conv_ops.subject_options(db, access.audit, subject_type, access.side)
+    ]
 
 
 @router.post("", response_model=ConversationOut)

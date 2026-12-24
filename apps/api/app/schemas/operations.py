@@ -22,7 +22,7 @@ from app.core.operations import (
     TaskPriority,
     TaskStatus,
 )
-from app.schemas.audits import UserRef
+from app.schemas.audits import OrgRef, UserRef
 from app.schemas.common import ApiModel
 
 
@@ -319,6 +319,16 @@ class DashboardOut(ApiModel):
     counters: list[Counter]
     items: dict[str, list[dict[str, Any]]]
     limitations: list[str] = Field(default_factory=list)
+
+
+class SubjectOption(ApiModel):
+    id: uuid.UUID
+    label: str
+
+
+class CalendarFiltersOut(ApiModel):
+    auditors: list[UserRef]
+    clients: list[OrgRef]
 
 
 class EmailDeliveryOut(ApiModel):

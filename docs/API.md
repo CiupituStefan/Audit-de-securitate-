@@ -703,3 +703,14 @@ All endpoints require an authenticated session with MFA and the CSRF header on w
 `GET /audits/{id}` → `permissions` gains UI hints: `manage_tasks`, `work_tasks`,
 `manage_calendar`, `manage_requests`, `respond_requests`, `post_messages`,
 `remediate`.
+
+## Sprint 07.1 — additions
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/calendar/filters` | session | `{auditors: UserRef[], clients: OrgRef[]}`: the choices for the per-auditor and per-client calendar views, scoped like `GET /calendar` (team-scoped auditors and clients get only themselves) |
+| GET | `/audits/{id}/client-contacts` | provider side, request:manage or calendar:manage | active members of the audit's client organisation (request assignee, meeting attendee); 403 for the client side, 404 outside the tenant |
+| GET | `/audits/{id}/conversations/subjects?subject_type=` | audit read | `[{id, label}]`: subjects of this audit a conversation can be opened on. The client gets only client-visible ones (no findings or tasks, confirmed vulnerabilities only, published reports only) |
+
+**Change:** a client can open or see a conversation on a vulnerability or remediation
+only when the match has been confirmed by an auditor.

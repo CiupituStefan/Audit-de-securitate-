@@ -51,7 +51,8 @@ dar serverul are ultimul cuvânt.
   mereu împreună cu fusul.
 - **Suprapuneri.** Un participant nu poate fi în două întâlniri în același timp;
   platforma refuză programarea.
-- **Vizibilitate.** „Doar echipa de audit” sau „Echipa și clientul”.
+- **Vizibilitate.** „Doar echipa de audit” sau „Echipa și clientul”. Persoanele de
+  la client pot fi invitate doar la evenimentele vizibile clientului.
 - **Reprogramare și anulare.** „Reprogramează” păstrează durata dacă schimbați doar
   începutul. „Anulează evenimentul” cere un motiv. Ambele rămân în istoric.
 - **Memento.** Se trimite cu numărul de minute ales înainte de început.
@@ -65,7 +66,7 @@ dar serverul are ultimul cuvânt.
 ### Solicitări către client
 
 - **Echipa de audit** creează o solicitare (document, clarificare sau dovadă) cu
-  termen de răspuns.
+  termen de răspuns și, opțional, o persoană responsabilă de la client.
 - **Clientul:**
   - încarcă fișiere (scanate antivirus, cu tipul verificat după conținut și
     dimensiune limitată; se pot încărca versiuni noi);
@@ -81,8 +82,9 @@ dar serverul are ultimul cuvânt.
 
 ### Conversații
 
-- **Subiect.** Fiecare conversație este legată de audit, o solicitare, o remediere,
-  un raport sau (doar pentru echipă) o constatare sau o sarcină.
+- **Subiect.** Fiecare conversație este legată de audit, o solicitare, o
+  vulnerabilitate, o remediere, un raport sau (doar pentru echipă) o constatare sau o
+  sarcină. Subiectul se alege dintr-o listă care conține doar ce aveți dreptul să vedeți.
 - **Conversațiile interne** sunt vizibile doar echipei de audit.
 - **Mesajele** nu pot fi editate sau șterse.
 - **Atașamente.** Se pot adăuga fișiere (scanate antivirus).
@@ -135,5 +137,3 @@ Fiecare utilizator vede doar panourile rolului său, calculate de server:
 
 - Nu există un flux formal de contestare a constatărilor.
 - Nu există calendar extern și nici notificări push.
-- Filtrele „pe auditor” și „pe client” din calendarul general primesc un
-  identificator.

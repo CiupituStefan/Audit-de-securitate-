@@ -798,3 +798,16 @@ PASS.
   database only (no user input) and put no secrets in notification parameters.
 - **Technical operations.** Sprint 07 adds no operation on assets; the authorization
   gate and scope verification (Sprint 04) are unchanged.
+
+## Sprint 07.1 — fix
+
+- **Conversations on unconfirmed matches.** Before 07.1, a client user who knew the
+  identifier of a CVE match (or of its remediation) could open a conversation on it
+  before an auditor confirmed it, which revealed that the match exists. The client may
+  now use vulnerability and remediation subjects only when the match status is
+  client-visible. This applies to opening, listing and the subject picker. It is tested
+  in `test_conversation_subjects_follow_client_visibility`.
+- **New read endpoints, each scoped on the server:**
+  - `/calendar/filters`: the same scope as `/calendar`;
+  - `/audits/{id}/client-contacts`: provider side, request or calendar managers only;
+  - `/conversations/subjects`: the same rules as opening a conversation.

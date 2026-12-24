@@ -34,18 +34,21 @@ export function CalendarPanel({
   auditId,
   events,
   people,
+  clientPeople = [],
   canManage,
 }: {
   auditId: string;
   events: CalendarEvent[];
   people: UserRef[];
+  /** Client contacts: invited only to meetings visible to the client. */
+  clientPeople?: UserRef[];
   canManage: boolean;
 }) {
   const t = useTranslations("Operations");
   return (
     <div className="flex flex-col gap-4">
       <p className="text-xs text-muted-foreground">{t("calendar.noExternal")}</p>
-      {canManage ? <NewEvent auditId={auditId} people={people} /> : null}
+      {canManage ? <NewEvent auditId={auditId} people={people} clientPeople={clientPeople} /> : null}
       <EventList auditId={auditId} events={events} canManage={canManage} />
     </div>
   );
@@ -182,7 +185,7 @@ function EventRow({ auditId, event, canManage, showAudit }: { auditId: string; e
   );
 }
 
-function NewEvent({ auditId, people }: { auditId: string; people: UserRef[] }) {
+function NewEvent({ auditId, people, clientPeople }: { auditId: string; people: UserRef[]; clientPeople: UserRef[] }) {
   const t = useTranslations("Operations");
   const tc = useTranslations("Common");
   const locale = useLocale();
@@ -281,7 +284,11 @@ function NewEvent({ auditId, people }: { auditId: string; people: UserRef[] }) {
             <Input value={tz} onChange={(e) => setTz(e.target.value)} maxLength={64} />
           </Field>
           <Field id="ev-visibility" label={t("calendar.visibility")}>
-            <Select value={visibility} onChange={(e) => setVisibility(e.target.value as "team" | "engagement")}>
+            <Select value={visibility} onChange={(e) => {
+                const v = e.target.value as "team" | "engagement";
+                setVisibility(v);
+                if (v === "team") setAttendees((a) => a.filter((id) => !clientPeople.some((c) => c.id === id)));
+              }}>
               <option value="team">{t("calendar.visibilities.team")}</option>
               <option value="engagement">{t("calendar.visibilities.engagement")}</option>
             </Select>
@@ -297,11 +304,11 @@ function NewEvent({ auditId, people }: { auditId: string; people: UserRef[] }) {
               <Textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={4000} rows={2} />
             </Field>
           </div>
-          {people.length > 0 ? (
+          {people.length > 0 || (visibility === "engagement" && clientPeople.length > 0) ? (
             <fieldset className="sm:col-span-2">
               <legend className="text-sm font-medium">{t("calendar.attendees")}</legend>
               <div className="mt-2 flex flex-wrap gap-3">
-                {people.map((p) => (
+                {[...people, ...(visibility === "engagement" ? clientPeople : [])].map((p) => (
                   <label key={p.id} className="flex items-center gap-2 text-sm">
                     <input
                       type="checkbox"

@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.7.1] — 2026-12-24 — Sprint 07.1: repairs
+
+### Added
+- `GET /calendar/filters`, `GET /audits/{id}/client-contacts` and
+  `GET /audits/{id}/conversations/subjects`, with pickers in the calendar, request,
+  meeting and conversation forms.
+- E2E `full-flow.spec.ts`: one continuous engagement from audit creation to report
+  approval.
+- Web unit-test coverage (`npm run test:coverage`, also in CI).
+
+### Fixed
+- A client could open a conversation on a CVE match or remediation not yet confirmed
+  by an auditor; now refused, and hidden from the client's lists.
+- `DEVELOPMENT_ROADMAP.md` brought up to date.
+
 ## [0.7.0] — 2026-12-23 — Sprint 07: audit operations, client delivery & platform workflow
 
 ### Added

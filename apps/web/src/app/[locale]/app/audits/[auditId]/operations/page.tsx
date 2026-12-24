@@ -66,6 +66,12 @@ export default async function AuditOperationsPage({ params, searchParams }: Prop
     const team = await load<TeamMember[]>(`/audits/${audit.id}/team`, locale);
     if (team.ok) people = team.data.filter((m) => m.effective !== false).map((m) => m.user);
   }
+  // Client contacts, for request assignees and engagement meetings (provider side only).
+  let clientPeople: UserRef[] = [];
+  if (!clientView && ((tab === "requests" && p.manage_requests) || (tab === "calendar" && p.manage_calendar))) {
+    const contacts = await load<UserRef[]>(`/audits/${audit.id}/client-contacts`, locale);
+    if (contacts.ok) clientPeople = contacts.data;
+  }
 
   let body: React.ReactNode;
   const base = `/app/audits/${audit.id}/operations`;
@@ -138,7 +144,7 @@ export default async function AuditOperationsPage({ params, searchParams }: Prop
           <RequestsPanel
             auditId={audit.id}
             requests={res.data.items}
-            clientPeople={[]}
+            clientPeople={clientPeople}
             canManage={!!p.manage_requests && !closed}
             canRespond={!!p.respond_requests && !closed}
             today={today}
@@ -153,7 +159,7 @@ export default async function AuditOperationsPage({ params, searchParams }: Prop
     body = !res.ok ? (
       <Alert variant="error">{t("loadError")}</Alert>
     ) : (
-      <CalendarPanel auditId={audit.id} events={res.data} people={people} canManage={!!p.manage_calendar && !closed} />
+      <CalendarPanel auditId={audit.id} events={res.data} people={people} clientPeople={clientPeople} canManage={!!p.manage_calendar && !closed} />
     );
   } else {
     const res = await load<Conversation[]>(`/audits/${audit.id}/conversations`, locale);
