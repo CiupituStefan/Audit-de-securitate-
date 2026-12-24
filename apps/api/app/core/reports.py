@@ -16,6 +16,7 @@ class ReportKind(StrEnum):
     TECHNICAL = "technical"
     COMPLIANCE = "compliance"
     EVIDENCE_ANNEX = "evidence_annex"
+    RISK_REGISTER = "risk_register"  # Sprint 09
 
 
 class ReportLanguage(StrEnum):

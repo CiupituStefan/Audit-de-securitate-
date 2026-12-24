@@ -1,0 +1,199 @@
+{
+  "title": {
+    "ro": "Metodologie de risc 5 × 5 (exemplu)",
+    "en": "5 × 5 risk methodology (example)"
+  },
+  "description": {
+    "ro": "Exemplu sintetic scris pentru această platformă. Adaptați-l înainte de folosire; nu reproduce textul niciunui standard.",
+    "en": "Synthetic example written for this platform. Adapt it before use; it reproduces no standard's text."
+  },
+  "likelihood": [
+    {
+      "value": 1,
+      "label": {
+        "ro": "Rară",
+        "en": "Rare"
+      },
+      "description": {
+        "ro": "Puțin probabil să se producă în următorii 5 ani.",
+        "en": "Unlikely to happen within the next 5 years."
+      }
+    },
+    {
+      "value": 2,
+      "label": {
+        "ro": "Puțin probabilă",
+        "en": "Unlikely"
+      },
+      "description": {
+        "ro": "Se poate produce o dată la câțiva ani.",
+        "en": "Could happen once every few years."
+      }
+    },
+    {
+      "value": 3,
+      "label": {
+        "ro": "Posibilă",
+        "en": "Possible"
+      },
+      "description": {
+        "ro": "Se poate produce o dată pe an.",
+        "en": "Could happen about once a year."
+      }
+    },
+    {
+      "value": 4,
+      "label": {
+        "ro": "Probabilă",
+        "en": "Likely"
+      },
+      "description": {
+        "ro": "Se poate produce de mai multe ori pe an.",
+        "en": "Could happen several times a year."
+      }
+    },
+    {
+      "value": 5,
+      "label": {
+        "ro": "Aproape sigură",
+        "en": "Almost certain"
+      },
+      "description": {
+        "ro": "Se produce sau este așteptată lunar.",
+        "en": "Happens or is expected monthly."
+      }
+    }
+  ],
+  "impact": [
+    {
+      "value": 1,
+      "label": {
+        "ro": "Neglijabil",
+        "en": "Negligible"
+      },
+      "description": {
+        "ro": "Efect minor, fără întreruperi.",
+        "en": "Minor effect, no disruption."
+      }
+    },
+    {
+      "value": 2,
+      "label": {
+        "ro": "Minor",
+        "en": "Minor"
+      },
+      "description": {
+        "ro": "Întrerupere scurtă, recuperare ușoară.",
+        "en": "Short disruption, easy recovery."
+      }
+    },
+    {
+      "value": 3,
+      "label": {
+        "ro": "Moderat",
+        "en": "Moderate"
+      },
+      "description": {
+        "ro": "Întrerupere de ore, pierderi limitate.",
+        "en": "Disruption of hours, limited loss."
+      }
+    },
+    {
+      "value": 4,
+      "label": {
+        "ro": "Major",
+        "en": "Major"
+      },
+      "description": {
+        "ro": "Întrerupere de zile, obligații legale afectate.",
+        "en": "Disruption of days, legal obligations affected."
+      }
+    },
+    {
+      "value": 5,
+      "label": {
+        "ro": "Sever",
+        "en": "Severe"
+      },
+      "description": {
+        "ro": "Afectează continuitatea organizației.",
+        "en": "Threatens the organisation's continuity."
+      }
+    }
+  ],
+  "matrix": [
+    [
+      "low",
+      "low",
+      "low",
+      "medium",
+      "medium"
+    ],
+    [
+      "low",
+      "low",
+      "medium",
+      "medium",
+      "high"
+    ],
+    [
+      "low",
+      "medium",
+      "medium",
+      "high",
+      "high"
+    ],
+    [
+      "medium",
+      "medium",
+      "high",
+      "high",
+      "critical"
+    ],
+    [
+      "medium",
+      "high",
+      "high",
+      "critical",
+      "critical"
+    ]
+  ],
+  "categories": [
+    {
+      "key": "operational",
+      "label": {
+        "ro": "Operațional",
+        "en": "Operational"
+      }
+    },
+    {
+      "key": "financial",
+      "label": {
+        "ro": "Financiar",
+        "en": "Financial"
+      }
+    },
+    {
+      "key": "legal",
+      "label": {
+        "ro": "Legal / reglementar",
+        "en": "Legal / regulatory"
+      }
+    },
+    {
+      "key": "reputational",
+      "label": {
+        "ro": "Reputațional",
+        "en": "Reputational"
+      }
+    },
+    {
+      "key": "personal_data",
+      "label": {
+        "ro": "Date personale",
+        "en": "Personal data"
+      }
+    }
+  ],
+  "acceptance_threshold": "medium"
+}

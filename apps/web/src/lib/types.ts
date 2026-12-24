@@ -188,6 +188,10 @@ export interface AuditPermissions {
   remediate?: boolean;
   manage_questionnaires?: boolean;
   answer_questionnaires?: boolean;
+  // Sprint 09 — risk register (UI hints only).
+  manage_risks?: boolean;
+  approve_risks?: boolean;
+  respond_risks?: boolean;
 }
 
 export interface AuditDetail extends Audit {

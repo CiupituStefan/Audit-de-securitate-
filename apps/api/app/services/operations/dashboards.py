@@ -28,6 +28,7 @@ from app.core.operations import (
 from app.core.questionnaires import WAITING_CLIENT_Q, QuestionnaireStatus
 from app.core.rbac import OrganizationKind, Role
 from app.core.reports import RenderJobStatus, VersionStatus
+from app.core.risks import OPEN_RISK, RegisterStatus
 from app.core.technical import FindingStatus
 from app.core.technical import TaskStatus as TechTaskStatus
 from app.core.vuln import CLIENT_VISIBLE, SyncStatus, VulnStatus
@@ -35,6 +36,7 @@ from app.db.base import utcnow
 from app.models import (
     Audit,
     AuditQuestionnaire,
+    AuditRisk,
     AuditTask,
     AuditTeamMember,
     DocumentRequest,
@@ -46,11 +48,13 @@ from app.models import (
     Report,
     ReportRenderJob,
     ReportVersion,
+    RiskRegister,
     TechnicalFinding,
     TechnicalTask,
     User,
     VulnerabilityMatch,
 )
+from app.services.risks import register as risk_svc
 
 ACTIVE = [
     AuditStatus.APPROVED,
@@ -312,6 +316,8 @@ def lead(db: Session, auth: Auth) -> tuple[dict[str, int], dict[str, list[dict[s
             ),
         ),
     }
+    # Sprint 09: organisational risks.
+    counters.update(risk_svc.open_counts_for_audits(db, audits))
     deadlines = [
         {
             "task_id": str(t.id),
@@ -368,6 +374,8 @@ def reviewer(db: Session, auth: Auth) -> tuple[dict[str, int], dict[str, list[di
             1 for v, _ in pending if v.status == VersionStatus.REVIEWER_APPROVAL
         ),
         "contested_findings": _count(db, contested),
+        # Sprint 09: risk acceptances above the threshold waiting for this reviewer.
+        "risk_acceptances_pending": risk_svc.pending_acceptances_for(db, audits),
         "decisions_7d": _count(
             db,
             select(ReportVersion.id)
@@ -440,6 +448,19 @@ def client(db: Session, auth: Auth) -> tuple[dict[str, int], dict[str, list[dict
         "audits": len(audits),
         "open_requests": _count(db, open_requests),
         "open_questionnaires": _count(db, open_questionnaires),
+        # Sprint 09: open risks of shared registers that this user owns.
+        "risks_owned": _count(
+            db,
+            select(AuditRisk.id)
+            .join(RiskRegister, RiskRegister.id == AuditRisk.register_id)
+            .where(
+                AuditRisk.audit_id.in_(audits),
+                AuditRisk.client_organization_id.in_(orgs),
+                AuditRisk.owner_user_id == auth.user.id,
+                AuditRisk.status.in_(list(OPEN_RISK)),
+                RiskRegister.status == RegisterStatus.SHARED,
+            ),
+        ),
         "overdue_questionnaires": _count(
             db, open_questionnaires.where(AuditQuestionnaire.due_date < date.today())
         ),

@@ -5,6 +5,8 @@
 * document requests past their due date while still waiting for the client: EXPIRED;
 * questionnaires waiting for the client: deadline approaching (due today or tomorrow), once
   per due date (Sprint 08; a questionnaire never expires by itself);
+* risk treatments due today or tomorrow: the lead and, once shared, the owner, once per
+  due date (Sprint 09);
 * remediations past their due date and not implemented / verified / accepted:
   "remediation overdue", once per due date.
 
@@ -44,6 +46,7 @@ from app.models import (
 from app.services import notifications
 from app.services.operations import calendar as cal
 from app.services.operations import requests as req_ops
+from app.services.risks import register as risk_register
 
 _OVERDUE_EXEMPT = frozenset(
     {
@@ -65,6 +68,7 @@ def run(db: Session, now: datetime | None = None) -> dict[str, int]:
         "expired": 0,
         "overdue": 0,
         "questionnaires_due": 0,
+        "risk_treatments_due": 0,
     }
 
     # 1. Calendar reminders.
@@ -210,6 +214,9 @@ def run(db: Session, now: datetime | None = None) -> dict[str, int]:
         )
         q.due_notified_on = today
         counts["questionnaires_due"] += 1
+
+    # 4b. Risk treatment due dates (Sprint 09), once per due date.
+    counts["risk_treatments_due"] = risk_register.due_reminders(db, today)
 
     # 5. Overdue remediations.
     for rem in db.scalars(

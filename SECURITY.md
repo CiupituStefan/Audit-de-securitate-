@@ -839,3 +839,39 @@ PASS.
 - **Files.** Same pipeline as Sprint 07: real type, size, SHA-256, quarantine,
   mandatory scan, tenant prefix, safe download headers.
 - **Audit log.** Writes are recorded without answer values.
+
+
+## Sprint 09 — organisational risk register
+
+- **Nothing automatic.** No risk is created, rated, accepted or closed by the platform.
+  A level is always read from the frozen methodology matrix for a likelihood and an
+  impact chosen by an auditor. Linking a vulnerability, a finding, a compliance gap or
+  an answer changes neither the risk nor the source (tested in
+  `test_sources_inform_but_never_change_a_risk` and
+  `test_confirmed_vulnerability_is_a_source_and_suggestion_only`).
+- **Four eyes.** Only the client owner of a risk asks for an acceptance. At or below the
+  methodology threshold it is recorded at once; above it, only an independent reviewer
+  of the audit team decides (`risk:approve`, never the lead auditor). The service also
+  refuses the person who asked and the latest rater of the level used
+  (`risk.four_eyes`), and the database checks `decided_by <> requested_by`. Any change
+  to the risk withdraws a pending acceptance.
+- **Access.** Methodologies: provider organisation administrators and lead auditors;
+  other organisations get 404. Register: `load_audit_access` (404 outside the tenant),
+  `risk:manage` (provider, team-gated), `risk:approve` (team reviewer), `risk:respond`
+  (client). The client sees the register only once shared and only assessed risks; it
+  never sees the rating history, rationales, the internal history, internal notes,
+  compliance or questionnaire sources, or who reviewed its updates.
+- **Integrity.**
+  - A published methodology version is frozen by the service and the trigger
+    `risk_methodology_version_guard`; a register keeps the version it was created with.
+  - `risk_ratings`, `risk_events` and `risk_methodology_events` are append-only
+    (grants and trigger); the other risk tables are NO_DELETE.
+  - Every write uses an optimistic version (stale → 409); creation accepts
+    `Idempotency-Key`; numbering, the register and decisions are serialised (advisory
+    locks, unique indexes), tested under real concurrency in CI.
+- **Input.** Closed methodology grammar; bounded text; categories, assets, controls and
+  owners are checked against the methodology, the audit and the client organisation.
+  Text is rendered as text in React and escaped in the report (tested with an HTML
+  payload in backend, Vitest and E2E).
+- **Client contacts.** `GET /audits/{id}/client-contacts` now also serves provider users
+  with `risk:manage` on the audit, to name a client owner; it stays provider-only.

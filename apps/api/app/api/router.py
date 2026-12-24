@@ -21,6 +21,7 @@ from app.api.routes import (
     ownership,
     questionnaires,
     reports,
+    risks,
     signing,
     technical,
     users,
@@ -43,6 +44,8 @@ api_router.include_router(operations.global_router)
 api_router.include_router(conversations.router)
 api_router.include_router(questionnaires.template_router)
 api_router.include_router(questionnaires.router)
+api_router.include_router(risks.methodology_router)
+api_router.include_router(risks.router)
 api_router.include_router(dashboards.router)
 api_router.include_router(assets.router)
 api_router.include_router(ownership.router)

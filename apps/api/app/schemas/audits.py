@@ -131,6 +131,10 @@ class AuditPermissions(ApiModel):
     # Sprint 08 — UI hints only; every questionnaire endpoint re-checks server-side.
     manage_questionnaires: bool = False
     answer_questionnaires: bool = False
+    # Sprint 09 — UI hints only; every risk endpoint re-checks server-side.
+    manage_risks: bool = False
+    approve_risks: bool = False
+    respond_risks: bool = False
 
 
 class AuditOut(ApiModel):

@@ -993,6 +993,168 @@ def sec_client_information(c: Context) -> list[Block]:
     return blocks
 
 
+# --- organisational risk register (Sprint 09) -----------------------------------------------
+
+
+def _risk_level(c: Context, rating: dict[str, Any] | None) -> str:
+    if not rating:
+        return c.t("risk.none")
+    level = c.t(f"risk.level.{rating['level']}")
+    return f"{level} (P{rating['likelihood']} / I{rating['impact']})"
+
+
+def _label(c: Context, text: dict[str, str]) -> str:
+    return text.get(c.lang) or text["en"]
+
+
+def sec_risk_methodology(c: Context) -> list[Block]:
+    reg: dict[str, Any] | None = c.snapshot.get("risk_register")
+    blocks: list[Block] = [h(1, c.t("sec.risk_methodology"))]
+    if not reg:
+        return [*blocks, p(c.t("risk.no_register"))]
+    m = reg["methodology"]
+    blocks += [
+        p(c.t("risk.disclaimer"), "warning"),
+        p(
+            c.t(
+                "risk.methodology",
+                title=_label(c, m["title"]),
+                version=m["version"],
+                sha=(m["sha256"] or "")[:16],
+            )
+        ),
+        p(c.t("risk.threshold", level=c.t(f"risk.level.{m['acceptance_threshold']}"))),
+    ]
+    for axis in ("likelihood", "impact"):
+        blocks.append(
+            table(
+                [c.t(f"col.{axis}"), c.t("col.title"), c.t("col.description")],
+                [
+                    [
+                        str(x["value"]),
+                        _label(c, x["label"]),
+                        _label(c, x["description"]) if x.get("description") else "—",
+                    ]
+                    for x in m[axis]
+                ],
+                widths=[0.8, 1.8, 4.4],
+            )
+        )
+    return blocks
+
+
+def _heat_table(c: Context, reg: dict[str, Any], kind: str) -> Block:
+    grid = reg["maps"][kind]
+    impacts = reg["methodology"]["impact"]
+    rows = []
+    for li in range(len(grid) - 1, -1, -1):
+        rows.append(
+            [f"P{li + 1}"]
+            + [f"{c.t('risk.level.' + cell['level'])} ({cell['count']})" for cell in grid[li]]
+        )
+    return table([c.t("col.likelihood")] + [f"I{x['value']}" for x in impacts], rows)
+
+
+def sec_risk_heatmap(c: Context) -> list[Block]:
+    reg: dict[str, Any] | None = c.snapshot.get("risk_register")
+    blocks: list[Block] = [h(1, c.t("sec.risk_heatmap"))]
+    if not reg:
+        return [*blocks, p(c.t("risk.no_register"))]
+    counts = reg["counts"]
+    blocks += [p(c.t("risk.counts", **counts)), p(c.t("risk.map.axis"))]
+    for kind in ("inherent", "residual"):
+        blocks += [h(2, c.t(f"risk.map.{kind}")), _heat_table(c, reg, kind)]
+    return blocks
+
+
+def _risk_rows(c: Context, risks: list[dict[str, Any]]) -> list[list[str]]:
+    return [
+        [
+            f"{r['label']} — {r['title']}",
+            _risk_level(c, r["inherent"]),
+            _risk_level(c, r["residual"]),
+            c.t(f"risk.treatment.{r['treatment']}") if r["treatment"] else "—",
+            r["owner"] or "—",
+            r["due_date"] or "—",
+            c.t(f"risk.status.{r['status']}"),
+        ]
+        for r in risks
+    ]
+
+
+def _risk_head(c: Context) -> list[str]:
+    return [
+        c.t("col.org_risk"),
+        c.t("col.inherent"),
+        c.t("col.residual"),
+        c.t("col.treatment"),
+        c.t("col.owner"),
+        c.t("col.due"),
+        c.t("col.risk_status"),
+    ]
+
+
+def sec_risks(c: Context) -> list[Block]:
+    reg: dict[str, Any] | None = c.snapshot.get("risk_register")
+    blocks: list[Block] = [h(1, c.t("sec.risks"))]
+    if not reg:
+        return [*blocks, p(c.t("risk.no_register"))]
+    if not reg["risks"]:
+        return [*blocks, p(c.t("risk.no_risks"))]
+    categories = {x["key"]: _label(c, x["label"]) for x in reg["methodology"]["categories"]}
+    for r in reg["risks"]:
+        blocks.append(h(2, f"{r['label']} — {r['title']}"))
+        rows: list[tuple[str, str]] = [
+            (c.t("col.description"), c.v(r["description"])),
+            (c.t("risk.field.threat"), c.v(r["threat"])),
+            (c.t("risk.field.vulnerability"), c.v(r["vulnerability"])),
+            (c.t("risk.field.consequence"), c.v(r["consequence"])),
+            (
+                c.t("risk.field.categories"),
+                c.v([categories.get(k, k) for k in r["categories"]]),
+            ),
+            (c.t("risk.field.existing_controls"), c.v(r["existing_controls"])),
+            (
+                c.t("col.controls"),
+                c.v([f"{x['framework']} {x['control_id']}" for x in r["control_refs"]]),
+            ),
+            (c.t("col.inherent"), _risk_level(c, r["inherent"])),
+            (c.t("col.residual"), _risk_level(c, r["residual"])),
+            (c.t("col.risk_status"), c.t(f"risk.status.{r['status']}")),
+            (c.t("col.sources"), c.v([s["label"] for s in r["sources"]])),
+        ]
+        blocks.append(kv(rows))
+    return blocks
+
+
+def sec_risk_treatment(c: Context) -> list[Block]:
+    reg: dict[str, Any] | None = c.snapshot.get("risk_register")
+    blocks: list[Block] = [h(1, c.t("sec.risk_treatment"))]
+    if not reg:
+        return [*blocks, p(c.t("risk.no_register"))]
+    if not reg["risks"]:
+        return [*blocks, p(c.t("risk.no_risks"))]
+    blocks.append(table(_risk_head(c), _risk_rows(c, reg["risks"])))
+    for r in reg["risks"]:
+        if r["treatment_plan"]:
+            blocks.append(kv([(f"{r['label']} — {c.t('risk.field.plan')}", r["treatment_plan"])]))
+    return blocks
+
+
+def sec_risk_summary(c: Context) -> list[Block]:
+    """Short risk section of the compliance report (template v3)."""
+    reg: dict[str, Any] | None = c.snapshot.get("risk_register")
+    blocks: list[Block] = [h(1, c.t("sec.risk_summary"))]
+    if not reg:
+        return [*blocks, p(c.t("risk.no_register"))]
+    blocks += [p(c.t("risk.disclaimer"), "warning"), p(c.t("risk.counts", **reg["counts"]))]
+    if reg["risks"]:
+        blocks.append(table(_risk_head(c), _risk_rows(c, reg["risks"])))
+    else:
+        blocks.append(p(c.t("risk.no_risks")))
+    return blocks
+
+
 # --- registry ------------------------------------------------------------------------------
 
 Section = Callable[[Context], list[Block]]
@@ -1090,6 +1252,44 @@ TEMPLATES: dict[tuple[str, int], Template] = {
             {"identification", "frameworks", "client_information", "interpretation", "limitations"}
         ),
     ),
+    # Sprint 09: version 3 adds the organisational risks. Versions 1 and 2 stay unchanged.
+    ("compliance", 3): Template(
+        "compliance",
+        3,
+        (
+            ("identification", sec_identification),
+            ("scope", sec_scope),
+            ("frameworks", sec_frameworks),
+            ("controls", sec_controls),
+            ("compliance_deficiencies", sec_compliance_deficiencies),
+            ("compliance_recommendations", sec_compliance_recommendations),
+            ("not_applicable", sec_not_applicable),
+            ("client_information", sec_client_information),
+            ("risk_summary", sec_risk_summary),
+            ("interpretation", sec_interpretation),
+            ("limitations", sec_limitations),
+            ("conclusion", sec_conclusion),
+            ("annex", sec_annex),
+        ),
+        frozenset(
+            {"identification", "frameworks", "client_information", "interpretation", "limitations"}
+        ),
+    ),
+    ("risk_register", 1): Template(
+        "risk_register",
+        1,
+        (
+            ("identification", sec_identification),
+            ("scope", sec_scope),
+            ("risk_methodology", sec_risk_methodology),
+            ("risk_heatmap", sec_risk_heatmap),
+            ("risks", sec_risks),
+            ("risk_treatment", sec_risk_treatment),
+            ("limitations", sec_limitations),
+            ("conclusion", sec_conclusion),
+        ),
+        frozenset({"identification", "risk_methodology", "risk_heatmap", "limitations"}),
+    ),
     ("evidence_annex", 1): Template(
         "evidence_annex",
         1,
@@ -1105,8 +1305,9 @@ TEMPLATES: dict[tuple[str, int], Template] = {
 CURRENT_TEMPLATE: dict[ReportKind, tuple[str, int]] = {
     ReportKind.EXECUTIVE: ("executive", 1),
     ReportKind.TECHNICAL: ("technical", 1),
-    ReportKind.COMPLIANCE: ("compliance", 2),
+    ReportKind.COMPLIANCE: ("compliance", 3),
     ReportKind.EVIDENCE_ANNEX: ("evidence_annex", 1),
+    ReportKind.RISK_REGISTER: ("risk_register", 1),
 }
 
 

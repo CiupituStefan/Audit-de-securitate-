@@ -75,6 +75,10 @@ TABLE_CLASSES: dict[str, str] = {
     "questionnaire_template_events": APPEND_ONLY,
     "questionnaire_events": APPEND_ONLY,
     "questionnaire_control_links": APPEND_ONLY,
+    # Sprint 09: risk history, every rating ever given
+    "risk_methodology_events": APPEND_ONLY,
+    "risk_events": APPEND_ONLY,
+    "risk_ratings": APPEND_ONLY,
     # state machines guarded by triggers: updated, never deleted
     "report_versions": NO_DELETE,
     "report_signatures": NO_DELETE,
@@ -92,6 +96,15 @@ TABLE_CLASSES: dict[str, str] = {
     "questionnaire_template_versions": NO_DELETE,
     "audit_questionnaires": NO_DELETE,
     "questionnaire_answers": NO_DELETE,
+    # Sprint 09: methodologies archived, versions frozen (trigger), risks closed,
+    # sources unlinked (removed_at), acceptances withdrawn: never deleted
+    "risk_methodologies": NO_DELETE,
+    "risk_methodology_versions": NO_DELETE,
+    "risk_registers": NO_DELETE,
+    "audit_risks": NO_DELETE,
+    "risk_sources": NO_DELETE,
+    "risk_acceptances": NO_DELETE,
+    "risk_client_updates": NO_DELETE,
     # written by migrations only
     "alembic_version": READ_ONLY,
     # R27 watchdog baselines: recorded by the migrator (db-grants), never by the

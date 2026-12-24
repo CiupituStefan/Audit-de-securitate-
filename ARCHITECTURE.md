@@ -268,3 +268,36 @@ Full description: `docs/sprints/SPRINT_08.md`.
 - **Frontend.** `/app/questionnaires` (library and editor), the audit operations tab
   `questionnaires`, and "Client answers by control" on the compliance page. Components
   are in `src/components/questionnaires/`.
+
+
+## Sprint 09 — organisational risk register
+
+Full description: `docs/sprints/SPRINT_09.md`.
+
+- **Core.** `app/core/risks.py`: levels, statuses and transitions, treatments, source
+  and update kinds, the methodology grammar (`validate_methodology`: 3–5 levels per
+  scale, RO/EN labels, a monotonic matrix of levels, 1–12 impact categories, an
+  acceptance threshold) and the matrix lookup (`level_of`, `needs_approval`,
+  `heat_map`). The web mirror is `src/lib/risk.ts`; both are checked against the same
+  cases.
+- **Storage.** A methodology version stores its definition as one JSONB document
+  (SHA-256 when published, frozen by the trigger `risk_methodology_version_guard`).
+  One `risk_registers` row per audit points to the frozen version it was created with.
+  A risk (`audit_risks`, `RSK-nnn`) keeps its current inherent and residual rating;
+  every rating is also appended to `risk_ratings`. Sources (`risk_sources`) are links
+  with a frozen label, never copies of data. Acceptances (`risk_acceptances`), client
+  updates (`risk_client_updates`) and events (`risk_events`, append-only) complete it.
+- **Services.** `app/services/risks/methodologies.py` (library, versions, publication)
+  and `register.py` (register, risks, ratings, transitions, sources, suggestions,
+  acceptance with four eyes, client updates, report section, dashboard counters,
+  reminders). Routes: `app/api/routes/risks.py`.
+- **Links to other modules.** Sources point to confirmed vulnerability matches,
+  confirmed technical findings, compliance gaps and reviewed questionnaire answers;
+  linking one changes nothing in the risk or in the source. The report snapshot gains
+  `risk_register`; the new report kind `risk_register` (template v1) and compliance
+  template v3 (v2 plus a risk summary) use it, v1 and v2 are unchanged. Dashboards and
+  `operations-maintenance` gain risk counters and treatment due-date reminders.
+- **Frontend.** `/app/risk-methodologies` (library and editor with the matrix),
+  the audit tab "Risks" (`/app/audits/[id]/risks`: register, heat maps, risk list and
+  panel, ratings with a matrix preview, status, sources from suggestions, acceptance,
+  client updates, history). Components are in `src/components/risks/`.

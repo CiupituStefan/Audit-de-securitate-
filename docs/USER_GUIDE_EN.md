@@ -120,6 +120,37 @@ has the final say.
   control" shows them next to the assessment form; the status is always the auditor's
   decision. The compliance report has a section "Information provided by the client".
 
+### Risk register
+
+- **Methodologies** (the "Risk methodologies" menu; provider organisation
+  administrators and lead auditors): a methodology defines the likelihood scale, the
+  impact scale (3–5 levels, in Romanian and English), the matrix (the level of each
+  likelihood × impact pair: low, medium, high, critical) and the acceptance threshold.
+  A new methodology starts from the platform's synthetic 5×5 example; adapt it before
+  use. "Publish" freezes the version.
+- **The register** (the audit's "Risks" tab): choose a published version and create the
+  register; an audit has one register. It stays internal until "Share with the client".
+- **Risks** are added by hand (title, description, threat, vulnerability, consequence,
+  impact categories). The platform never creates a risk by itself.
+- **Rating.** Choose the likelihood and the impact; the level is read from the matrix
+  and shown before you save. Every rating (inherent or residual) is kept with its
+  rationale. The residual risk is rated once the treatment is planned.
+- **Treatment.** "Treatment planned" needs a treatment (mitigate, transfer, avoid,
+  accept), an owner from the client organisation, a due date and (except to accept) a
+  plan.
+- **Sources.** You can link confirmed vulnerabilities and findings, compliance gaps and
+  reviewed answers as evidence, from the suggestion list. A source never changes the
+  level, the treatment or the status of a risk.
+- **The client** sees the assessed risks of a shared register. Anyone may comment; the
+  risk owner may propose a treatment, report progress and ask to accept the risk. The
+  audit team applies or declines proposals.
+- **Acceptance.** Within the threshold, the owner's acceptance is recorded at once.
+  Above it, only an independent reviewer of the team (not the lead auditor) approves or
+  rejects it (a rejection needs a note). Any change to the risk withdraws a pending
+  acceptance.
+- **The "Risk register" report** contains the methodology, the inherent and residual
+  heat maps, the risks and their treatment; the compliance report has a risk summary.
+
 ## Remediation (vulnerability page)
 
 The "Remediation lifecycle" card shows the current stage:
@@ -166,3 +197,4 @@ Each user sees only the dashboards of their role, computed by the server:
 - There is no formal contestation workflow for findings.
 - There is no external calendar and no push notifications.
 - Questionnaire templates cannot be imported or exported; answers are not scored.
+- The risk register is per audit (it does not span audits); there is no quantitative analysis (monetary loss).

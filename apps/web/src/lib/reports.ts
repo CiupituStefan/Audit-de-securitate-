@@ -4,7 +4,7 @@
  * the `allowed_actions` hints only decide which controls are shown.
  */
 
-export const REPORT_KINDS = ["executive", "technical", "compliance", "evidence_annex"] as const;
+export const REPORT_KINDS = ["executive", "technical", "compliance", "evidence_annex", "risk_register"] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
 
 export const VERSION_STATUSES = [

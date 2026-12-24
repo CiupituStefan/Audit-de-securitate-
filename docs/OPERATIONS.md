@@ -1929,3 +1929,25 @@ No rebuild or redeployment of the pilot images is needed.
 - **Concurrency suite.** CI runs `tests/test_questionnaire_concurrency.py` with the
   other concurrency suites (`CA_RUN_CONCURRENCY=1`).
 - **No external services** are added.
+
+
+## 29. Sprint 09 — organisational risk register
+
+- **Migration.** Revision `0014` adds tables only (methodologies, versions, methodology
+  events, registers, risks, ratings, sources, acceptances, client updates, risk events)
+  and the function `risk_methodology_version_guard()`. Deploy order, unchanged:
+  1. `alembic upgrade head` (migrator role);
+  2. `python -m app.cli db-grants` (APPEND_ONLY for `risk_ratings`, `risk_events` and
+     `risk_methodology_events`, NO_DELETE for the others);
+  3. start the API and the worker.
+
+  Rollback: `alembic downgrade 0013` drops the risk data: take a backup first.
+- **Scheduled work.** The existing `operations-maintenance` task now also reminds the
+  lead and, once the register is shared, the owner of risk treatments due today or
+  tomorrow (once per due date; `risk_treatments_due` in its counts).
+- **Reports.** New report kind `risk_register` (template v1). Compliance reports now use
+  template v3 (v2 plus a risk summary); earlier versions render with the template they
+  were generated with.
+- **Concurrency suite.** CI runs `tests/test_risk_concurrency.py` with the other
+  concurrency suites (`CA_RUN_CONCURRENCY=1`).
+- **No external services** are added.

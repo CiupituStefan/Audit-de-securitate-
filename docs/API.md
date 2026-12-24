@@ -759,3 +759,52 @@ The definition is a closed JSON grammar (`app/core/questionnaires.py`): `title`,
 | GET | `/questionnaires/control-counts` | provider side | |
 
 New audit permission hints: `manage_questionnaires`, `answer_questionnaires`.
+
+
+## Sprint 09 — organisational risk register
+
+Full description: `docs/sprints/SPRINT_09.md`. Sources never set a level, a treatment
+or a status; nothing is created, rated or closed automatically.
+
+### Methodology library (provider organisation administrators and lead auditors)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/risk-methodologies?include_archived=` | methodologies of the provider organisations where the caller has `risk:manage` (others: empty list) |
+| POST | `/organizations/{org_id}/risk-methodologies` | `{name, from_starter?, definition?}`; version 1 is a DRAFT (the synthetic 5×5 starter by default). Not a member: 404; client organisation or no permission: 403 |
+| GET | `/risk-methodologies/{id}` | with version summaries; 404 outside the caller's organisations |
+| GET / PUT | `/risk-methodologies/{id}/versions/{vid}` | PUT `{revision, definition}` only on a DRAFT (409 `risk.version_frozen` otherwise; stale revision 409) |
+| POST | `.../versions/{vid}/publish` | `{revision}`; computes the SHA-256 of the canonical definition |
+| POST | `.../versions/{vid}/retire` | PUBLISHED → RETIRED; registers that use it keep working |
+| POST | `/risk-methodologies/{id}/versions` | new DRAFT copied from the latest (409 `risk.draft_exists`) |
+| POST | `/risk-methodologies/{id}/archive` | |
+| GET | `/risk-methodologies/{id}/history` | append-only |
+
+The definition is a closed JSON grammar (`app/core/risks.py`): `title {ro,en}`,
+`description?`, `likelihood[]` and `impact[]` (3–5 items `{value, label {ro,en},
+description?}` numbered from 1), `matrix` (one row per likelihood, one level per impact;
+`low` / `medium` / `high` / `critical`, non-decreasing to the right and upwards),
+`categories[]` (1–12 `{key, label}`) and `acceptance_threshold`. Errors carry `where`.
+
+### In an audit (`/audits/{audit_id}`)
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/risk-methodology-versions` | risk:manage | published versions of the audit's provider |
+| GET | `/risk-register` | audit read | with methodology, heat maps (`inherent`, `residual`), counts and risks; the client: 404 until shared, then only assessed risks |
+| POST | `/risk-register` | risk:manage | `{methodology_version_id}`; one per audit (409 `risk.register_exists`) |
+| POST | `/risk-register/share` | risk:manage | `{version}`; notifies the client |
+| GET | `/risk-register/history` · `/risk-register/suggestions` | provider side | suggestions: confirmed high / critical vulnerabilities and findings, compliance gaps, reviewed answers not yet linked |
+| POST | `/risks` | risk:manage | `{title, description?, threat?, vulnerability?, consequence?, categories?, asset_ids?, existing_controls?, control_refs?, treatment?, treatment_plan?, owner_user_id?, due_date?}`, `Idempotency-Key`; numbered `RSK-nnn` |
+| GET / PATCH | `/risks/{rid}` | read / risk:manage | PATCH `{version, ...fields}` |
+| POST | `/risks/{rid}/ratings` | risk:manage | `{version, kind: inherent|residual, likelihood, impact, rationale}`; the level comes from the matrix; residual only from TREATMENT_PLANNED on |
+| POST | `/risks/{rid}/status` | risk:manage | `{version, status, note?}`; TREATMENT_PLANNED needs treatment, owner, due date (and a plan unless `accept`); MONITORED needs a residual rating; CLOSED needs a reason |
+| POST | `/risks/{rid}/sources` · `/sources/{sid}/remove` | risk:manage | `{kind, source_id, note?}`; links only |
+| POST | `/risks/{rid}/acceptance` | risk:respond (the owner) | `{version, justification, review_until?}`; within the threshold: approved at once; above: PENDING |
+| POST | `/risks/{rid}/acceptance/decision` | risk:approve (team reviewer, not the lead) | `{decision: approve|reject, note?}`; a reject needs a note; 403 `risk.four_eyes` for the requester or the latest rater |
+| POST | `/risks/{rid}/updates` | risk:respond | `{kind: comment|treatment_proposal|progress, body, proposed_treatment?, proposed_due_date?}`; proposals and progress only from the owner |
+| POST | `/risks/{rid}/updates/{uid}/review` | risk:manage | `{version, decision: apply|decline, note?}` |
+| GET | `/risks/{rid}/history` | provider side | 404 for the client |
+
+`GET /audits/{id}` permissions gain the UI hints `manage_risks`, `approve_risks` and
+`respond_risks`. Report kind `risk_register` is added to `POST /audits/{id}/reports`.

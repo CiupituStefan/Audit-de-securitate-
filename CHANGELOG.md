@@ -4,6 +4,47 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.9.0] — 2026-12-24 — Sprint 09: organisational risk register
+
+### Added
+- Migration `0014`: risk methodologies, versions (definition JSONB, SHA-256 when
+  published), methodology events, risk registers (one per audit), risks (`RSK-nnn`),
+  ratings, sources, acceptances, client updates and risk events. Published versions are
+  frozen by the trigger `risk_methodology_version_guard`; ratings and events are
+  append-only.
+- A closed methodology grammar (3–5 level likelihood and impact scales in RO/EN, a
+  monotonic matrix of low / medium / high / critical, impact categories, an acceptance
+  threshold) and a synthetic 5×5 starter methodology.
+- Methodology library API (create, edit draft, publish, retire, new version, archive,
+  history) for provider organisation administrators and lead auditors.
+- Risk register in an audit: create from a published version, share with the client,
+  risks with threat / vulnerability / consequence / categories / assets / controls,
+  inherent and residual ratings read from the matrix, status workflow, treatment with a
+  client owner and due date, sources (confirmed vulnerabilities and findings,
+  compliance gaps, reviewed answers) as links only, suggestions, history;
+  `Idempotency-Key` on creation.
+- Acceptance: requested by the client owner; recorded at once within the threshold;
+  above it, approved or rejected only by an independent team reviewer (four eyes).
+- Client updates: comments, treatment proposals and progress, applied or declined by
+  the audit team.
+- Reports: new report kind `risk_register` (template v1, heat maps as tables) and
+  compliance template v3 with a risk summary (v1 and v2 unchanged).
+- Dashboards and maintenance: open / high / overdue risk counters, pending acceptances
+  for the reviewer, risks owned for the client; treatment due-date reminders; five
+  notification kinds.
+- Web (RO/EN): `/app/risk-methodologies` library and matrix editor, the audit tab
+  "Risks" (register, heat maps, risk panel, ratings with a matrix preview, sources,
+  acceptance, client updates).
+- Tests: `tests/test_risks.py`, `tests/test_risk_concurrency.py` (in CI), Vitest for the
+  matrix lookup and the components, E2E `risks.spec.ts`.
+
+### Changed
+- `GET /audits/{id}/client-contacts` also serves provider users who manage the audit's
+  risks (to name a risk owner).
+
+### Not changed
+- No risk is ever created, rated, accepted or closed automatically.
+
 ## [0.8.0] — 2026-12-24 — Sprint 08: questionnaires and evidence feeding compliance
 
 ### Added

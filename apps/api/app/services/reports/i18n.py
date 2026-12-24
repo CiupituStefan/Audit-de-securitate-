@@ -366,6 +366,80 @@ TEXT: dict[str, dict[str, str]] = {
     "col.client_answer": {"ro": "Răspunsul clientului", "en": "Client's answer"},
     "col.review": {"ro": "Revizuire", "en": "Review"},
     "col.controls": {"ro": "Controale", "en": "Controls"},
+    # organisational risk register (Sprint 09)
+    "kind.risk_register": {"ro": "Registrul de riscuri", "en": "Risk register"},
+    "sec.risk_methodology": {
+        "ro": "Metodologia de evaluare a riscurilor",
+        "en": "Risk assessment methodology",
+    },
+    "sec.risk_heatmap": {"ro": "Harta riscurilor", "en": "Risk heat map"},
+    "sec.risks": {"ro": "Riscuri identificate", "en": "Identified risks"},
+    "sec.risk_treatment": {"ro": "Tratarea riscurilor", "en": "Risk treatment"},
+    "sec.risk_summary": {"ro": "Riscuri organizaționale", "en": "Organisational risks"},
+    "risk.disclaimer": {
+        "ro": "Probabilitatea și impactul fiecărui risc au fost alese de auditor, iar nivelul "
+        "este citit din matricea metodologiei de mai jos. Sursele (vulnerabilități, "
+        "neconformități, răspunsuri ale clientului) sunt dovezi asociate; nu au stabilit "
+        "automat niciun nivel, tratament sau acceptare.",
+        "en": "The likelihood and impact of each risk were chosen by the auditor, and the level "
+        "is read from the methodology matrix below. Sources (vulnerabilities, compliance gaps, "
+        "client answers) are linked evidence; they set no level, treatment or acceptance "
+        "automatically.",
+    },
+    "risk.no_register": {
+        "ro": "Auditul nu are un registru de riscuri.",
+        "en": "The audit has no risk register.",
+    },
+    "risk.no_risks": {"ro": "Niciun risc evaluat.", "en": "No assessed risk."},
+    "risk.methodology": {
+        "ro": "{title} — versiunea {version} (SHA-256 {sha})",
+        "en": "{title} — version {version} (SHA-256 {sha})",
+    },
+    "risk.threshold": {
+        "ro": "Prag de acceptare fără aprobare independentă: {level}",
+        "en": "Acceptance threshold without independent approval: {level}",
+    },
+    "risk.map.inherent": {"ro": "Risc inerent", "en": "Inherent risk"},
+    "risk.map.residual": {"ro": "Risc rezidual", "en": "Residual risk"},
+    "risk.map.axis": {
+        "ro": "Rânduri: probabilitate; coloane: impact; celulă: nivel (număr de riscuri).",
+        "en": "Rows: likelihood; columns: impact; cell: level (number of risks).",
+    },
+    "risk.level.low": {"ro": "scăzut", "en": "low"},
+    "risk.level.medium": {"ro": "mediu", "en": "medium"},
+    "risk.level.high": {"ro": "ridicat", "en": "high"},
+    "risk.level.critical": {"ro": "critic", "en": "critical"},
+    "risk.status.ASSESSED": {"ro": "evaluat", "en": "assessed"},
+    "risk.status.TREATMENT_PLANNED": {"ro": "tratare planificată", "en": "treatment planned"},
+    "risk.status.IN_TREATMENT": {"ro": "în tratare", "en": "in treatment"},
+    "risk.status.MONITORED": {"ro": "monitorizat", "en": "monitored"},
+    "risk.status.ACCEPTED": {"ro": "acceptat", "en": "accepted"},
+    "risk.status.CLOSED": {"ro": "închis", "en": "closed"},
+    "risk.treatment.mitigate": {"ro": "reducere", "en": "mitigate"},
+    "risk.treatment.transfer": {"ro": "transfer", "en": "transfer"},
+    "risk.treatment.avoid": {"ro": "evitare", "en": "avoid"},
+    "risk.treatment.accept": {"ro": "acceptare", "en": "accept"},
+    "risk.counts": {
+        "ro": "Riscuri deschise: {critical} critice, {high} ridicate, {medium} medii, "
+        "{low} scăzute.",
+        "en": "Open risks: {critical} critical, {high} high, {medium} medium, {low} low.",
+    },
+    "col.org_risk": {"ro": "Risc", "en": "Risk"},
+    "col.inherent": {"ro": "Inerent", "en": "Inherent"},
+    "col.residual": {"ro": "Rezidual", "en": "Residual"},
+    "col.treatment": {"ro": "Tratare", "en": "Treatment"},
+    "col.owner": {"ro": "Responsabil", "en": "Owner"},
+    "col.risk_status": {"ro": "Status", "en": "Status"},
+    "col.sources": {"ro": "Surse", "en": "Sources"},
+    "col.likelihood": {"ro": "Probabilitate", "en": "Likelihood"},
+    "col.impact": {"ro": "Impact", "en": "Impact"},
+    "col.description": {"ro": "Descriere", "en": "Description"},
+    "risk.field.threat": {"ro": "Amenințare", "en": "Threat"},
+    "risk.field.vulnerability": {"ro": "Vulnerabilitate", "en": "Vulnerability"},
+    "risk.field.consequence": {"ro": "Consecință", "en": "Consequence"},
+    "risk.field.categories": {"ro": "Categorii de impact", "en": "Impact categories"},
+    "risk.field.existing_controls": {"ro": "Controale existente", "en": "Existing controls"},
+    "risk.field.plan": {"ro": "Plan de tratare", "en": "Treatment plan"},
     # annex
     "sec.annex": {"ro": "Anexa dovezilor", "en": "Evidence annex"},
     "annex.none": {"ro": "Nicio dovadă tehnică.", "en": "No technical evidence."},

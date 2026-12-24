@@ -123,6 +123,39 @@ dar serverul are ultimul cuvânt.
   statutul este întotdeauna decizia auditorului. Raportul de conformitate are secțiunea
   „Informații furnizate de client”.
 
+### Registrul de riscuri
+
+- **Metodologiile** (meniul „Metodologii de risc”; administratorii organizației și
+  auditorii coordonatori ai furnizorului): o metodologie definește scala probabilității,
+  scala impactului (3–5 niveluri, în română și engleză), matricea (nivelul fiecărei
+  perechi probabilitate × impact: scăzut, mediu, ridicat, critic) și pragul de
+  acceptare. O metodologie nouă pornește de la exemplul sintetic 5×5 al platformei;
+  adaptați-l înainte de folosire. „Publică” îngheață versiunea.
+- **Registrul** (fila „Riscuri” a auditului): alegeți o versiune publicată și creați
+  registrul; un audit are un singur registru. Registrul rămâne intern până la
+  „Partajează cu clientul”.
+- **Riscurile** se adaugă manual (titlu, descriere, amenințare, vulnerabilitate,
+  consecință, categorii de impact). Platforma nu creează niciun risc automat.
+- **Evaluarea.** Alegeți probabilitatea și impactul; nivelul este citit din matrice și
+  apare înainte de salvare. Fiecare evaluare (inerentă sau reziduală) se păstrează, cu
+  justificarea ei. Riscul rezidual se evaluează după planificarea tratării.
+- **Tratarea.** Pentru „Tratare planificată” sunt necesare tratarea (reducere,
+  transfer, evitare, acceptare), un responsabil din organizația client, un termen și
+  (în afară de acceptare) un plan.
+- **Sursele.** Puteți asocia vulnerabilități și constatări confirmate, neconformități
+  și răspunsuri revizuite ca dovezi, din lista de sugestii. O sursă nu schimbă nivelul,
+  tratarea sau statusul riscului.
+- **Clientul** vede riscurile evaluate ale registrului partajat. Oricine poate comenta;
+  responsabilul riscului poate propune o tratare, raporta progresul și cere acceptarea
+  riscului. Echipa de audit aplică sau refuză propunerile.
+- **Acceptarea.** În limita pragului, acceptarea cerută de responsabil se înregistrează
+  imediat. Peste prag, doar un evaluator independent al echipei (nu auditorul
+  coordonator) o aprobă sau o respinge (respingerea cere o notă). Orice modificare a
+  riscului retrage o acceptare în așteptare.
+- **Raportul** „Registrul de riscuri” conține metodologia, hărțile riscurilor inerente
+  și reziduale, riscurile și tratarea lor; raportul de conformitate are un rezumat al
+  riscurilor.
+
 ## Remedierea (pagina unei vulnerabilități)
 
 Cardul „Ciclul de remediere” arată etapa curentă:
@@ -170,3 +203,4 @@ Fiecare utilizator vede doar panourile rolului său, calculate de server:
 - Nu există un flux formal de contestare a constatărilor.
 - Nu există calendar extern și nici notificări push.
 - Șabloanele de chestionare nu pot fi importate sau exportate; răspunsurile nu sunt punctate.
+- Registrul de riscuri este per audit (nu acoperă mai multe audituri); analiza cantitativă (pierderi monetare) nu există.

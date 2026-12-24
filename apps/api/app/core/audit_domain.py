@@ -202,6 +202,12 @@ class NotificationKind(StrEnum):
     QUESTIONNAIRE_SUBMITTED = "questionnaire_submitted"
     QUESTIONNAIRE_RETURNED = "questionnaire_returned"
     QUESTIONNAIRE_COMPLETED = "questionnaire_completed"
+    # Sprint 09 — organisational risk register.
+    RISK_REGISTER_SHARED = "risk_register_shared"
+    RISK_ACCEPTANCE_REQUESTED = "risk_acceptance_requested"
+    RISK_ACCEPTANCE_DECIDED = "risk_acceptance_decided"
+    RISK_UPDATE_SUBMITTED = "risk_update_submitted"
+    RISK_TREATMENT_DUE = "risk_treatment_due"
 
 
 class DomainVerificationStatus(StrEnum):

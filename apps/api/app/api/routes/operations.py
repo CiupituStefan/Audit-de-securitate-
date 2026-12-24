@@ -791,12 +791,20 @@ def _request(
 @router.get("/client-contacts", response_model=list[UserRef])
 def client_contacts(audit_id: uuid.UUID, auth: CurrentAuth, db: DB, ctx: Ctx) -> list[UserRef]:
     """Active members of the audit's client organisation, so that the audit team can
-    address a request or invite the client to an engagement meeting. Only for provider
-    users who manage requests or the calendar of this audit; nobody else."""
+    address a request, invite the client to an engagement meeting or name a risk owner
+    (Sprint 09). Only for provider users who manage requests, the calendar or the risks of
+    this audit; nobody else."""
     access = load_audit_access(db, auth, audit_id)
     if access.side != "provider":
         access.require(Permission.REQUEST_MANAGE, db, ctx)  # records the denial
-    require_any(access, db, ctx, Permission.REQUEST_MANAGE, Permission.CALENDAR_MANAGE)
+    require_any(
+        access,
+        db,
+        ctx,
+        Permission.REQUEST_MANAGE,
+        Permission.CALENDAR_MANAGE,
+        Permission.RISK_MANAGE,
+    )
     users = db.scalars(
         select(User)
         .join(Membership, Membership.user_id == User.id)
