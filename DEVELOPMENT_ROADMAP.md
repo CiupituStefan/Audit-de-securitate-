@@ -75,7 +75,7 @@ overlap prevention; tasks; client requests with AV-scanned versioned files; reme
 lifecycle; conversations; role dashboards. Sprint 07.1 closed the declared UI gaps and
 added one continuous end-to-end engagement test.
 
-### Sprint 08 — Questionnaires and evidence feeding compliance 🟡 delivered, awaiting acceptance (see docs/sprints/SPRINT_08.md)
+### Sprint 08 — Questionnaires and evidence feeding compliance ✅ accepted (see docs/sprints/SPRINT_08.md)
 Versioned questionnaire templates, client completion with conditional questions and
 file answers, auditor review with clarifications, answers shown next to the compliance
 assessment (never setting a status) and in the compliance report.

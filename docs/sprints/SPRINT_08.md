@@ -7,6 +7,9 @@ user ("Aprob Sprint 08") with the default answers Q1–Q5. Branch
 - Vault and the pilot were not touched.
 - The product is **not production-ready**.
 
+**Acceptance:** accepted by the user ("Accept Sprint 08") after CI run 51607406605
+passed on `f74c893`.
+
 Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 
 ## 1. Decisions applied (proposal §3)
