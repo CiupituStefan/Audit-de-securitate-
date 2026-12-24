@@ -80,7 +80,7 @@ Versioned questionnaire templates, client completion with conditional questions 
 file answers, auditor review with clarifications, answers shown next to the compliance
 assessment (never setting a status) and in the compliance report.
 
-### Sprint 09 — Organisational risk register 🟡 delivered, awaiting acceptance (see docs/sprints/SPRINT_09.md)
+### Sprint 09 — Organisational risk register ✅ accepted (see docs/sprints/SPRINT_09.md)
 Versioned risk methodologies with a frozen likelihood × impact matrix, one register per
 audit, risks rated by the auditor (inherent and residual, every rating kept), sources
 linked as evidence only, client owner proposals and progress, four-eyes acceptance above
