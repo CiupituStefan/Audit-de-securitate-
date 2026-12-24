@@ -63,7 +63,7 @@ saw; the control mapping stays queryable.
 | Vitest | **PASS** 90/90 (evaluator cases shared with the backend; components) |
 | E2E `questionnaires.spec.ts` (proposal §2.9 scenario 1–6) | **PASS** 7/7 |
 | Full E2E suite (local, real stack; PDF/A validation off: veraPDF not installed locally, on in CI) | **PASS** 71/71 |
-| CI | see the final report of the sprint |
+| CI run 51607406605 on `f74c893` | **PASS**: API, web, agent, Docker images, release images (SBOM, scan), E2E (with PDF/A validation); GHCR publish skipped (opt-in) |
 
 ## 5. Still open
 
