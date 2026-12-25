@@ -77,8 +77,8 @@ Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 |---|---|
 | `tests/test_library.py` (versions, history and DB immutability; isolation and restricted visibility; freeze and revoke; four eyes and restricted download; reviews and links that never decide; reuse in requests and questionnaires; report section, dashboards and reminders) | **PASS** 7/7 |
 | `tests/test_library_concurrency.py` (`CA_RUN_CONCURRENCY=1`; distinct document and version numbers, one open share, one four-eyes decision) | **PASS** 2/2; added to CI |
-| Full backend suite (with coverage, as in CI) | RESULT_BACKEND |
-| ruff, ruff format, mypy | RESULT_LINT |
+| Full backend suite (with coverage, as in CI) | **PASS** 833 passed, 33 skipped; coverage 90% (after the migration fix; the first run had 1 failure, see §3) |
+| ruff, ruff format, mypy | **PASS** |
 | Migration 0015: upgrade, `alembic check`, downgrade 0014, re-upgrade | **PASS** |
 | Web tsc, eslint, build | **PASS** |
 | Vitest | **PASS** 115/115 |
