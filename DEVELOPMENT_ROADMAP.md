@@ -86,7 +86,7 @@ audit, risks rated by the auditor (inherent and residual, every rating kept), so
 linked as evidence only, client owner proposals and progress, four-eyes acceptance above
 the threshold, heat maps, the "risk register" report and compliance template v3.
 
-### Sprint 10 — Client document library (see docs/sprints/SPRINT_10.md)
+### Sprint 10 — Client document library ✅ accepted (see docs/sprints/SPRINT_10.md)
 A library of client documents with immutable scanned versions, sharing a frozen version
 with an audit (four eyes for restricted documents, revocation while the audit is open),
 reuse in request and questionnaire answers, auditor reviews and links to compliance
