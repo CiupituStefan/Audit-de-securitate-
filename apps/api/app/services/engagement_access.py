@@ -185,6 +185,7 @@ TEAM_GATED: frozenset[Permission] = frozenset(
         Permission.QUESTIONNAIRE_MANAGE,
         Permission.RISK_MANAGE,
         Permission.RISK_APPROVE,
+        Permission.DOCUMENT_REVIEW,
     }
 )
 

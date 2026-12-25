@@ -52,6 +52,7 @@ from app.models import (
     VulnerabilityMatch,
 )
 from app.schemas.audits import OrgRef, Page, UserRef
+from app.schemas.library import FromLibraryIn
 from app.schemas.operations import (
     CalendarCancel,
     CalendarEventCreate,
@@ -947,6 +948,88 @@ async def upload_request_file(
             "version": row.version,
             "sha256": row.sha256,
             "size_bytes": row.size_bytes,
+        },
+    )
+    db.commit()
+    op_files.schedule_scan(db, row.id, ctx)
+    db.commit()
+    db.refresh(row)
+    return _files_out(db, [row])[0]
+
+
+@router.post(
+    "/requests/{request_id}/files/from-library",
+    response_model=OperationFileOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[UploadLimit],
+)
+def answer_request_from_library(
+    audit_id: uuid.UUID,
+    request_id: uuid.UUID,
+    body: FromLibraryIn,
+    auth: CurrentAuth,
+    db: DB,
+    ctx: Ctx,
+) -> OperationFileOut:
+    """Sprint 10: answer with a library version instead of uploading again. The version
+    is shared with the audit (a restricted one must already be shared), then copied
+    through the same pipeline (quarantine and scan) and marked with its origin."""
+    from app.services.library import engagement as lib_eng
+    from app.services.library import files as lib_files
+    from app.services.uploads import ValidatedUpload
+
+    access = load_audit_access(db, auth, audit_id)
+    access.require(Permission.REQUEST_RESPOND, db, ctx)
+    access.require(Permission.DOCUMENT_MANAGE, db, ctx)
+    _writable(access)
+    req = _request(db, access, request_id, lock=True)
+    check_version(req.version, body.version)
+    if req.status not in (
+        RequestStatus.OPEN,
+        RequestStatus.CLIENT_RESPONDED,
+        RequestStatus.REJECTED,
+    ):
+        raise AppError("request.not_answerable", status.HTTP_409_CONFLICT, status=req.status.value)
+    doc, v, share = lib_eng.share_for_reuse(db, access, body.library_version_id, "request")
+    try:
+        data = lib_files.read(v)
+    except (StorageAccessDeniedError, StorageError):
+        raise AppError("document.unavailable", status.HTTP_409_CONFLICT) from None
+    upload = ValidatedUpload(
+        filename=v.filename, content_type=v.content_type, data=data, sha256=v.sha256
+    )
+    row = op_files.store_in_quarantine(
+        db,
+        access.audit,
+        FileOwnerKind.DOCUMENT_REQUEST,
+        req.id,
+        upload,
+        auth.user.id,
+        "client",
+        description=None,
+        declared_type=v.content_type,
+        request_id=ctx.request_id,
+    )
+    row.provenance = {
+        **row.provenance,
+        "library_document_id": str(doc.id),
+        "library_version_id": str(v.id),
+        "library_share_id": str(share.id),
+    }
+    req_ops.respond(db, access.audit, req, auth.user.id, text=None, file=row, expected_version=None)
+    _log(
+        db,
+        access,
+        ctx,
+        "request.upload",
+        "operation_file",
+        row.id,
+        {
+            "request_id": str(req.id),
+            "filename": row.filename,
+            "version": row.version,
+            "sha256": row.sha256,
+            "library_version_id": str(v.id),
         },
     )
     db.commit()

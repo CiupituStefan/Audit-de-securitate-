@@ -18,6 +18,14 @@ from app.models.compliance import (
     ComplianceMapping,
 )
 from app.models.email import EmailSuppression
+from app.models.library import (
+    LibraryDocument,
+    LibraryDocumentVersion,
+    LibraryEvent,
+    LibraryEvidenceLink,
+    LibraryReview,
+    LibraryShare,
+)
 from app.models.notification import Notification, NotificationPreference
 from app.models.operations import (
     AuditTask,
@@ -149,6 +157,12 @@ __all__ = [
     "EmergencyStop",
     "FeedSyncRun",
     "IpRangeAttestation",
+    "LibraryDocument",
+    "LibraryDocumentVersion",
+    "LibraryEvent",
+    "LibraryEvidenceLink",
+    "LibraryReview",
+    "LibraryShare",
     "Membership",
     "Message",
     "MessageReceipt",

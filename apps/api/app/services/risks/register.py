@@ -570,6 +570,14 @@ def _source_label(db: Session, audit: Audit, kind: SourceKind, source_id: uuid.U
         if a is None or a.status not in GAP_STATUSES:
             raise err("risk.invalid_source", UNPROCESSABLE)
         return f"{a.framework} {a.control_id} — {a.status.value}"
+    if kind == SourceKind.DOCUMENT:
+        # Sprint 10: a library version actively shared with this audit.
+        from app.services.library.engagement import share_label
+
+        text = share_label(db, audit, source_id)
+        if text is None:
+            raise err("risk.invalid_source", UNPROCESSABLE)
+        return text
     ans = db.scalar(
         select(QuestionnaireAnswer).where(
             QuestionnaireAnswer.id == source_id,
@@ -662,8 +670,9 @@ def sources_of(db: Session, risk_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[R
 
 
 def client_visible_source(db: Session, s: RiskSource) -> bool:
-    """The client sees confirmed vulnerabilities and its own reviewed answers only."""
-    if s.kind == SourceKind.QUESTIONNAIRE_ANSWER:
+    """The client sees confirmed vulnerabilities, its own reviewed answers and its own
+    shared documents only."""
+    if s.kind in (SourceKind.QUESTIONNAIRE_ANSWER, SourceKind.DOCUMENT):
         return True
     if s.kind == SourceKind.VULNERABILITY:
         m = db.get(VulnerabilityMatch, s.source_id)

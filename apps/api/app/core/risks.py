@@ -118,6 +118,7 @@ class SourceKind(StrEnum):
     FINDING = "finding"  # a confirmed technical finding
     COMPLIANCE = "compliance"  # a NON_COMPLIANT / PARTIALLY_COMPLIANT assessment
     QUESTIONNAIRE_ANSWER = "questionnaire_answer"  # a reviewed client answer
+    DOCUMENT = "document"  # Sprint 10: a library version shared with the audit
 
 
 class UpdateKind(StrEnum):

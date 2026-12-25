@@ -240,7 +240,13 @@ def rescan_quarantined() -> int:
         op_ids = pending_operation_files(db)
     for file_id in op_ids:
         operation_scan_file_task.delay(str(file_id))
-    return len(ids) + len(vuln_ids) + len(op_ids)
+    from app.services.library.files import pending as pending_library_versions
+
+    with get_sessionmaker()() as db:
+        lib_ids = pending_library_versions(db)
+    for version_id in lib_ids:
+        library_scan_version_task.delay(str(version_id))
+    return len(ids) + len(vuln_ids) + len(op_ids) + len(lib_ids)
 
 
 @celery_app.task(  # type: ignore[untyped-decorator]
@@ -386,6 +392,30 @@ def operation_scan_file_task(file_id: str) -> str:
         status = row.scan_status if row else None
     if status == DocumentScanStatus.ERROR:
         raise ScanNotCompletedError(file_id)
+    return str(status)
+
+
+@celery_app.task(  # type: ignore[untyped-decorator]
+    name="app.worker.library_scan_version",
+    autoretry_for=(ScanNotCompletedError,),
+    retry_backoff=30,
+    retry_backoff_max=900,
+    max_retries=6,
+)
+def library_scan_version_task(version_id: str) -> str:
+    """Antivirus scan of one quarantined library document version (Sprint 10)."""
+    import uuid
+
+    from app.core.audit_domain import DocumentScanStatus
+    from app.db.session import get_sessionmaker
+    from app.services.library.files import scan
+
+    with get_sessionmaker()() as db:
+        row = scan(db, uuid.UUID(version_id))
+        db.commit()
+        status = row.scan_status if row else None
+    if status == DocumentScanStatus.ERROR:
+        raise ScanNotCompletedError(version_id)
     return str(status)
 
 

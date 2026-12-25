@@ -42,6 +42,7 @@ from app.models import (
     QuestionnaireTemplateVersion,
 )
 from app.schemas.audits import UserRef
+from app.schemas.library import FromLibraryIn
 from app.schemas.operations import HistoryOut
 from app.schemas.questionnaires import (
     AnswerFileOut,
@@ -900,6 +901,88 @@ async def upload_answer_file(
             "version": row.version,
             "sha256": row.sha256,
             "size_bytes": row.size_bytes,
+        },
+    )
+    db.commit()
+    op_files.schedule_scan(db, row.id, ctx)
+    db.commit()
+    st = eng.State(db, q)
+    return AnswerSaved(
+        answer=_answer_out(st, answer.question_key, _refs(db, st), True),
+        cleared=[],
+        questionnaire_status=q.status,
+        questionnaire_version=q.version,
+    )
+
+
+@router.post(
+    "/questionnaires/{questionnaire_id}/answers/{question_key}/files/from-library",
+    response_model=AnswerSaved,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[UploadLimit],
+)
+def answer_file_from_library(
+    audit_id: uuid.UUID,
+    questionnaire_id: uuid.UUID,
+    question_key: str,
+    body: FromLibraryIn,
+    auth: CurrentAuth,
+    db: DB,
+    ctx: Ctx,
+) -> AnswerSaved:
+    """Sprint 10: a library version as the evidence of a FILE question (shared with the
+    audit, copied through the same quarantine and scan, origin recorded)."""
+    from app.services.library import engagement as lib_eng
+    from app.services.library import files as lib_files
+    from app.services.storage import StorageAccessDeniedError, StorageError
+    from app.services.uploads import ValidatedUpload
+
+    access = load_audit_access(db, auth, audit_id)
+    access.require(Permission.QUESTIONNAIRE_ANSWER, db, ctx)
+    access.require(Permission.DOCUMENT_MANAGE, db, ctx)
+    _writable(access)
+    q = _load(db, access, questionnaire_id, lock=True)
+    answer = eng.prepare_file_answer(db, q, auth.user.id, question_key[:40])
+    doc, v, share = lib_eng.share_for_reuse(db, access, body.library_version_id, "questionnaire")
+    try:
+        data = lib_files.read(v)
+    except (StorageAccessDeniedError, StorageError):
+        raise AppError("document.unavailable", status.HTTP_409_CONFLICT) from None
+    upload = ValidatedUpload(
+        filename=v.filename, content_type=v.content_type, data=data, sha256=v.sha256
+    )
+    row = op_files.store_in_quarantine(
+        db,
+        access.audit,
+        FileOwnerKind.QUESTIONNAIRE_ANSWER,
+        answer.id,
+        upload,
+        auth.user.id,
+        "client",
+        description=None,
+        declared_type=v.content_type,
+        request_id=ctx.request_id,
+    )
+    row.provenance = {
+        **row.provenance,
+        "library_document_id": str(doc.id),
+        "library_version_id": str(v.id),
+        "library_share_id": str(share.id),
+    }
+    eng.file_added(db, q, answer, auth.user.id, row)
+    _log(
+        db,
+        access,
+        ctx,
+        "questionnaire.upload",
+        "operation_file",
+        row.id,
+        {
+            "questionnaire_id": str(q.id),
+            "question_key": answer.question_key,
+            "filename": row.filename,
+            "sha256": row.sha256,
+            "library_version_id": str(v.id),
         },
     )
     db.commit()

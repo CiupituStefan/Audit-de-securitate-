@@ -15,6 +15,7 @@ from app.api.routes import (
     dashboards,
     email_events,
     health,
+    library,
     notifications,
     operations,
     organizations,
@@ -46,6 +47,8 @@ api_router.include_router(questionnaires.template_router)
 api_router.include_router(questionnaires.router)
 api_router.include_router(risks.methodology_router)
 api_router.include_router(risks.router)
+api_router.include_router(library.library_router)
+api_router.include_router(library.router)
 api_router.include_router(dashboards.router)
 api_router.include_router(assets.router)
 api_router.include_router(ownership.router)

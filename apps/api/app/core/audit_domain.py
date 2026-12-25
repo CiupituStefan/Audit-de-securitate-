@@ -208,6 +208,13 @@ class NotificationKind(StrEnum):
     RISK_ACCEPTANCE_DECIDED = "risk_acceptance_decided"
     RISK_UPDATE_SUBMITTED = "risk_update_submitted"
     RISK_TREATMENT_DUE = "risk_treatment_due"
+    # Sprint 10 — client document library.
+    DOCUMENT_SHARED = "document_shared"
+    DOCUMENT_SHARE_APPROVAL = "document_share_approval"
+    DOCUMENT_SHARE_DECIDED = "document_share_decided"
+    DOCUMENT_REVIEW_DUE = "document_review_due"
+    DOCUMENT_EXPIRING = "document_expiring"
+    DOCUMENT_SHARE_EXPIRED = "document_share_expired"
 
 
 class DomainVerificationStatus(StrEnum):

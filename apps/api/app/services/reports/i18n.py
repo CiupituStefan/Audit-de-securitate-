@@ -424,6 +424,42 @@ TEXT: dict[str, dict[str, str]] = {
         "{low} scăzute.",
         "en": "Open risks: {critical} critical, {high} high, {medium} medium, {low} low.",
     },
+    # Sprint 10: documents of the client library the audit relied on
+    "sec.library_documents": {
+        "ro": "Documente ale clientului pe care s-a bazat auditul",
+        "en": "Client documents the audit relied on",
+    },
+    "libdoc.disclaimer": {
+        "ro": "Documentele sunt furnizate de client din biblioteca sa. Sunt identificate prin "
+        "versiune și hash SHA-256; conținutul lor nu este inclus în raport. Un document "
+        "informează auditorul și nu stabilește singur un statut, un nivel de risc sau "
+        "verdictul.",
+        "en": "The documents come from the client's library. They are identified by version "
+        "and SHA-256 hash; their content is not included in the report. A document informs "
+        "the auditor and never sets a status, a risk level or the verdict by itself.",
+    },
+    "libdoc.none": {
+        "ro": "Niciun document din biblioteca clientului nu a fost partajat cu acest audit.",
+        "en": "No document of the client's library was shared with this audit.",
+    },
+    "libdoc.type.policy": {"ro": "politică", "en": "policy"},
+    "libdoc.type.procedure": {"ro": "procedură", "en": "procedure"},
+    "libdoc.type.plan": {"ro": "plan", "en": "plan"},
+    "libdoc.type.certificate": {"ro": "certificat", "en": "certificate"},
+    "libdoc.type.contract": {"ro": "contract", "en": "contract"},
+    "libdoc.type.report": {"ro": "raport", "en": "report"},
+    "libdoc.type.record": {"ro": "înregistrare", "en": "record"},
+    "libdoc.type.other": {"ro": "altul", "en": "other"},
+    "libdoc.class.public": {"ro": "public", "en": "public"},
+    "libdoc.class.internal": {"ro": "intern", "en": "internal"},
+    "libdoc.class.confidential": {"ro": "confidențial", "en": "confidential"},
+    "libdoc.class.restricted": {"ro": "restricționat", "en": "restricted"},
+    "libdoc.review.accepted": {"ro": "acceptat", "en": "accepted"},
+    "libdoc.review.outdated": {"ro": "depășit", "en": "outdated"},
+    "libdoc.review.insufficient": {"ro": "insuficient", "en": "insufficient"},
+    "libdoc.review.none": {"ro": "nerevizuit", "en": "not reviewed"},
+    "col.classification": {"ro": "Clasificare", "en": "Classification"},
+    "col.expiry": {"ro": "Expiră", "en": "Expires"},
     "col.org_risk": {"ro": "Risc", "en": "Risk"},
     "col.inherent": {"ro": "Inerent", "en": "Inherent"},
     "col.residual": {"ro": "Rezidual", "en": "Residual"},

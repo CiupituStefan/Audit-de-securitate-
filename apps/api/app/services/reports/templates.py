@@ -1155,6 +1155,46 @@ def sec_risk_summary(c: Context) -> list[Block]:
     return blocks
 
 
+def sec_library_documents(c: Context) -> list[Block]:
+    """Sprint 10: client library versions shared with the audit (metadata and hash only;
+    compliance template v4, risk-register template v2)."""
+    items: list[dict[str, Any]] = c.snapshot.get("library_documents") or []
+    blocks: list[Block] = [
+        h(1, c.t("sec.library_documents")),
+        p(c.t("libdoc.disclaimer"), "warning"),
+    ]
+    if not items:
+        return [*blocks, p(c.t("libdoc.none"))]
+    head = [
+        c.t("col.id"),
+        c.t("col.title"),
+        c.t("col.type"),
+        c.t("col.classification"),
+        c.t("col.version"),
+        c.t("col.file"),
+        c.t("col.sha256"),
+        c.t("col.date"),
+        c.t("col.expiry"),
+        c.t("col.review"),
+    ]
+    rows = [
+        [
+            d["reference"],
+            d["title"],
+            c.t(f"libdoc.type.{d['doc_type']}"),
+            c.t(f"libdoc.class.{d['classification']}"),
+            str(d["version"]),
+            d["filename"],
+            d["sha256"],
+            (d["shared_at"] or "")[:10] or c.t("none"),
+            d["expiry_date"] or c.t("none"),
+            c.t(f"libdoc.review.{d['review_status'] or 'none'}"),
+        ]
+        for d in items
+    ]
+    return [*blocks, table(head, rows)]
+
+
 # --- registry ------------------------------------------------------------------------------
 
 Section = Callable[[Context], list[Block]]
@@ -1302,12 +1342,36 @@ TEMPLATES: dict[tuple[str, int], Template] = {
     ),
 }
 
+
+# Sprint 10: compliance v4 = v3 + the client documents relied on; risk register v2 =
+# v1 + the same section. Earlier versions are unchanged (reports keep their version).
+def _with_section(base: Template, version: int, after: str, key: str, section: Section) -> Template:
+    out: list[tuple[str, Section]] = []
+    for k, fn in base.sections:
+        out.append((k, fn))
+        if k == after:
+            out.append((key, section))
+    assert key in dict(out), after
+    return Template(base.key, version, tuple(out), base.mandatory)
+
+
+TEMPLATES[("compliance", 4)] = _with_section(
+    TEMPLATES[("compliance", 3)], 4, "risk_summary", "library_documents", sec_library_documents
+)
+TEMPLATES[("risk_register", 2)] = _with_section(
+    TEMPLATES[("risk_register", 1)],
+    2,
+    "risk_treatment",
+    "library_documents",
+    sec_library_documents,
+)
+
 CURRENT_TEMPLATE: dict[ReportKind, tuple[str, int]] = {
     ReportKind.EXECUTIVE: ("executive", 1),
     ReportKind.TECHNICAL: ("technical", 1),
-    ReportKind.COMPLIANCE: ("compliance", 3),
+    ReportKind.COMPLIANCE: ("compliance", 4),
     ReportKind.EVIDENCE_ANNEX: ("evidence_annex", 1),
-    ReportKind.RISK_REGISTER: ("risk_register", 1),
+    ReportKind.RISK_REGISTER: ("risk_register", 2),
 }
 
 

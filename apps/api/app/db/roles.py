@@ -79,6 +79,9 @@ TABLE_CLASSES: dict[str, str] = {
     "risk_methodology_events": APPEND_ONLY,
     "risk_events": APPEND_ONLY,
     "risk_ratings": APPEND_ONLY,
+    # Sprint 10: library history and reviews (the latest review is current)
+    "library_events": APPEND_ONLY,
+    "library_reviews": APPEND_ONLY,
     # state machines guarded by triggers: updated, never deleted
     "report_versions": NO_DELETE,
     "report_signatures": NO_DELETE,
@@ -105,6 +108,12 @@ TABLE_CLASSES: dict[str, str] = {
     "risk_sources": NO_DELETE,
     "risk_acceptances": NO_DELETE,
     "risk_client_updates": NO_DELETE,
+    # Sprint 10: documents archived, versions frozen (trigger), shares revoked, links
+    # removed (removed_at): never deleted
+    "library_documents": NO_DELETE,
+    "library_document_versions": NO_DELETE,
+    "library_shares": NO_DELETE,
+    "library_evidence_links": NO_DELETE,
     # written by migrations only
     "alembic_version": READ_ONLY,
     # R27 watchdog baselines: recorded by the migrator (db-grants), never by the

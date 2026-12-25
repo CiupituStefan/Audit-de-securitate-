@@ -122,6 +122,8 @@ def _detail(db: DB, access: AuditAccess) -> AuditDetail:
             manage_risks=access.can(Permission.RISK_MANAGE),
             approve_risks=access.can(Permission.RISK_APPROVE),
             respond_risks=access.can(Permission.RISK_RESPOND),
+            manage_documents=access.can(Permission.DOCUMENT_MANAGE),
+            review_documents=access.can(Permission.DOCUMENT_REVIEW),
         ),
         allowed_transitions=svc.allowed_transitions(db, access),
         progress=list(AUDIT_PROGRESS),

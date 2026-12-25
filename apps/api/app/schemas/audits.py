@@ -135,6 +135,9 @@ class AuditPermissions(ApiModel):
     manage_risks: bool = False
     approve_risks: bool = False
     respond_risks: bool = False
+    # Sprint 10 — UI hints only; every library endpoint re-checks server-side.
+    manage_documents: bool = False
+    review_documents: bool = False
 
 
 class AuditOut(ApiModel):

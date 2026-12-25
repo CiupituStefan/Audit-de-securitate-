@@ -624,13 +624,16 @@ def test_report_snapshot_keeps_client_information_apart_and_escapes_it(
         for c in fw["controls"]
     )
     template = rtpl.TEMPLATES[("compliance", 2)]
-    # Sprint 09 made v3 (v2 + organisational risks) the current compliance template; it
-    # keeps the client-information section of v2 unchanged.
-    assert rtpl.CURRENT_TEMPLATE[rtpl.ReportKind.COMPLIANCE] == ("compliance", 3)
+    # Sprint 09 made v3 (v2 + organisational risks) the current compliance template and
+    # Sprint 10 v4 (v3 + client library documents); both keep the client-information
+    # section of v2 unchanged.
+    assert rtpl.CURRENT_TEMPLATE[rtpl.ReportKind.COMPLIANCE] == ("compliance", 4)
     v2_keys = rtpl.TEMPLATES[("compliance", 2)].section_keys()
     v3_keys = rtpl.TEMPLATES[("compliance", 3)].section_keys()
-    assert "client_information" in v3_keys
+    v4_keys = rtpl.TEMPLATES[("compliance", 4)].section_keys()
+    assert "client_information" in v3_keys and "client_information" in v4_keys
     assert [k for k in v3_keys if k != "risk_summary"] == v2_keys
+    assert [k for k in v4_keys if k != "library_documents"] == v3_keys
     assert "client_information" not in rtpl.TEMPLATES[("compliance", 1)].section_keys()
     for lang in ("ro", "en"):
         doc = rtpl.build(template, _ctx(snap, lang, False), template.section_keys())

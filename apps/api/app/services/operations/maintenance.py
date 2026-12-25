@@ -7,6 +7,9 @@
   per due date (Sprint 08; a questionnaire never expires by itself);
 * risk treatments due today or tomorrow: the lead and, once shared, the owner, once per
   due date (Sprint 09);
+* client library documents whose review or expiry date is within two weeks (the owner)
+  and expired versions still shared with an open audit (the lead), once per date
+  (Sprint 10);
 * remediations past their due date and not implemented / verified / accepted:
   "remediation overdue", once per due date.
 
@@ -44,6 +47,7 @@ from app.models import (
     VulnerabilityMatch,
 )
 from app.services import notifications
+from app.services.library import engagement as library_engagement
 from app.services.operations import calendar as cal
 from app.services.operations import requests as req_ops
 from app.services.risks import register as risk_register
@@ -69,6 +73,7 @@ def run(db: Session, now: datetime | None = None) -> dict[str, int]:
         "overdue": 0,
         "questionnaires_due": 0,
         "risk_treatments_due": 0,
+        "library_reminders": 0,
     }
 
     # 1. Calendar reminders.
@@ -217,6 +222,9 @@ def run(db: Session, now: datetime | None = None) -> dict[str, int]:
 
     # 4b. Risk treatment due dates (Sprint 09), once per due date.
     counts["risk_treatments_due"] = risk_register.due_reminders(db, today)
+
+    # 4c. Client library review and expiry dates, expired shared versions (Sprint 10).
+    counts["library_reminders"] = library_engagement.due_reminders(db, today)
 
     # 5. Overdue remediations.
     for rem in db.scalars(

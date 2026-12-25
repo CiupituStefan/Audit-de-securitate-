@@ -567,10 +567,17 @@ def test_report_sections_escape_text_and_show_the_frozen_matrix(reg: Reg, db: Se
         html = render_html(doc).decode()
         assert "<script>alert(1)</script>" not in html and "&lt;script&gt;" in html
         assert "critic" in html
-    # Earlier templates are unchanged and the current compliance template is v3.
+    # Earlier templates are unchanged. Sprint 10 made compliance v4 and risk register v2
+    # current: each is the Sprint 09 template plus the client library documents section.
     assert ("compliance", 2) in rtpl.TEMPLATES and ("compliance", 1) in rtpl.TEMPLATES
-    assert rtpl.CURRENT_TEMPLATE[rtpl.ReportKind.COMPLIANCE] == ("compliance", 3)
-    assert rtpl.CURRENT_TEMPLATE[rtpl.ReportKind.RISK_REGISTER] == ("risk_register", 1)
+    assert rtpl.CURRENT_TEMPLATE[rtpl.ReportKind.COMPLIANCE] == ("compliance", 4)
+    assert rtpl.CURRENT_TEMPLATE[rtpl.ReportKind.RISK_REGISTER] == ("risk_register", 2)
+    for new, old in (
+        (("compliance", 4), ("compliance", 3)),
+        (("risk_register", 2), ("risk_register", 1)),
+    ):
+        keys = rtpl.TEMPLATES[new].section_keys()
+        assert [k for k in keys if k != "library_documents"] == rtpl.TEMPLATES[old].section_keys()
     # Without a register the sections say so.
     ctx = rtpl.Context(
         {"audit": snapshot["audit"]}, {"report_id": "x" * 8, "number": 1}, {}, {}, "en", False

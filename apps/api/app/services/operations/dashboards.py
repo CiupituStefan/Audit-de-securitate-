@@ -54,6 +54,7 @@ from app.models import (
     User,
     VulnerabilityMatch,
 )
+from app.services.library import engagement as lib_eng
 from app.services.risks import register as risk_svc
 
 ACTIVE = [
@@ -318,6 +319,8 @@ def lead(db: Session, auth: Auth) -> tuple[dict[str, int], dict[str, list[dict[s
     }
     # Sprint 09: organisational risks.
     counters.update(risk_svc.open_counts_for_audits(db, audits))
+    # Sprint 10: client library versions shared with these audits, not yet reviewed.
+    counters["documents_to_review"] = lib_eng.unreviewed_for_audits(db, audits)
     deadlines = [
         {
             "task_id": str(t.id),
@@ -448,6 +451,9 @@ def client(db: Session, auth: Auth) -> tuple[dict[str, int], dict[str, list[dict
         "audits": len(audits),
         "open_requests": _count(db, open_requests),
         "open_questionnaires": _count(db, open_questionnaires),
+        # Sprint 10: the client's document library (review and expiry dates, pending
+        # restricted shares for an administrator other than the requester).
+        **lib_eng.client_counters(db, orgs, auth.user.id, date.today()),
         # Sprint 09: open risks of shared registers that this user owns.
         "risks_owned": _count(
             db,
