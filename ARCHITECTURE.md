@@ -301,3 +301,38 @@ Full description: `docs/sprints/SPRINT_09.md`.
   the audit tab "Risks" (`/app/audits/[id]/risks`: register, heat maps, risk list and
   panel, ratings with a matrix preview, status, sources from suggestions, acceptance,
   client updates, history). Components are in `src/components/risks/`.
+
+## Sprint 10 — client document library
+
+Full description: `docs/sprints/SPRINT_10.md`.
+
+- **Core.** `app/core/library.py`: document types, classifications, document and share
+  statuses with their transitions, review statuses, link kinds, limits and the
+  `DOC-nnn` label. The web mirror is `src/lib/library.ts`.
+- **Storage.** Separate from audit files, because a library document belongs to the
+  client organisation, not to an audit. `library_documents` (metadata, owner, tags,
+  review and expiry dates, DRAFT / ACTIVE / ARCHIVED, never deleted),
+  `library_document_versions` (immutable: trigger `library_version_guard` refuses a
+  delete and any content change; the scan result is final), `library_shares` (one
+  version shared with one audit; the classification is copied at share time; a partial
+  unique index keeps one open share per audit and version; a check enforces
+  `decided_by <> requested_by`), `library_reviews` (append-only),
+  `library_evidence_links` (compliance control, finding or vulnerability match of the
+  audit) and `library_events` (append-only). Files use the existing store:
+  quarantine, then `org/<org>/documents/library/...` once clean.
+- **Services.** `app/services/library/documents.py` (access rules, documents,
+  versions, sharing, four eyes, revocation), `files.py` (store, scan, read),
+  `engagement.py` (what the provider sees, downloads, reviews, links, reuse, report
+  section, dashboard counters, reminders). Routes: `app/api/routes/library.py`; reuse
+  endpoints in `operations.py` and `questionnaires.py`.
+- **Links to other modules.** A link to a risk is a `risk_sources` row of kind
+  `document` (the share id), so the risk register keeps a single list of evidence.
+  Reuse copies the version's bytes into a new audit file through the normal upload
+  pipeline and records the library version in its provenance. Revoking a share withdraws
+  links and risk sources; answers already given keep their copy. The report snapshot
+  gains `library_documents`; compliance template v4 and risk-register template v2 add
+  the section, earlier versions are unchanged.
+- **Frontend.** `/app/documents` (library) and `/app/documents/[id]` (versions,
+  sharing, approvals, revocation, edit, history); the audit tab "Documents"
+  (`/app/audits/[id]/documents`: shared versions, reviews, links); "Choose from library"
+  in request and FILE-question answers. Components are in `src/components/library/`.

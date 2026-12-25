@@ -192,6 +192,9 @@ export interface AuditPermissions {
   manage_risks?: boolean;
   approve_risks?: boolean;
   respond_risks?: boolean;
+  // Sprint 10 — client document library (UI hints only).
+  manage_documents?: boolean;
+  review_documents?: boolean;
 }
 
 export interface AuditDetail extends Audit {
@@ -416,6 +419,24 @@ export const NOTIFICATION_KINDS = [
   "message_received",
   "meeting_scheduled",
   "meeting_cancelled",
+  // Sprint 08 — questionnaires
+  "questionnaire_sent",
+  "questionnaire_submitted",
+  "questionnaire_returned",
+  "questionnaire_completed",
+  // Sprint 09 — risk register
+  "risk_register_shared",
+  "risk_acceptance_requested",
+  "risk_acceptance_decided",
+  "risk_update_submitted",
+  "risk_treatment_due",
+  // Sprint 10 — client document library
+  "document_shared",
+  "document_share_approval",
+  "document_share_decided",
+  "document_review_due",
+  "document_expiring",
+  "document_share_expired",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

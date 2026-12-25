@@ -14,6 +14,7 @@ const TABS = [
   { key: "technical", suffix: "/technical" },
   { key: "vulnerabilities", suffix: "/vulnerabilities" },
   { key: "risks", suffix: "/risks" },
+  { key: "documents", suffix: "/documents" },
   { key: "reports", suffix: "/reports" },
 ] as const;
 

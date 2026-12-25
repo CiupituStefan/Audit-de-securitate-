@@ -1951,3 +1951,30 @@ No rebuild or redeployment of the pilot images is needed.
 - **Concurrency suite.** CI runs `tests/test_risk_concurrency.py` with the other
   concurrency suites (`CA_RUN_CONCURRENCY=1`).
 - **No external services** are added.
+
+## 30. Sprint 10 — client document library
+
+- **Migration.** Revision `0015` adds tables only (library documents, versions, shares,
+  reviews, evidence links, library events) and the function `library_version_guard()`.
+  Deploy order, unchanged:
+  1. `alembic upgrade head` (migrator role);
+  2. `python -m app.cli db-grants` (APPEND_ONLY for `library_events` and
+     `library_reviews`, NO_DELETE for the other library tables);
+  3. start the API and the worker.
+
+  Rollback: `alembic downgrade 0014` drops the library data and removes risk sources of
+  kind `document`: take a backup first. The stored files are not removed by a downgrade.
+- **Storage.** Versions are uploaded to `org/<org>/quarantine/library/<document>/...`
+  and moved to `org/<org>/documents/library/...` once clean, with the same encryption,
+  retention and integrity checks as other documents. Infected files are deleted.
+- **Worker.** New task `app.worker.library_scan_version` (when `CA_AV_SCAN_MODE` is not
+  inline); the existing rescan of quarantined files also covers library versions.
+- **Scheduled work.** `operations-maintenance` now also reminds owners of active
+  documents whose review or expiry date is within 14 days and leads of open audits
+  whose shared document has expired (once per date; `library_reminders` in its counts).
+- **Reports.** Compliance reports now use template v4 and risk-register reports v2
+  (each adds "Client documents the audit relied on"); earlier versions render with the
+  template they were generated with.
+- **Concurrency suite.** CI runs `tests/test_library_concurrency.py` with the other
+  concurrency suites (`CA_RUN_CONCURRENCY=1`).
+- **No external services** are added.

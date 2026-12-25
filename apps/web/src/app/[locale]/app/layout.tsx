@@ -1,3 +1,4 @@
+import { libraryMemberships } from "@/lib/library";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { Link, redirect } from "@/i18n/navigation";
@@ -41,6 +42,8 @@ export default async function AppLayout({ children, params }: LayoutProps<"/[loc
     ...(auditManagerMemberships(user.memberships).length > 0 ? [{ href: "/app/questionnaires", label: "questionnaires" } as const] : []),
     // Sprint 09: risk methodologies (same authors as questionnaire templates; the API re-checks).
     ...(auditManagerMemberships(user.memberships).length > 0 ? [{ href: "/app/risk-methodologies", label: "riskMethodologies" } as const] : []),
+    // Sprint 10: the client's document library (client admins and users; the API re-checks).
+    ...(libraryMemberships(user.memberships).length > 0 ? [{ href: "/app/documents", label: "documents" } as const] : []),
     // Proof of asset control lives on client organisations (own or linked).
     ...(user.memberships.length > 0 ? [{ href: "/app/ownership", label: "ownership" } as const] : []),
     ...(user.memberships.some((m) => MEMBERS_READ_ROLES.includes(m.role)) ? [{ href: "/app/members", label: "members" } as const] : []),

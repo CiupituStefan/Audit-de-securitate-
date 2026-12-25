@@ -808,3 +808,46 @@ description?}` numbered from 1), `matrix` (one row per likelihood, one level per
 
 `GET /audits/{id}` permissions gain the UI hints `manage_risks`, `approve_risks` and
 `respond_risks`. Report kind `risk_register` is added to `POST /audits/{id}/reports`.
+
+## Sprint 10 — client document library
+
+Full description: `docs/sprints/SPRINT_10.md`. A document informs the auditor: reviewing
+or linking it never sets a compliance status, a risk level, a finding or the verdict.
+
+### Library (client administrators and client users of the document's organisation)
+
+Outside the organisation every path answers 404. Restricted documents are visible only to
+the client's administrators, the owner and the creator (404 for anyone else).
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/organizations/{org_id}/library/documents?include_archived=&q=` | visible documents with the latest clean version, `review_due` / `expiring` (within 30 days) and the number of open shares |
+| POST | `/organizations/{org_id}/library/documents` | `{title, doc_type, classification, description?, owner_user_id?, tags?, review_date?, expiry_date?}`, `Idempotency-Key` (a replay answers 200 with the same document); numbered `DOC-nnn`; status DRAFT |
+| GET / PATCH | `/library/documents/{id}` | PATCH `{version, ...fields}` (stale version 409; archived 409 `library.archived`) |
+| POST | `/library/documents/{id}/status` | `{version, status, note?}`: DRAFT → ACTIVE / ARCHIVED, ACTIVE → ARCHIVED, ARCHIVED → ACTIVE; ACTIVE needs a clean version (409 `library.no_clean_version`). There is no DELETE |
+| POST | `/library/documents/{id}/versions` | multipart `file`, `note?`, `version?`; validated like every upload, quarantined and scanned; versions are immutable (service and trigger `library_version_guard`) |
+| GET | `/library/documents/{id}/versions/{vid}/download` | CLEAN only (pending 409, infected 410); attachment headers; audited |
+| GET | `/library/documents/{id}/history` | append-only |
+| POST | `/library/documents/{id}/shares` | `{audit_id, version_id, note?}`: the owner or an administrator; the document ACTIVE, the version CLEAN, the audit of the same client and open; one open share per audit and version (409 `library.already_shared`). Restricted → PENDING_APPROVAL, otherwise ACTIVE |
+| POST | `/library/shares/{sid}/decision` | `{decision: approve|reject, note?}`: another administrator (403 `library.four_eyes` for the requester; the database refuses `decided_by = requested_by`); a reject needs a note |
+| POST | `/library/shares/{sid}/revoke` | `{version?, note}`: the owner, an administrator or the requester, while the audit is open; withdraws the team's links and risk sources |
+| GET | `/organizations/{org_id}/library/shareable-audits` · `/library/pending-approvals` | open audits of the organisation; restricted shares waiting for this administrator |
+
+### In an audit (`/audits/{audit_id}`)
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/documents` | audit read | the client: every share of the audit; the provider: ACTIVE and REVOKED shares that were shared (never pending or rejected), with the frozen version, reviews (internal notes for the provider only), links and risk sources |
+| GET | `/documents/{sid}/download` | audit read | ACTIVE shares; restricted ones only for the audit's lead and team reviewers on the provider side (403 `library.download_restricted`); every attempt is audited |
+| POST | `/documents/{sid}/reviews` | document:review (team) | `{status: accepted|outdated|insufficient, note?, internal_note?}`; a non-accepted review needs a note; append-only |
+| POST | `/documents/{sid}/links` | document:review (team) | `{kind: compliance|finding|vulnerability|risk, target_id?, framework?, control_id?, note?}`; the target must belong to the audit (422 `library.invalid_target`); `risk` also needs risk:manage and is stored as a risk source of kind `document` |
+| POST | `/documents/{sid}/links/{lid}/remove` | document:review (team) | |
+| GET | `/documents/links?kind=&target_id=&framework=&control_id=` | provider side | documents linked to a target |
+| GET | `/documents/reusable` | document:manage (client) | library versions usable for an answer (`usable` false for a restricted document without an active share) |
+| POST | `/requests/{rid}/files/from-library` | request:respond + document:manage | `{library_version_id, version?}`; shares the version if needed (origin `request`), copies the bytes through quarantine and scan, records the library version in the file's provenance |
+| POST | `/questionnaires/{qid}/answers/{key}/files/from-library` | questionnaire:answer + document:manage | same, for a FILE question (origin `questionnaire`) |
+
+`GET /audits/{id}` permissions gain the UI hints `manage_documents` and
+`review_documents`. Risk sources accept `kind: document` (the share id). The report
+snapshot gains `library_documents`; compliance template v4 and risk-register template v2
+add the section "Client documents the audit relied on" (metadata and SHA-256 only).

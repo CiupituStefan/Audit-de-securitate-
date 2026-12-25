@@ -14,7 +14,7 @@ A module is marked done only when it works against real data and has automated t
 | 5 | Auditor dashboard | 🟡 skeleton with real KPIs and security log | 1 |
 | 6 | Audit project management | ✅ audits, status machine, versioned scope with client approval, authorizations, asset inventory, active-testing gate (Sprint 02), teams with independent reviewer, proof of asset control (Sprint 03); team assignment details, status and history, calendar, tasks, client requests (Sprint 07, 07.1) | 2–3 |
 | 7 | Intelligent questionnaires | ✅ versioned RO/EN templates with a closed condition grammar, frozen publication (SHA-256, DB trigger), client completion with conditional questions and AV-scanned file answers, auditor review with clarification requests, report section (Sprint 08) · ⬜ template import/export, AI assistance | 4 |
-| 8 | Document management | 🟡 validated uploads, ClamAV scanning with quarantine, encrypted tenant-separated S3 storage, integrity checks, retention (Sprint 03); versioned request evidence and message attachments (Sprint 07) · ⬜ general document library | 4 |
+| 8 | Document management | 🟡 validated uploads, ClamAV scanning with quarantine, encrypted tenant-separated S3 storage, integrity checks, retention (Sprint 03); versioned request evidence and message attachments (Sprint 07) · client document library: `DOC-nnn`, immutable scanned versions, sharing a frozen version with an audit, four eyes for restricted documents, revocation, reuse in requests and questionnaires, auditor reviews and links, reminders (Sprint 10) · ⬜ library retention policy, full-text search | 4 |
 | 9 | Technical audit engine | ✅ hybrid engine: gate, signed tasks, cloud scanner + local agent (mTLS), 7 low-impact profiles, evidence, emergency stop (Sprint 04) · ⬜ Greenbone (INCOMPLETE), agent auto-update | 6 |
 | 10 | Compliance assessment engine | 🟡 compliance assessments per control with six statuses, applicability from the approved scope and append-only history; versioned catalogue (Sprint 06, 06.1) · questionnaire answers linked to controls as information for the auditor (Sprint 08) · ⬜ full content of licensed standards (identifiers only) | 5 |
 | 11 | Vulnerability management | ✅ rule-based findings with human review (Sprint 04); NVD / KEV / EPSS, CVE–asset correlation with review, risk model, remediation, retest, four-eyes exceptions (Sprint 05); agent software inventory, EPSS import (Sprint 05.1); report integration (Sprint 06); remediation lifecycle (Sprint 07) · ⬜ de-duplication across audits, formal contestation workflow (R51) | 6 |
@@ -85,6 +85,13 @@ Versioned risk methodologies with a frozen likelihood × impact matrix, one regi
 audit, risks rated by the auditor (inherent and residual, every rating kept), sources
 linked as evidence only, client owner proposals and progress, four-eyes acceptance above
 the threshold, heat maps, the "risk register" report and compliance template v3.
+
+### Sprint 10 — Client document library (see docs/sprints/SPRINT_10.md)
+A library of client documents with immutable scanned versions, sharing a frozen version
+with an audit (four eyes for restricted documents, revocation while the audit is open),
+reuse in request and questionnaire answers, auditor reviews and links to compliance
+controls, findings, vulnerabilities and risks (never deciding anything), reminders,
+dashboards, compliance template v4 and risk-register template v2.
 
 ### Remaining work (not started unless stated)
 - **Needs an external resource** (cannot be completed in the repository): a real QTSP

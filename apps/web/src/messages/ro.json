@@ -57,7 +57,8 @@
     "operations": "Panou operațional",
     "calendar": "Calendar",
     "questionnaires": "Chestionare",
-    "riskMethodologies": "Metodologii de risc"
+    "riskMethodologies": "Metodologii de risc",
+    "documents": "Documente"
   },
   "Landing": {
     "eyebrow": "Platformă enterprise de audit de securitate cibernetică",
@@ -354,7 +355,8 @@
       "vulnerabilities": "Vulnerabilități",
       "reports": "Rapoarte",
       "operations": "Operațiuni",
-      "risks": "Riscuri"
+      "risks": "Riscuri",
+      "documents": "Documente"
     },
     "tabsLabel": "Secțiunile auditului",
     "back": "Toate auditurile",
@@ -774,7 +776,18 @@
       "questionnaire_sent": "Chestionar trimis",
       "questionnaire_submitted": "Chestionar transmis",
       "questionnaire_returned": "Chestionar returnat",
-      "questionnaire_completed": "Revizuirea chestionarului finalizată"
+      "questionnaire_completed": "Revizuirea chestionarului finalizată",
+      "risk_register_shared": "Registru de riscuri partajat",
+      "risk_acceptance_requested": "Acceptare de risc solicitată",
+      "risk_acceptance_decided": "Acceptare de risc decisă",
+      "risk_update_submitted": "Actualizare de risc de la client",
+      "risk_treatment_due": "Tratare de risc scadentă",
+      "document_shared": "Document partajat cu un audit",
+      "document_share_approval": "Partajare de document de aprobat",
+      "document_share_decided": "Partajare de document decisă",
+      "document_review_due": "Revizuire de document scadentă",
+      "document_expiring": "Document care expiră",
+      "document_share_expired": "Document partajat expirat"
     },
     "preferences": "Notificări",
     "event": "Eveniment",
@@ -2525,7 +2538,10 @@
       "risks_high": "Riscuri ridicate sau critice",
       "risk_treatments_overdue": "Tratări de risc depășite",
       "risk_acceptances_pending": "Acceptări de risc de aprobat",
-      "risks_owned": "Riscuri al căror responsabil sunteți"
+      "risks_owned": "Riscuri al căror responsabil sunteți",
+      "documents_to_review": "Documente de revizuit",
+      "documents_expiring": "Documente care expiră curând",
+      "document_approvals": "Partajări de documente de aprobat"
     },
     "lists": "Detalii",
     "itemsEmpty": "Nimic de afișat.",
@@ -2810,7 +2826,8 @@
       "vulnerability": "Vulnerabilitate",
       "finding": "Constatare",
       "compliance": "Neconformitate",
-      "questionnaire_answer": "Răspuns la chestionar"
+      "questionnaire_answer": "Răspuns la chestionar",
+      "document": "Document partajat"
     },
     "acceptanceStatuses": {
       "PENDING": "în așteptarea aprobării",
@@ -2948,6 +2965,178 @@
       "name": "Introduceți un nume de cel puțin 3 caractere.",
       "title": "Introduceți un titlu de cel puțin 3 caractere.",
       "notMonotonic": "Matricea nu poate scădea spre dreapta sau în sus."
+    }
+  },
+  "Documents": {
+    "libraryTitle": "Documente",
+    "librarySubtitle": "Biblioteca de documente a organizației: politici, proceduri, planuri, certificate și înregistrări pe care le puteți refolosi în audituri.",
+    "libraryNotice": "Documentele rămân în biblioteca dumneavoastră. Auditorul vede doar versiunea partajată cu un audit, înghețată în momentul partajării. Documentele restricționate necesită aprobarea unui al doilea administrator înainte de partajare.",
+    "noLibraryAccess": "Biblioteca de documente este disponibilă administratorilor și utilizatorilor clientului.",
+    "loadError": "Documentele nu au putut fi încărcate. Încercați din nou.",
+    "documentTitle": "Document",
+    "backToLibrary": "Înapoi la bibliotecă",
+    "organization": "Organizație",
+    "pendingApprovals": "Partajări care așteaptă aprobarea dumneavoastră",
+    "search": "Căutați după titlu, referință sau etichetă",
+    "showArchived": "Afișați documentele arhivate",
+    "hideArchived": "Ascundeți documentele arhivate",
+    "empty": "Niciun document încă.",
+    "newDocument": "Document nou",
+    "create": "Creați documentul",
+    "title": "Titlu",
+    "type": "Tip",
+    "classification": "Clasificare",
+    "classificationHelp": "Restricționat: vizibil doar administratorilor, responsabilului și autorului; partajarea necesită un al doilea administrator.",
+    "tags": "Etichete",
+    "tagsHelp": "Separate prin virgulă; cel mult 10.",
+    "reviewDate": "Data revizuirii",
+    "expiryDate": "Data expirării",
+    "description": "Descriere",
+    "owner": "Responsabil",
+    "ownerName": "Responsabil: {name}",
+    "noVersion": "nicio versiune încă",
+    "openShares": "{count, plural, one {partajat cu # audit} few {partajat cu # audituri} other {partajat cu # de audituri}}",
+    "reviewOn": "Revizuire la {date}",
+    "expiresOn": "Expiră la {date}",
+    "restrictedNotice": "Document restricționat: la auditor doar auditorul coordonator și evaluatorii auditului îl pot descărca; fiecare descărcare este înregistrată.",
+    "archiveConfirm": "Arhivați documentul? Nu se șterge nimic; îl puteți restaura ulterior.",
+    "activateHint": "Încărcați o versiune care trece de scanarea antivirus înainte de a activa documentul.",
+    "versions": "Versiuni",
+    "versionsNotice": "Versiunile nu pot fi modificate sau șterse. Fiecare fișier este scanat antivirus înainte de a putea fi descărcat sau partajat.",
+    "uploadVersion": "Încărcați o versiune nouă",
+    "uploadHelp": "PDF, documente office sau imagini; se verifică tipul și dimensiunea, apoi se scanează.",
+    "versionNote": "Notă pentru această versiune",
+    "download": "Descărcați",
+    "shares": "Partajat cu audituri",
+    "sharesNotice": "Partajarea oferă echipei de audit exact această versiune. Revocați cât timp auditul este deschis pentru a o retrage; răspunsurile deja date cu o copie rămân neschimbate.",
+    "noShares": "Nu este partajat cu niciun audit.",
+    "audit": "Audit",
+    "version": "Versiune",
+    "shareNote": "Notă pentru auditor",
+    "needsApproval": "Restricționat: un al doilea administrator trebuie să aprobe partajarea înainte ca auditorul să o vadă.",
+    "share": "Partajați cu auditul",
+    "shareUnavailable": "Pentru partajare, documentul trebuie să fie activ, să aibă o versiune curată și să existe un audit deschis.",
+    "shareNotAllowed": "Doar un administrator sau responsabilul documentului îl poate partaja.",
+    "decisionNote": "Decizie: {note}",
+    "revokeNote": "Revocat: {note}",
+    "note": "Notă",
+    "approve": "Aprobați partajarea",
+    "reject": "Respingeți partajarea",
+    "revoke": "Revocați partajarea",
+    "edit": "Modificați detaliile",
+    "save": "Salvați modificările",
+    "history": "Istoric",
+    "auditTitle": "Documente",
+    "auditSubtitle": "Documentele clientului partajate cu acest audit, înghețate la versiunea partajată.",
+    "auditNotice": "Un document partajat vă informează munca. Revizuirea sau legarea lui nu stabilește niciodată un statut de conformitate, un nivel de risc, o constatare sau verdictul.",
+    "auditClientNotice": "Acestea sunt versiunile documentelor dumneavoastră partajate cu acest audit. Le partajați sau revocați din biblioteca de documente.",
+    "auditEmpty": "Clientul nu a partajat niciun document cu acest audit.",
+    "auditEmptyClient": "Nu ați partajat niciun document cu acest audit. Folosiți Documente din meniu.",
+    "closedAudit": "Auditul este închis: documentele nu mai pot fi revizuite sau legate.",
+    "expired": "expirat",
+    "notReviewed": "nerevizuit",
+    "downloadRestricted": "Restricționat: doar auditorul coordonator și evaluatorii îl pot descărca.",
+    "internalNoteShort": "intern: {note}",
+    "review": "Revizuire",
+    "reviewNote": "Notă pentru client",
+    "reviewNoteHelp": "Obligatorie, cu excepția acceptării.",
+    "internalNote": "Notă internă",
+    "internalNoteHelp": "Vizibilă doar echipei de audit.",
+    "saveReview": "Salvați revizuirea",
+    "linkTo": "Legați de",
+    "linkHelp": "Afișează documentul lângă țintă. Ținta nu se modifică.",
+    "framework": "Cadru",
+    "control": "Control",
+    "target": "Țintă",
+    "addLink": "Adăugați legătura",
+    "removeLink": "Eliminați legătura",
+    "fromLibrary": "Alegeți din bibliotecă",
+    "chooseVersion": "Document din bibliotecă",
+    "fromLibraryHelp": "Versiunea este partajată cu acest audit, copiată, scanată din nou și marcată cu originea ei.",
+    "libraryEmptyPicker": "Niciun document activ cu o versiune curată în bibliotecă.",
+    "needsApprovedShare": "restricționat: partajați-l și aprobați-l mai întâi",
+    "useDocument": "Folosiți acest document",
+    "types": {
+      "policy": "Politică",
+      "procedure": "Procedură",
+      "plan": "Plan",
+      "certificate": "Certificat",
+      "contract": "Contract",
+      "report": "Raport",
+      "record": "Înregistrare",
+      "other": "Altul"
+    },
+    "classifications": {
+      "public": "Public",
+      "internal": "Intern",
+      "confidential": "Confidențial",
+      "restricted": "Restricționat"
+    },
+    "statuses": {
+      "DRAFT": "Ciornă",
+      "ACTIVE": "Activ",
+      "ARCHIVED": "Arhivat"
+    },
+    "toStatus": {
+      "ACTIVE": "Activați",
+      "ARCHIVED": "Arhivați",
+      "DRAFT": "Înapoi la ciornă"
+    },
+    "shareStatuses": {
+      "PENDING_APPROVAL": "Așteaptă aprobarea",
+      "ACTIVE": "Partajat",
+      "REJECTED": "Respins",
+      "REVOKED": "Revocat"
+    },
+    "origins": {
+      "library": "din bibliotecă",
+      "request": "răspuns la o solicitare",
+      "questionnaire": "răspuns la un chestionar"
+    },
+    "reviews": {
+      "accepted": "Acceptat",
+      "outdated": "Depășit",
+      "insufficient": "Insuficient"
+    },
+    "linkKinds": {
+      "compliance": "Control de conformitate",
+      "finding": "Constatare",
+      "vulnerability": "Vulnerabilitate",
+      "risk": "Risc"
+    },
+    "scan": {
+      "pending": "Se scanează",
+      "clean": "Curat",
+      "infected": "Infectat (șters)",
+      "error": "Eroare de scanare"
+    },
+    "actions": {
+      "created": "Creat",
+      "updated": "Detalii modificate",
+      "version_uploaded": "Versiune încărcată",
+      "status": "Stare schimbată",
+      "share_requested": "Partajare cerută",
+      "shared": "Partajat",
+      "share_approved": "Partajare aprobată",
+      "share_rejected": "Partajare respinsă",
+      "share_revoked": "Partajare revocată",
+      "reviewed": "Revizuit",
+      "link_added": "Legătură adăugată",
+      "link_removed": "Legătură eliminată"
+    },
+    "errors": {
+      "title": "Titlul trebuie să aibă între 3 și 200 de caractere.",
+      "file": "Alegeți un fișier.",
+      "reviewAfterExpiry": "Data revizuirii nu poate fi după data expirării.",
+      "reviewNote": "Adăugați o notă de cel puțin 5 caractere.",
+      "rejectNote": "Adăugați o notă de cel puțin 5 caractere pentru respingere.",
+      "revokeNote": "Adăugați o notă de cel puțin 5 caractere pentru revocare.",
+      "target": "Alegeți o țintă.",
+      "choose": "Alegeți un document.",
+      "tags": {
+        "tooMany": "Cel mult 10 etichete.",
+        "tooLong": "O etichetă are cel mult 40 de caractere."
+      }
     }
   }
 }

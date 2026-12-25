@@ -26,7 +26,7 @@ export type RiskStatus = (typeof RISK_STATUSES)[number];
 export const TREATMENTS = ["mitigate", "transfer", "avoid", "accept"] as const;
 export type Treatment = (typeof TREATMENTS)[number];
 
-export const SOURCE_KINDS = ["vulnerability", "finding", "compliance", "questionnaire_answer"] as const;
+export const SOURCE_KINDS = ["vulnerability", "finding", "compliance", "questionnaire_answer", "document"] as const;
 export type SourceKind = (typeof SOURCE_KINDS)[number];
 
 export const UPDATE_KINDS = ["comment", "treatment_proposal", "progress"] as const;

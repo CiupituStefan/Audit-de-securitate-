@@ -151,6 +151,38 @@ has the final say.
 - **The "Risk register" report** contains the methodology, the inherent and residual
   heat maps, the risks and their treatment; the compliance report has a risk summary.
 
+### Document library
+
+- **The library** (the "Documents" menu; client administrators and client users): keep
+  your policies, procedures, plans, certificates, contracts, reports and records once and
+  reuse them across audits. Each document has a reference (`DOC-001`), a type, a
+  classification, an owner, tags and optional review and expiry dates.
+- **Versions.** Upload a file to add a version; it is scanned by the antivirus before it
+  can be used. Versions cannot be changed or deleted. Activate the document once it has
+  a clean version. A document is never deleted: archive it instead (you can restore it).
+- **Restricted documents** are visible only to administrators, the owner and the person
+  who created them. Sharing one needs the approval of a second administrator (not the
+  one who asked). On the auditor's side only the lead auditor and the reviewers can
+  download it, and every download is recorded.
+- **Sharing with an audit.** The owner or an administrator chooses an open audit and a
+  version. The auditor sees exactly that version, even if you upload a newer one later.
+  While the audit is open you can revoke the share (with a note); the auditor then sees
+  only that it was revoked.
+- **Choose from library.** When answering a request or a file question, "Choose from
+  library" uses a library version instead of a new upload: the version is shared with
+  the audit, copied and scanned again. A restricted document must first be shared and
+  approved.
+- **The auditor** (the audit's "Documents" tab) reviews a shared version (accepted,
+  outdated or insufficient, with a note for the client and an internal note) and links
+  it to a compliance control, a finding, a vulnerability or a risk. A document never
+  sets a compliance status, a risk level or the verdict.
+- **Reminders.** The owner is reminded two weeks before the review and expiry dates;
+  the lead auditor is told when a shared document has expired. The dashboard shows
+  documents to review, documents expiring and shares waiting for your approval.
+- **Reports.** The compliance and risk-register reports list the client documents the
+  audit relied on (reference, version, SHA-256, review result); the files themselves are
+  not included.
+
 ## Remediation (vulnerability page)
 
 The "Remediation lifecycle" card shows the current stage:

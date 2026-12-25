@@ -4,6 +4,8 @@ import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { Download, FilePlus2, Loader2, Upload } from "lucide-react";
 import { apiFetch, apiUpload } from "@/lib/api";
+import { LibraryPicker } from "@/components/library/library-picker";
+import { useRouter } from "@/i18n/navigation";
 import {
   REQUEST_KINDS,
   canAnswer,
@@ -38,6 +40,7 @@ export function RequestsPanel({
   clientPeople,
   canManage,
   canRespond,
+  canUseLibrary = false,
   today,
 }: {
   auditId: string;
@@ -45,6 +48,8 @@ export function RequestsPanel({
   clientPeople: UserRef[];
   canManage: boolean;
   canRespond: boolean;
+  /** Sprint 10: answer with a version from the client's document library (UI hint). */
+  canUseLibrary?: boolean;
   today: string;
 }) {
   const t = useTranslations("Operations");
@@ -58,7 +63,7 @@ export function RequestsPanel({
       ) : (
         <ul className="flex flex-col gap-3" data-testid="request-list">
           {requests.map((r) => (
-            <RequestRow key={r.id} auditId={auditId} req={r} canManage={canManage} canRespond={canRespond} today={today} />
+            <RequestRow key={r.id} auditId={auditId} req={r} canManage={canManage} canRespond={canRespond} canUseLibrary={canUseLibrary} today={today} />
           ))}
         </ul>
       )}
@@ -205,12 +210,14 @@ function RequestRow({
   req,
   canManage,
   canRespond,
+  canUseLibrary,
   today,
 }: {
   auditId: string;
   req: DocumentRequest;
   canManage: boolean;
   canRespond: boolean;
+  canUseLibrary: boolean;
   today: string;
 }) {
   const t = useTranslations("Operations");
@@ -223,6 +230,7 @@ function RequestRow({
   const [note, setNote] = useState("");
   const [newDue, setNewDue] = useState("");
   const [localError, setLocalError] = useState<string | null>(null);
+  const router = useRouter();
   const answerable = canRespond && canAnswer(req.status);
   const base = `/audits/${auditId}/requests/${req.id}`;
 
@@ -321,6 +329,15 @@ function RequestRow({
               {busy === "upload" ? <Loader2 className="animate-spin" aria-hidden /> : <Upload aria-hidden />}
               {t("requests.upload")}
             </Button>
+            {canUseLibrary ? (
+              <LibraryPicker
+                auditId={auditId}
+                path={`${base}/files/from-library`}
+                version={req.version}
+                onDone={() => router.refresh()}
+                testId="request-library"
+              />
+            ) : null}
           </form>
           <form
             className="flex flex-col gap-2"

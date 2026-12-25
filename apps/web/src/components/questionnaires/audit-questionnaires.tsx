@@ -11,6 +11,7 @@ import {
   Upload,
 } from "lucide-react";
 import { Link } from "@/i18n/navigation";
+import { LibraryPicker, useLibraryAccess } from "@/components/library/library-picker";
 import { apiFetch, apiUpload } from "@/lib/api";
 import { newIdempotencyKey } from "@/lib/operations";
 import {
@@ -1045,6 +1046,7 @@ function FileAnswer({
   const format = useFormatter();
   const { busy, error, run } = useAction();
   const [localError, setLocalError] = useState<string | null>(null);
+  const libraryEnabled = useLibraryAccess();
   const list = answer?.files ?? [];
   return (
     <div className="flex flex-col gap-2">
@@ -1152,6 +1154,14 @@ function FileAnswer({
             {t("upload")}
           </Button>
         </form>
+      ) : null}
+      {editable && libraryEnabled ? (
+        <LibraryPicker<AnswerSaved>
+          auditId={base.split("/")[2] ?? ""}
+          path={`${base}/answers/${question.key}/files/from-library`}
+          onDone={onSaved}
+          testId={`answer-${question.key}-library`}
+        />
       ) : null}
       {error || localError ? (
         <p className="text-xs text-destructive">{error ?? localError}</p>

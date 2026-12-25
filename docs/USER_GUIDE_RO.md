@@ -156,6 +156,42 @@ dar serverul are ultimul cuvânt.
   și reziduale, riscurile și tratarea lor; raportul de conformitate are un rezumat al
   riscurilor.
 
+### Biblioteca de documente
+
+- **Biblioteca** (meniul „Documente”; administratorii și utilizatorii clientului):
+  păstrați o singură dată politicile, procedurile, planurile, certificatele, contractele,
+  rapoartele și înregistrările și refolosiți-le în audituri. Fiecare document are o
+  referință (`DOC-001`), un tip, o clasificare, un responsabil, etichete și, opțional,
+  date de revizuire și de expirare.
+- **Versiuni.** Încărcați un fișier pentru a adăuga o versiune; este scanat antivirus
+  înainte de a putea fi folosit. Versiunile nu pot fi modificate sau șterse. Activați
+  documentul după ce are o versiune curată. Un document nu se șterge niciodată: îl
+  arhivați (și îl puteți restaura).
+- **Documentele restricționate** sunt vizibile doar administratorilor, responsabilului și
+  celui care le-a creat. Partajarea unuia necesită aprobarea unui al doilea administrator
+  (nu cel care a cerut-o). La auditor, doar auditorul coordonator și evaluatorii îl pot
+  descărca, iar fiecare descărcare este înregistrată.
+- **Partajarea cu un audit.** Responsabilul sau un administrator alege un audit deschis
+  și o versiune. Auditorul vede exact acea versiune, chiar dacă încărcați ulterior una
+  nouă. Cât timp auditul este deschis, puteți revoca partajarea (cu o notă); auditorul
+  vede apoi doar că a fost revocată.
+- **Alegeți din bibliotecă.** Când răspundeți la o solicitare sau la o întrebare cu
+  fișier, „Alegeți din bibliotecă” folosește o versiune din bibliotecă în loc de o nouă
+  încărcare: versiunea este partajată cu auditul, copiată și scanată din nou. Un document
+  restricționat trebuie mai întâi partajat și aprobat.
+- **Auditorul** (fila „Documente” a auditului) revizuiește o versiune partajată
+  (acceptat, depășit sau insuficient, cu o notă pentru client și o notă internă) și o
+  leagă de un control de conformitate, o constatare, o vulnerabilitate sau un risc. Un
+  document nu stabilește niciodată un statut de conformitate, un nivel de risc sau
+  verdictul.
+- **Mementouri.** Responsabilul este anunțat cu două săptămâni înainte de datele de
+  revizuire și de expirare; auditorul coordonator este anunțat când un document partajat
+  a expirat. Panoul arată documentele de revizuit, cele care expiră și partajările care
+  așteaptă aprobarea dumneavoastră.
+- **Rapoarte.** Rapoartele de conformitate și registrul de riscuri enumeră documentele
+  clientului pe care s-a bazat auditul (referință, versiune, SHA-256, rezultatul
+  revizuirii); fișierele nu sunt incluse.
+
 ## Remedierea (pagina unei vulnerabilități)
 
 Cardul „Ciclul de remediere” arată etapa curentă:

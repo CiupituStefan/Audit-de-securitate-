@@ -4,6 +4,49 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.10.0] — 2026-12-25 — Sprint 10: client document library
+
+### Added
+- Migration `0015`: library documents (`DOC-nnn`), versions, shares, reviews, evidence
+  links and library events. Versions are immutable (trigger `library_version_guard`);
+  reviews and events are append-only; a share's decider must differ from its requester
+  (check constraint); one open share per audit and version (partial unique index).
+- Library API for client administrators and client users: documents with type,
+  classification, owner, tags, review and expiry dates; DRAFT / ACTIVE / ARCHIVED (never
+  deleted); versions uploaded through quarantine and the antivirus scan; downloads
+  audited; append-only history; `Idempotency-Key` on creation.
+- Sharing a frozen version with an open audit of the same client; four eyes for
+  restricted documents (a second client administrator); revocation while the audit is
+  open, which withdraws the team's links and risk sources.
+- Audit side: shared versions with reviews (accepted / outdated / insufficient, notes for
+  the client and internal notes) and links to compliance controls, findings,
+  vulnerability matches and risks (risk sources of kind `document`); restricted
+  downloads only for the lead auditor and team reviewers, every attempt audited.
+- "Choose from library" in request answers and FILE-question answers: the version is
+  shared if needed and copied into a new audit file, rescanned, with its provenance.
+- Reports: snapshot key `library_documents`; compliance template v4 and risk-register
+  template v2 add "Client documents the audit relied on" (earlier versions unchanged).
+- Dashboards and maintenance: documents to review (lead), documents expiring and
+  approvals waiting (client); review and expiry reminders; six notification kinds.
+- Web (RO/EN): `/app/documents` and `/app/documents/[id]`, the audit tab "Documents",
+  the library picker in requests and questionnaires.
+- Tests: `tests/test_library.py`, `tests/test_library_concurrency.py` (in CI), Vitest
+  for the library helpers and components, E2E `documents.spec.ts`.
+
+### Changed
+- `GET /audits/{id}` permissions gain `manage_documents` and `review_documents`.
+- Web `NOTIFICATION_KINDS` now also lists the questionnaire and risk kinds added in
+  Sprints 08 and 09 (they were missing from the client list, so their preference
+  toggles were not shown).
+
+### Fixed
+- During the sprint: the new trigger function now has a fixed `search_path` (caught by
+  the existing `test_db_roles` check).
+
+### Not changed
+- A document never sets a compliance status, a risk level, a finding or the verdict.
+- Vault and the pilot were not touched. The product is not production-ready.
+
 ## [0.9.0] — 2026-12-24 — Sprint 09: organisational risk register
 
 ### Added

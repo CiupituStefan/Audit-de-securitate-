@@ -57,7 +57,8 @@
     "operations": "Operations dashboard",
     "calendar": "Calendar",
     "questionnaires": "Questionnaires",
-    "riskMethodologies": "Risk methodologies"
+    "riskMethodologies": "Risk methodologies",
+    "documents": "Documents"
   },
   "Landing": {
     "eyebrow": "Enterprise cybersecurity audit platform",
@@ -354,7 +355,8 @@
       "vulnerabilities": "Vulnerabilities",
       "reports": "Reports",
       "operations": "Operations",
-      "risks": "Risks"
+      "risks": "Risks",
+      "documents": "Documents"
     },
     "tabsLabel": "Audit sections",
     "back": "All audits",
@@ -774,7 +776,18 @@
       "questionnaire_sent": "Questionnaire sent",
       "questionnaire_submitted": "Questionnaire submitted",
       "questionnaire_returned": "Questionnaire returned",
-      "questionnaire_completed": "Questionnaire review completed"
+      "questionnaire_completed": "Questionnaire review completed",
+      "risk_register_shared": "Risk register shared",
+      "risk_acceptance_requested": "Risk acceptance requested",
+      "risk_acceptance_decided": "Risk acceptance decided",
+      "risk_update_submitted": "Risk update from the client",
+      "risk_treatment_due": "Risk treatment due",
+      "document_shared": "Document shared with an audit",
+      "document_share_approval": "Document share to approve",
+      "document_share_decided": "Document share decided",
+      "document_review_due": "Document review due",
+      "document_expiring": "Document expiring",
+      "document_share_expired": "Shared document expired"
     },
     "preferences": "Notifications",
     "event": "Event",
@@ -2525,7 +2538,10 @@
       "risks_high": "High or critical risks",
       "risk_treatments_overdue": "Overdue risk treatments",
       "risk_acceptances_pending": "Risk acceptances to approve",
-      "risks_owned": "Risks you own"
+      "risks_owned": "Risks you own",
+      "documents_to_review": "Documents to review",
+      "documents_expiring": "Documents expiring soon",
+      "document_approvals": "Document shares to approve"
     },
     "lists": "Details",
     "itemsEmpty": "Nothing to show.",
@@ -2810,7 +2826,8 @@
       "vulnerability": "Vulnerability",
       "finding": "Finding",
       "compliance": "Compliance gap",
-      "questionnaire_answer": "Questionnaire answer"
+      "questionnaire_answer": "Questionnaire answer",
+      "document": "Shared document"
     },
     "acceptanceStatuses": {
       "PENDING": "awaiting approval",
@@ -2948,6 +2965,178 @@
       "name": "Enter a name of at least 3 characters.",
       "title": "Enter a title of at least 3 characters.",
       "notMonotonic": "The matrix must not decrease to the right or upwards."
+    }
+  },
+  "Documents": {
+    "libraryTitle": "Documents",
+    "librarySubtitle": "Your organisation's document library: policies, procedures, plans, certificates and records you can reuse across audits.",
+    "libraryNotice": "Documents stay in your library. An auditor sees only the version you share with an audit, frozen at the moment you share it. Restricted documents need a second administrator's approval before they are shared.",
+    "noLibraryAccess": "The document library is available to client administrators and client users.",
+    "loadError": "The documents could not be loaded. Try again.",
+    "documentTitle": "Document",
+    "backToLibrary": "Back to the library",
+    "organization": "Organisation",
+    "pendingApprovals": "Shares waiting for your approval",
+    "search": "Search title, reference or tag",
+    "showArchived": "Show archived documents",
+    "hideArchived": "Hide archived documents",
+    "empty": "No documents yet.",
+    "newDocument": "New document",
+    "create": "Create document",
+    "title": "Title",
+    "type": "Type",
+    "classification": "Classification",
+    "classificationHelp": "Restricted: visible only to administrators, the owner and the creator; sharing needs a second administrator.",
+    "tags": "Tags",
+    "tagsHelp": "Separated by commas; at most 10.",
+    "reviewDate": "Review date",
+    "expiryDate": "Expiry date",
+    "description": "Description",
+    "owner": "Owner",
+    "ownerName": "Owner: {name}",
+    "noVersion": "no version yet",
+    "openShares": "{count, plural, one {shared with # audit} other {shared with # audits}}",
+    "reviewOn": "Review on {date}",
+    "expiresOn": "Expires on {date}",
+    "restrictedNotice": "Restricted document: on the auditor's side only the lead auditor and the reviewers of the audit can download it; every download is recorded.",
+    "archiveConfirm": "Archive this document? Nothing is deleted; you can restore it later.",
+    "activateHint": "Upload a version that passes the antivirus scan before activating the document.",
+    "versions": "Versions",
+    "versionsNotice": "Versions cannot be changed or deleted. Every file is scanned by the antivirus before it can be downloaded or shared.",
+    "uploadVersion": "Upload a new version",
+    "uploadHelp": "PDF, office documents or images; checked for type and size, then scanned.",
+    "versionNote": "Note for this version",
+    "download": "Download",
+    "shares": "Shared with audits",
+    "sharesNotice": "Sharing gives the audit team this exact version. Revoke while the audit is open to withdraw it; answers already given with a copy of it stay as they are.",
+    "noShares": "Not shared with any audit.",
+    "audit": "Audit",
+    "version": "Version",
+    "shareNote": "Note for the auditor",
+    "needsApproval": "Restricted: a second administrator must approve this share before the auditor sees it.",
+    "share": "Share with the audit",
+    "shareUnavailable": "To share, the document must be active, have a clean version and there must be an open audit.",
+    "shareNotAllowed": "Only an administrator or the document owner can share it.",
+    "decisionNote": "Decision: {note}",
+    "revokeNote": "Revoked: {note}",
+    "note": "Note",
+    "approve": "Approve share",
+    "reject": "Reject share",
+    "revoke": "Revoke share",
+    "edit": "Edit details",
+    "save": "Save changes",
+    "history": "History",
+    "auditTitle": "Documents",
+    "auditSubtitle": "Client documents shared with this audit, frozen at the version shared.",
+    "auditNotice": "A shared document informs your work. Reviewing or linking it never sets a compliance status, a risk level, a finding or the verdict.",
+    "auditClientNotice": "These are the versions of your documents shared with this audit. Share or revoke them from your document library.",
+    "auditEmpty": "The client has not shared any document with this audit.",
+    "auditEmptyClient": "You have not shared any document with this audit. Use Documents in the menu.",
+    "closedAudit": "The audit is closed: documents can no longer be reviewed or linked.",
+    "expired": "expired",
+    "notReviewed": "not reviewed",
+    "downloadRestricted": "Restricted: only the lead auditor and the reviewers can download it.",
+    "internalNoteShort": "internal: {note}",
+    "review": "Review",
+    "reviewNote": "Note for the client",
+    "reviewNoteHelp": "Required unless accepted.",
+    "internalNote": "Internal note",
+    "internalNoteHelp": "Visible only to the audit team.",
+    "saveReview": "Save review",
+    "linkTo": "Link to",
+    "linkHelp": "Shows the document next to the target. The target is not changed.",
+    "framework": "Framework",
+    "control": "Control",
+    "target": "Target",
+    "addLink": "Add link",
+    "removeLink": "Remove link",
+    "fromLibrary": "Choose from library",
+    "chooseVersion": "Library document",
+    "fromLibraryHelp": "The version is shared with this audit, copied, scanned again and marked with its origin.",
+    "libraryEmptyPicker": "No active document with a clean version in your library.",
+    "needsApprovedShare": "restricted: share and approve it first",
+    "useDocument": "Use this document",
+    "types": {
+      "policy": "Policy",
+      "procedure": "Procedure",
+      "plan": "Plan",
+      "certificate": "Certificate",
+      "contract": "Contract",
+      "report": "Report",
+      "record": "Record",
+      "other": "Other"
+    },
+    "classifications": {
+      "public": "Public",
+      "internal": "Internal",
+      "confidential": "Confidential",
+      "restricted": "Restricted"
+    },
+    "statuses": {
+      "DRAFT": "Draft",
+      "ACTIVE": "Active",
+      "ARCHIVED": "Archived"
+    },
+    "toStatus": {
+      "ACTIVE": "Activate",
+      "ARCHIVED": "Archive",
+      "DRAFT": "Back to draft"
+    },
+    "shareStatuses": {
+      "PENDING_APPROVAL": "Waiting for approval",
+      "ACTIVE": "Shared",
+      "REJECTED": "Rejected",
+      "REVOKED": "Revoked"
+    },
+    "origins": {
+      "library": "from the library",
+      "request": "answer to a request",
+      "questionnaire": "answer to a questionnaire"
+    },
+    "reviews": {
+      "accepted": "Accepted",
+      "outdated": "Outdated",
+      "insufficient": "Insufficient"
+    },
+    "linkKinds": {
+      "compliance": "Compliance control",
+      "finding": "Finding",
+      "vulnerability": "Vulnerability",
+      "risk": "Risk"
+    },
+    "scan": {
+      "pending": "Scanning",
+      "clean": "Clean",
+      "infected": "Infected (deleted)",
+      "error": "Scan error"
+    },
+    "actions": {
+      "created": "Created",
+      "updated": "Details changed",
+      "version_uploaded": "Version uploaded",
+      "status": "Status changed",
+      "share_requested": "Share requested",
+      "shared": "Shared",
+      "share_approved": "Share approved",
+      "share_rejected": "Share rejected",
+      "share_revoked": "Share revoked",
+      "reviewed": "Reviewed",
+      "link_added": "Link added",
+      "link_removed": "Link removed"
+    },
+    "errors": {
+      "title": "The title needs 3 to 200 characters.",
+      "file": "Choose a file.",
+      "reviewAfterExpiry": "The review date cannot be after the expiry date.",
+      "reviewNote": "Add a note of at least 5 characters.",
+      "rejectNote": "Add a note of at least 5 characters to reject.",
+      "revokeNote": "Add a note of at least 5 characters to revoke.",
+      "target": "Choose a target.",
+      "choose": "Choose a document.",
+      "tags": {
+        "tooMany": "At most 10 tags.",
+        "tooLong": "A tag has at most 40 characters."
+      }
     }
   }
 }

@@ -23,3 +23,5 @@ export const FLOW_ADMIN_EMAIL = "platform.flow@e2e.example.com";
 export const QST_ADMIN_EMAIL = "platform.qst@e2e.example.com";
 /** Sprint 09: administrator of the risk-register suite (independent MFA enrolment). */
 export const RISK_ADMIN_EMAIL = "platform.risk@e2e.example.com";
+/** Sprint 10: administrator of the document-library suite (independent MFA enrolment). */
+export const DOC_ADMIN_EMAIL = "platform.doc@e2e.example.com";

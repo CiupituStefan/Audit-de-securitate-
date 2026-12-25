@@ -1,3 +1,4 @@
+import { LibraryAccessProvider } from "@/components/library/library-picker";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -152,6 +153,7 @@ export default async function AuditOperationsPage({ params, searchParams }: Prop
             clientPeople={clientPeople}
             canManage={!!p.manage_requests && !closed}
             canRespond={!!p.respond_requests && !closed}
+            canUseLibrary={!!p.manage_documents && !closed}
             today={today}
           />
           <Pagination basePath={base} params={filterParams} page={res.data.page} pageSize={res.data.page_size} total={res.data.total} />
@@ -172,17 +174,19 @@ export default async function AuditOperationsPage({ params, searchParams }: Prop
     ) : (
       <>
         {detail && !detail.ok ? <Alert variant="error">{t("loadError")}</Alert> : null}
-        <AuditQuestionnaires
-          auditId={audit.id}
-          items={list.data}
-          selected={detail && detail.ok ? detail.data : null}
-          versions={versions && versions.ok ? versions.data : []}
-          clientPeople={clientPeople}
-          canManage={canManage}
-          canAnswer={!!p.answer_questionnaires && !closed}
-          clientView={clientView}
-          today={today}
-        />
+        <LibraryAccessProvider enabled={!!p.manage_documents && !closed}>
+          <AuditQuestionnaires
+            auditId={audit.id}
+            items={list.data}
+            selected={detail && detail.ok ? detail.data : null}
+            versions={versions && versions.ok ? versions.data : []}
+            clientPeople={clientPeople}
+            canManage={canManage}
+            canAnswer={!!p.answer_questionnaires && !closed}
+            clientView={clientView}
+            today={today}
+          />
+        </LibraryAccessProvider>
       </>
     );
   } else if (tab === "calendar") {

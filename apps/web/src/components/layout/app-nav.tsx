@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Bell, Bug, Grid3x3, CalendarDays, ClipboardList, ListChecks, Gauge, FileText, Fingerprint, LayoutDashboard, Radar, Server, Settings, ShieldHalf, UserCog, Users } from "lucide-react";
+import { Bell, Bug, FolderOpen, Grid3x3, CalendarDays, ClipboardList, ListChecks, Gauge, FileText, Fingerprint, LayoutDashboard, Radar, Server, Settings, ShieldHalf, UserCog, Users } from "lucide-react";
 import { Link, usePathname } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
 
@@ -18,12 +18,13 @@ export interface NavItem {
     | "/app/reports"
     | "/app/questionnaires"
     | "/app/risk-methodologies"
+    | "/app/documents"
     | "/app/ownership"
     | "/app/members"
     | "/app/notifications"
     | "/app/admin"
     | "/app/settings";
-  label: "auditorDashboard" | "clientPortal" | "operations" | "calendar" | "audits" | "assets" | "technical" | "vulnerabilities" | "reports" | "questionnaires" | "riskMethodologies" | "ownership" | "members" | "notifications" | "admin" | "settings";
+  label: "auditorDashboard" | "clientPortal" | "operations" | "calendar" | "audits" | "assets" | "technical" | "vulnerabilities" | "reports" | "questionnaires" | "riskMethodologies" | "documents" | "ownership" | "members" | "notifications" | "admin" | "settings";
 }
 
 const ICONS = {
@@ -38,6 +39,7 @@ const ICONS = {
   reports: FileText,
   questionnaires: ListChecks,
   riskMethodologies: Grid3x3,
+  documents: FolderOpen,
   ownership: Fingerprint,
   members: UserCog,
   notifications: Bell,

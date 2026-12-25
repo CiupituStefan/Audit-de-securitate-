@@ -875,3 +875,40 @@ PASS.
   payload in backend, Vitest and E2E).
 - **Client contacts.** `GET /audits/{id}/client-contacts` now also serves provider users
   with `risk:manage` on the audit, to name a client owner; it stays provider-only.
+
+## Sprint 10 — client document library
+
+- **Nothing decided by a document.** Sharing, reviewing or linking a document never sets
+  a compliance status, a risk level, a finding or the verdict (tested in
+  `test_reviews_and_links_inform_but_never_decide`, which compares the audit status,
+  every compliance assessment and every risk before and after, and in E2E).
+- **Access.**
+  - Library: client administrators and client users of the document's organisation
+    (`document:manage`); everyone else gets 404, provider users included. Viewers have
+    no access.
+  - Restricted documents are visible only to the client's administrators, the owner and
+    the creator.
+  - Sharing: the owner or an administrator (`document:share` for administrators).
+  - The provider sees a version only once shared and active (or revoked, as metadata
+    without download), never a pending or rejected share, never the library itself.
+  - Reviews and links: `document:review`, provider side and team-gated (lead,
+    auditor, compliance specialist of the audit team; not the reviewer role, whose
+    permissions are unchanged).
+- **Four eyes for restricted documents.** A restricted share waits for a second client
+  administrator. The service refuses the requester (`library.four_eyes`) and the
+  database checks `decided_by <> requested_by`. Tested, also under real concurrency.
+- **Restricted downloads.** On the provider side only the audit's lead auditor and team
+  reviewers download a restricted version; every download and every refused attempt is
+  in the audit log with the share and the classification.
+- **Frozen evidence.** A share points to one immutable version: the trigger
+  `library_version_guard` refuses a delete and any change of name, type, size, hash or
+  storage key, and a final scan result. Versions are scanned (quarantine first) before
+  they can be activated, shared, downloaded or reused. Reuse copies the bytes into a new
+  audit file through the same quarantine and scan.
+- **Integrity.** `library_events` and `library_reviews` are append-only (grants and
+  trigger); documents, versions, shares and links are NO_DELETE. Writes use optimistic
+  versions; creation accepts `Idempotency-Key`; numbering and shares are serialised
+  (advisory locks, partial unique index).
+- **Input.** Bounded text and tags; link targets must belong to the audit (controls are
+  checked against the catalogue). Titles and notes are rendered as text in React and
+  escaped in the report (HTML payloads in backend, Vitest and E2E).
