@@ -900,3 +900,48 @@ Other changes:
   `contested_means_needs_review` is gone;
 - the report snapshot gains `contestations`; technical template v2 lists them and
   executive template v2 counts them (earlier versions unchanged).
+
+## Sprint 12 — data retention, legal hold and controlled disposal
+
+Full description: `docs/sprints/SPRINT_12.md`. Paths are under
+`/organizations/{org_id}/retention`. Provider endpoints answer only to administrators of
+that provider (403 for its other roles, 404 for everybody else, platform administrators
+without a membership included). Every decision by the person who proposed it answers 409
+`retention.four_eyes`; an outdated `version` answers 409.
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/` | retention:manage | policies, limits and examples, `minimum_days` (platform minimum), `approvers`, files due per class, holds, lists, and what a hold can be placed on |
+| POST | `/policies` | retention:manage | `{periods: {class: months}, note?}`, every class required; one draft at a time |
+| PUT | `/policies/{id}` | retention:manage | `{version, periods, note?}`; drafts only; whoever edits becomes the author |
+| POST | `/policies/{id}/approve` | retention:approve | `{version}`; another administrator; replaces the version in force |
+| POST | `/holds` | retention:manage | `{scope: audit\|client, target_id, reason, case_reference?}`; numbered `HLD-nnn`; applies at once |
+| POST | `/holds/{id}/request-release` | retention:manage | `{version, note}`; the hold still applies |
+| POST | `/holds/{id}/release` | retention:approve | `{version}`; another administrator |
+| POST | `/holds/{id}/keep` | retention:manage | `{version}`; refuses the request; the hold stays |
+| POST | `/lists` | retention:manage | builds the list the monthly job would build; numbered `DSP-nnn`; 409 `retention.nothing_due`, `retention.no_policy` or `retention.list_open` |
+| GET | `/lists/{id}` | retention:manage | items with class, dates, SHA-256, status, `held` (a hold placed since), and the history |
+| POST | `/lists/{id}/items` | retention:manage | `{version, item_ids, excluded, note?}`; drafts only; a note is required to exclude |
+| POST | `/lists/{id}/submit` | retention:manage | `{version}` |
+| POST | `/lists/{id}/cancel` | retention:manage | `{version, note}`; before approval |
+| POST | `/lists/{id}/approve` | retention:approve | `{version, note?}`; another administrator; the deletion then runs in the worker |
+| POST | `/lists/{id}/reject` | retention:approve | `{version, note}` |
+| GET | `/lists/{id}/record?locale=` | retention:manage | HTML attachment, for approved lists |
+| GET | `/client` | retention:read (client administrator) | periods per provider, holds without a reason, files due within 90 days (at most 200), disposals |
+| GET | `/client/lists/{id}/record?locale=` | retention:read | only this client's deleted files, without the administrators' names |
+
+Classes: `authorization`, `operation_file`, `library_version`, `vulnerability_document`,
+`evidence`, `notification`. Item statuses: `PENDING`, `EXCLUDED`, `DISPOSED`, `SKIPPED`
+(kept: `error` is `legal_hold`, `not_eligible`, `already_disposed` or `missing`), `FAILED`
+(retried daily; `error` is the storage's short code).
+
+Other changes:
+
+- files gain `disposed_at`; downloading, verifying or reusing one whose content was deleted
+  answers 410 `document.disposed`;
+- `GET /audits/{id}` gains `legal_holds` (`label`, `scope`, `since`; never the reason);
+- dashboards gain `disposal_lists_to_review`, `retention_to_approve`, `legal_holds_active`
+  and `disposals_failed` (provider administrators), `files_due_90d` and `legal_holds`
+  (client administrators);
+- notification kinds `retention_list_ready`, `retention_approval_required`,
+  `retention_disposed`, `legal_hold_placed` and `legal_hold_released`.

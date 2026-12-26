@@ -365,3 +365,29 @@ Full description: `docs/sprints/SPRINT_11.md`.
   `allowed_actions`); the "Contest" form on findings and vulnerabilities; "contested"
   badges on findings, vulnerabilities and risk sources. Components are in
   `src/components/contestations/`.
+
+## Sprint 12 — data retention, legal hold and controlled disposal
+
+Full description: `docs/sprints/SPRINT_12.md`.
+
+- **Core.** `app/core/retention.py`: the closed list of file classes, period limits and
+  examples, statuses, the `HLD-nnn` and `DSP-nnn` labels, calendar-month arithmetic. The
+  web mirror is `src/lib/retention.ts`.
+- **Storage.** `retention_policies`, `legal_holds`, `disposal_lists`, `disposal_items` and
+  the append-only `retention_events`. Partial unique indexes keep one draft and one
+  approved policy, and one list under review, per provider. The trigger `retention_guard`
+  freezes what was decided. The closing date is the existing `audits.status_changed_at`.
+- **Services** (`app/services/retention/`):
+  - `policies`, `holds`: versions, four eyes, history;
+  - `eligibility`: the only place that decides whether a file may be deleted;
+  - `disposal`: builds lists, runs approved ones file by file, one transaction each;
+  - `views`, `record`: what administrators and clients see, and the HTML record.
+- **Locks.** An advisory lock per provider serialises numbering and lists; one per client is
+  shared by placing a hold and by each deletion.
+- **Object storage.** `Backend.erase` removes every version or raises `EraseError`;
+  `DocumentStore.dispose` checks `retain_until` first.
+- **Worker.** `retention_build_lists` (monthly), `retention_daily` (retries, notifications)
+  and `retention_execute` (after an approval).
+- **Frontend.** `/app/retention` (provider or client view) and `/app/retention/lists/[id]`;
+  components in `src/components/retention/`, including `DisposedMark` and `HoldBadges`,
+  used wherever files and audits are shown.

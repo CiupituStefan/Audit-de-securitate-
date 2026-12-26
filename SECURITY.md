@@ -42,7 +42,7 @@ reproduction steps and impact. We aim to acknowledge reports within 3 business d
 | **Storage encryption (S03)** | AES-256-GCM envelope encryption per object with `CA_STORAGE_ENCRYPTION_KEY` (rotation via key ids), storage key bound as AAD; optional SSE-S3/KMS | `services/storage.py` | ✅ |
 | **Storage tenant separation (S03)** | Keys `org/<org_id>/…` generated server-side; any access outside the caller's prefix refused | `services/storage.py` | ✅ incl. SeaweedFS |
 | **Integrity (S03)** | SHA-256 verified on every read; mismatch → 409 + audit event | `services/storage.py`, `routes/audit_authorizations.py` | ✅ |
-| **Retention (S03)** | Per-document `retain_until`; early deletion refused; optional S3 Object Lock (COMPLIANCE); daily purge after retention | `services/lifecycle.py` | ✅ |
+| **Retention (S03)** | Per-document `retain_until`; early deletion refused; optional S3 Object Lock (COMPLIANCE); daily purge after retention; policy, legal hold and disposal lists since Sprint 12 | `services/lifecycle.py` | ✅ |
 | **Rate limiting (S03)** | Separate budgets per user and per IP for write, upload, download, admin, sensitive and recovery operations; 429 + `Retry-After` + audit event | `api/ratelimit.py` | ✅ |
 | **Account recovery & invitations (S03)** | Single-use hashed tokens in the URL fragment, short TTL, identical answer whether or not the account exists, sessions revoked on reset | `services/account_tokens.py`, `routes/auth.py` | ✅ |
 | **No self-privilege (S03)** | Nobody changes their own membership, team role or active state; only `org_admin` can modify another `org_admin`; last admin / last platform admin protected; grants limited to roles allowed for the org kind and to the granter's own level | `routes/organizations.py`, `routes/admin.py`, `routes/audit_team.py` | ✅ |
@@ -118,7 +118,9 @@ members of the audit's provider organisation.
   use validating resolvers in `CA_DNS_RESOLVERS`. A domain verification proves DNS
   control, not legal ownership; IP attestations rely on a signed document and two client
   administrators, not on technical proof.
-- Notifications and in-app history have no retention/purge yet.
+- In-app history is never purged. Read notifications are removed after the period of the
+  provider's retention policy (Sprint 12); unread ones, and a client user's
+  notifications that belong to no audit, are kept.
 - Backup/restore automation, WAF, SIEM export and alerting are infrastructure tasks for
   the deployment phase.
 - In the dev Compose stack the API port is published on 127.0.0.1 with
@@ -940,3 +942,37 @@ PASS.
 - **Input.** Evidence goes through the usual quarantine and antivirus scan; texts are
   bounded and shown as text in React and escaped in reports (hostile statements in the
   backend, Vitest and E2E tests).
+
+## Sprint 12 — data retention, legal hold and controlled disposal
+
+- **Two people.** The author of a policy version cannot approve it, whoever submits a
+  disposal list cannot approve it, and whoever asks to lift a hold cannot lift it. This is
+  checked in the service and by database checks. Two deletions stay automatic: authorization
+  documents after their date, and read notifications.
+- **Who.** Provider administrators (`retention:manage`, `retention:approve`); the client's
+  administrator reads what applies to their organisation (`retention:read`). A platform
+  administrator without a membership has no access. Other roles get 403 (recorded), other
+  tenants 404.
+- **When a file may go.** The audit is closed, the policy period has ended, the file's own
+  `retain_until` has passed and no hold applies. A policy can never shorten a promised
+  date. A library version shared with several audits waits for all of them.
+- **A hold wins.** Placing a hold and deleting a file take the same lock per client. Every
+  condition is checked again, in the file's own transaction, immediately before the
+  deletion. A hold placed during a run stops the rest of it (`test_retention_concurrency.py`).
+  The automatic job obeys holds as well.
+- **Really deleted.** On a versioned bucket every version of the object is removed. If one
+  remains (Object Lock, missing permission) the item is recorded as failed and tried again;
+  it is never shown as deleted. Encryption keys are not involved: this is not crypto-erasure.
+- **What stays.** Name, size, SHA-256, dates and the people who decided. Reports, signed
+  reports, snapshots, the audit log and histories are never eligible.
+- **Integrity.** Approved policies, decided lists and lifted holds are frozen and nothing
+  can be deleted (trigger `retention_guard`, NO_DELETE grant); events are append-only.
+- **What the client sees.** That a hold exists, never its reason or case number. In the
+  client's record internal files have no name and the administrators are not named.
+- **Exception.** A file found infected is still removed at once, even under a hold: it was
+  never made available to anybody.
+- **Input.** Texts are bounded, shown as text in React and escaped in the record, which is
+  served as an attachment with a restrictive CSP (hostile reasons in backend, Vitest and
+  E2E tests).
+- **Limits.** Backup copies made before a deletion keep the content until they expire. The
+  periods offered are examples, not legal advice.

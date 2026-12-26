@@ -100,12 +100,18 @@ an upheld decision changes the item, through a closed list of changes. Due dates
 extension each, reminders, dashboards, a gate on report approval, technical and executive
 templates v2. Closes R51.
 
+### Sprint 12 — Data retention, legal hold and controlled disposal ⏳ delivered, waiting for acceptance (see docs/sprints/SPRINT_12.md)
+A retention policy per provider approved by a second administrator, legal holds on audits
+and clients that take two people to lift, and disposal lists that delete content only
+after a second administrator's approval, with a record for both sides. Deletion on S3 now
+removes every version of the object. Closes R64.
+
 ### Remaining work (not started unless stated)
 - **Needs an external resource** (cannot be completed in the repository): a real QTSP
   (R24), an SMTP provider and domain (R32, R36), a second host (R8, R39), the Vault
   custody ceremony (stages C–H), independent archive account (R38).
 - **Needs a product decision:** read access after a team suspension (R50); review of
-  the starter questionnaire by a qualified person (R55); review of the starter risk methodology (R57); a cross-audit
+  the starter questionnaire by a qualified person (R55); review of the starter risk methodology (R57) and of the example retention periods (R69); a cross-audit
   risk register (R60).
 - **Not started:** OIDC login; AI document analysis (Phase 7); SIEM export; legal pages; Greenbone
   integration (INCOMPLETE since Sprint 04); agent auto-update.

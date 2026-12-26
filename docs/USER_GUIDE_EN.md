@@ -204,6 +204,30 @@ has the final say.
 - **Reports.** A report cannot be approved while a contestation is open. After a
   decision, generate a new version. The technical report lists the contestations.
 
+### Data retention (the "Data retention" menu)
+
+The page is for the provider's administrators and the client's administrator.
+
+- **The policy.** A provider administrator writes how long each kind of file is kept, and
+  **another administrator** approves it. The period starts when the audit closes. The
+  suggested values are examples, not legal advice. Without an approved policy nothing is
+  deleted under one. The platform also has its own minimum, shown on the page: no file is
+  deleted before it.
+- **Legal hold.** For litigation or an investigation, any provider administrator can block
+  deletion for an audit or a whole client. It applies at once. Lifting it takes two
+  administrators: one asks, another approves.
+- **The disposal list.** Built monthly or on request, with the files whose period has ended.
+  1. An administrator reviews it and may exclude files, with a reason.
+  2. They submit it for approval.
+  3. Another administrator approves or rejects it. **Once approved, deletion is
+     permanent.**
+- **After deletion** the name, size, dates and SHA-256 hash remain, and "Content deleted
+  on…" replaces the download. The record is downloaded from the list's page. Older backups
+  may contain the file until they expire.
+- **Never deleted:** reports, history and the audit log.
+- **The client** sees the periods, the files whose period ends within 90 days, the holds
+  (without the reason) and what was deleted. Download in time what you want to keep.
+
 ## Remediation (vulnerability page)
 
 The "Remediation lifecycle" card shows the current stage:
@@ -247,7 +271,7 @@ Each user sees only the dashboards of their role, computed by the server:
 
 ## Known limitations
 
-- There is no formal contestation workflow for findings.
+- A person's data cannot be erased or anonymised on request, and a client's data cannot be exported in one step.
 - There is no external calendar and no push notifications.
 - Questionnaire templates cannot be imported or exported; answers are not scored.
 - The risk register is per audit (it does not span audits); there is no quantitative analysis (monetary loss).

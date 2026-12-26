@@ -721,3 +721,25 @@ The REPLICATION attribute is kept off `cyberaudit_backup`, because `db-roles-boo
 conflict when an earlier 06.5 change had put REPLICATION on it; the check was kept and
 the attribute moved to its own login. Both passwords are Vault static roles (`backup`,
 `basebackup`). A new cluster creates both roles in `postgres-init/10-roles.sh`.
+
+## Changes in revision `0017` (Sprint 12)
+
+Alembic head: **`0017`**. (Revisions `0012`–`0016` are described in the sprint reports and
+in `ARCHITECTURE.md`.)
+
+| Object | Purpose |
+|---|---|
+| `retention_policies` | versions of a provider's policy; periods in months per class (JSONB). Partial unique indexes: one draft and one approved version per provider. Check: the approver is not the author |
+| `legal_holds` | holds on an audit or a client, never deleted. Checks: scope and `audit_id` agree; whoever lifts it is not whoever asked |
+| `disposal_lists` | one row per list. Partial unique index: one list in DRAFT or SUBMITTED per provider. Check: the decider is not the submitter |
+| `disposal_items` | the files of a list with the facts at that time (label, size, SHA-256, dates) and the result |
+| `retention_events` | history of the above; append-only |
+| `technical_evidence.retain_until`, `.purged_at` | minimum date (empty for evidence stored before this revision) and deletion mark |
+
+The trigger `retention_guard` refuses DELETE and TRUNCATE, allows only the listed status
+steps, freezes decided rows, accepts items only on a draft and results only on an approved
+list. Role classes (`app/db/roles.py`): `retention_events` is APPEND_ONLY, the other four
+NO_DELETE.
+
+**Downgrade to `0016`** drops these tables: policies, holds and disposal history are lost,
+and content already deleted does not come back.

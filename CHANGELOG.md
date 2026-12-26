@@ -4,6 +4,37 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.12.0] — 2026-12-26 — Sprint 12: data retention, legal hold and controlled disposal
+
+### Added
+- Migration `0017`: retention policies, legal holds (`HLD-nnn`), disposal lists
+  (`DSP-nnn`) with their items, append-only events; the trigger `retention_guard`;
+  `retain_until` and `purged_at` on technical evidence.
+- Retention policy per provider organisation, in versions, approved by a second
+  administrator. Periods are counted from the closing of the audit.
+- Legal hold on an audit or a client; placed by one administrator, lifted by two. It
+  blocks every deletion of files after the antivirus scan, including the automatic job.
+- Disposal lists: built monthly or on demand, reviewed by one administrator, approved by
+  another, then executed file by file with every condition checked again. A disposal
+  record (HTML, RO/EN) for the provider and for the client.
+- Read notifications are removed after their period (automatic).
+- Web (RO/EN): the page "Data retention" for provider and client administrators, the
+  disposal list page, the hold badge on audits and "content deleted on <date>" on files.
+- Five notification kinds, one reminder per list, six dashboard counters.
+- Tests: `tests/test_retention.py`, `tests/test_retention_concurrency.py` (in CI), S3
+  tests on a versioned bucket, Vitest, E2E `retention.spec.ts`.
+
+### Changed
+- `backup_verify` also checks operation files, library versions and vulnerability
+  documents, and ignores disposed evidence.
+- The S3 identity needs three more permissions (`docs/OPERATIONS.md` §3 and §32).
+- Downloading a file whose content was deleted answers 410 `document.disposed`.
+
+### Fixed
+- On a versioned S3 bucket a purge only hid the object: its content stayed readable by
+  version id while the record said "purged". Every version is now removed, and a file is
+  marked as disposed only when none remains.
+
 ## [0.11.0] — 2026-12-26 — Sprint 11: formal contestation of findings
 
 ### Added

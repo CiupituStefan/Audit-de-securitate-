@@ -3296,7 +3296,7 @@
   },
   "Retention": {
     "title": "Data retention",
-    "subtitle": "{name}: how long files are kept, what is on hold and what is deleted. Every deletion takes two administrators.",
+    "subtitle": "{name}: how long files are kept, what is on hold and what is deleted. Every disposal list takes two administrators.",
     "subtitleClient": "{name}: how long the audit teams keep the files and what was deleted.",
     "organisation": "Organisation",
     "noAccess": "This page is for the provider's administrators and the client's administrator.",
@@ -3440,12 +3440,12 @@
     "noProviders": "No audit provider is linked.",
     "inForceSince": "Policy in force since {date}. Periods start when the audit closes.",
     "clientNoPolicy": "The provider has not approved a retention policy yet. Working files are not deleted.",
-    "clientHoldsHelp": "The files below are not deleted until the hold is lifted. Ask the provider for the reason.",
+    "clientHoldsHelp": "Files covered by a hold are not deleted until it is lifted. Ask the provider for the reason.",
     "upcomingTitle": "Period ended or ending within 90 days ({count})",
     "upcomingHelp": "Download what you want to keep. Deletion is not automatic: two of the provider's administrators approve it.",
     "upcomingShown": "The first {shown} are shown.",
     "internalFile": "internal file of the audit team",
-    "periodEnds": "period ends {date}",
+    "periodEnds": "period until {date}",
     "clientDisposals": "What was deleted",
     "noDisposals": "Nothing was deleted."
   }

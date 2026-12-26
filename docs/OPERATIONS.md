@@ -112,6 +112,7 @@ default) or change bucket policies.
         "s3:PutObject",
         "s3:GetObject",
         "s3:DeleteObject",
+        "s3:DeleteObjectVersion",
         "s3:PutObjectRetention"
       ],
       "Resource": "arn:aws:s3:::cyberaudit-documents/org/*"
@@ -122,10 +123,19 @@ default) or change bucket policies.
       "Action": ["s3:ListBucket"],
       "Resource": "arn:aws:s3:::cyberaudit-documents",
       "Condition": {"StringLike": {"s3:prefix": ["org/*"]}}
+    },
+    {
+      "Sid": "CyberauditVersions",
+      "Effect": "Allow",
+      "Action": ["s3:GetBucketVersioning", "s3:ListBucketVersions"],
+      "Resource": "arn:aws:s3:::cyberaudit-documents"
     }
   ]
 }
 ```
+
+The version permissions (Sprint 12) are needed to delete a file for good on a versioned
+bucket. Without them nothing is lost, but no file can be disposed of (section 32).
 
 Create the bucket out of band with: Block Public Access (all four settings), default
 encryption (SSE-KMS recommended), versioning, and — if you enable
@@ -139,10 +149,13 @@ encryption (SSE-KMS recommended), versioning, and — if you enable
 |---|---|---|
 | Authorization documents (clean) | `CA_DOCUMENT_RETENTION_DAYS` (default 3650 days = 10 years) from upload | `retain_until` stored per document; deletion before it is refused by the app; with `CA_S3_OBJECT_LOCK=true` the storage enforces it (COMPLIANCE mode) |
 | After retention | object deleted by the daily `purge-expired-documents` job (03:41); metadata and SHA-256 are kept for the audit trail | logged as `document.purge` |
+| Working files, library versions, vulnerability documents, technical evidence | the provider's retention policy, from the closing of the audit; never before their own `retain_until` (`CA_DOCUMENT_RETENTION_DAYS`) | only from a disposal list approved by a second administrator (section 32); without an approved policy they are kept |
+| Anything under a legal hold | until two administrators lift the hold | blocks lists and the automatic purge |
+| Reports, signed reports, snapshots, histories | unlimited | never deleted by the platform |
 | Infected uploads | deleted immediately after detection; the record (signature, engine, date) is kept | |
 | Quarantined files in `error` | kept until a scan succeeds | |
 | Audit log | unlimited (append-only) | export/archival is an infrastructure task |
-| Notifications | unlimited in this release | |
+| Read notifications | the provider's policy (example: 12 months) | removed by `retention-daily`; unread ones are kept |
 | Password-reset / invitation tokens | stored hashed, single use, expire after the configured TTL | |
 | DNS challenge tokens | expire after `CA_DNS_VERIFICATION_TOKEN_HOURS` (72 h); a verified domain stays valid `CA_DNS_VERIFICATION_VALIDITY_DAYS` (90 days) | |
 | IP range attestations | valid `CA_IP_ATTESTATION_VALIDITY_DAYS` (365 days) after confirmation | |
@@ -2004,4 +2017,59 @@ No rebuild or redeployment of the pilot images is needed.
   keep the template they were generated with.
 - **Concurrency suite.** CI runs `tests/test_contestation_concurrency.py` with the other
   concurrency suites (`CA_RUN_CONCURRENCY=1`).
+- **No external services** are added.
+
+## 32. Sprint 12 — data retention, legal hold and controlled disposal
+
+- **Before the upgrade: S3 permissions.** The application's S3 identity needs
+  `s3:GetBucketVersioning`, `s3:ListBucketVersions` and `s3:DeleteObjectVersion` on its
+  bucket (policy in section 3). Without them:
+  - disposal items stay `FAILED` (`AccessDenied`) and are tried again every day;
+  - the automatic purge of authorization documents stops deleting and logs a warning;
+  - quarantined files are still hidden, with the warning "Older versions of an object may
+    remain in the bucket".
+
+  On an S3-compatible server check the equivalent rights. For the pilot's SeaweedFS
+  identity (`Read`, `Write`, `List`, `Tagging`) this was **not checked**: the pilot was not
+  started.
+- **Migration.** Revision `0017`. Deploy order, unchanged:
+  1. take a backup;
+  2. `alembic upgrade head` (migrator role);
+  3. `python -m app.cli db-grants` (APPEND_ONLY for `retention_events`, NO_DELETE for the
+     other four new tables);
+  4. start the API, the worker and beat.
+
+  Rollback: `alembic downgrade 0016` drops policies, holds and disposal history. **Active
+  holds stop applying** and deleted content does not come back.
+- **Nothing changes on its own.** Until a provider approves a policy, only authorization
+  documents are deleted, as before.
+- **Platform minimum.** Every file also keeps its own `retain_until`
+  (`CA_DOCUMENT_RETENTION_DAYS`, 3650 days by default). With that default a five-year policy
+  deletes nothing before ten years. A lower value applies only to later uploads.
+- **Scheduled work** (Celery beat, UTC):
+
+  | Job | When | What |
+  |---|---|---|
+  | `retention-build-lists` | day 1, 04:11 | one draft list per provider with an approved policy, if files are due; deletes nothing |
+  | `retention-daily` | 04:37 | runs approved lists that still have files waiting (queue down, failures); removes old read notifications |
+  | `operations-maintenance` | every 15 min | one reminder for a list left waiting for 14 days |
+
+- **An item stays `FAILED`.** The error is the storage's code:
+  - `AccessDenied`: missing permission or Object Lock. A COMPLIANCE lock ends on its own
+    date and cannot be shortened; the daily job then succeeds;
+  - `EraseError` texts ("versions with content remain"): check the bucket's versions for
+    that key.
+
+  A failing list does not block the next one.
+- **A single administrator.** With one active administrator a provider cannot approve a
+  policy or a list, nor lift a hold (R68). Add a second one.
+- **An urgent hold** is placed on the page "Data retention" and applies at once, also to a
+  list that is running: files not yet deleted are kept.
+- **Backups.** Copies made before a deletion keep the content until the backup expires
+  (section 14). After a restore, files disposed of since that backup are present
+  again, and the restored database no longer knows about their deletion: build and approve a
+  new list. `backup_verify` ignores disposed files.
+- **Setting.** `CA_DISPOSAL_MODE` is `worker` (default). `inline` is for development and
+  tests and is refused elsewhere.
+- **Concurrency suite.** CI runs `tests/test_retention_concurrency.py` with the others.
 - **No external services** are added.

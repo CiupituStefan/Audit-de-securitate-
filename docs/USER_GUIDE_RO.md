@@ -216,6 +216,31 @@ dar serverul are ultimul cuvânt.
 - **Rapoarte.** Un raport nu poate fi aprobat cât timp există o contestație deschisă.
   După o decizie, generați o versiune nouă. Raportul tehnic enumeră contestațiile.
 
+### Păstrarea datelor (meniul „Păstrarea datelor”)
+
+Pagina este pentru administratorii furnizorului și pentru administratorul clientului.
+
+- **Politica.** Un administrator al furnizorului scrie cât se păstrează fiecare fel de
+  fișier, iar **alt administrator** o aprobă. Perioada începe la închiderea auditului.
+  Valorile propuse sunt exemple, nu consultanță juridică. Fără o politică aprobată nu se
+  șterge nimic pe baza ei. Platforma are și o limită proprie, afișată pe pagină: niciun
+  fișier nu se șterge mai devreme de ea.
+- **Blocarea ștergerii.** Pentru un litigiu sau o anchetă, orice administrator al
+  furnizorului poate bloca ștergerea pentru un audit sau pentru un client întreg. Se aplică
+  imediat. Ridicarea cere doi administratori: unul o solicită, altul o aprobă.
+- **Lista de ștergere.** Se întocmește lunar sau la cerere, cu fișierele a căror perioadă
+  s-a încheiat.
+  1. Un administrator o verifică și poate exclude fișiere, cu un motiv.
+  2. O trimite spre aprobare.
+  3. Alt administrator o aprobă sau o respinge. **După aprobare, ștergerea este
+     definitivă.**
+- **După ștergere** rămân numele, dimensiunea, datele și amprenta SHA-256, iar în locul
+  descărcării apare „Conținut șters la…”. Procesul-verbal se descarcă din pagina listei.
+  Copiile de siguranță mai vechi pot conține fișierul până expiră.
+- **Nu se șterg niciodată** rapoartele, istoricul și jurnalul de audit.
+- **Clientul** vede perioadele, fișierele a căror perioadă se încheie în 90 de zile,
+  blocările (fără motiv) și ce s-a șters. Descărcați din timp ce vreți să păstrați.
+
 ## Remedierea (pagina unei vulnerabilități)
 
 Cardul „Ciclul de remediere” arată etapa curentă:
@@ -260,7 +285,7 @@ Fiecare utilizator vede doar panourile rolului său, calculate de server:
 
 ## Limitări cunoscute
 
-- Nu există un flux formal de contestare a constatărilor.
+- Datele unei persoane nu pot fi șterse sau anonimizate la cerere, iar datele unui client nu pot fi exportate dintr-o dată.
 - Nu există calendar extern și nici notificări push.
 - Șabloanele de chestionare nu pot fi importate sau exportate; răspunsurile nu sunt punctate.
 - Registrul de riscuri este per audit (nu acoperă mai multe audituri); analiza cantitativă (pierderi monetare) nu există.

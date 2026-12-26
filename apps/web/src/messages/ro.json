@@ -3296,7 +3296,7 @@
   },
   "Retention": {
     "title": "Păstrarea datelor",
-    "subtitle": "{name}: cât se păstrează fișierele, ce este blocat și ce se șterge. Orice ștergere cere doi administratori.",
+    "subtitle": "{name}: cât se păstrează fișierele, ce este blocat și ce se șterge. Orice listă de ștergere cere doi administratori.",
     "subtitleClient": "{name}: cât păstrează echipele de audit fișierele și ce s-a șters.",
     "organisation": "Organizația",
     "noAccess": "Pagina este destinată administratorilor furnizorului și administratorului clientului.",
@@ -3440,12 +3440,12 @@
     "noProviders": "Nicio echipă de audit asociată.",
     "inForceSince": "Politică în vigoare din {date}. Perioadele încep la închiderea auditului.",
     "clientNoPolicy": "Furnizorul nu a aprobat încă o politică de păstrare. Fișierele de lucru nu se șterg.",
-    "clientHoldsHelp": "Fișierele de mai jos nu se șterg până la ridicarea blocării. Pentru motiv, întrebați furnizorul.",
+    "clientHoldsHelp": "Fișierele acoperite de o blocare nu se șterg până la ridicarea ei. Pentru motiv, întrebați furnizorul.",
     "upcomingTitle": "Perioadă încheiată sau care se încheie în 90 de zile ({count})",
     "upcomingHelp": "Descărcați ce vreți să păstrați. Ștergerea nu este automată: o aprobă doi administratori ai furnizorului.",
     "upcomingShown": "Se afișează primele {shown}.",
     "internalFile": "fișier intern al echipei de audit",
-    "periodEnds": "perioada se încheie la {date}",
+    "periodEnds": "perioada: până la {date}",
     "clientDisposals": "Ce s-a șters",
     "noDisposals": "Nu s-a șters nimic."
   }
