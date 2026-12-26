@@ -93,7 +93,7 @@ reuse in request and questionnaire answers, auditor reviews and links to complia
 controls, findings, vulnerabilities and risks (never deciding anything), reminders,
 dashboards, compliance template v4 and risk-register template v2.
 
-### Sprint 11 — Formal contestation of findings (see docs/sprints/SPRINT_11.md)
+### Sprint 11 — Formal contestation of findings ✅ accepted (see docs/sprints/SPRINT_11.md)
 A client administrator or a remediation owner contests a confirmed finding or
 vulnerability with evidence; the team responds, an independent reviewer decides, and only
 an upheld decision changes the item, through a closed list of changes. Due dates with one
