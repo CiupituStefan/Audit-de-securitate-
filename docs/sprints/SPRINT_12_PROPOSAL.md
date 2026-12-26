@@ -86,8 +86,9 @@ decide.** Deletion cannot be undone, so it needs two people.
 
 - `S3Storage.delete` removes every version of the object, or reports "retained" when
   Object Lock refuses. A file is marked as disposed only once its content is gone.
-- Tested with an S3 test server (moto, already used by the suites, if it supports the
-  versioned case; otherwise a stub). A real provider remains to be checked at deployment.
+- Tested in CI against SeaweedFS, the S3 server the storage tests already use, on a
+  versioned bucket (what it does not support is tested with a stub, and said so). The
+  production S3 provider remains to be checked at deployment.
 - `backup_verify` covers all the file tables and ignores disposed files.
 
 ### 2.6 Dashboards, reminders and client view
