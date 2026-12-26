@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import DB, Ctx, CurrentAuth, PlatformAdmin
 from app.api.ratelimit import AdminLimit, DownloadLimit, SensitiveLimit, WriteLimit
 from app.core.config import get_settings
+from app.core.contestations import TargetKind
 from app.core.errors import AppError, not_found
 from app.core.rbac import Permission, has_permission
 from app.core.technical import (
@@ -76,7 +77,7 @@ from app.schemas.technical import (
     TaskOut,
 )
 from app.schemas.vulnerabilities import InventoryCollectionOut
-from app.services import testing_gate
+from app.services import contestations, testing_gate
 from app.services.audit import record_event
 from app.services.audits import user_refs
 from app.services.engagement_access import (
@@ -88,7 +89,7 @@ from app.services.engagement_access import (
 )
 from app.services.storage import StorageError, StorageIntegrityError, get_document_store
 from app.services.technical import agents as agent_svc
-from app.services.technical import orchestrator
+from app.services.technical import findings, orchestrator
 from app.services.technical.findings import RULES
 
 router = APIRouter(tags=["technical"], dependencies=[WriteLimit])
@@ -590,7 +591,10 @@ def review_evidence(
 # ---------------------------------------------------------------------------
 
 
-def _finding_out(db: Session, rows: list[TechnicalFinding]) -> list[FindingOut]:
+def _finding_out(
+    db: Session, access: AuditAccess, rows: list[TechnicalFinding]
+) -> list[FindingOut]:
+    states = contestations.item_states(db, access, TargetKind.FINDING, rows)
     refs = user_refs(db, [f.reviewed_by_user_id for f in rows])
     asset_ids = {f.asset_id for f in rows if f.asset_id}
     names = (
@@ -629,6 +633,9 @@ def _finding_out(db: Session, rows: list[TechnicalFinding]) -> list[FindingOut]:
                 reviewed_at=f.reviewed_at,
                 review_note=f.review_note,
                 allowed_transitions=sorted(FINDING_TRANSITIONS.get(f.status, frozenset())),
+                contestation_id=states[f.id].open_id,
+                contestation_label=states[f.id].open_label,
+                can_contest=states[f.id].can_contest,
             )
         )
     return out
@@ -653,7 +660,7 @@ def list_findings(
     if status_filter is not None:
         stmt = stmt.where(TechnicalFinding.status == status_filter)
     rows = list(db.scalars(stmt.order_by(TechnicalFinding.last_seen_at.desc()).limit(limit)))
-    out = _finding_out(db, rows)
+    out = _finding_out(db, access, rows)
     if access.provider_role is None:
         for f in out:
             f.allowed_transitions = []
@@ -679,27 +686,9 @@ def review_finding(
     )
     if finding is None:
         raise not_found()
-    previous = finding.status
-    if body.status not in FINDING_TRANSITIONS.get(previous, frozenset()):
-        raise AppError(
-            "technical.finding_transition_invalid",
-            status.HTTP_409_CONFLICT,
-            current=previous.value,
-            target=body.status.value,
-        )
-    if (
-        body.status in (FindingStatus.CONFIRMED, FindingStatus.REJECTED)
-        and not (body.note or "").strip()
-    ):
-        raise AppError("technical.finding_note_required", status.HTTP_422_UNPROCESSABLE_CONTENT)
-    finding.status = body.status
-    finding.review_note = body.note
-    finding.reviewed_by_user_id = auth.user.id
-    finding.reviewed_at = utcnow()
-    if body.cve is not None:
-        finding.cve = body.cve
-    if body.severity is not None:
-        finding.severity = body.severity
+    previous = findings.apply_review(
+        finding, body.status, body.note, auth.user.id, cve=body.cve, severity=body.severity
+    )
     record_event(
         db,
         action="technical.finding_review",
@@ -718,7 +707,7 @@ def review_finding(
         },
     )
     db.commit()
-    return _finding_out(db, [finding])[0]
+    return _finding_out(db, access, [finding])[0]
 
 
 # ---------------------------------------------------------------------------

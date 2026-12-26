@@ -215,6 +215,15 @@ class NotificationKind(StrEnum):
     DOCUMENT_REVIEW_DUE = "document_review_due"
     DOCUMENT_EXPIRING = "document_expiring"
     DOCUMENT_SHARE_EXPIRED = "document_share_expired"
+    # Sprint 11 — formal contestation of findings.
+    CONTESTATION_OPENED = "contestation_opened"
+    CONTESTATION_INFO_REQUESTED = "contestation_info_requested"
+    CONTESTATION_INFO_SUPPLIED = "contestation_info_supplied"
+    CONTESTATION_RESPONDED = "contestation_responded"
+    CONTESTATION_DECIDED = "contestation_decided"
+    CONTESTATION_WITHDRAWN = "contestation_withdrawn"
+    CONTESTATION_DUE = "contestation_due"
+    CONTESTATION_OVERDUE = "contestation_overdue"
 
 
 class DomainVerificationStatus(StrEnum):

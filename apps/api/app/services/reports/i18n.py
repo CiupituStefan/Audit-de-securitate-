@@ -424,6 +424,73 @@ TEXT: dict[str, dict[str, str]] = {
         "{low} scăzute.",
         "en": "Open risks: {critical} critical, {high} high, {medium} medium, {low} low.",
     },
+    # Sprint 11: contestations of findings
+    "sec.contestations": {"ro": "Contestații", "en": "Contestations"},
+    "contest.disclaimer": {
+        "ro": "Clientul poate contesta o constatare confirmată. Echipa de audit răspunde, iar un "
+        "revizor independent decide. Poziția clientului este redată așa cum a fost scrisă și "
+        "nu reprezintă o concluzie a auditului.",
+        "en": "The client may contest a confirmed finding. The audit team responds and an "
+        "independent reviewer decides. The client's position is quoted as written and is not "
+        "a conclusion of the audit.",
+    },
+    "contest.none": {
+        "ro": "Nicio constatare nu a fost contestată.",
+        "en": "No finding was contested.",
+    },
+    "contest.count": {
+        "ro": "Contestații ale constatărilor: {total}, din care admise integral sau parțial: "
+        "{upheld}. Detaliile sunt în raportul tehnic.",
+        "en": "Contestations of findings: {total}, of which upheld in full or in part: {upheld}. "
+        "The details are in the technical report.",
+    },
+    "contest.col.item": {"ro": "Constatare", "en": "Finding"},
+    "contest.col.grounds": {"ro": "Motiv", "en": "Grounds"},
+    "contest.col.status": {"ro": "Rezultat", "en": "Outcome"},
+    "contest.col.change": {"ro": "Modificare aplicată", "en": "Applied change"},
+    "contest.col.decided": {"ro": "Decisă la", "en": "Decided on"},
+    "contest.statement": {"ro": "Poziția clientului", "en": "Client's position"},
+    "contest.response": {"ro": "Răspunsul echipei de audit", "en": "Audit team's response"},
+    "contest.reasoning": {"ro": "Motivarea deciziei", "en": "Reasons for the decision"},
+    "contest.grounds.false_positive": {"ro": "fals pozitiv", "en": "false positive"},
+    "contest.grounds.out_of_scope": {"ro": "în afara domeniului", "en": "out of scope"},
+    "contest.grounds.compensating_control": {
+        "ro": "control compensatoriu existent",
+        "en": "compensating control in place",
+    },
+    "contest.grounds.severity": {
+        "ro": "severitate sau prioritate prea mare",
+        "en": "severity or priority too high",
+    },
+    "contest.grounds.already_fixed": {
+        "ro": "remediată înainte de testare",
+        "en": "fixed before the test",
+    },
+    "contest.grounds.other": {"ro": "alt motiv", "en": "other"},
+    "contest.status.OPEN": {"ro": "deschisă", "en": "open"},
+    "contest.status.MORE_INFO": {"ro": "se așteaptă dovezi", "en": "evidence requested"},
+    "contest.status.RESPONDED": {"ro": "în așteptarea deciziei", "en": "awaiting decision"},
+    "contest.status.UPHELD": {"ro": "admisă", "en": "upheld"},
+    "contest.status.PARTIALLY_UPHELD": {"ro": "admisă parțial", "en": "partially upheld"},
+    "contest.status.DISMISSED": {"ro": "respinsă", "en": "dismissed"},
+    "contest.status.WITHDRAWN": {"ro": "retrasă de client", "en": "withdrawn by the client"},
+    "contest.change.false_positive": {
+        "ro": "eliminată ca fals pozitiv",
+        "en": "removed as a false positive",
+    },
+    "contest.change.out_of_scope": {
+        "ro": "eliminată, în afara domeniului",
+        "en": "removed, out of scope",
+    },
+    "contest.change.severity": {"ro": "severitate redusă", "en": "severity lowered"},
+    "contest.change.priority": {
+        "ro": "prioritatea remedierii redusă",
+        "en": "remediation priority lowered",
+    },
+    "contest.change.exception": {
+        "ro": "excepție solicitată (control compensatoriu)",
+        "en": "exception requested (compensating control)",
+    },
     # Sprint 10: documents of the client library the audit relied on
     "sec.library_documents": {
         "ro": "Documente ale clientului pe care s-a bazat auditul",

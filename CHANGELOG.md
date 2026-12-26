@@ -4,6 +4,37 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.11.0] — 2026-12-26 — Sprint 11: formal contestation of findings
+
+### Added
+- Migration `0016`: contestations (`CTS-nnn`), their library documents and append-only
+  events; the trigger `finding_contestation_guard`; one open contestation per item
+  (partial unique index); four eyes as a check constraint.
+- Contestation API: client administrators and remediation owners contest a confirmed
+  finding or vulnerability with files or library versions as evidence, answer a request
+  for evidence and withdraw; the team responds; an independent reviewer decides.
+  Opening one changes nothing.
+- An upheld decision applies exactly one change: rejected (not a real problem or out of
+  scope), lower severity, lower remediation priority, or an exception request for a
+  compensating control.
+- Due dates (response 10 days, decision 5 days), one extension each by the lead,
+  reminders, dashboard counters and eight notification kinds.
+- Reports: snapshot key `contestations`; technical and executive templates v2.
+- Web (RO/EN): the audit tab "Contestations", the contestation page, the "Contest" form
+  and "contested" badges on findings, vulnerabilities and risk sources.
+- Tests: `tests/test_contestations.py`, `tests/test_contestation_concurrency.py` (in CI),
+  Vitest, E2E `contestations.spec.ts`.
+
+### Changed
+- A report is not approved while a contestation is open, or when one was opened or closed
+  after the version was generated. An audit with an open contestation is not completed.
+- Overdue remediations no longer count vulnerabilities rejected as false positives.
+- The dashboard limitation `contested_means_needs_review` is gone.
+
+### Fixed
+- `test_progressive_lockout_and_security_mail` read events without an order and could
+  fail at random; the query is now ordered (the assertion is unchanged).
+
 ## [0.10.0] — 2026-12-25 — Sprint 10: client document library
 
 ### Added

@@ -6,6 +6,7 @@ import { Link } from "@/i18n/navigation";
 import { load, loadAudit } from "@/lib/audit-data";
 import { EXCEPTION_ELIGIBLE, REVIEW_TRANSITIONS, paramText, type Justification, type MatchDetail, type RiskPreview } from "@/lib/vuln";
 import { AuditHeader } from "@/components/audits/audit-header";
+import { ContestItem, ContestedBadge } from "@/components/contestations/contest-item";
 import { RemediationLifecycle } from "@/components/operations/remediation-lifecycle";
 import type { RemediationLifecycleView } from "@/lib/operations";
 import { ScanStatusBadge } from "@/components/audits/status-badges";
@@ -95,10 +96,12 @@ export default async function MatchPage({ params }: PageProps<"/[locale]/app/aud
           <MatchClassBadge value={m.match_class} />
           <KevBadge listed={m.kev_listed} />
           {m.needs_review ? <Badge variant="warning">{t("needsReview")}</Badge> : null}
+          <ContestedBadge auditId={audit.id} id={m.contestation_id} label={m.contestation_label} />
         </div>
         <p className="text-sm text-muted-foreground">
           {m.asset_name} · {m.product} <span className="font-mono">{m.version ?? t("versionUnknown")}</span>
         </p>
+        {m.can_contest ? <ContestItem auditId={audit.id} targetKind="vulnerability" targetId={m.id} /> : null}
         {m.vulnerability.description ? <p className="text-sm">{m.vulnerability.description}</p> : null}
       </div>
       {m.needs_review ? (

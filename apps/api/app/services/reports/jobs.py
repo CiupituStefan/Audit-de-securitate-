@@ -64,6 +64,7 @@ from app.core.reports import (
 )
 from app.db.base import utcnow
 from app.models import Audit, Report, ReportRenderJob, ReportRenderJobEvent, ReportVersion, User
+from app.services import contestations
 from app.services.audit import record_event
 from app.services.reports import pdfa
 from app.services.reports import render as rnd
@@ -257,6 +258,9 @@ def request_approval(
     conflict = wf.four_eyes_conflict(db, v, actor.id)
     if conflict:
         raise _err("report.four_eyes", status.HTTP_403_FORBIDDEN, role=conflict)
+    blocker = contestations.approval_blocker(db, v)
+    if blocker:
+        raise _err(f"report.{blocker}")
     active = _active(db, v, RenderJobKind.APPROVAL.value, "both")
     if active is not None:
         if active.requested_by_user_id == actor.id:
@@ -634,6 +638,9 @@ def _finish(
         reason = "audit_not_in_review"
     elif wf.four_eyes_conflict(db, v, job.requested_by_user_id):
         reason = "four_eyes"
+    else:
+        # Sprint 11: a contestation may have been opened while the file was rendered.
+        reason = contestations.approval_blocker(db, v)
     if reason is not None:
         db.rollback()
         _discard(job, stored)

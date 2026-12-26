@@ -192,6 +192,30 @@ dar serverul are ultimul cuvânt.
   clientului pe care s-a bazat auditul (referință, versiune, SHA-256, rezultatul
   revizuirii); fișierele nu sunt incluse.
 
+### Contestarea unei constatări
+
+- **Când.** Dacă nu sunteți de acord cu o constatare sau o vulnerabilitate confirmată,
+  apăsați „Contestă” în dreptul ei. Administratorii clientului pot contesta orice
+  element; responsabilul unei remedieri poate contesta acea vulnerabilitate. După
+  aprobarea raportului nu se mai poate contesta nimic.
+- **Ce scrieți.** Alegeți un motiv, explicați-l (cel puțin 20 de caractere; textul nu mai
+  poate fi modificat) și, dacă doriți, propuneți un rezultat. Apoi adăugați dovezi:
+  fișiere sau versiuni din biblioteca de documente.
+- **Ce urmează.** Deocamdată nu se schimbă nimic, iar remedierea continuă. Echipa de
+  audit răspunde în 10 zile și poate cere o singură dată dovezi suplimentare. Apoi un
+  revizor independent decide în 5 zile. Auditorul coordonator poate prelungi fiecare
+  termen o singură dată, cu un motiv.
+- **Decizia.** Admisă sau admisă parțial: elementul este respins, i se reduce severitatea
+  sau prioritatea de remediere ori se solicită o excepție pentru controlul dumneavoastră
+  compensator (pe care o aprobă tot partea dumneavoastră). Respinsă: elementul rămâne
+  cum era. Decizia este finală. Puteți retrage contestația până la decizie.
+- **Auditorul** (fila „Contestații” a auditului) vede contestațiile deschise și
+  termenele lor. Răspund auditorul coordonator, auditorii și specialiștii în
+  conformitate. Decide un revizor din echipă, dar nu cel care a confirmat elementul sau
+  a scris răspunsul.
+- **Rapoarte.** Un raport nu poate fi aprobat cât timp există o contestație deschisă.
+  După o decizie, generați o versiune nouă. Raportul tehnic enumeră contestațiile.
+
 ## Remedierea (pagina unei vulnerabilități)
 
 Cardul „Ciclul de remediere” arată etapa curentă:

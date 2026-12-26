@@ -637,6 +637,8 @@ def build_snapshot(db: Session, audit: Audit, *, as_of: datetime) -> dict[str, A
         "risk_register": _risk_register(db, audit),
         # Sprint 10: client library versions shared with the audit (metadata, hash).
         "library_documents": _library_documents(db, audit),
+        # Sprint 11: contestations of findings (positions and outcomes, no internal notes).
+        "contestations": _contestations(db, audit),
     }
     # Tuples (methods) become lists, everything else is already JSON-compatible.
     result: dict[str, Any] = json.loads(canonical(_v(snapshot)))
@@ -652,6 +654,12 @@ def _client_information(db: Session, audit: Audit) -> list[dict[str, Any]]:
 
 def _risk_register(db: Session, audit: Audit) -> dict[str, Any] | None:
     from app.services.risks.register import snapshot_section
+
+    return snapshot_section(db, audit)
+
+
+def _contestations(db: Session, audit: Audit) -> list[dict[str, Any]]:
+    from app.services.contestations import snapshot_section
 
     return snapshot_section(db, audit)
 

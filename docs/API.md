@@ -851,3 +851,52 @@ the client's administrators, the owner and the creator (404 for anyone else).
 `review_documents`. Risk sources accept `kind: document` (the share id). The report
 snapshot gains `library_documents`; compliance template v4 and risk-register template v2
 add the section "Client documents the audit relied on" (metadata and SHA-256 only).
+
+## Sprint 11 — formal contestation of findings
+
+Full description: `docs/sprints/SPRINT_11.md`. Opening a contestation never changes a
+finding, a vulnerability, a risk or a compliance assessment; only the independent
+reviewer's decision can, through one change of a closed list.
+
+All paths are under `/audits/{audit_id}/contestations`. Anyone who can read the audit can
+read its contestations; other tenants get 404. For the client `responded_by`,
+`decided_by`, internal notes and the names of provider staff in the history are null.
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/?status=` | audit read | newest first; `overdue` is computed from the due dates |
+| POST | `/` | finding:contest (client administrator), or the owner of the vulnerability's remediation | `{target_kind: finding\|vulnerability, target_id, grounds, statement, proposed_outcome?}`; `Idempotency-Key` (a replay answers 200); numbered `CTS-nnn`; one open contestation per item (409 `contestation.already_open`); refused after a decision until the team reviews the item again (409 `contestation.already_decided`) and once an executive or technical report is approved (409 `contestation.report_final`) |
+| GET | `/{id}` | audit read | statement, evidence, response, decision, history, `allowed_actions`, `changes` |
+| POST | `/{id}/files` | the client side that may contest | multipart `file`; quarantine and antivirus scan; at most 10 pieces of evidence, before the team's response |
+| GET | `/{id}/files/{file_id}/download` | audit read | clean files only; audited |
+| POST | `/{id}/documents` | as above + document:manage | `{library_version_id}`; shares the version with the audit if needed |
+| POST | `/{id}/reply` | the client side that may contest | `{version, note}`: answers the team's request for evidence |
+| POST | `/{id}/withdraw` | the client side that may contest | `{version, note}`; while open |
+| POST | `/{id}/request-info` | finding:contest_respond (team) | `{version, note}`; once; the response date starts again |
+| POST | `/{id}/respond` | finding:contest_respond (team) | `{version, response, internal_note?}`; final |
+| POST | `/{id}/extend` | the audit's lead auditor | `{version, stage: response\|decision, until, note}`; once per stage, at most 30 days |
+| POST | `/{id}/decide` | finding:contest_decide (team reviewer) | `{version, outcome: UPHELD\|PARTIALLY_UPHELD\|DISMISSED, note, internal_note?, change?}`; 403 `contestation.four_eyes` for the confirmer and the responder |
+
+`change` is required when upheld (also partially) and forbidden when dismissed:
+
+| `kind` | Applies to | Effect |
+|---|---|---|
+| `false_positive`, `out_of_scope` | both | finding REJECTED, vulnerability FALSE_POSITIVE |
+| `severity` `{severity}` | finding | a lower severity |
+| `priority` `{priority}` | vulnerability with a remediation | a lower remediation priority; the risk score is not recomputed |
+| `exception` `{exception: {compensating_controls, responsible_name, responsible_email?, starts_on, expires_on, review_every_days?}}` | vulnerability | an exception request in PENDING, approved by the client side as before |
+
+Other changes:
+
+- findings and vulnerabilities gain `contestation_id`, `contestation_label` and
+  `can_contest`; risk sources gain `contested`;
+- `GET /audits/{id}` permissions gain `contest_findings`, `respond_contestations` and
+  `decide_contestations` (UI hints);
+- approving a report answers 409 `report.contestations_open` while a contestation is
+  open, and `report.contestations_newer` when one was opened or closed after the version
+  was generated; completing an audit with an open contestation is refused;
+- dashboards gain `contestations_to_answer` and `contestations_overdue` (lead),
+  `contestations_to_decide` (reviewer) and `open_contestations` (client); the limitation
+  `contested_means_needs_review` is gone;
+- the report snapshot gains `contestations`; technical template v2 lists them and
+  executive template v2 counts them (earlier versions unchanged).

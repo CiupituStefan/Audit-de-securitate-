@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import DB, Ctx, CurrentAuth
 from app.api.ratelimit import DownloadLimit, UploadLimit, WriteLimit
 from app.core.audit_domain import DocumentScanStatus
+from app.core.contestations import TargetKind
 from app.core.errors import AppError, not_found
 from app.core.rbac import Permission
 from app.core.vuln import (
@@ -81,6 +82,7 @@ from app.schemas.vulnerabilities import (
     RiskPreviewOut,
     VulnerabilitySummary,
 )
+from app.services import contestations
 from app.services.audit import record_event
 from app.services.engagement_access import (
     AuditAccess,
@@ -187,7 +189,10 @@ def _open_exceptions(db: Session, match_ids: list[uuid.UUID]) -> dict[uuid.UUID,
     return {m: s for m, s in rows}
 
 
-def _summaries(db: Session, matches: list[VulnerabilityMatch]) -> list[MatchSummary]:
+def _summaries(
+    db: Session, access: AuditAccess, matches: list[VulnerabilityMatch]
+) -> list[MatchSummary]:
+    states = contestations.item_states(db, access, TargetKind.VULNERABILITY, matches)
     ids = [m.id for m in matches]
     assessments = _latest_assessments(db, ids)
     exceptions = _open_exceptions(db, ids)
@@ -231,6 +236,9 @@ def _summaries(db: Session, matches: list[VulnerabilityMatch]) -> list[MatchSumm
                 risk_level=a.level if a else None,
                 risk_score=a.score if a else None,
                 exception_status=exceptions.get(m.id),
+                contestation_id=states[m.id].open_id,
+                contestation_label=states[m.id].open_label,
+                can_contest=states[m.id].can_contest,
             )
         )
     return out
@@ -283,7 +291,7 @@ SORTS: dict[str, Any] = {
 
 
 def _page(
-    db: Session, stmt: Select[Any], sort: str, page: int, page_size: int
+    db: Session, access: AuditAccess, stmt: Select[Any], sort: str, page: int, page_size: int
 ) -> Page[MatchSummary]:
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
     rows = list(
@@ -294,7 +302,7 @@ def _page(
         )
     )
     return Page[MatchSummary](
-        items=_summaries(db, rows), total=total, page=page, page_size=page_size
+        items=_summaries(db, access, rows), total=total, page=page, page_size=page_size
     )
 
 
@@ -340,7 +348,7 @@ def list_matches(
 ) -> Page[MatchSummary]:
     access = load_audit_access(db, auth, audit_id)
     stmt = _filtered(access, status_, match_class, asset_id, kev, needs_review, q)
-    return _page(db, stmt, sort, page, page_size)
+    return _page(db, access, stmt, sort, page, page_size)
 
 
 @router.get("/queue", response_model=Page[MatchSummary])
@@ -359,7 +367,7 @@ def review_queue(
         VulnerabilityMatch.status.in_(list(REVIEW_QUEUE))
         | VulnerabilityMatch.needs_review.is_(True)
     )
-    return _page(db, stmt, "cvss", page, page_size)
+    return _page(db, access, stmt, "cvss", page, page_size)
 
 
 def _finding_out(f: TechnicalFinding, method: str | None = None) -> LinkedFindingOut:
@@ -374,7 +382,7 @@ def _finding_out(f: TechnicalFinding, method: str | None = None) -> LinkedFindin
 
 
 def _detail(db: Session, access: AuditAccess, match: VulnerabilityMatch) -> MatchDetail:
-    summary = _summaries(db, [match])[0]
+    summary = _summaries(db, access, [match])[0]
     events = db.scalars(
         select(VulnerabilityMatchEvent)
         .where(VulnerabilityMatchEvent.match_id == match.id)

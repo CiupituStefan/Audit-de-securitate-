@@ -54,6 +54,7 @@ from app.models import (
     User,
     VulnerabilityMatch,
 )
+from app.services import contestations
 from app.services.library import engagement as lib_eng
 from app.services.risks import register as risk_svc
 
@@ -180,8 +181,13 @@ def platform(db: Session) -> tuple[dict[str, int], dict[str, list[dict[str, Any]
         ),
         "overdue_remediations": _count(
             db,
-            select(Remediation.id).where(
-                Remediation.due_date < date.today(), Remediation.lifecycle_status.in_(_OPEN_REM)
+            select(Remediation.id)
+            .join(VulnerabilityMatch, VulnerabilityMatch.id == Remediation.match_id)
+            .where(
+                Remediation.due_date < date.today(),
+                Remediation.lifecycle_status.in_(_OPEN_REM),
+                # rejected by an upheld contestation (Sprint 11): nothing to remediate
+                VulnerabilityMatch.status != VulnStatus.FALSE_POSITIVE,
             ),
         ),
         "expired_requests": _count(
@@ -321,6 +327,8 @@ def lead(db: Session, auth: Auth) -> tuple[dict[str, int], dict[str, list[dict[s
     counters.update(risk_svc.open_counts_for_audits(db, audits))
     # Sprint 10: client library versions shared with these audits, not yet reviewed.
     counters["documents_to_review"] = lib_eng.unreviewed_for_audits(db, audits)
+    # Sprint 11: contested findings waiting for the team, or past a deadline.
+    counters.update(contestations.lead_counters(db, audits, today))
     deadlines = [
         {
             "task_id": str(t.id),
@@ -377,6 +385,8 @@ def reviewer(db: Session, auth: Auth) -> tuple[dict[str, int], dict[str, list[di
             1 for v, _ in pending if v.status == VersionStatus.REVIEWER_APPROVAL
         ),
         "contested_findings": _count(db, contested),
+        # Sprint 11: contested findings this reviewer may decide.
+        "contestations_to_decide": contestations.to_decide(db, audits, me),
         # Sprint 09: risk acceptances above the threshold waiting for this reviewer.
         "risk_acceptances_pending": risk_svc.pending_acceptances_for(db, audits),
         "decisions_7d": _count(
@@ -451,6 +461,7 @@ def client(db: Session, auth: Auth) -> tuple[dict[str, int], dict[str, list[dict
         "audits": len(audits),
         "open_requests": _count(db, open_requests),
         "open_questionnaires": _count(db, open_questionnaires),
+        "open_contestations": contestations.client_open(db, audits, auth.user.id),
         # Sprint 10: the client's document library (review and expiry dates, pending
         # restricted shares for an administrator other than the requester).
         **lib_eng.client_counters(db, orgs, auth.user.id, date.today()),

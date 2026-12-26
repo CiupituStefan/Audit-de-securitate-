@@ -11,6 +11,7 @@ from app.api.routes import (
     audits,
     auth,
     compliance,
+    contestations,
     conversations,
     dashboards,
     email_events,
@@ -49,6 +50,7 @@ api_router.include_router(risks.methodology_router)
 api_router.include_router(risks.router)
 api_router.include_router(library.library_router)
 api_router.include_router(library.router)
+api_router.include_router(contestations.router)
 api_router.include_router(dashboards.router)
 api_router.include_router(assets.router)
 api_router.include_router(ownership.router)

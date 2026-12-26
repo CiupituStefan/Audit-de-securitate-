@@ -44,7 +44,6 @@ def dashboard(
         if not roles & _PROVIDER:
             raise not_found()
         counters, items = dash.reviewer(db, auth)
-        limitations.append("contested_means_needs_review")
     else:
         if not roles & _CLIENT:
             raise not_found()

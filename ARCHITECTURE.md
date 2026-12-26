@@ -336,3 +336,32 @@ Full description: `docs/sprints/SPRINT_10.md`.
   sharing, approvals, revocation, edit, history); the audit tab "Documents"
   (`/app/audits/[id]/documents`: shared versions, reviews, links); "Choose from library"
   in request and FILE-question answers. Components are in `src/components/library/`.
+
+## Sprint 11 — formal contestation of findings
+
+Full description: `docs/sprints/SPRINT_11.md`.
+
+- **Core.** `app/core/contestations.py`: item kinds, grounds, statuses, the closed list
+  of changes per item kind, due dates and limits, the `CTS-nnn` label. The web mirror is
+  `src/lib/contestation.ts`.
+- **Storage.** `finding_contestations` (one row per contestation; a partial unique index
+  keeps one open per item; checks enforce the item's shape, that the decider is not the
+  creator, the confirmer or the responder, and that only an upheld row carries a
+  change), `contestation_documents` (library versions given as evidence) and
+  `contestation_events` (append-only). The trigger `finding_contestation_guard` makes the
+  client's text and the response immutable, freezes closed rows and refuses a delete.
+  Uploaded evidence is an `operation_files` row with owner kind `contestation`.
+- **Service.** `app/services/contestations.py` owns the whole flow, serialised per audit
+  by an advisory lock. An upheld decision goes through the existing services:
+  `technical/findings.apply_review` (extracted from the review route) and
+  `vuln/workflow` (`decide`, `lower_remediation_priority`, exception request). Those
+  accept `contested=True`, which allows a rejection from any client-visible status; the
+  ordinary review transitions are unchanged.
+- **Reports.** Approval checks for open or newer contestations both when it is requested
+  and when the render job completes. Snapshot key `contestations`; technical and
+  executive templates v2.
+- **Frontend.** `/app/audits/[id]/contestations` (list) and `/[contestationId]`
+  (position, evidence, response, decision, history; actions come from the API's
+  `allowed_actions`); the "Contest" form on findings and vulnerabilities; "contested"
+  badges on findings, vulnerabilities and risk sources. Components are in
+  `src/components/contestations/`.

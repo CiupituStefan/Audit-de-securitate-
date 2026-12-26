@@ -131,6 +131,8 @@ export interface RiskSource {
   note: string | null;
   added_by: UserRef | null;
   added_at: string;
+  /** Sprint 11: the finding or vulnerability has an open contestation. */
+  contested?: boolean;
 }
 
 export interface Acceptance {

@@ -1195,6 +1195,61 @@ def sec_library_documents(c: Context) -> list[Block]:
     return [*blocks, table(head, rows)]
 
 
+def sec_contestations(c: Context) -> list[Block]:
+    """Sprint 11: contested findings, both positions and the outcome (technical v2)."""
+    items: list[dict[str, Any]] = c.snapshot.get("contestations") or []
+    blocks: list[Block] = [h(1, c.t("sec.contestations")), p(c.t("contest.disclaimer"))]
+    if not items:
+        return [*blocks, p(c.t("contest.none"))]
+    head = [
+        c.t("col.id"),
+        c.t("contest.col.item"),
+        c.t("contest.col.grounds"),
+        c.t("contest.col.status"),
+        c.t("contest.col.change"),
+        c.t("contest.col.decided"),
+    ]
+    rows = [
+        [
+            i["reference"],
+            i["item"],
+            c.t(f"contest.grounds.{i['grounds']}"),
+            c.t(f"contest.status.{i['status']}"),
+            _contest_change(c, i["change"]),
+            (i["decided_at"] or "")[:10] or c.t("none"),
+        ]
+        for i in items
+    ]
+    blocks.append(table(head, rows))
+    for i in items:
+        pairs = [(c.t("contest.statement"), i["statement"])]
+        if i["response"]:
+            pairs.append((c.t("contest.response"), i["response"]))
+        if i["reasoning"]:
+            pairs.append((c.t("contest.reasoning"), i["reasoning"]))
+        blocks += [h(2, i["reference"]), kv(pairs)]
+    return blocks
+
+
+def _contest_change(c: Context, change: dict[str, Any] | None) -> str:
+    if not change:
+        return c.t("none")
+    text = c.t(f"contest.change.{change['kind']}")
+    if change["kind"] in ("severity", "priority"):
+        text += f" ({change['from']} → {change['to']})"
+    return text
+
+
+def sec_contestation_count(c: Context) -> list[Block]:
+    """Sprint 11: the executive summary gives only the number (executive v2)."""
+    items: list[dict[str, Any]] = c.snapshot.get("contestations") or []
+    upheld = sum(1 for i in items if i["status"] in ("UPHELD", "PARTIALLY_UPHELD"))
+    return [
+        h(1, c.t("sec.contestations")),
+        p(c.t("contest.count", total=len(items), upheld=upheld)),
+    ]
+
+
 # --- registry ------------------------------------------------------------------------------
 
 Section = Callable[[Context], list[Block]]
@@ -1366,9 +1421,16 @@ TEMPLATES[("risk_register", 2)] = _with_section(
     sec_library_documents,
 )
 
+TEMPLATES[("technical", 2)] = _with_section(
+    TEMPLATES[("technical", 1)], 2, "remediation", "contestations", sec_contestations
+)
+TEMPLATES[("executive", 2)] = _with_section(
+    TEMPLATES[("executive", 1)], 2, "deficiencies", "contestations", sec_contestation_count
+)
+
 CURRENT_TEMPLATE: dict[ReportKind, tuple[str, int]] = {
-    ReportKind.EXECUTIVE: ("executive", 1),
-    ReportKind.TECHNICAL: ("technical", 1),
+    ReportKind.EXECUTIVE: ("executive", 2),
+    ReportKind.TECHNICAL: ("technical", 2),
     ReportKind.COMPLIANCE: ("compliance", 4),
     ReportKind.EVIDENCE_ANNEX: ("evidence_annex", 1),
     ReportKind.RISK_REGISTER: ("risk_register", 2),

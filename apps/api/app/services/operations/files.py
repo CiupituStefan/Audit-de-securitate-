@@ -42,6 +42,7 @@ _AREA = {
     FileOwnerKind.DOCUMENT_REQUEST: "requests",
     FileOwnerKind.CONVERSATION: "messages",
     FileOwnerKind.QUESTIONNAIRE_ANSWER: "questionnaires",
+    FileOwnerKind.CONTESTATION: "contestations",
 }
 
 

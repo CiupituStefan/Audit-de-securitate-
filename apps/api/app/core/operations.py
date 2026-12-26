@@ -236,6 +236,7 @@ class FileOwnerKind(StrEnum):
     DOCUMENT_REQUEST = "document_request"
     CONVERSATION = "conversation"
     QUESTIONNAIRE_ANSWER = "questionnaire_answer"  # Sprint 08: evidence for a question
+    CONTESTATION = "contestation"  # Sprint 11: the client's evidence for a contestation
 
 
 MAX_MESSAGE_LENGTH = 10_000

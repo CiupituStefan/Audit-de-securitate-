@@ -174,6 +174,10 @@ export interface Finding {
   reviewed_at: string | null;
   review_note: string | null;
   allowed_transitions: FindingStatus[];
+  /** Sprint 11: the open contestation, and whether this user may open one (hint). */
+  contestation_id?: string | null;
+  contestation_label?: string | null;
+  can_contest?: boolean;
 }
 
 export interface EmergencyStop {

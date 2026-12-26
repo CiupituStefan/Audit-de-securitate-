@@ -130,7 +130,11 @@ class AuditAccess:
     def can(self, permission: Permission) -> bool:
         if not self.link_active and permission not in READ_ONLY_PERMISSIONS:
             return False
-        if permission in (Permission.AUDIT_REVIEW, Permission.RISK_APPROVE):
+        if permission in (
+            Permission.AUDIT_REVIEW,
+            Permission.RISK_APPROVE,
+            Permission.FINDING_CONTEST_DECIDE,
+        ):
             # Independent review: only a reviewer of this team, never the lead auditor.
             return (
                 self.provider_role is not None
@@ -186,6 +190,8 @@ TEAM_GATED: frozenset[Permission] = frozenset(
         Permission.RISK_MANAGE,
         Permission.RISK_APPROVE,
         Permission.DOCUMENT_REVIEW,
+        Permission.FINDING_CONTEST_RESPOND,
+        Permission.FINDING_CONTEST_DECIDE,
     }
 )
 

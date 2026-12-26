@@ -74,6 +74,7 @@ from app.schemas.risks import (
     VersionIn,
 )
 from app.services import audits as svc
+from app.services import contestations
 from app.services.audit import record_event
 from app.services.engagement_access import AuditAccess, active_role_in, load_audit_access
 from app.services.operations.common import idempotency_key
@@ -426,6 +427,8 @@ def _risk_outs(db: Session, access: AuditAccess, risks: list[AuditRisk]) -> list
     uids += [s.added_by_user_id for ss in sources.values() for s in ss]
     uids += [a.requested_by_user_id for a in pending.values()]
     refs = svc.user_refs(db, uids)
+    # Sprint 11: badge only; the level never changes because a source is contested.
+    contested = contestations.open_targets(db, risks[0].audit_id) if risks else set()
     out = []
     for r in risks:
         srcs = sources.get(r.id, [])
@@ -465,6 +468,7 @@ def _risk_outs(db: Session, access: AuditAccess, risks: list[AuditRisk]) -> list
                         note=None if client else s.note,
                         added_by=None if client else _ref(refs, s.added_by_user_id),
                         added_at=s.added_at,
+                        contested=s.source_id in contested,
                     )
                     for s in srcs
                 ],

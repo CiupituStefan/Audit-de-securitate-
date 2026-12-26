@@ -25,3 +25,5 @@ export const QST_ADMIN_EMAIL = "platform.qst@e2e.example.com";
 export const RISK_ADMIN_EMAIL = "platform.risk@e2e.example.com";
 /** Sprint 10: administrator of the document-library suite (independent MFA enrolment). */
 export const DOC_ADMIN_EMAIL = "platform.doc@e2e.example.com";
+/** Sprint 11: administrator of the contestation suite (independent MFA enrolment). */
+export const CONTEST_ADMIN_EMAIL = "platform.contest@e2e.example.com";

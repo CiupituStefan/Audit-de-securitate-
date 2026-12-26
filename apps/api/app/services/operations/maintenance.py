@@ -10,6 +10,8 @@
 * client library documents whose review or expiry date is within two weeks (the owner)
   and expired versions still shared with an open audit (the lead), once per date
   (Sprint 10);
+* contestations of findings: the team before the response deadline, the reviewers before
+  the decision deadline, the lead once a deadline has passed (Sprint 11);
 * remediations past their due date and not implemented / verified / accepted:
   "remediation overdue", once per due date.
 
@@ -35,6 +37,7 @@ from app.core.operations import (
 )
 from app.core.questionnaires import WAITING_CLIENT_Q
 from app.core.rbac import Permission
+from app.core.vuln import VulnStatus
 from app.db.base import utcnow
 from app.models import (
     Audit,
@@ -46,7 +49,7 @@ from app.models import (
     User,
     VulnerabilityMatch,
 )
-from app.services import notifications
+from app.services import contestations, notifications
 from app.services.library import engagement as library_engagement
 from app.services.operations import calendar as cal
 from app.services.operations import requests as req_ops
@@ -74,6 +77,7 @@ def run(db: Session, now: datetime | None = None) -> dict[str, int]:
         "questionnaires_due": 0,
         "risk_treatments_due": 0,
         "library_reminders": 0,
+        "contestation_reminders": 0,
     }
 
     # 1. Calendar reminders.
@@ -226,6 +230,9 @@ def run(db: Session, now: datetime | None = None) -> dict[str, int]:
     # 4c. Client library review and expiry dates, expired shared versions (Sprint 10).
     counts["library_reminders"] = library_engagement.due_reminders(db, today)
 
+    # 4d. Contestation deadlines (Sprint 11): reminders only, nothing is decided.
+    counts["contestation_reminders"] = contestations.due_reminders(db, today)
+
     # 5. Overdue remediations.
     for rem in db.scalars(
         select(Remediation)
@@ -239,6 +246,8 @@ def run(db: Session, now: datetime | None = None) -> dict[str, int]:
     ).all():
         match = db.get(VulnerabilityMatch, rem.match_id)
         audit = db.get(Audit, match.audit_id) if match else None
+        if match is not None and match.status == VulnStatus.FALSE_POSITIVE:
+            continue  # rejected by an upheld contestation: nothing left to remediate
         if match is not None and audit is not None:
             notifications.notify(
                 db,

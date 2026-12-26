@@ -21,10 +21,14 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from fastapi import status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.contestations import CONTESTED_REJECT_FINDING
+from app.core.errors import AppError
 from app.core.technical import (
+    FINDING_TRANSITIONS,
     CheckOutcome,
     Confidence,
     FindingStatus,
@@ -536,3 +540,41 @@ def normalize(
                 finding.status = FindingStatus.REOPENED
         touched.append(finding)
     return touched
+
+
+def apply_review(
+    finding: TechnicalFinding,
+    to: FindingStatus,
+    note: str | None,
+    actor: uuid.UUID,
+    *,
+    cve: str | None = None,
+    severity: Severity | None = None,
+    contested: bool = False,
+) -> FindingStatus:
+    """The human review of a finding (the caller holds the row lock and records the
+    audit event). ``contested``: the decision of an upheld contestation (Sprint 11),
+    which may also reject a finding whose remediation already started. Returns the
+    previous status."""
+    previous = finding.status
+    allowed = FINDING_TRANSITIONS.get(previous, frozenset())
+    if contested and previous in CONTESTED_REJECT_FINDING:
+        allowed = allowed | {FindingStatus.REJECTED}
+    if to not in allowed:
+        raise AppError(
+            "technical.finding_transition_invalid",
+            status.HTTP_409_CONFLICT,
+            current=previous.value,
+            target=to.value,
+        )
+    if to in (FindingStatus.CONFIRMED, FindingStatus.REJECTED) and not (note or "").strip():
+        raise AppError("technical.finding_note_required", status.HTTP_422_UNPROCESSABLE_CONTENT)
+    finding.status = to
+    finding.review_note = note
+    finding.reviewed_by_user_id = actor
+    finding.reviewed_at = utcnow()
+    if cve is not None:
+        finding.cve = cve
+    if severity is not None:
+        finding.severity = severity
+    return previous

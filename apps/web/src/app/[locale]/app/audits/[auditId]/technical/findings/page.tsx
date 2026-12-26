@@ -4,6 +4,7 @@ import { getFormatter, getTranslations, setRequestLocale } from "next-intl/serve
 import { load, loadAudit } from "@/lib/audit-data";
 import { ruleKey, type Finding, tx } from "@/lib/technical";
 import { AuditHeader } from "@/components/audits/audit-header";
+import { ContestItem, ContestedBadge } from "@/components/contestations/contest-item";
 import { FindingStatusBadge, SeverityBadge } from "@/components/technical/badges";
 import { FindingReview } from "@/components/technical/finding-review";
 import { AuditTechnicalNav } from "@/components/technical/technical-nav";
@@ -51,13 +52,14 @@ export default async function FindingsPage({ params }: PageProps<"/[locale]/app/
       ) : (
         <ul className="flex flex-col gap-3" data-testid="findings">
           {res.data.map((f) => (
-            <li key={f.id}>
+            <li key={f.id} id={`finding-${f.id}`}>
               <Card data-testid={`finding-${ruleKey(f.rule_id)}`}>
                 <CardHeader>
                   <div className="flex flex-wrap items-center gap-2">
                     <CardTitle>{title(f)}</CardTitle>
                     <SeverityBadge severity={f.severity} />
                     <FindingStatusBadge status={f.status} />
+                    <ContestedBadge auditId={audit.id} id={f.contestation_id} label={f.contestation_label} />
                     {f.cve ? <Badge variant="danger">{f.cve}</Badge> : null}
                   </div>
                   <p className="text-xs text-muted-foreground break-all">
@@ -110,6 +112,7 @@ export default async function FindingsPage({ params }: PageProps<"/[locale]/app/
                   {isProvider && audit.permissions.review_findings ? (
                     <FindingReview auditId={audit.id} findingId={f.id} transitions={f.allowed_transitions} />
                   ) : null}
+                  {f.can_contest ? <ContestItem auditId={audit.id} targetKind="finding" targetId={f.id} /> : null}
                 </CardContent>
               </Card>
             </li>

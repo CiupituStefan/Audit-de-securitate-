@@ -183,6 +183,27 @@ has the final say.
   audit relied on (reference, version, SHA-256, review result); the files themselves are
   not included.
 
+### Contesting a finding
+
+- **When.** If you disagree with a confirmed finding or vulnerability, press "Contest" on
+  it. Client administrators can contest any of them; the owner of a remediation can
+  contest that vulnerability. After the report is approved nothing can be contested.
+- **What to write.** Choose a reason, explain it (at least 20 characters; the text cannot
+  be changed later) and, if you like, the result you propose. Then add evidence: files
+  or versions from your document library.
+- **What happens.** Nothing changes yet, and the remediation continues. The audit team
+  responds within 10 days and may ask once for more evidence. An independent reviewer
+  then decides within 5 days. The lead auditor can extend each date once, with a reason.
+- **The decision.** Upheld or partially upheld: the item is rejected, its severity or
+  remediation priority is lowered, or an exception is requested for your compensating
+  control (your side still approves it). Dismissed: the item stays as it was. The
+  decision is final. You can withdraw a contestation until it is decided.
+- **The auditor** (the audit's "Contestations" tab) sees the open contestations with
+  their due dates. The lead, auditors and compliance specialists respond. A team
+  reviewer decides, but not one who confirmed the item or wrote the response.
+- **Reports.** A report cannot be approved while a contestation is open. After a
+  decision, generate a new version. The technical report lists the contestations.
+
 ## Remediation (vulnerability page)
 
 The "Remediation lifecycle" card shows the current stage:

@@ -184,6 +184,7 @@ class SourceOut(ApiModel):
     note: str | None
     added_by: UserRef | None
     added_at: datetime
+    contested: bool = False  # Sprint 11: the source has an open contestation
 
 
 class AcceptanceOut(ApiModel):

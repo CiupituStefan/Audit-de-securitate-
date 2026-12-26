@@ -356,7 +356,8 @@
       "reports": "Reports",
       "operations": "Operations",
       "risks": "Risks",
-      "documents": "Documents"
+      "documents": "Documents",
+      "contestations": "Contestations"
     },
     "tabsLabel": "Audit sections",
     "back": "All audits",
@@ -787,7 +788,15 @@
       "document_share_decided": "Document share decided",
       "document_review_due": "Document review due",
       "document_expiring": "Document expiring",
-      "document_share_expired": "Shared document expired"
+      "document_share_expired": "Shared document expired",
+      "contestation_opened": "Finding contested",
+      "contestation_info_requested": "Evidence requested for a contestation",
+      "contestation_info_supplied": "Evidence received for a contestation",
+      "contestation_responded": "Contestation answered by the team",
+      "contestation_decided": "Contestation decided",
+      "contestation_withdrawn": "Contestation withdrawn",
+      "contestation_due": "Contestation due soon",
+      "contestation_overdue": "Contestation overdue"
     },
     "preferences": "Notifications",
     "event": "Event",
@@ -1784,7 +1793,8 @@
       "exception_rejected": "Exception rejected",
       "exception_revoked": "Exception revoked",
       "exception_expired": "Exception expired",
-      "exception_review_due": "Exception review due"
+      "exception_review_due": "Exception review due",
+      "priority_changed": "Remediation priority lowered"
     },
     "comment": "Comment",
     "addComment": "Add comment",
@@ -2541,13 +2551,16 @@
       "risks_owned": "Risks you own",
       "documents_to_review": "Documents to review",
       "documents_expiring": "Documents expiring soon",
-      "document_approvals": "Document shares to approve"
+      "document_approvals": "Document shares to approve",
+      "contestations_to_answer": "Contestations to answer",
+      "contestations_overdue": "Overdue contestations",
+      "contestations_to_decide": "Contestations to decide",
+      "open_contestations": "Open contestations"
     },
     "lists": "Details",
     "itemsEmpty": "Nothing to show.",
     "limitations": {
-      "email_unavailable": "E-mail delivery is unavailable (no SMTP relay configured); notifications are delivered in the application only.",
-      "contested_means_needs_review": "There is no formal contestation workflow yet: “needing review” counts findings waiting for a reviewer decision."
+      "email_unavailable": "E-mail delivery is unavailable (no SMTP relay configured); notifications are delivered in the application only."
     }
   },
   "CalendarPage": {
@@ -3137,6 +3150,136 @@
         "tooMany": "At most 10 tags.",
         "tooLong": "A tag has at most 40 characters."
       }
+    }
+  },
+  "Contestations": {
+    "title": "Contestations",
+    "detailTitle": "Contestation",
+    "subtitle": "The client's formal objections to confirmed findings. Opening one changes nothing; only the independent reviewer's decision can.",
+    "subtitleClient": "Your organization's formal objections to confirmed findings, and how they were decided. Remediation continues meanwhile.",
+    "loadError": "The contestations could not be loaded.",
+    "back": "All contestations",
+    "empty": "No finding of this audit was contested.",
+    "emptyClient": "Nothing was contested yet. You can contest a confirmed finding or vulnerability from its own page.",
+    "openTitle": "Open ({count})",
+    "closedTitle": "Closed ({count})",
+    "noneOpen": "No open contestation.",
+    "openedOn": "opened on {date}",
+    "responseBy": "response due by {date}",
+    "decisionBy": "decision due by {date}",
+    "overdue": "Overdue",
+    "contested": "Contested {label}",
+    "contestedShort": "Contested",
+    "contest": "Contest",
+    "contestHelp": "The audit team responds within 10 days, then an independent reviewer decides within 5 days. Until then the item and its remediation stay as they are. You can add evidence after sending.",
+    "groundsLabel": "Reason",
+    "statement": "Why do you contest it?",
+    "statementHelp": "At least {min} characters. It cannot be changed after sending.",
+    "proposed": "Proposed outcome",
+    "proposedHelp": "What you think the correct result is.",
+    "submit": "Send contestation",
+    "errors": {
+      "short": "Write at least {min} characters.",
+      "required": "Required.",
+      "dates": "The end date must be after the start date."
+    },
+    "kinds": {
+      "finding": "Technical finding",
+      "vulnerability": "Vulnerability"
+    },
+    "grounds": {
+      "false_positive": "Not a real problem",
+      "out_of_scope": "Out of the audit's scope",
+      "compensating_control": "A compensating control exists",
+      "severity": "Severity or priority too high",
+      "already_fixed": "Fixed before the test",
+      "other": "Other"
+    },
+    "statuses": {
+      "OPEN": "Waiting for the team",
+      "MORE_INFO": "Evidence requested",
+      "RESPONDED": "Waiting for the decision",
+      "UPHELD": "Upheld",
+      "PARTIALLY_UPHELD": "Partially upheld",
+      "DISMISSED": "Dismissed",
+      "WITHDRAWN": "Withdrawn"
+    },
+    "changes": {
+      "false_positive": "Rejected: not a real problem",
+      "out_of_scope": "Rejected: out of scope",
+      "severity": "Severity lowered",
+      "priority": "Remediation priority lowered",
+      "exception": "Exception requested for a compensating control"
+    },
+    "openItem": "Open the contested item",
+    "itemNow": "Now",
+    "itemHidden": "The item is no longer shown to the client.",
+    "clientPosition": "Client's position",
+    "statusWhenOpened": "item status when opened: {status}",
+    "evidence": "Evidence",
+    "noEvidence": "No evidence was added.",
+    "scan": {
+      "pending": "Scanning",
+      "clean": "Clean",
+      "infected": "Rejected by antivirus",
+      "error": "Scan error"
+    },
+    "fromLibrary": "Library",
+    "addFile": "Add a file",
+    "addFileHelp": "Scanned before anyone can open it. Added evidence cannot be removed.",
+    "upload": "Upload",
+    "infoRequested": "The team asks for more evidence",
+    "infoReply": "Client's answer",
+    "replyLabel": "Your answer to the request",
+    "replyHelp": "Add any file above before sending the answer.",
+    "reply": "Send answer",
+    "withdraw": "Withdraw contestation",
+    "withdrawNote": "Reason for withdrawing",
+    "withdrawn": "Withdrawn",
+    "withdrawnNoDecision": "Withdrawn by the client; no decision was needed.",
+    "teamResponse": "Audit team's response",
+    "noResponse": "The audit team has not responded yet.",
+    "responseLabel": "Response to the client",
+    "responseHelp": "The client sees it. It cannot be changed; the independent reviewer decides afterwards.",
+    "respond": "Send response",
+    "internalNote": "Internal note",
+    "internalNoteHelp": "Only the audit team sees it.",
+    "requestInfo": "Ask for more evidence",
+    "requestInfoNote": "What do you need?",
+    "requestInfoHelp": "Possible once. The response deadline starts again.",
+    "extend": "Extend the deadline",
+    "extendUntil": "New date",
+    "extendHelp": "Once per deadline, by at most 30 days.",
+    "extendNote": "Reason (visible to the client)",
+    "decision": "Decision",
+    "noDecision": "Not decided yet.",
+    "cannotDecide": "An independent reviewer decides: not the lead auditor, nor who confirmed the item or wrote the response.",
+    "decideTitle": "Decide the contestation",
+    "decideHelp": "The decision is final and applies the change immediately.",
+    "outcome": "Outcome",
+    "change": "Change to the item",
+    "changeHelp": "An upheld contestation needs exactly one change.",
+    "newSeverity": "New severity",
+    "newPriority": "New remediation priority",
+    "exceptionHelp": "Creates an exception request. It takes effect only after the client side approves it.",
+    "controls": "Compensating controls",
+    "decisionNote": "Reasoning",
+    "decisionNoteHelp": "Visible to the client.",
+    "decideSubmit": "Record decision",
+    "changeApplied": "Change applied",
+    "noChange": "The item was not changed.",
+    "team": "Audit team",
+    "client": "Client",
+    "history": "History",
+    "events": {
+      "opened": "Opened",
+      "evidence_added": "Evidence added",
+      "info_requested": "Evidence requested",
+      "info_supplied": "Request answered",
+      "responded": "Response sent",
+      "deadline_extended": "Deadline extended",
+      "decided": "Decided",
+      "withdrawn": "Withdrawn"
     }
   }
 }

@@ -182,6 +182,10 @@ export interface MatchSummary {
   risk_level: RiskLevel | null;
   risk_score: string | null;
   exception_status: ExceptionStatus | null;
+  /** Sprint 11: the open contestation, and whether this user may open one (hint). */
+  contestation_id?: string | null;
+  contestation_label?: string | null;
+  can_contest?: boolean;
 }
 
 export interface Justification {

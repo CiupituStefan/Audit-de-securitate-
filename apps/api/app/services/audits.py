@@ -22,7 +22,7 @@ from app.core.rbac import Permission, Role
 from app.db.base import utcnow
 from app.models import Audit, AuditAuthorization, AuditScopeVersion, Membership, User
 from app.schemas.audits import OrgRef, UserRef
-from app.services import testing_gate
+from app.services import contestations, testing_gate
 from app.services.audit import Outcome, record_event
 from app.services.engagement_access import AuditAccess
 
@@ -102,6 +102,9 @@ def transition_blockers(db: Session, audit: Audit, target: AuditStatus) -> list[
             blockers.append("audit.precondition.scope_not_approved")
         if testing_gate.active_authorization(db, audit, scope) is None:
             blockers.append("audit.precondition.authorization_invalid")
+    if target == AuditStatus.COMPLETED and contestations.open_count(db, audit.id):
+        # Sprint 11: a completed audit is frozen, so nobody could decide it any more.
+        blockers.append("audit.precondition.contestations_open")
     return blockers
 
 
@@ -146,6 +149,8 @@ def apply_transition(
         )
     if target == AuditStatus.CANCELLED and not (reason and reason.strip()):
         raise AppError("audit.cancel_reason_required", status.HTTP_422_UNPROCESSABLE_CONTENT)
+    if target == AuditStatus.COMPLETED:
+        contestations.lock_audit(db, audit.id)  # none can be opened meanwhile
     blockers = transition_blockers(db, audit, target)
     if blockers:
         log_audit_event(

@@ -138,6 +138,10 @@ class AuditPermissions(ApiModel):
     # Sprint 10 — UI hints only; every library endpoint re-checks server-side.
     manage_documents: bool = False
     review_documents: bool = False
+    # Sprint 11 — UI hints only; every contestation endpoint re-checks server-side.
+    contest_findings: bool = False
+    respond_contestations: bool = False
+    decide_contestations: bool = False
 
 
 class AuditOut(ApiModel):

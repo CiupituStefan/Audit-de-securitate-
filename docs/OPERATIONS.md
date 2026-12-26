@@ -1978,3 +1978,30 @@ No rebuild or redeployment of the pilot images is needed.
 - **Concurrency suite.** CI runs `tests/test_library_concurrency.py` with the other
   concurrency suites (`CA_RUN_CONCURRENCY=1`).
 - **No external services** are added.
+
+## 31. Sprint 11 — formal contestation of findings
+
+- **Migration.** Revision `0016` adds `finding_contestations`, `contestation_documents`,
+  `contestation_events` and two trigger functions; no existing table changes. Deploy
+  order, unchanged:
+  1. `alembic upgrade head` (migrator role);
+  2. `python -m app.cli db-grants` (APPEND_ONLY for `contestation_events`, NO_DELETE for
+     the other two);
+  3. start the API and the worker.
+
+  Rollback: `alembic downgrade 0015` drops the contestations and the rows of their
+  uploaded files: take a backup first. Changes already applied to findings remain. The
+  stored files are not removed by a downgrade.
+- **Scheduled work.** `operations-maintenance` also reminds the team (response) or the
+  reviewers (decision) from two days before a due date, and the lead once it has passed
+  (once per date; `contestation_reminders` in its counts). Nothing is decided, dismissed
+  or closed automatically.
+- **Report approval refused.** `report.contestations_open`: have the open contestations
+  decided or withdrawn. `report.contestations_newer`: generate a new version.
+- **Nobody can decide.** If every team reviewer confirmed the item or wrote the response,
+  add another reviewer to the audit team (R65).
+- **Reports.** New technical and executive reports use template v2; existing versions
+  keep the template they were generated with.
+- **Concurrency suite.** CI runs `tests/test_contestation_concurrency.py` with the other
+  concurrency suites (`CA_RUN_CONCURRENCY=1`).
+- **No external services** are added.

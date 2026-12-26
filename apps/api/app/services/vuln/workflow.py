@@ -32,6 +32,7 @@ from app.core.audit_domain import (
     NotificationKind,
     TeamRole,
 )
+from app.core.contestations import CONTESTED_REJECT_VULN, lower_priority
 from app.core.errors import AppError, not_found
 from app.core.rbac import Permission
 from app.core.vuln import (
@@ -404,9 +405,16 @@ def decide(
     to: VulnStatus,
     note: str,
     actor: uuid.UUID,
+    *,
+    contested: bool = False,
+    details: dict[str, Any] | None = None,
 ) -> None:
+    """``contested``: the decision of an upheld contestation (Sprint 11), which may also
+    reject a match whose remediation already started."""
     require_open(audit, report_stage=True)
     allowed = REVIEW_TRANSITIONS.get(match.status, frozenset())
+    if contested and match.status in CONTESTED_REJECT_VULN:
+        allowed = allowed | {VulnStatus.FALSE_POSITIVE}
     if to not in allowed:
         raise _err(
             "vuln.invalid_transition",
@@ -416,7 +424,9 @@ def decide(
         )
     if not note or not note.strip():
         raise _err("vuln.justification_required", status.HTTP_422_UNPROCESSABLE_CONTENT)
-    _move(db, match, to, "decision", actor=actor, side="provider", note=note.strip())
+    _move(
+        db, match, to, "decision", actor=actor, side="provider", note=note.strip(), details=details
+    )
     match.decided_by_user_id = actor
     match.decided_at = utcnow()
     match.decision_note = note.strip()
@@ -675,6 +685,44 @@ def assess(
             details={"assessment_id": str(row.id), "level": result.level.value},
         )
     return row
+
+
+def lower_remediation_priority(
+    db: Session,
+    audit: Audit,
+    match: VulnerabilityMatch,
+    priority: RemediationPriority,
+    note: str,
+    actor: uuid.UUID,
+    details: dict[str, Any],
+) -> RemediationPriority:
+    """Sprint 11: an upheld contestation lowers the remediation priority (a human choice
+    with a justification, as when the remediation was required). The calculated risk
+    score and its assessment do not change. Returns the previous priority."""
+    require_open(audit, report_stage=True)
+    rem = db.scalar(select(Remediation).where(Remediation.match_id == match.id).with_for_update())
+    if rem is None:
+        raise _err("contestation.no_remediation")
+    previous = rem.priority
+    if not lower_priority(previous, priority):
+        raise _err("contestation.not_lower", status.HTTP_422_UNPROCESSABLE_CONTENT)
+    rem.priority = priority
+    rem.priority_basis = {
+        **rem.priority_basis,
+        "overridden": True,
+        "justification": note,
+        **details,
+    }
+    _event(
+        db,
+        match,
+        "priority_changed",
+        actor=actor,
+        side="provider",
+        note=note,
+        details={"from": previous.value, "to": priority.value, **details},
+    )
+    return previous
 
 
 def latest_assessment(db: Session, match_id: uuid.UUID) -> RiskAssessment | None:

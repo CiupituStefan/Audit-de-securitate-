@@ -359,6 +359,10 @@ class MatchSummary(ApiModel):
     risk_level: RiskLevel | None
     risk_score: Decimal | None
     exception_status: ExceptionStatus | None
+    # Sprint 11: the open contestation, and whether this user may open one (hint).
+    contestation_id: uuid.UUID | None = None
+    contestation_label: str | None = None
+    can_contest: bool = False
 
 
 class EventOut(ApiModel):

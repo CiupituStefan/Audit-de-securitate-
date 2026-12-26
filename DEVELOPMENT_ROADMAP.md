@@ -17,7 +17,7 @@ A module is marked done only when it works against real data and has automated t
 | 8 | Document management | 🟡 validated uploads, ClamAV scanning with quarantine, encrypted tenant-separated S3 storage, integrity checks, retention (Sprint 03); versioned request evidence and message attachments (Sprint 07) · client document library: `DOC-nnn`, immutable scanned versions, sharing a frozen version with an audit, four eyes for restricted documents, revocation, reuse in requests and questionnaires, auditor reviews and links, reminders (Sprint 10) · ⬜ library retention policy, full-text search | 4 |
 | 9 | Technical audit engine | ✅ hybrid engine: gate, signed tasks, cloud scanner + local agent (mTLS), 7 low-impact profiles, evidence, emergency stop (Sprint 04) · ⬜ Greenbone (INCOMPLETE), agent auto-update | 6 |
 | 10 | Compliance assessment engine | 🟡 compliance assessments per control with six statuses, applicability from the approved scope and append-only history; versioned catalogue (Sprint 06, 06.1) · questionnaire answers linked to controls as information for the auditor (Sprint 08) · ⬜ full content of licensed standards (identifiers only) | 5 |
-| 11 | Vulnerability management | ✅ rule-based findings with human review (Sprint 04); NVD / KEV / EPSS, CVE–asset correlation with review, risk model, remediation, retest, four-eyes exceptions (Sprint 05); agent software inventory, EPSS import (Sprint 05.1); report integration (Sprint 06); remediation lifecycle (Sprint 07) · ⬜ de-duplication across audits, formal contestation workflow (R51) | 6 |
+| 11 | Vulnerability management | ✅ rule-based findings with human review (Sprint 04); NVD / KEV / EPSS, CVE–asset correlation with review, risk model, remediation, retest, four-eyes exceptions (Sprint 05); agent software inventory, EPSS import (Sprint 05.1); report integration (Sprint 06); remediation lifecycle (Sprint 07) · formal contestation of findings with an independent decision, evidence, due dates and a report gate (Sprint 11) · ⬜ de-duplication across audits | 6 |
 | 12 | Risk assessment engine | ✅ explainable versioned risk model for vulnerabilities (Sprint 05, 05.1) · organisational risk register: versioned frozen methodologies (likelihood × impact matrix), one register per audit, inherent and residual ratings by the auditor, sources as evidence only, four-eyes acceptance above the threshold, client owner updates, heat maps and report (Sprint 09) · ⬜ cross-audit register, quantitative analysis | 5 |
 | 13 | AI document analysis | ⬜ | 7 |
 | 14 | Report generation | ✅ frozen snapshots, templates A–D, RO/EN HTML and PDF/A, four-eyes approval, versions and corrections, async rendering (Sprint 06, 06.1) | 7 |
@@ -93,13 +93,19 @@ reuse in request and questionnaire answers, auditor reviews and links to complia
 controls, findings, vulnerabilities and risks (never deciding anything), reminders,
 dashboards, compliance template v4 and risk-register template v2.
 
+### Sprint 11 — Formal contestation of findings (see docs/sprints/SPRINT_11.md)
+A client administrator or a remediation owner contests a confirmed finding or
+vulnerability with evidence; the team responds, an independent reviewer decides, and only
+an upheld decision changes the item, through a closed list of changes. Due dates with one
+extension each, reminders, dashboards, a gate on report approval, technical and executive
+templates v2. Closes R51.
+
 ### Remaining work (not started unless stated)
 - **Needs an external resource** (cannot be completed in the repository): a real QTSP
   (R24), an SMTP provider and domain (R32, R36), a second host (R8, R39), the Vault
   custody ceremony (stages C–H), independent archive account (R38).
-- **Needs a product decision:** read access after a team suspension (R50); a formal
-  finding contestation workflow (R51); review of the starter questionnaire by a
-  qualified person (R55); review of the starter risk methodology (R57); a cross-audit
+- **Needs a product decision:** read access after a team suspension (R50); review of
+  the starter questionnaire by a qualified person (R55); review of the starter risk methodology (R57); a cross-audit
   risk register (R60).
 - **Not started:** OIDC login; AI document analysis (Phase 7); SIEM export; legal pages; Greenbone
   integration (INCOMPLETE since Sprint 04); agent auto-update.

@@ -17,6 +17,11 @@ from app.models.compliance import (
     ComplianceCatalogEvent,
     ComplianceMapping,
 )
+from app.models.contestation import (
+    ContestationDocument,
+    ContestationEvent,
+    FindingContestation,
+)
 from app.models.email import EmailSuppression
 from app.models.library import (
     LibraryDocument,
@@ -146,6 +151,8 @@ __all__ = [
     "ComplianceCatalogControl",
     "ComplianceCatalogEvent",
     "ComplianceMapping",
+    "ContestationDocument",
+    "ContestationEvent",
     "Conversation",
     "CvssContextAssessment",
     "DbIntegrityBaseline",
@@ -156,6 +163,7 @@ __all__ = [
     "EmailSuppression",
     "EmergencyStop",
     "FeedSyncRun",
+    "FindingContestation",
     "IpRangeAttestation",
     "LibraryDocument",
     "LibraryDocumentVersion",

@@ -253,6 +253,10 @@ class FindingOut(ApiModel):
     reviewed_at: datetime | None
     review_note: str | None
     allowed_transitions: list[FindingStatus]
+    # Sprint 11: the open contestation, and whether this user may open one (hint).
+    contestation_id: uuid.UUID | None = None
+    contestation_label: str | None = None
+    can_contest: bool = False
 
 
 class FindingReview(ApiModel):

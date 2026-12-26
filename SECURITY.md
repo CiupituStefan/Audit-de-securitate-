@@ -912,3 +912,31 @@ PASS.
 - **Input.** Bounded text and tags; link targets must belong to the audit (controls are
   checked against the catalogue). Titles and notes are rendered as text in React and
   escaped in the report (HTML payloads in backend, Vitest and E2E).
+
+## Sprint 11 — formal contestation of findings
+
+- **Opening decides nothing.** Opening, evidence, response and withdrawal leave the
+  finding, the vulnerability, the remediation, risks and compliance assessments as they
+  were (backend tests compare them before and after; also in E2E).
+- **Who.**
+  - Open: client administrators (`finding:contest`); the owner of a vulnerability's
+    remediation for that vulnerability. Viewers, other client users and provider users
+    get 403; other tenants 404.
+  - Respond: the lead, auditors and compliance specialists of the audit team
+    (`finding:contest_respond`). Decide: team reviewers (`finding:contest_decide`), never
+    the lead. Both rights are provider-side and stop when the person leaves the team.
+- **Four eyes.** The decider is never the lead, the person who confirmed the item or the
+  responder: checked in the service and by a database check. The confirmer is read from
+  the audit log, because `reviewed_by` moves with later reviews (tested).
+- **What the client sees.** "The audit team", never the name of the responder or the
+  decider, and never internal notes.
+- **Integrity.** Text cannot be edited after sending; the response and the decision are
+  final; closed rows are frozen and nothing is deleted (trigger and NO_DELETE grant);
+  events are append-only. Writes use optimistic versions, creation accepts an
+  `Idempotency-Key`; numbering, one open contestation per item and one decision hold
+  under real concurrency (`test_contestation_concurrency.py`).
+- **Reports.** A report cannot be approved around an open contestation, nor from a
+  snapshot older than a decision.
+- **Input.** Evidence goes through the usual quarantine and antivirus scan; texts are
+  bounded and shown as text in React and escaped in reports (hostile statements in the
+  backend, Vitest and E2E tests).

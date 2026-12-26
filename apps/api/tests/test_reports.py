@@ -186,7 +186,7 @@ def test_full_workflow_to_publication(rep: Rep, sandbox: None, db: Session) -> N
     v = generate(rep, rid, language="ro")
     vid = v["id"]
     assert v["status"] == "DRAFT" and v["number"] == 1 and v["previous_version_id"] is None
-    assert v["template_key"] == "technical" and v["template_version"] == 1
+    assert v["template_key"] == "technical" and v["template_version"] == 2  # Sprint 11
     assert v["risk_model_version"] is not None
     # Data set: confirmed / unconfirmed / false positive kept apart.
     assert v["dataset"]["findings"] == {"confirmed": 1, "unconfirmed": 1, "false_positive": 1}
@@ -570,7 +570,7 @@ def _published(rep: Rep, sandbox_on: Any) -> tuple[str, dict[str, Any]]:
         "UPDATE report_versions SET artifact_pdf_sha256 = repeat('0', 64) WHERE id = :id",
         "UPDATE report_versions SET status = 'DRAFT' WHERE id = :id",
         "UPDATE report_versions SET published_at = now() WHERE id = :id",
-        "UPDATE report_versions SET template_version = 2 WHERE id = :id",
+        "UPDATE report_versions SET template_version = 1 WHERE id = :id",
         "DELETE FROM report_versions WHERE id = :id",
         "DELETE FROM report_version_events WHERE version_id = :id",
         "UPDATE report_item_decisions SET decision = 'CONFIRM' WHERE version_id = :id",

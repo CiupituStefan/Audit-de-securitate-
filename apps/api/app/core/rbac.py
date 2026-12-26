@@ -91,6 +91,13 @@ class Permission(StrEnum):
     DOCUMENT_MANAGE = "document:manage"  # library: create, edit, upload versions
     DOCUMENT_SHARE = "document:share"  # share with an audit, approve a restricted share
     DOCUMENT_REVIEW = "document:review"  # review a shared version, link it as evidence
+    # Sprint 11 — formal contestation of findings. finding:contest is the client
+    # administrator's (a remediation owner may contest their own item, checked by the
+    # service); the decision comes only from the team role reviewer, never the lead
+    # auditor (as audit:review and risk:approve).
+    FINDING_CONTEST = "finding:contest"  # contest a confirmed finding or match (client)
+    FINDING_CONTEST_RESPOND = "finding:contest_respond"  # answer, ask for evidence
+    FINDING_CONTEST_DECIDE = "finding:contest_decide"  # uphold or dismiss
 
 
 ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
@@ -122,6 +129,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.QUESTIONNAIRE_MANAGE,
             Permission.RISK_MANAGE,
             Permission.DOCUMENT_REVIEW,
+            Permission.FINDING_CONTEST_RESPOND,
         }
     ),
     Role.AUDITOR: frozenset(
@@ -159,6 +167,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.RISK_RESPOND,
             Permission.DOCUMENT_MANAGE,
             Permission.DOCUMENT_SHARE,
+            Permission.FINDING_CONTEST,
         }
     ),
     Role.CLIENT_USER: frozenset(
@@ -221,6 +230,8 @@ PROVIDER_ONLY_PERMISSIONS: frozenset[Permission] = frozenset(
         Permission.RISK_MANAGE,
         Permission.RISK_APPROVE,
         Permission.DOCUMENT_REVIEW,
+        Permission.FINDING_CONTEST_RESPOND,
+        Permission.FINDING_CONTEST_DECIDE,
     }
 )
 CLIENT_ONLY_PERMISSIONS: frozenset[Permission] = frozenset(
@@ -238,6 +249,7 @@ CLIENT_ONLY_PERMISSIONS: frozenset[Permission] = frozenset(
         Permission.RISK_RESPOND,
         Permission.DOCUMENT_MANAGE,
         Permission.DOCUMENT_SHARE,
+        Permission.FINDING_CONTEST,
     }
 )
 
@@ -274,6 +286,7 @@ TEAM_ROLE_PERMISSIONS: dict[TeamRole, frozenset[Permission]] = {
             Permission.QUESTIONNAIRE_MANAGE,
             Permission.RISK_MANAGE,
             Permission.DOCUMENT_REVIEW,
+            Permission.FINDING_CONTEST_RESPOND,
         }
     ),
     TeamRole.AUDITOR: frozenset(
@@ -288,6 +301,7 @@ TEAM_ROLE_PERMISSIONS: dict[TeamRole, frozenset[Permission]] = {
             Permission.QUESTIONNAIRE_MANAGE,
             Permission.RISK_MANAGE,
             Permission.DOCUMENT_REVIEW,
+            Permission.FINDING_CONTEST_RESPOND,
         }
     ),
     # Sprint 07 display name: "Compliance Auditor".
@@ -301,6 +315,7 @@ TEAM_ROLE_PERMISSIONS: dict[TeamRole, frozenset[Permission]] = {
             Permission.QUESTIONNAIRE_MANAGE,
             Permission.RISK_MANAGE,
             Permission.DOCUMENT_REVIEW,
+            Permission.FINDING_CONTEST_RESPOND,
         }
     ),
     # Technical verification of assets comes from the organisation role (asset:verify);

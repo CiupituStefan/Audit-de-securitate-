@@ -492,6 +492,7 @@ function RiskPanel(props: AuditRisksProps & { risk: RiskDetail; defn: Methodolog
 function Sources({ risk, auditId, canManage, clientView }: AuditRisksProps & { risk: RiskDetail }) {
   const t = useTranslations("Risks");
   const locale = useLocale() as Loc;
+  const tct = useTranslations("Contestations");
   const { busy, error, run } = useAction();
   return (
     <section className="flex flex-col gap-2" aria-labelledby="src-title">
@@ -506,6 +507,11 @@ function Sources({ risk, auditId, canManage, clientView }: AuditRisksProps & { r
             <li key={s.id} className="flex flex-wrap items-center gap-2">
               <Badge>{tk(t, `sourceKinds.${s.kind}`)}</Badge>
               <span className="break-words">{s.label}</span>
+              {s.contested ? (
+                <Badge variant="warning" data-testid="source-contested">
+                  {tct("contestedShort")}
+                </Badge>
+              ) : null}
               {s.note ? <span className="text-xs text-muted-foreground">— {s.note}</span> : null}
               {canManage && !clientView && risk.status !== "CLOSED" ? (
                 <Button

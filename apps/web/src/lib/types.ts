@@ -195,6 +195,10 @@ export interface AuditPermissions {
   // Sprint 10 — client document library (UI hints only).
   manage_documents?: boolean;
   review_documents?: boolean;
+  // Sprint 11 — formal contestation of findings (UI hints only).
+  contest_findings?: boolean;
+  respond_contestations?: boolean;
+  decide_contestations?: boolean;
 }
 
 export interface AuditDetail extends Audit {
@@ -437,6 +441,15 @@ export const NOTIFICATION_KINDS = [
   "document_review_due",
   "document_expiring",
   "document_share_expired",
+  // Sprint 11 — formal contestation of findings
+  "contestation_opened",
+  "contestation_info_requested",
+  "contestation_info_supplied",
+  "contestation_responded",
+  "contestation_decided",
+  "contestation_withdrawn",
+  "contestation_due",
+  "contestation_overdue",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

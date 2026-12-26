@@ -356,7 +356,8 @@
       "reports": "Rapoarte",
       "operations": "Operațiuni",
       "risks": "Riscuri",
-      "documents": "Documente"
+      "documents": "Documente",
+      "contestations": "Contestații"
     },
     "tabsLabel": "Secțiunile auditului",
     "back": "Toate auditurile",
@@ -787,7 +788,15 @@
       "document_share_decided": "Partajare de document decisă",
       "document_review_due": "Revizuire de document scadentă",
       "document_expiring": "Document care expiră",
-      "document_share_expired": "Document partajat expirat"
+      "document_share_expired": "Document partajat expirat",
+      "contestation_opened": "Constatare contestată",
+      "contestation_info_requested": "Dovezi solicitate pentru o contestație",
+      "contestation_info_supplied": "Dovezi primite pentru o contestație",
+      "contestation_responded": "Contestație cu răspunsul echipei",
+      "contestation_decided": "Contestație soluționată",
+      "contestation_withdrawn": "Contestație retrasă",
+      "contestation_due": "Contestație cu termen apropiat",
+      "contestation_overdue": "Contestație cu termen depășit"
     },
     "preferences": "Notificări",
     "event": "Eveniment",
@@ -1784,7 +1793,8 @@
       "exception_rejected": "Excepție respinsă",
       "exception_revoked": "Excepție revocată",
       "exception_expired": "Excepție expirată",
-      "exception_review_due": "Revizuire excepție scadentă"
+      "exception_review_due": "Revizuire excepție scadentă",
+      "priority_changed": "Prioritate de remediere redusă"
     },
     "comment": "Comentariu",
     "addComment": "Adaugă comentariu",
@@ -2541,13 +2551,16 @@
       "risks_owned": "Riscuri al căror responsabil sunteți",
       "documents_to_review": "Documente de revizuit",
       "documents_expiring": "Documente care expiră curând",
-      "document_approvals": "Partajări de documente de aprobat"
+      "document_approvals": "Partajări de documente de aprobat",
+      "contestations_to_answer": "Contestații de răspuns",
+      "contestations_overdue": "Contestații cu termen depășit",
+      "contestations_to_decide": "Contestații de soluționat",
+      "open_contestations": "Contestații deschise"
     },
     "lists": "Detalii",
     "itemsEmpty": "Nimic de afișat.",
     "limitations": {
-      "email_unavailable": "Livrarea e-mail nu este disponibilă (niciun releu SMTP configurat); notificările se livrează doar în aplicație.",
-      "contested_means_needs_review": "Nu există încă un flux formal de contestare: „necesită revizuire” numără constatările care așteaptă decizia unui revizor."
+      "email_unavailable": "Livrarea e-mail nu este disponibilă (niciun releu SMTP configurat); notificările se livrează doar în aplicație."
     }
   },
   "CalendarPage": {
@@ -3137,6 +3150,136 @@
         "tooMany": "Cel mult 10 etichete.",
         "tooLong": "O etichetă are cel mult 40 de caractere."
       }
+    }
+  },
+  "Contestations": {
+    "title": "Contestații",
+    "detailTitle": "Contestație",
+    "subtitle": "Obiecțiile formale ale clientului la constatările confirmate. Deschiderea uneia nu modifică nimic; doar decizia revizorului independent poate modifica ceva.",
+    "subtitleClient": "Obiecțiile formale ale organizației dumneavoastră la constatările confirmate și cum au fost soluționate. Remedierea continuă între timp.",
+    "loadError": "Contestațiile nu au putut fi încărcate.",
+    "back": "Toate contestațiile",
+    "empty": "Nicio constatare a acestui audit nu a fost contestată.",
+    "emptyClient": "Nu ați contestat nimic încă. Puteți contesta o constatare sau o vulnerabilitate confirmată din pagina ei.",
+    "openTitle": "Deschise ({count})",
+    "closedTitle": "Închise ({count})",
+    "noneOpen": "Nicio contestație deschisă.",
+    "openedOn": "deschisă la {date}",
+    "responseBy": "răspuns până la {date}",
+    "decisionBy": "decizie până la {date}",
+    "overdue": "Termen depășit",
+    "contested": "Contestată {label}",
+    "contestedShort": "Contestată",
+    "contest": "Contestă",
+    "contestHelp": "Echipa de audit răspunde în 10 zile, apoi un revizor independent decide în 5 zile. Până atunci elementul și remedierea lui rămân neschimbate. Puteți adăuga dovezi după trimitere.",
+    "groundsLabel": "Motiv",
+    "statement": "De ce contestați?",
+    "statementHelp": "Cel puțin {min} caractere. Nu mai poate fi modificat după trimitere.",
+    "proposed": "Rezultatul propus",
+    "proposedHelp": "Care credeți că este rezultatul corect.",
+    "submit": "Trimite contestația",
+    "errors": {
+      "short": "Scrieți cel puțin {min} caractere.",
+      "required": "Obligatoriu.",
+      "dates": "Data de sfârșit trebuie să fie după data de început."
+    },
+    "kinds": {
+      "finding": "Constatare tehnică",
+      "vulnerability": "Vulnerabilitate"
+    },
+    "grounds": {
+      "false_positive": "Nu este o problemă reală",
+      "out_of_scope": "În afara scopului auditului",
+      "compensating_control": "Există un control compensator",
+      "severity": "Severitate sau prioritate prea mare",
+      "already_fixed": "Remediată înainte de test",
+      "other": "Alt motiv"
+    },
+    "statuses": {
+      "OPEN": "Așteaptă echipa",
+      "MORE_INFO": "Dovezi solicitate",
+      "RESPONDED": "Așteaptă decizia",
+      "UPHELD": "Admisă",
+      "PARTIALLY_UPHELD": "Admisă parțial",
+      "DISMISSED": "Respinsă",
+      "WITHDRAWN": "Retrasă"
+    },
+    "changes": {
+      "false_positive": "Respinsă: nu este o problemă reală",
+      "out_of_scope": "Respinsă: în afara scopului",
+      "severity": "Severitate redusă",
+      "priority": "Prioritate de remediere redusă",
+      "exception": "Excepție solicitată pentru un control compensator"
+    },
+    "openItem": "Deschide elementul contestat",
+    "itemNow": "Acum",
+    "itemHidden": "Elementul nu mai este afișat clientului.",
+    "clientPosition": "Poziția clientului",
+    "statusWhenOpened": "starea elementului la deschidere: {status}",
+    "evidence": "Dovezi",
+    "noEvidence": "Nu au fost adăugate dovezi.",
+    "scan": {
+      "pending": "În scanare",
+      "clean": "Curat",
+      "infected": "Respins de antivirus",
+      "error": "Eroare la scanare"
+    },
+    "fromLibrary": "Bibliotecă",
+    "addFile": "Adaugă un fișier",
+    "addFileHelp": "Este scanat înainte să poată fi deschis. Dovezile adăugate nu mai pot fi șterse.",
+    "upload": "Încarcă",
+    "infoRequested": "Echipa solicită dovezi suplimentare",
+    "infoReply": "Răspunsul clientului",
+    "replyLabel": "Răspunsul la solicitare",
+    "replyHelp": "Adăugați fișierele de mai sus înainte de a trimite răspunsul.",
+    "reply": "Trimite răspunsul",
+    "withdraw": "Retrage contestația",
+    "withdrawNote": "Motivul retragerii",
+    "withdrawn": "Retrasă",
+    "withdrawnNoDecision": "Retrasă de client; nu a fost nevoie de o decizie.",
+    "teamResponse": "Răspunsul echipei de audit",
+    "noResponse": "Echipa de audit nu a răspuns încă.",
+    "responseLabel": "Răspunsul către client",
+    "responseHelp": "Clientul îl vede. Nu mai poate fi modificat; apoi decide revizorul independent.",
+    "respond": "Trimite răspunsul",
+    "internalNote": "Notă internă",
+    "internalNoteHelp": "O vede doar echipa de audit.",
+    "requestInfo": "Solicită dovezi suplimentare",
+    "requestInfoNote": "Ce aveți nevoie?",
+    "requestInfoHelp": "Posibil o singură dată. Termenul de răspuns repornește.",
+    "extend": "Prelungește termenul",
+    "extendUntil": "Noua dată",
+    "extendHelp": "O singură dată pentru fiecare termen, cu cel mult 30 de zile.",
+    "extendNote": "Motivul (vizibil clientului)",
+    "decision": "Decizie",
+    "noDecision": "Nu s-a luat încă o decizie.",
+    "cannotDecide": "Decide un revizor independent: nici auditorul principal, nici cine a confirmat elementul sau a scris răspunsul.",
+    "decideTitle": "Decideți contestația",
+    "decideHelp": "Decizia este finală și aplică imediat modificarea.",
+    "outcome": "Rezultat",
+    "change": "Modificarea elementului",
+    "changeHelp": "O contestație admisă necesită exact o modificare.",
+    "newSeverity": "Noua severitate",
+    "newPriority": "Noua prioritate de remediere",
+    "exceptionHelp": "Creează o cerere de excepție. Produce efecte numai după ce o aprobă partea clientului.",
+    "controls": "Controale compensatorii",
+    "decisionNote": "Motivare",
+    "decisionNoteHelp": "Vizibilă clientului.",
+    "decideSubmit": "Înregistrează decizia",
+    "changeApplied": "Modificare aplicată",
+    "noChange": "Elementul nu a fost modificat.",
+    "team": "Echipa de audit",
+    "client": "Client",
+    "history": "Istoric",
+    "events": {
+      "opened": "Deschisă",
+      "evidence_added": "Dovadă adăugată",
+      "info_requested": "Dovezi solicitate",
+      "info_supplied": "Solicitare completată",
+      "responded": "Răspuns trimis",
+      "deadline_extended": "Termen prelungit",
+      "decided": "Decizie luată",
+      "withdrawn": "Retrasă"
     }
   }
 }

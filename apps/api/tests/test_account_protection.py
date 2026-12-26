@@ -106,9 +106,9 @@ def test_progressive_lockout_and_security_mail(app, make_user, db: Session, mail
     for _ in range(5):
         _login(c, user.email, "wrong-password")
     events = db.scalars(
-        select(AuditEvent.details).where(
-            AuditEvent.action == "auth.source_locked", AuditEvent.actor_user_id == user.id
-        )
+        select(AuditEvent.details)
+        .where(AuditEvent.action == "auth.source_locked", AuditEvent.actor_user_id == user.id)
+        .order_by(AuditEvent.id)  # without it PostgreSQL may return them in any order
     ).all()
     assert [e["minutes"] for e in events] == [15, 30]
     assert [m[1] for m in mails] == ["login_source_blocked"]  # one e-mail per day

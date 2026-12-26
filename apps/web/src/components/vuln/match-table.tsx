@@ -2,6 +2,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { Badge } from "@/components/ui/badge";
 import { CvssValue, EpssValue, ExceptionStatusBadge, KevBadge, MatchClassBadge, RiskLevelBadge, VulnStatusBadge } from "./badges";
+import { ContestedBadge } from "@/components/contestations/contest-item";
 import type { MatchSummary } from "@/lib/vuln";
 
 /** CVE–asset correlations. Every row keeps the classification separate from the auditor's status. */
@@ -33,6 +34,7 @@ export function MatchTable({ items, auditId }: { items: MatchSummary[]; auditId:
                 <div className="mt-1 flex flex-wrap gap-1">
                   <KevBadge listed={m.kev_listed} />
                   {m.needs_review ? <Badge variant="warning">{t("needsReview")}</Badge> : null}
+                  <ContestedBadge auditId={auditId} id={m.contestation_id} label={m.contestation_label} />
                   {m.exception_status ? <ExceptionStatusBadge status={m.exception_status} /> : null}
                 </div>
               </td>
