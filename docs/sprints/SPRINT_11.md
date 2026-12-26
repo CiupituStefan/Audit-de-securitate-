@@ -78,8 +78,8 @@ Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 | Migration 0016: upgrade, `alembic check`, downgrade 0015, re-upgrade | **PASS** |
 | Web tsc, eslint, build | **PASS** |
 | Vitest | **PASS** 127/127 |
-| E2E `contestations.spec.ts` (hostile statement, file and library evidence; the lead responds and cannot decide; the reviewer lowers the severity; a second one blocks the report, is dismissed and changes nothing; a regenerated report is approved; outsider 404) | @@E2E_NEW@@ |
-| Full E2E suite (local, real stack; PDF/A validation off: veraPDF not installed locally, on in CI) | @@E2E_FULL@@ |
+| E2E `contestations.spec.ts` (hostile statement, file and library evidence; the lead responds and cannot decide; the reviewer lowers the severity; a second one blocks the report, is dismissed and changes nothing; a regenerated report is approved; outsider 404) | **PASS** 4/4 |
+| Full E2E suite (local, real stack; PDF/A validation off: veraPDF not installed locally, on in CI) | **PASS** 83/83 |
 
 ## 5. Still open
 
