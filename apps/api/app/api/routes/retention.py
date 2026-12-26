@@ -253,6 +253,16 @@ def _names(
 def _detail(db: Session, row: DisposalList, me: uuid.UUID) -> ListDetail:
     items = disposal.items(db, row.id)
     clients, audits = _names(db, items)
+    waiting = {i.target_id for i in items if i.status in disposal.WAITING}
+    held = (
+        {
+            c.row.id
+            for c in eligibility.candidates(db, row.organization_id, utcnow())
+            if c.held and c.row.id in waiting
+        }
+        if waiting and row.status not in (ListStatus.REJECTED, ListStatus.CANCELLED)
+        else set()
+    )
     policy = db.get_one(RetentionPolicy, row.policy_id)
     events = history(db, row.id)
     refs = svc.user_refs(db, [e.actor_user_id for e in events])
@@ -278,6 +288,7 @@ def _detail(db: Session, row: DisposalList, me: uuid.UUID) -> ListDetail:
                 error=i.error,
                 attempts=i.attempts,
                 disposed_at=i.disposed_at,
+                held=i.target_id in held,
             )
             for i in items
         ],

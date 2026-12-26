@@ -208,6 +208,14 @@ export interface AuditDetail extends Audit {
   progress: AuditStatus[];
   scope: { approved_version: number | null; open_version: number | null; open_status: ScopeStatus | null };
   authorization: { total: number; active_until: string | null };
+  legal_holds?: LegalHoldFlag[];
+}
+
+/** Sprint 12: an active hold, without its reason. */
+export interface LegalHoldFlag {
+  label: string;
+  scope: "audit" | "client";
+  since: string;
 }
 
 export interface HistoryItem {
@@ -281,6 +289,7 @@ export interface AuthorizationDocument {
   scanned_at: string | null;
   scan_engine: string | null;
   scan_signature: string | null;
+  disposed_at?: string | null;
 }
 
 export type DocumentScanStatus = "pending" | "clean" | "infected" | "error";
@@ -450,6 +459,11 @@ export const NOTIFICATION_KINDS = [
   "contestation_withdrawn",
   "contestation_due",
   "contestation_overdue",
+  "retention_list_ready",
+  "retention_approval_required",
+  "retention_disposed",
+  "legal_hold_placed",
+  "legal_hold_released",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

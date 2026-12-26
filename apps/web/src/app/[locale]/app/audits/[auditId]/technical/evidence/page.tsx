@@ -86,7 +86,7 @@ export default async function EvidencePage({ params }: PageProps<"/[locale]/app/
                     </Link>
                   </div>
                   <div className="shrink-0 lg:w-80">
-                    <EvidenceActions auditId={audit.id} evidenceId={e.id} canReview={audit.permissions.review_findings} />
+                    <EvidenceActions auditId={audit.id} evidenceId={e.id} disposedAt={e.disposed_at ?? null} canReview={audit.permissions.review_findings} />
                   </div>
                 </CardContent>
               </Card>

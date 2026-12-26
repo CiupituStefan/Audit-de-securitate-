@@ -135,6 +135,7 @@ export interface OperationFile {
   uploaded_side: string;
   uploaded_at: string;
   scan_status: string;
+  disposed_at?: string | null;
   attached_message_id: string | null;
 }
 

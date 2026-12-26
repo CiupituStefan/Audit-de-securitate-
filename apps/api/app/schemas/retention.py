@@ -135,6 +135,7 @@ class ItemOut(ApiModel):
     error: str | None
     attempts: int
     disposed_at: datetime | None
+    held: bool  # a hold placed since: the file is kept when the list runs
 
 
 class ListDetail(ListSummary):

@@ -154,6 +154,7 @@ export interface AnswerFile {
   size_bytes: number;
   sha256: string;
   scan_status: string;
+  disposed_at?: string | null;
   uploaded_by: UserRef | null;
   uploaded_at: string;
 }
@@ -224,6 +225,7 @@ export interface LinkedAnswer {
     filename: string;
     sha256: string;
     scan_status: string;
+    disposed_at?: string | null;
   }[];
 }
 export interface ControlCount {

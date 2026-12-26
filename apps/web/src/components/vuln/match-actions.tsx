@@ -144,7 +144,7 @@ export function ProgressAction({ auditId, matchId }: { auditId: string; matchId:
 
 export function RetestAction({ auditId, matchId, documents }: { auditId: string; matchId: string; documents: VulnDocument[] }) {
   const t = useTranslations("Vuln");
-  const clean = documents.filter((d) => d.scan_status === "clean");
+  const clean = documents.filter((d) => d.scan_status === "clean" && !d.disposed_at);
   return (
     <ActionForm
       path={`${base(auditId)}/${matchId}/retests`}

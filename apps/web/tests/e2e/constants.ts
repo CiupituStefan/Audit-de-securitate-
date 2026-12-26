@@ -27,3 +27,5 @@ export const RISK_ADMIN_EMAIL = "platform.risk@e2e.example.com";
 export const DOC_ADMIN_EMAIL = "platform.doc@e2e.example.com";
 /** Sprint 11: administrator of the contestation suite (independent MFA enrolment). */
 export const CONTEST_ADMIN_EMAIL = "platform.contest@e2e.example.com";
+/** Sprint 12: administrator of the retention suite (independent MFA enrolment). */
+export const RETENTION_ADMIN_EMAIL = "platform.retention@e2e.example.com";

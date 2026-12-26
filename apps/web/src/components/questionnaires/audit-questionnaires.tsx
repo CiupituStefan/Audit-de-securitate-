@@ -35,6 +35,7 @@ import {
   type QuestionnaireSummary,
 } from "@/lib/questionnaire";
 import type { UserRef } from "@/lib/types";
+import { DisposedMark } from "@/components/retention/marks";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -1084,7 +1085,9 @@ function FileAnswer({
                 {format.number(f.size_bytes)} B · SHA-256{" "}
                 <code className="break-all">{f.sha256.slice(0, 16)}…</code>
               </span>
-              {f.scan_status === "clean" ? (
+              {f.disposed_at ? (
+                <DisposedMark at={f.disposed_at} />
+              ) : f.scan_status === "clean" ? (
                 <a
                   className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline"
                   href={`/api/v1${base}/files/${f.id}/download`}

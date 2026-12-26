@@ -9,6 +9,7 @@ import { addDays } from "@/lib/library";
 import { tx } from "@/lib/technical";
 import type { UserRef } from "@/lib/types";
 import { LibraryPicker } from "@/components/library/library-picker";
+import { DisposedMark } from "@/components/retention/marks";
 import { ActionForm } from "@/components/vuln/action-form";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -74,7 +75,11 @@ export function ContestationDetail({ auditId, c, clientView, canUseLibrary, toda
             {c.files.map((f) => (
               <li key={f.id} className="flex flex-wrap items-center gap-2 break-all">
                 <Badge variant={f.scan_status === "clean" ? "success" : f.scan_status === "infected" ? "danger" : "warning"}>{tx(t, `scan.${f.scan_status}`, f.scan_status)}</Badge>
-                {f.scan_status === "clean" ? (
+                {f.disposed_at ? (
+                  <>
+                    {f.filename} <DisposedMark at={f.disposed_at} />
+                  </>
+                ) : f.scan_status === "clean" ? (
                   <a className="inline-flex items-center gap-1 hover:underline" href={`/api/v1${path}/files/${f.id}/download`}>
                     <Download className="size-3" aria-hidden /> {f.filename}
                   </a>

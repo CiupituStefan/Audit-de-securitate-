@@ -25,6 +25,7 @@ import {
   type ShareSummary,
 } from "@/lib/library";
 import type { UserRef } from "@/lib/types";
+import { DisposedMark } from "@/components/retention/marks";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -141,7 +142,9 @@ function Versions({ doc }: { doc: LibraryDocumentDetail }) {
                   SHA-256 {v.sha256}
                 </code>
                 {v.note ? <p className="w-full text-xs break-words">{v.note}</p> : null}
-                {v.scan_status === "clean" ? (
+                {v.disposed_at ? (
+                  <DisposedMark at={v.disposed_at} />
+                ) : v.scan_status === "clean" ? (
                   <a className="inline-flex items-center gap-1 text-xs underline-offset-4 hover:underline" href={`/api/v1/library/documents/${doc.id}/versions/${v.id}/download`}>
                     <Download className="size-3" aria-hidden /> {t("download")}
                   </a>
@@ -193,7 +196,7 @@ function Shares({ doc, audits }: { doc: LibraryDocumentDetail; audits: AuditOpti
   const t = useTranslations("Documents");
   const locale = useLocale();
   const { busy, error, run } = useAction();
-  const clean = doc.versions.filter((v) => v.scan_status === "clean");
+  const clean = doc.versions.filter((v) => v.scan_status === "clean" && !v.disposed_at);
   // Chosen values fall back to the first option: the lists change after a refresh
   // (e.g. the first clean version arrives) without remounting this component.
   const [auditChoice, setAudit] = useState("");

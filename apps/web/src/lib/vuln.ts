@@ -287,6 +287,7 @@ export interface VulnDocument {
   uploaded_side: string;
   uploaded_at: string;
   scan_status: "pending" | "clean" | "infected" | "error";
+  disposed_at?: string | null;
 }
 
 export interface LinkedFinding {

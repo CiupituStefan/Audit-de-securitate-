@@ -10,6 +10,7 @@ import { AuthorizationActions } from "@/components/audits/authorization-actions"
 import { AuthorizationForm } from "@/components/audits/authorization-form";
 import { RescanButton } from "@/components/audits/rescan-button";
 import { AuthorizationStatusBadge, ScanStatusBadge } from "@/components/audits/status-badges";
+import { DisposedMark } from "@/components/retention/marks";
 import { Alert } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -170,7 +171,9 @@ export default async function AuthorizationsPage({ params }: PageProps<"/[locale
                               </div>
                               <div className="flex shrink-0 flex-col items-start gap-1 sm:items-end">
                                 <ScanStatusBadge status={d.scan_status} />
-                                {d.scan_status === "clean" ? (
+                                {d.disposed_at ? (
+                                  <DisposedMark at={d.disposed_at} />
+                                ) : d.scan_status === "clean" ? (
                                   // Only documents that passed the antivirus scan are served by the API.
                                   <a
                                     href={`/api/v1/audits/${audit.id}/authorizations/${a.id}/documents/${d.id}/download`}

@@ -6,6 +6,7 @@ import { CheckCheck, Download, Loader2, MessageSquarePlus, Paperclip, Send } fro
 import { ApiError, apiFetch, apiUpload } from "@/lib/api";
 import { newIdempotencyKey, type Conversation, type Message, type OperationFile } from "@/lib/operations";
 import type { Page } from "@/lib/types";
+import { DisposedMark } from "@/components/retention/marks";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -268,7 +269,11 @@ function Thread({ auditId, conversation, canPost, platformView }: { auditId: str
                   <ul className="mt-1 flex flex-col gap-1 text-xs">
                     {m.attachments.map((f) => (
                       <li key={f.id}>
-                        {f.scan_status === "clean" ? (
+                        {f.disposed_at ? (
+                          <span className="inline-flex flex-wrap gap-1">
+                            {f.filename} <DisposedMark at={f.disposed_at} />
+                          </span>
+                        ) : f.scan_status === "clean" ? (
                           <a className="inline-flex items-center gap-1 text-primary hover:underline" href={`/api/v1${base}/attachments/${f.id}/download`} rel="noopener">
                             <Download className="size-3" aria-hidden /> {f.filename}
                           </a>

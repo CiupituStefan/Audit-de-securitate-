@@ -54,6 +54,7 @@ export interface LibraryVersion {
   uploaded_by: UserRef | null;
   uploaded_at: string;
   scan_status: string;
+  disposed_at?: string | null;
 }
 
 export interface ShareSummary {

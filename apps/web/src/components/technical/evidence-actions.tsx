@@ -4,11 +4,12 @@ import { useLocale, useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { ApiError, apiFetch } from "@/lib/api";
+import { DisposedMark } from "@/components/retention/marks";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-export function EvidenceActions({ auditId, evidenceId, canReview }: { auditId: string; evidenceId: string; canReview: boolean }) {
+export function EvidenceActions({ auditId, evidenceId, disposedAt, canReview }: { auditId: string; evidenceId: string; disposedAt: string | null; canReview: boolean }) {
   const t = useTranslations("Technical");
   const locale = useLocale();
   const router = useRouter();
@@ -31,6 +32,7 @@ export function EvidenceActions({ auditId, evidenceId, canReview }: { auditId: s
     }
   }
 
+  if (disposedAt) return <DisposedMark at={disposedAt} />;
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap gap-2">

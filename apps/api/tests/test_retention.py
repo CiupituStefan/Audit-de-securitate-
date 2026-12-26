@@ -678,9 +678,12 @@ def test_client_hold_covers_every_audit_and_a_list_already_approved(
     assert lst["status"] == "APPROVED"
     h = hold(env, "client", env.rep.e.client.id)
     assert h["subject"] == "Acme Client" and h["audit_id"] is None
+    before = env.a.get(f"{env.base}/lists/{lst['id']}").json()
+    assert before["items"] and all(i["held"] for i in before["items"]), "shown before it runs"
     disposal.execute(env.db, uuid.UUID(lst["id"]))
     lst = env.a.get(f"{env.base}/lists/{lst['id']}").json()
     assert {(i["status"], i["error"]) for i in lst["items"]} == {("SKIPPED", "legal_hold")}
+    assert not any(i["held"] for i in lst["items"])
     assert all(env.stored(k) for k in MODELS)
     r = env.rep.e.client_admin.get(f"{env.client_base}/lists/{lst['id']}/record")
     assert r.status_code == 404, "nothing of this client was disposed of"

@@ -25,6 +25,7 @@ import {
   RetestAction,
 } from "@/components/vuln/match-actions";
 import { tx } from "@/lib/technical";
+import { DisposedMark } from "@/components/retention/marks";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -353,7 +354,11 @@ export default async function MatchPage({ params }: PageProps<"/[locale]/app/aud
             <ul className="flex flex-col gap-1 text-sm" data-testid="documents">
               {m.documents.map((doc) => (
                 <li key={doc.id} className="flex flex-wrap items-center gap-2">
-                  {doc.scan_status === "clean" ? (
+                  {doc.disposed_at ? (
+                    <>
+                      {doc.filename} <DisposedMark at={doc.disposed_at} />
+                    </>
+                  ) : doc.scan_status === "clean" ? (
                     <a href={`/api/v1${base}/documents/${doc.id}/download`} className="text-primary hover:underline">
                       {doc.filename}
                     </a>

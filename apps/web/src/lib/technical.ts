@@ -141,6 +141,7 @@ export interface Evidence {
   sha256: string;
   size_bytes: number;
   validation: EvidenceValidation;
+  disposed_at?: string | null;
   provenance: Record<string, unknown>;
   error_code: string | null;
   reviewed_at: string | null;

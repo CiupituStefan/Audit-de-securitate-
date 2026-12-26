@@ -39,6 +39,7 @@ def _real_report_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     environments rightly refuse; use the real defaults instead."""
     monkeypatch.setenv("CA_REPORT_PDFA_VALIDATION", "verapdf")
     monkeypatch.setenv("CA_REPORT_RENDER_MODE", "worker")
+    monkeypatch.setenv("CA_DISPOSAL_MODE", "worker")
     monkeypatch.setenv("CA_REPORT_RENDER_ISOLATION", "subprocess")
 
 

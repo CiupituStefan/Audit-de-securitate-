@@ -3,6 +3,7 @@ import { ArrowLeft, Pencil } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { AuditStatusBadge } from "@/components/audits/status-badges";
 import { AuditTabs } from "@/components/audits/audit-tabs";
+import { HoldBadges } from "@/components/retention/marks";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import type { AuditDetail } from "@/lib/types";
@@ -27,6 +28,7 @@ export async function AuditHeader({ audit }: { audit: AuditDetail }) {
             </span>
             <AuditStatusBadge status={audit.status} />
             <Badge>{viewer}</Badge>
+            <HoldBadges holds={audit.legal_holds} />
           </div>
           <h1 className="text-2xl font-semibold tracking-tight break-words">{audit.title}</h1>
           <p className="text-sm text-muted-foreground">
