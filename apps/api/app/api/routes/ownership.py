@@ -287,6 +287,7 @@ def evidence_documents(org_id: uuid.UUID, auth: CurrentAuth, db: DB) -> list[Doc
         .where(
             AuditAuthorization.client_organization_id == access.organization.id,
             AuthorizationDocument.scan_status == DocumentScanStatus.CLEAN,
+            AuthorizationDocument.purged_at.is_(None),
         )
         .order_by(AuthorizationDocument.uploaded_at.desc())
         .limit(200)
@@ -332,7 +333,7 @@ def create_attestation(
     )
     # The evidence must be this client's own document, and it must have passed the
     # antivirus scan. Foreign document ids are indistinguishable from unknown ones.
-    if doc is None or doc.scan_status != DocumentScanStatus.CLEAN:
+    if doc is None or doc.scan_status != DocumentScanStatus.CLEAN or doc.purged_at is not None:
         raise AppError("ownership.document_invalid", status.HTTP_422_UNPROCESSABLE_CONTENT)
     a = IpRangeAttestation(
         organization_id=access.organization.id,

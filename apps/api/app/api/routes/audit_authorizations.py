@@ -32,6 +32,7 @@ from app.core.audit_domain import (
 )
 from app.core.errors import AppError, not_found
 from app.core.rbac import Permission
+from app.core.retention import disposed_at
 from app.db.base import utcnow
 from app.models import (
     Asset,
@@ -137,6 +138,7 @@ def _serialize(db: DB, items: list[AuditAuthorization]) -> list[AuthorizationOut
                     scanned_at=d.scanned_at,
                     scan_engine=d.scan_engine,
                     scan_signature=d.scan_signature,
+                    disposed_at=disposed_at(d),
                 )
                 for d in sorted(a.documents, key=lambda d: d.version, reverse=True)
             ],
@@ -362,7 +364,9 @@ def submit_authorization(
     row = _get(db, access, authorization_id)
     if row.status != AuthorizationStatus.DRAFT:
         raise AppError("authorization.not_editable", status.HTTP_409_CONFLICT)
-    if not any(d.scan_status == DocumentScanStatus.CLEAN for d in row.documents):
+    if not any(
+        d.scan_status == DocumentScanStatus.CLEAN and d.purged_at is None for d in row.documents
+    ):
         raise AppError("authorization.document_required", status.HTTP_409_CONFLICT)
     if not row.asset_links:
         raise AppError("authorization.assets_required", status.HTTP_409_CONFLICT)
@@ -494,6 +498,8 @@ def download_document(
     doc = _document(row, document_id)
     if doc.scan_status == DocumentScanStatus.INFECTED:
         raise AppError("document.infected", status.HTTP_410_GONE)
+    if doc.purged_at is not None:
+        raise AppError("document.disposed", status.HTTP_410_GONE)
     if doc.scan_status != DocumentScanStatus.CLEAN:
         # Never served before a successful antivirus scan.
         svc.log_audit_event(
@@ -572,7 +578,9 @@ def approve_authorization(
         db.commit()
         raise AppError("approval.self_approval", status.HTTP_403_FORBIDDEN)
     problems: list[str] = []
-    if not any(d.scan_status == DocumentScanStatus.CLEAN for d in row.documents):
+    if not any(
+        d.scan_status == DocumentScanStatus.CLEAN and d.purged_at is None for d in row.documents
+    ):
         # Only documents that passed the antivirus scan count as evidence.
         problems.append("authorization.document_required")
     if not row.asset_links:

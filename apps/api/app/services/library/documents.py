@@ -356,7 +356,8 @@ def transition(
     check_version(doc.version, expected)
     if target not in DOC_TRANSITIONS[doc.status]:
         raise err("library.invalid_transition", current=doc.status.value, target=target.value)
-    if target == DocStatus.ACTIVE and current_version(db, doc) is None:
+    current = current_version(db, doc)
+    if target == DocStatus.ACTIVE and (current is None or current.purged_at is not None):
         raise err("library.no_clean_version")
     previous = doc.status
     doc.status = target
@@ -431,6 +432,10 @@ def share(
     db.execute(
         select(func.pg_advisory_xact_lock(func.hashtextextended(f"libshare:{audit.id}:{v.id}", 0)))
     )
+    # Sprint 12: a disposal in progress holds this row; read what it left behind.
+    db.refresh(v, attribute_names=["purged_at"], with_for_update={"read": True})
+    if v.purged_at is not None:
+        raise err("document.disposed")
     if open_share(db, audit.id, v.id) is not None:
         raise err("library.already_shared")
     restricted = doc.classification == Classification.RESTRICTED

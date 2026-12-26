@@ -53,6 +53,7 @@ from app.services import contestations, notifications
 from app.services.library import engagement as library_engagement
 from app.services.operations import calendar as cal
 from app.services.operations import requests as req_ops
+from app.services.retention import disposal
 from app.services.risks import register as risk_register
 
 _OVERDUE_EXEMPT = frozenset(
@@ -232,6 +233,9 @@ def run(db: Session, now: datetime | None = None) -> dict[str, int]:
 
     # 4d. Contestation deadlines (Sprint 11): reminders only, nothing is decided.
     counts["contestation_reminders"] = contestations.due_reminders(db, today)
+
+    # 4e. Disposal lists waiting for an administrator (Sprint 12), once per list.
+    counts["disposal_reminders"] = disposal.reminders(db, utcnow())
 
     # 5. Overdue remediations.
     for rem in db.scalars(

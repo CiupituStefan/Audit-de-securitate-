@@ -224,6 +224,12 @@ class NotificationKind(StrEnum):
     CONTESTATION_WITHDRAWN = "contestation_withdrawn"
     CONTESTATION_DUE = "contestation_due"
     CONTESTATION_OVERDUE = "contestation_overdue"
+    # Sprint 12 — data retention, legal hold and disposal.
+    RETENTION_LIST_READY = "retention_list_ready"
+    RETENTION_APPROVAL_REQUIRED = "retention_approval_required"
+    RETENTION_DISPOSED = "retention_disposed"
+    LEGAL_HOLD_PLACED = "legal_hold_placed"
+    LEGAL_HOLD_RELEASED = "legal_hold_released"
 
 
 class DomainVerificationStatus(StrEnum):

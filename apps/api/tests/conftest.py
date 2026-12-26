@@ -43,6 +43,7 @@ os.environ["CA_CELERY_TASK_ALWAYS_EAGER"] = "true"
 # validation (veraPDF, ~3 s per file) is exercised by tests/test_report_pdfa.py and
 # switched off elsewhere (the stored result then says NOT_EXECUTED).
 os.environ["CA_REPORT_RENDER_MODE"] = "inline"
+os.environ["CA_DISPOSAL_MODE"] = "inline"  # Sprint 12: in the request that approves a list
 os.environ["CA_REPORT_RENDER_ISOLATION"] = "in_process"
 os.environ.setdefault("CA_REPORT_PDFA_VALIDATION", "off")
 os.environ.pop("CA_SMTP_HOST", None)

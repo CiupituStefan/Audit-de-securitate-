@@ -98,6 +98,12 @@ class Permission(StrEnum):
     FINDING_CONTEST = "finding:contest"  # contest a confirmed finding or match (client)
     FINDING_CONTEST_RESPOND = "finding:contest_respond"  # answer, ask for evidence
     FINDING_CONTEST_DECIDE = "finding:contest_decide"  # uphold or dismiss
+    # Sprint 12 — data retention, legal hold, disposal. Organisation-level rights of the
+    # provider's administrators; every deletion, policy and release takes two different
+    # ones (checked by the service and the database). The client administrator reads.
+    RETENTION_MANAGE = "retention:manage"  # policies, holds, review of disposal lists
+    RETENTION_APPROVE = "retention:approve"  # as the second person
+    RETENTION_READ = "retention:read"  # what applies to one's own organisation (client)
 
 
 ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
@@ -168,6 +174,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.DOCUMENT_MANAGE,
             Permission.DOCUMENT_SHARE,
             Permission.FINDING_CONTEST,
+            Permission.RETENTION_READ,
         }
     ),
     Role.CLIENT_USER: frozenset(
@@ -232,6 +239,8 @@ PROVIDER_ONLY_PERMISSIONS: frozenset[Permission] = frozenset(
         Permission.DOCUMENT_REVIEW,
         Permission.FINDING_CONTEST_RESPOND,
         Permission.FINDING_CONTEST_DECIDE,
+        Permission.RETENTION_MANAGE,
+        Permission.RETENTION_APPROVE,
     }
 )
 CLIENT_ONLY_PERMISSIONS: frozenset[Permission] = frozenset(
@@ -250,6 +259,7 @@ CLIENT_ONLY_PERMISSIONS: frozenset[Permission] = frozenset(
         Permission.DOCUMENT_MANAGE,
         Permission.DOCUMENT_SHARE,
         Permission.FINDING_CONTEST,
+        Permission.RETENTION_READ,
     }
 )
 

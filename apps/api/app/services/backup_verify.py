@@ -29,7 +29,27 @@ SOURCES: list[tuple[str, str]] = [
         "authorization_documents",
         "SELECT storage_key, sha256, true FROM authorization_documents WHERE purged_at IS NULL",
     ),
-    ("technical_evidence", "SELECT storage_key, sha256, true FROM technical_evidence"),
+    (
+        "technical_evidence",
+        "SELECT storage_key, sha256, true FROM technical_evidence WHERE purged_at IS NULL",
+    ),
+    # Sprint 12: every table of stored files. A file without a clean scan may still move
+    # out of quarantine or be deleted as infected while the backup runs.
+    (
+        "operation_files",
+        "SELECT storage_key, sha256, scan_status::text = 'clean' FROM operation_files "
+        "WHERE purged_at IS NULL",
+    ),
+    (
+        "library_document_versions",
+        "SELECT storage_key, sha256, scan_status::text = 'clean' "
+        "FROM library_document_versions WHERE purged_at IS NULL",
+    ),
+    (
+        "vulnerability_documents",
+        "SELECT storage_key, sha256, scan_status::text = 'clean' FROM vulnerability_documents "
+        "WHERE purged_at IS NULL",
+    ),
     (
         "report_pdf",
         "SELECT artifact_pdf_key, artifact_pdf_sha256, status::text NOT IN "

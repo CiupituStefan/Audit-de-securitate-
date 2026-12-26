@@ -213,6 +213,8 @@ class EvidenceOut(ApiModel):
     error_code: str | None
     reviewed_at: datetime | None
     review_note: str | None
+    # Sprint 12: when the raw output was disposed of (hash and metadata stay).
+    disposed_at: datetime | None = Field(default=None, validation_alias="purged_at")
 
 
 class EvidenceVerifyOut(ApiModel):

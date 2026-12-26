@@ -84,6 +84,16 @@ celery_app.conf.update(
             "schedule": crontab(hour=5, minute=47),
         },
         # Sprint 07: reminders, deadlines, request expiry, overdue remediations.
+        # Sprint 12: disposal lists. The monthly job only builds them; the daily one runs
+        # what two administrators approved and removes old read notifications.
+        "retention-build-lists": {
+            "task": "app.worker.retention_build_lists",
+            "schedule": crontab(day_of_month=1, hour=4, minute=11),
+        },
+        "retention-daily": {
+            "task": "app.worker.retention_daily",
+            "schedule": crontab(hour=4, minute=37),
+        },
         "operations-maintenance": {
             "task": "app.worker.operations_maintenance",
             "schedule": crontab(minute="*/15"),
@@ -219,6 +229,37 @@ def scan_document_task(document_id: str) -> str:
     if status == DocumentScanStatus.ERROR:
         raise ScanNotCompletedError(document_id)
     return str(status)
+
+
+@celery_app.task(name="app.worker.retention_build_lists")  # type: ignore[untyped-decorator]
+def retention_build_lists() -> int:
+    """Monthly: one disposal list per provider with something eligible. Deletes nothing."""
+    from app.db.session import get_sessionmaker
+    from app.services.retention.disposal import build_all
+
+    with get_sessionmaker()() as db:
+        return build_all(db)
+
+
+@celery_app.task(name="app.worker.retention_execute")  # type: ignore[untyped-decorator]
+def retention_execute(list_id: str) -> dict[str, int]:
+    """Runs one approved disposal list, file by file (idempotent)."""
+    import uuid
+
+    from app.db.session import get_sessionmaker
+    from app.services.retention.disposal import execute
+
+    with get_sessionmaker()() as db:
+        return execute(db, uuid.UUID(list_id))
+
+
+@celery_app.task(name="app.worker.retention_daily")  # type: ignore[untyped-decorator]
+def retention_daily() -> dict[str, int]:
+    from app.db.session import get_sessionmaker
+    from app.services.retention.disposal import execute_all, purge_notifications
+
+    with get_sessionmaker()() as db:
+        return {"lists": execute_all(db), "notifications": purge_notifications(db)}
 
 
 @celery_app.task(name="app.worker.rescan_quarantined")  # type: ignore[untyped-decorator]

@@ -28,6 +28,7 @@ from app.core.audit_domain import DocumentScanStatus
 from app.core.contestations import TargetKind
 from app.core.errors import AppError, not_found
 from app.core.rbac import Permission
+from app.core.retention import disposed_at
 from app.core.vuln import (
     CLIENT_VISIBLE,
     MATCH_RULE_VERSION,
@@ -457,6 +458,7 @@ def _detail(db: Session, access: AuditAccess, match: VulnerabilityMatch) -> Matc
                 uploaded_side=d.uploaded_side,
                 uploaded_at=d.uploaded_at,
                 scan_status=d.scan_status.value,
+                disposed_at=disposed_at(d),
             )
             for d in docs
         ],
@@ -1132,6 +1134,8 @@ def download_document(
         raise not_found()
     if doc.scan_status == DocumentScanStatus.INFECTED:
         raise AppError("document.infected", status.HTTP_410_GONE)
+    if doc.purged_at is not None:
+        raise AppError("document.disposed", status.HTTP_410_GONE)
     if doc.scan_status != DocumentScanStatus.CLEAN:
         _log(
             db,

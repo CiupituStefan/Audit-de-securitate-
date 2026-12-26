@@ -623,6 +623,8 @@ def submit_results(
                 profile_version=task.profile_version,
                 outcome=outcome,
                 sha256=task_signing.sha256_hex(canonical),
+                # The platform minimum, as for every other stored file (Sprint 12).
+                retain_until=now + timedelta(days=get_settings().document_retention_days),
                 size_bytes=len(canonical),
                 storage_key=key,
                 error_code=r.error_code[:80] if r.error_code else None,

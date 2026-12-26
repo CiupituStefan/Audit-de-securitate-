@@ -34,6 +34,7 @@ from app.core.questionnaires import (
     TemplateVersionStatus,
 )
 from app.core.rbac import OrganizationKind, Permission, has_permission
+from app.core.retention import disposed_at
 from app.models import (
     AuditQuestionnaire,
     OperationFile,
@@ -417,6 +418,7 @@ def _answer_out(
                 scan_status=f.scan_status.value,
                 uploaded_by=ref(f.uploaded_by_user_id),
                 uploaded_at=f.uploaded_at,
+                disposed_at=disposed_at(f),
             )
             for f in files
         ],

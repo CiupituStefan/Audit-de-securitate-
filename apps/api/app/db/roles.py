@@ -84,6 +84,8 @@ TABLE_CLASSES: dict[str, str] = {
     "library_reviews": APPEND_ONLY,
     # Sprint 11: contestation history
     "contestation_events": APPEND_ONLY,
+    # Sprint 12: every step of a policy, a hold and a disposal list
+    "retention_events": APPEND_ONLY,
     # state machines guarded by triggers: updated, never deleted
     "report_versions": NO_DELETE,
     "report_signatures": NO_DELETE,
@@ -119,6 +121,11 @@ TABLE_CLASSES: dict[str, str] = {
     # Sprint 11: contestations withdrawn or decided (trigger-frozen), never deleted
     "finding_contestations": NO_DELETE,
     "contestation_documents": NO_DELETE,
+    # Sprint 12: policies replaced, holds released, lists closed (trigger-frozen)
+    "retention_policies": NO_DELETE,
+    "legal_holds": NO_DELETE,
+    "disposal_lists": NO_DELETE,
+    "disposal_items": NO_DELETE,
     # written by migrations only
     "alembic_version": READ_ONLY,
     # R27 watchdog baselines: recorded by the migrator (db-grants), never by the

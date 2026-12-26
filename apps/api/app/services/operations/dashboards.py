@@ -56,6 +56,7 @@ from app.models import (
 )
 from app.services import contestations
 from app.services.library import engagement as lib_eng
+from app.services.retention import views as retention_views
 from app.services.risks import register as risk_svc
 
 ACTIVE = [
@@ -329,6 +330,9 @@ def lead(db: Session, auth: Auth) -> tuple[dict[str, int], dict[str, list[dict[s
     counters["documents_to_review"] = lib_eng.unreviewed_for_audits(db, audits)
     # Sprint 11: contested findings waiting for the team, or past a deadline.
     counters.update(contestations.lead_counters(db, audits, today))
+    # Sprint 12: retention, for the provider's administrators only.
+    if managed:
+        counters.update(retention_views.provider_counters(db, managed, me))
     deadlines = [
         {
             "task_id": str(t.id),
@@ -497,6 +501,8 @@ def client(db: Session, auth: Auth) -> tuple[dict[str, int], dict[str, list[dict
             ),
         ),
         "published_reports": len(published),
+        # Sprint 12: files due for disposal within 90 days, active holds.
+        **retention_views.client_counters(db, _orgs(auth, {Role.CLIENT_ADMIN})),
     }
     items = {
         "audits": [

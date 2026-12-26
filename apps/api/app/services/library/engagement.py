@@ -433,6 +433,8 @@ def share_for_reuse(
         raise not_found()
     if d.status != DocStatus.ACTIVE or v.scan_status != DocumentScanStatus.CLEAN:
         raise err("library.version_not_clean")
+    if v.purged_at is not None:
+        raise err("document.disposed")
     existing = lib.open_share(db, audit.id, v.id)
     if existing is not None and existing.status == ShareStatus.ACTIVE:
         return d, v, existing

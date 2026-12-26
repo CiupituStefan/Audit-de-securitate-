@@ -16,6 +16,7 @@ from app.api.ratelimit import WriteLimit
 from app.core.audit_domain import AUDIT_PROGRESS, AUDIT_TRANSITIONS, AuditStatus, NotificationKind
 from app.core.errors import AppError
 from app.core.rbac import OrganizationKind, Permission, has_permission
+from app.core.retention import hold_label
 from app.models import Asset, Audit, AuditEvent, Organization
 from app.schemas.audits import (
     AuditCreate,
@@ -29,6 +30,7 @@ from app.schemas.audits import (
     GateCheckOut,
     GateOut,
     HistoryItem,
+    LegalHoldFlag,
     Page,
     ScopeSummary,
     UserRef,
@@ -43,6 +45,7 @@ from app.services.engagement_access import (
     load_audit_access,
     team_role_of,
 )
+from app.services.retention import holds
 
 router = APIRouter(prefix="/audits", tags=["audits"], dependencies=[WriteLimit])
 
@@ -130,6 +133,10 @@ def _detail(db: DB, access: AuditAccess) -> AuditDetail:
         ),
         allowed_transitions=svc.allowed_transitions(db, access),
         progress=list(AUDIT_PROGRESS),
+        legal_holds=[
+            LegalHoldFlag(label=hold_label(h.number), scope=h.scope, since=h.placed_at)
+            for h in holds.blocking(db, audit)
+        ],
         scope=ScopeSummary(
             approved_version=approved.version if approved else None,
             open_version=open_v.version if open_v else None,

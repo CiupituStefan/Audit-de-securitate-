@@ -37,6 +37,7 @@ from app.core.library import (
     label,
 )
 from app.core.rbac import Permission, Role
+from app.core.retention import disposed_at
 from app.core.risks import SourceKind
 from app.models import (
     Audit,
@@ -157,6 +158,7 @@ def _version_out(v: LibraryDocumentVersion, refs: dict[uuid.UUID, UserRef]) -> V
         uploaded_by=_ref(refs, v.uploaded_by_user_id),
         uploaded_at=v.uploaded_at,
         scan_status=v.scan_status.value,
+        disposed_at=disposed_at(v),
     )
 
 
@@ -299,6 +301,8 @@ def _download(data: bytes, filename: str, content_type: str) -> Response:
 def _read_clean(v: LibraryDocumentVersion) -> bytes:
     if v.scan_status == DocumentScanStatus.INFECTED:
         raise AppError("document.infected", status.HTTP_410_GONE)
+    if v.purged_at is not None:
+        raise AppError("document.disposed", status.HTTP_410_GONE)
     if v.scan_status != DocumentScanStatus.CLEAN:
         raise AppError("document.scan_pending", status.HTTP_409_CONFLICT)
     try:

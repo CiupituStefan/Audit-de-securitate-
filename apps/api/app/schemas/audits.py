@@ -18,6 +18,7 @@ from app.core.audit_domain import (
     TeamRole,
 )
 from app.core.operations import TeamMemberStatus, TechnicalDomain
+from app.core.retention import HoldScope
 from app.schemas.common import ApiModel
 from app.schemas.validators import (
     clean_list,
@@ -172,6 +173,14 @@ class AuthorizationSummary(ApiModel):
     active_until: date | None
 
 
+class LegalHoldFlag(ApiModel):
+    """That a hold exists, for both sides; never why."""
+
+    label: str
+    scope: HoldScope
+    since: datetime
+
+
 class AuditDetail(AuditOut):
     viewer_side: Literal["provider", "client", "platform"]
     permissions: AuditPermissions
@@ -179,6 +188,8 @@ class AuditDetail(AuditOut):
     progress: list[AuditStatus]
     scope: ScopeSummary
     authorization: AuthorizationSummary
+    # Sprint 12: active legal holds: nothing of this audit is deleted meanwhile.
+    legal_holds: list[LegalHoldFlag] = Field(default_factory=list)
 
 
 class HistoryItem(ApiModel):
@@ -346,6 +357,8 @@ class DocumentOut(ApiModel):
     scanned_at: datetime | None
     scan_engine: str | None
     scan_signature: str | None
+    # Sprint 12: when the content was disposed of (the metadata stays).
+    disposed_at: datetime | None = None
 
 
 class AuthorizationOut(ApiModel):

@@ -470,6 +470,8 @@ class DocumentOut(ApiModel):
     uploaded_side: str
     uploaded_at: datetime
     scan_status: str
+    # Sprint 12: when the content was disposed of (the metadata stays).
+    disposed_at: datetime | None = None
 
 
 class LinkedFindingOut(ApiModel):

@@ -285,6 +285,10 @@ class TechnicalEvidence(UUIDPrimaryKey, Base):
     )
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     review_note: Mapped[str | None] = mapped_column(Text)
+    # Sprint 12: as for every other stored file. Older rows have no date; the service
+    # then counts the platform's minimum from ``received_at``.
+    retain_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    purged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 finding_evidence = Table(

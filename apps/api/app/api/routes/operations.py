@@ -36,6 +36,7 @@ from app.core.operations import (
     TeamMemberStatus,
 )
 from app.core.rbac import TEAM_SCOPED_ROLES, Permission, Role
+from app.core.retention import disposed_at
 from app.core.vuln import CLIENT_VISIBLE
 from app.models import (
     Audit,
@@ -724,6 +725,7 @@ def _files_out(db: Session, rows: list[OperationFile]) -> list[OperationFileOut]
             uploaded_at=f.uploaded_at,
             scan_status=f.scan_status.value,
             attached_message_id=f.attached_message_id,
+            disposed_at=disposed_at(f),
         )
         for f in rows
     ]
@@ -1162,6 +1164,8 @@ def file_response(
     """Download of an operation file: CLEAN only, integrity checked, audited."""
     if row.scan_status == DocumentScanStatus.INFECTED:
         raise AppError("document.infected", status.HTTP_410_GONE)
+    if row.purged_at is not None:
+        raise AppError("document.disposed", status.HTTP_410_GONE)
     if row.scan_status != DocumentScanStatus.CLEAN:
         _log(
             db,

@@ -70,6 +70,13 @@ from app.models.report import (
     ReportVersion,
     ReportVersionEvent,
 )
+from app.models.retention import (
+    DisposalItem,
+    DisposalList,
+    LegalHold,
+    RetentionEvent,
+    RetentionPolicy,
+)
 from app.models.risk_register import (
     AuditRisk,
     RiskAcceptance,
@@ -156,6 +163,8 @@ __all__ = [
     "Conversation",
     "CvssContextAssessment",
     "DbIntegrityBaseline",
+    "DisposalItem",
+    "DisposalList",
     "DocumentRequest",
     "DocumentRequestEvent",
     "DomainVerification",
@@ -165,6 +174,7 @@ __all__ = [
     "FeedSyncRun",
     "FindingContestation",
     "IpRangeAttestation",
+    "LegalHold",
     "LibraryDocument",
     "LibraryDocumentVersion",
     "LibraryEvent",
@@ -199,6 +209,8 @@ __all__ = [
     "ReportSigningPolicy",
     "ReportVersion",
     "ReportVersionEvent",
+    "RetentionEvent",
+    "RetentionPolicy",
     "RiskAcceptance",
     "RiskAssessment",
     "RiskClientUpdate",

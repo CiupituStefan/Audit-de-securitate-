@@ -61,6 +61,10 @@ class RetentionActiveError(StorageError):
     pass
 
 
+class EraseError(StorageError):
+    """The content could not be removed for good (every version of the object)."""
+
+
 # ---------------------------------------------------------------------------
 # Backends (opaque bytes)
 # ---------------------------------------------------------------------------
@@ -72,6 +76,8 @@ class Backend(Protocol):
     def get(self, key: str) -> bytes: ...
 
     def delete(self, key: str) -> None: ...
+
+    def erase(self, key: str) -> None: ...
 
     def exists(self, key: str) -> bool: ...
 
@@ -100,6 +106,9 @@ class LocalStorage:
 
     def delete(self, key: str) -> None:
         self._path(key).unlink(missing_ok=True)
+
+    def erase(self, key: str) -> None:
+        self.delete(key)
 
     def exists(self, key: str) -> bool:
         return self._path(key).is_file()
@@ -187,8 +196,55 @@ class S3Storage:
         body: bytes = obj["Body"].read()
         return body
 
+    def _content_versions(self, key: str) -> list[str]:
+        """Version ids of this exact key that still hold content (no delete markers)."""
+        found: list[str] = []
+        for page in self.client.get_paginator("list_object_versions").paginate(
+            Bucket=self.bucket, Prefix=key
+        ):
+            found += [v["VersionId"] for v in page.get("Versions", []) if v["Key"] == key]
+        return found
+
+    def _versioned(self) -> bool:
+        """True also when versioning is suspended: older versions still hold content."""
+        reply = self.client.get_bucket_versioning(Bucket=self.bucket)
+        return reply.get("Status") in ("Enabled", "Suspended")
+
     def delete(self, key: str) -> None:
-        self.client.delete_object(Bucket=self.bucket, Key=key)
+        """Remove the object. On a versioned bucket a plain delete would only hide the
+        content, so its versions are removed too when the identity is allowed to; if it
+        is not, the object is hidden and a warning is logged (:meth:`erase` refuses)."""
+        from botocore.exceptions import ClientError
+
+        try:
+            self.erase(key)
+        except (EraseError, ClientError) as exc:
+            logger.warning(
+                "Older versions of an object may remain in the bucket (%s); see "
+                "docs/OPERATIONS.md section 32",
+                type(exc).__name__,
+            )
+            self.client.delete_object(Bucket=self.bucket, Key=key)
+
+    def erase(self, key: str) -> None:
+        """Remove the content for good: every version of the object. Raises when any
+        version remains (Object Lock, missing permission), so nothing is ever recorded
+        as disposed while it can still be read."""
+        from botocore.exceptions import BotoCoreError, ClientError
+
+        try:
+            if not self._versioned():
+                self.client.delete_object(Bucket=self.bucket, Key=key)
+                if self.exists(key):
+                    raise EraseError("the object is still there")
+                return
+            for version_id in self._content_versions(key):
+                self.client.delete_object(Bucket=self.bucket, Key=key, VersionId=version_id)
+            if self._content_versions(key):
+                raise EraseError("versions with content remain")
+        except (ClientError, BotoCoreError) as exc:
+            code = getattr(exc, "response", {}).get("Error", {}).get("Code", type(exc).__name__)
+            raise EraseError(str(code)) from exc
 
     def exists(self, key: str) -> bool:
         from botocore.exceptions import ClientError
@@ -338,6 +394,21 @@ class DocumentStore:
         if retain_until is not None and retain_until > now:
             raise RetentionActiveError("retention period has not ended")
         self.backend.delete(key)
+
+    def dispose(
+        self,
+        organization_id: uuid.UUID,
+        key: str,
+        *,
+        retain_until: datetime | None,
+        now: datetime,
+    ) -> None:
+        """Sprint 12: end of retention. Returns only when no version of the content is
+        left; a repeated call on content that is already gone succeeds."""
+        self._check(organization_id, key)
+        if retain_until is not None and retain_until > now:
+            raise RetentionActiveError("retention period has not ended")
+        self.backend.erase(key)
 
     def exists(self, organization_id: uuid.UUID, key: str) -> bool:
         self._check(organization_id, key)

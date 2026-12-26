@@ -152,6 +152,9 @@ class Settings(BaseSettings):
     av_timeout_seconds: float = Field(default=60, gt=0, le=600)
     # inline: scan during the upload request; async: Celery task (production).
     av_scan_mode: Literal["inline", "async"] = "async"
+    # Sprint 12: an approved disposal list is executed by the worker; ``inline`` (in the
+    # request that approves it) is for development and tests.
+    disposal_mode: Literal["inline", "worker"] = "worker"
 
     # Sprint 03 — rate limits per operation class (per user and per IP).
     rate_limit_write_per_minute: int = Field(default=120, ge=1)
@@ -381,6 +384,8 @@ class Settings(BaseSettings):
                 raise ValueError("CA_REPORT_RENDER_ISOLATION=in_process is for tests only")
         if self.environment not in ("development", "test") and self.report_render_mode != "worker":
             raise ValueError("CA_REPORT_RENDER_MODE=inline is for development and tests only")
+        if self.environment not in ("development", "test") and self.disposal_mode != "worker":
+            raise ValueError("CA_DISPOSAL_MODE=inline is for development and tests only")
         if self.report_signature_provider == "remote_qes" and not (
             self.report_qes_base_url.startswith("https://")
             and self.report_qes_client_id

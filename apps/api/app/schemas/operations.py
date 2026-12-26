@@ -202,6 +202,8 @@ class OperationFileOut(ApiModel):
     uploaded_at: datetime
     scan_status: str
     attached_message_id: uuid.UUID | None
+    # Sprint 12: when the content was disposed of (the metadata stays).
+    disposed_at: datetime | None = None
 
 
 class RequestOut(ApiModel):

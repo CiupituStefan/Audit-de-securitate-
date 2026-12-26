@@ -126,6 +126,8 @@ class AnswerFileOut(ApiModel):
     scan_status: str
     uploaded_by: UserRef | None
     uploaded_at: datetime
+    # Sprint 12: when the content was disposed of (the metadata stays).
+    disposed_at: datetime | None = None
 
 
 class AnswerOut(ApiModel):

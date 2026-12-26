@@ -490,6 +490,8 @@ def download_evidence(
     access = load_audit_access(db, auth, audit_id)
     _provider_reader(access, db, ctx)
     ev = _evidence(db, access, evidence_id)
+    if ev.purged_at is not None:
+        raise AppError("document.disposed", status.HTTP_410_GONE)
     try:
         data = get_document_store().get(ev.organization_id, ev.storage_key, sha256=ev.sha256)
     except StorageIntegrityError as exc:
@@ -529,6 +531,8 @@ def verify_evidence(
     access = load_audit_access(db, auth, audit_id)
     _provider_reader(access, db, ctx)
     ev = _evidence(db, access, evidence_id)
+    if ev.purged_at is not None:
+        raise AppError("document.disposed", status.HTTP_410_GONE)
     try:
         get_document_store().get(ev.organization_id, ev.storage_key, sha256=ev.sha256)
         intact = True
