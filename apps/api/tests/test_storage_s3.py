@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import time
 import urllib.error
 import urllib.request
 import uuid
@@ -21,6 +22,7 @@ from app.core.config import get_settings
 from app.db.base import utcnow
 from app.services.storage import (
     DocumentStore,
+    EraseError,
     Keyring,
     RetentionActiveError,
     S3Storage,
@@ -47,6 +49,9 @@ def s3(monkeypatch: pytest.MonkeyPatch) -> Iterator[S3Storage]:
     # Clean up the throw-away bucket.
     for obj in backend.client.list_objects_v2(Bucket=backend.bucket).get("Contents", []):
         backend.client.delete_object(Bucket=backend.bucket, Key=obj["Key"])
+    left = backend.client.list_object_versions(Bucket=backend.bucket)
+    for v in [*left.get("Versions", []), *left.get("DeleteMarkers", [])]:
+        backend.client.delete_object(Bucket=backend.bucket, Key=v["Key"], VersionId=v["VersionId"])
     backend.client.delete_bucket(Bucket=backend.bucket)
 
 
@@ -121,3 +126,62 @@ def test_wrong_credentials_are_rejected(s3: S3Storage, monkeypatch: pytest.Monke
 
     with pytest.raises(ClientError):
         intruder.get(key)
+
+
+# --- Sprint 12: the content is really gone ------------------------------------------------
+
+
+def _versions(s3: S3Storage, key: str) -> list[str]:
+    reply = s3.client.list_object_versions(Bucket=s3.bucket, Prefix=key)
+    return [v["VersionId"] for v in reply.get("Versions", [])]
+
+
+def test_disposal_leaves_no_readable_version_in_a_versioned_bucket(s3: S3Storage) -> None:
+    from botocore.exceptions import ClientError
+
+    store = DocumentStore(s3, Keyring.from_settings())
+    org = uuid.uuid4()
+    first = new_key(org, "documents", "requests", "a")
+    store.put(org, first, b"%PDF-1.4 first", retain_until=None)  # creates the bucket
+    s3.client.put_bucket_versioning(Bucket=s3.bucket, VersioningConfiguration={"Status": "Enabled"})
+    key = new_key(org, "documents", "requests", "b")
+    for body in (b"%PDF-1.4 one", b"%PDF-1.4 two"):
+        store.put(org, key, body, retain_until=None)
+    ids = _versions(s3, key)
+    assert len(ids) == 2
+    # What a plain delete does: the content is hidden, not gone.
+    s3.client.delete_object(Bucket=s3.bucket, Key=key)
+    assert not store.exists(org, key)
+    assert s3.client.get_object(Bucket=s3.bucket, Key=key, VersionId=ids[0])["Body"].read()
+
+    store.dispose(org, key, retain_until=None, now=utcnow())
+    assert _versions(s3, key) == []
+    for version_id in ids:
+        with pytest.raises(ClientError):
+            s3.client.get_object(Bucket=s3.bucket, Key=key, VersionId=version_id)
+    store.dispose(org, key, retain_until=None, now=utcnow())  # repeated: still a success
+    # An object written before versioning was enabled.
+    store.dispose(org, first, retain_until=None, now=utcnow())
+    assert not store.exists(org, first) and _versions(s3, first) == []
+
+
+def test_disposal_reports_what_object_lock_retains(
+    s3: S3Storage, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from botocore.exceptions import ClientError
+
+    monkeypatch.setattr(get_settings(), "s3_object_lock", True)
+    store = DocumentStore(s3, Keyring.from_settings())
+    org = uuid.uuid4()
+    key = new_key(org, "documents", "requests", "a")
+    try:
+        store.put(org, key, b"%PDF-1.4 x", retain_until=utcnow() + timedelta(seconds=8))
+    except ClientError as exc:
+        pytest.skip(f"this S3 service has no Object Lock ({exc.response['Error'].get('Code')})")
+    # The platform's own date has passed; the bucket still refuses.
+    with pytest.raises(EraseError):
+        store.dispose(org, key, retain_until=None, now=utcnow())
+    assert _versions(s3, key), "nothing may be recorded as deleted"
+    time.sleep(10)
+    store.dispose(org, key, retain_until=None, now=utcnow())
+    assert _versions(s3, key) == []

@@ -134,7 +134,7 @@ def build(
             select(DisposalItem.kind, DisposalItem.target_id)
             .join(DisposalList, DisposalList.id == DisposalItem.list_id)
             .where(DisposalList.status == ListStatus.APPROVED, DisposalItem.status.in_(WAITING))
-        ).tuples()
+        )
     )
     found = [
         c
@@ -606,4 +606,5 @@ def reminders(db: Session, now: datetime) -> int:
         _tell_managers(db, row, kind, "reminder", None)
         row.reminded_at = now
         sent += 1
+    db.flush()
     return sent

@@ -247,7 +247,7 @@ def _names(
     audits = db.execute(
         select(Audit.id, Audit.reference).where(Audit.id.in_({i.audit_id for i in items}))
     )
-    return dict(clients.tuples().all()), dict(audits.tuples().all())
+    return dict(clients.all()), dict(audits.all())
 
 
 def _detail(db: Session, row: DisposalList, me: uuid.UUID) -> ListDetail:
@@ -585,9 +585,7 @@ def client_overview(tenant: ClientRead, db: DB) -> ClientRetentionOut:
     references = dict(
         db.execute(
             select(Audit.id, Audit.reference).where(Audit.id.in_({c.audit_id for _, c in shown}))
-        )
-        .tuples()
-        .all()
+        ).all()
     )
     return ClientRetentionOut(
         organization=svc.org_ref(org),

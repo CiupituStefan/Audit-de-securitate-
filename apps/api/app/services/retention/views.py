@@ -91,9 +91,7 @@ def client_providers(
             )
             .where(ProviderClientLink.client_organization_id == client_id)
             .order_by(Organization.name)
-        )
-        .tuples()
-        .all()
+        ).all()
     )
 
 
@@ -138,9 +136,7 @@ def client_lists(db: Session, client_id: uuid.UUID) -> list[tuple[DisposalList, 
             )
             .group_by(DisposalList.id)
             .order_by(DisposalList.decided_at.desc())
-        )
-        .tuples()
-        .all()
+        ).all()
     )
 
 
@@ -180,18 +176,14 @@ def hold_subjects(db: Session, rows: Sequence[LegalHold]) -> dict[uuid.UUID, tup
             select(Organization.id, Organization.name).where(
                 Organization.id.in_({h.client_organization_id for h in rows})
             )
-        )
-        .tuples()
-        .all()
+        ).all()
     )
     audits = dict(
         db.execute(
             select(Audit.id, Audit.reference).where(
                 Audit.id.in_({h.audit_id for h in rows if h.audit_id})
             )
-        )
-        .tuples()
-        .all()
+        ).all()
     )
     return {
         h.id: (
