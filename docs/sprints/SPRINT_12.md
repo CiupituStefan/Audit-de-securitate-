@@ -91,6 +91,14 @@ Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 | E2E `retention.spec.ts` (policy approved by a second administrator; a list with one file put on hold: one deleted, one kept; record; client view; release by a second person; other roles and tenants refused) | **PASS** 5/5 |
 | Full E2E suite (local, real stack; PDF/A validation off: veraPDF not installed locally, on in CI) | **PASS** 88/88; three texts corrected afterwards, `retention.spec.ts` rerun **PASS** 5/5 |
 
+**CI runs of this sprint**
+
+| Run | Commit | Result |
+|---|---|---|
+| 52026524044 | `78e1b9e` | all jobs green except E2E, cancelled by the next push |
+| 52028204286 | `7d4040e` | **FAIL**: three older tests, run across midnight UTC (§3) |
+| 52029670696 | `cf47cb4` | API **PASS** (884 passed, 31 skipped; concurrency 26/26), E2E **PASS** 88/88 with PDF/A validation, web, agent and Docker builds **PASS**; "Release images" **FAIL**: Docker Hub could not be reached (`i/o timeout`) before anything was built. The same job passed on `78e1b9e` and `7d4040e` |
+
 ## 5. Still open
 
 | Item | Status | Reason |
