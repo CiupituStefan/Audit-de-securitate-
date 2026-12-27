@@ -46,6 +46,11 @@ class Notification(UUIDPrimaryKey, Base):
         _enum(NotificationKind, "notification_kind"), nullable=False
     )
     audit_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("audits.id", ondelete="CASCADE"))
+    # Sprint 13: for notifications without an audit, so that a session limited to one
+    # organisation shows only that organisation's.
+    organization_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE")
+    )
     params: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
     link: Mapped[str | None] = mapped_column(String(300))
     dedupe_key: Mapped[str] = mapped_column(String(200), nullable=False)

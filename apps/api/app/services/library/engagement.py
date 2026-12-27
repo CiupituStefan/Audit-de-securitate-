@@ -576,6 +576,7 @@ def due_reminders(db: Session, today: date) -> int:
                 kind,
                 dedupe_key=f"{kind.value}:{d.id}:{when.isoformat()}",
                 params={"document": label(d.number), "title": d.title, "date": when.isoformat()},
+                organization_id=d.organization_id,
                 link=lib.link(d),
             )
     expired = db.execute(

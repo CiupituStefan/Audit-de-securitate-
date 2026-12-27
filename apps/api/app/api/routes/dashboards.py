@@ -21,7 +21,7 @@ _CLIENT = {Role.CLIENT_ADMIN, Role.CLIENT_USER, Role.VIEWER}
 
 
 def _roles(auth: CurrentAuth) -> set[Role]:
-    return {m.role for m in auth.user.memberships if m.is_active and m.organization.is_active}
+    return {m.role for m in auth.memberships if m.is_active and m.organization.is_active}
 
 
 @router.get("/{kind}", response_model=DashboardOut)

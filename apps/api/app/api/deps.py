@@ -16,10 +16,11 @@ from app.core.context import RequestContext, request_context
 from app.core.errors import AppError, not_found
 from app.core.rbac import Permission, Role, has_permission
 from app.core.security import constant_time_equals, hash_token
+from app.core.sso import AuthMethod
 from app.db.session import get_db
 from app.models import Membership, Organization, User, UserSession
 from app.services.audit import record_event
-from app.services.sessions import load_active_session
+from app.services.sessions import load_active_session, visible_memberships
 from app.services.users import requires_mfa
 
 DB = Annotated[Session, Depends(get_db)]
@@ -32,6 +33,17 @@ UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 class Auth:
     session: UserSession
     user: User
+
+    @property
+    def memberships(self) -> list[Membership]:
+        """What this session may open. **Every** access rule reads this list, never
+        ``user.memberships``: an SSO session opens one organisation only (Sprint 13)."""
+        return visible_memberships(self.user, self.session)
+
+    @property
+    def limited(self) -> bool:
+        """The session does not open all the person's organisations."""
+        return len(self.memberships) < len(self.user.memberships)
 
     @property
     def mfa_satisfied(self) -> bool:
@@ -65,6 +77,9 @@ def get_auth_partial(request: Request, db: DB) -> Auth:
     )
     if user is None or not user.is_active:
         raise AppError("auth.account_disabled", status.HTTP_401_UNAUTHORIZED)
+    if session.auth_method == AuthMethod.SSO and user.is_platform_admin:
+        # A customer's identity provider never opens the platform administration.
+        raise AppError("auth.session_expired", status.HTTP_401_UNAUTHORIZED)
     _check_csrf(request, session)
     return Auth(session=session, user=user)
 
@@ -121,7 +136,7 @@ class TenantContext:
 
 def get_tenant(org_id: uuid.UUID, auth: CurrentAuth, db: DB) -> TenantContext:
     membership = next(
-        (m for m in auth.user.memberships if m.organization_id == org_id and m.is_active), None
+        (m for m in auth.memberships if m.organization_id == org_id and m.is_active), None
     )
     if membership is not None and membership.organization.is_active:
         return TenantContext(auth, membership.organization, membership.role)

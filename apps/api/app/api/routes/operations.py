@@ -334,7 +334,7 @@ def _calendar_scope(
     managed: list[uuid.UUID] = []
     scoped: list[uuid.UUID] = []
     client: list[uuid.UUID] = []
-    for m in auth.user.memberships:
+    for m in auth.memberships:
         if not (m.is_active and m.organization.is_active):
             continue
         role = active_role_in(auth, m.organization_id)
@@ -591,7 +591,7 @@ def my_tasks(
     stmt = select(AuditTask).where(AuditTask.assignee_user_id == auth.user.id)
     if not include_closed:
         stmt = stmt.where(AuditTask.status.not_in(list(TASK_TERMINAL)))
-    org_ids = [m.organization_id for m in auth.user.memberships if m.is_active]
+    org_ids = [m.organization_id for m in auth.memberships if m.is_active]
     stmt = stmt.join(Audit, Audit.id == AuditTask.audit_id).where(
         Audit.provider_organization_id.in_(org_ids)
     )

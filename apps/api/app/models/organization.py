@@ -43,6 +43,13 @@ class Organization(UUIDPrimaryKey, Timestamps, Base):
         Boolean, default=False, server_default="false", nullable=False
     )
 
+    # Sprint 13: members other than the administrators reach this organisation only
+    # through its single sign-on. Set when a version that asks for it is approved,
+    # cleared when the connection is disabled or by one administrator.
+    sso_required: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false", nullable=False
+    )
+
     memberships: Mapped[list[Membership]] = relationship(back_populates="organization")
 
 

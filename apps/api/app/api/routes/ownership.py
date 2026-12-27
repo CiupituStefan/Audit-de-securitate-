@@ -80,7 +80,7 @@ def _log(
 # ---------------------------------------------------------------------------
 
 
-def _domain_out(db: DB, rows: list[DomainVerification]) -> list[DomainVerificationOut]:
+def domains_out(db: DB, rows: list[DomainVerification]) -> list[DomainVerificationOut]:
     checks: dict[uuid.UUID, list[DomainVerificationCheck]] = {r.id: [] for r in rows}
     if rows:
         for c in db.scalars(
@@ -125,24 +125,42 @@ def _domain_out(db: DB, rows: list[DomainVerification]) -> list[DomainVerificati
     ]
 
 
-def _domain(db: DB, access: InventoryAccess, verification_id: uuid.UUID) -> DomainVerification:
+def organization_domains(db: DB, org_id: uuid.UUID) -> list[DomainVerification]:
+    return list(
+        db.scalars(
+            select(DomainVerification)
+            .where(DomainVerification.organization_id == org_id)
+            .order_by(DomainVerification.created_at.desc())
+        )
+    )
+
+
+def organization_domain(
+    db: DB, org_id: uuid.UUID, verification_id: uuid.UUID
+) -> DomainVerification:
     v = db.get(DomainVerification, verification_id)
-    if v is None or v.organization_id != access.organization.id:
+    if v is None or v.organization_id != org_id:
         raise not_found()
     return v
+
+
+def new_challenge(db: DB, org_id: uuid.UUID, domain: str, user_id: uuid.UUID) -> DomainVerification:
+    """A new challenge replaces any pending one for the same domain."""
+    for old in db.scalars(
+        select(DomainVerification).where(
+            DomainVerification.organization_id == org_id,
+            DomainVerification.domain == domain,
+            DomainVerification.status == DomainVerificationStatus.PENDING,
+        )
+    ):
+        old.status = DomainVerificationStatus.REVOKED
+    return ownership.create_challenge(db, org_id, domain, user_id)
 
 
 @router.get("/domains", response_model=list[DomainVerificationOut])
 def list_domains(org_id: uuid.UUID, auth: CurrentAuth, db: DB) -> list[DomainVerificationOut]:
     access = load_inventory_access(db, auth, org_id)
-    rows = list(
-        db.scalars(
-            select(DomainVerification)
-            .where(DomainVerification.organization_id == access.organization.id)
-            .order_by(DomainVerification.created_at.desc())
-        )
-    )
-    return _domain_out(db, rows)
+    return domains_out(db, organization_domains(db, access.organization.id))
 
 
 @router.post("/domains", response_model=DomainVerificationOut, status_code=status.HTTP_201_CREATED)
@@ -151,16 +169,7 @@ def create_domain_challenge(
 ) -> DomainVerificationOut:
     access = load_inventory_access(db, auth, org_id)
     access.require(Permission.OWNERSHIP_MANAGE, db, ctx)
-    # A new challenge replaces any pending one for the same domain.
-    for old in db.scalars(
-        select(DomainVerification).where(
-            DomainVerification.organization_id == access.organization.id,
-            DomainVerification.domain == body.domain,
-            DomainVerification.status == DomainVerificationStatus.PENDING,
-        )
-    ):
-        old.status = DomainVerificationStatus.REVOKED
-    v = ownership.create_challenge(db, access.organization.id, body.domain, auth.user.id)
+    v = new_challenge(db, access.organization.id, body.domain, auth.user.id)
     _log(
         db,
         access,
@@ -171,7 +180,7 @@ def create_domain_challenge(
         {"domain": v.domain, "expires_at": v.expires_at.isoformat()},
     )
     db.commit()
-    return _domain_out(db, [v])[0]
+    return domains_out(db, [v])[0]
 
 
 @router.post(
@@ -184,7 +193,7 @@ def check_domain(
 ) -> DomainVerificationOut:
     access = load_inventory_access(db, auth, org_id)
     access.require(Permission.OWNERSHIP_MANAGE, db, ctx)
-    v = _domain(db, access, verification_id)
+    v = organization_domain(db, access.organization.id, verification_id)
     if v.status not in (DomainVerificationStatus.PENDING,):
         raise AppError("ownership.challenge_not_pending", status.HTTP_409_CONFLICT)
     check = ownership.check_challenge(db, v, auth.user.id)
@@ -199,7 +208,7 @@ def check_domain(
         outcome="success" if check.outcome.value == "verified" else "failure",
     )
     db.commit()
-    return _domain_out(db, [v])[0]
+    return domains_out(db, [v])[0]
 
 
 @router.post("/domains/{verification_id}/revoke", response_model=DomainVerificationOut)
@@ -208,7 +217,7 @@ def revoke_domain(
 ) -> DomainVerificationOut:
     access = load_inventory_access(db, auth, org_id)
     access.require(Permission.OWNERSHIP_MANAGE, db, ctx)
-    v = _domain(db, access, verification_id)
+    v = organization_domain(db, access.organization.id, verification_id)
     if v.status == DomainVerificationStatus.REVOKED:
         raise AppError("ownership.already_revoked", status.HTTP_409_CONFLICT)
     v.status = DomainVerificationStatus.REVOKED
@@ -222,7 +231,7 @@ def revoke_domain(
         {"domain": v.domain},
     )
     db.commit()
-    return _domain_out(db, [v])[0]
+    return domains_out(db, [v])[0]
 
 
 # ---------------------------------------------------------------------------

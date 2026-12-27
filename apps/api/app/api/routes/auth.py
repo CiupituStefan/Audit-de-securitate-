@@ -16,8 +16,9 @@ from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.rate_limit import get_rate_limiter
 from app.core.security import hash_password, hash_token, needs_rehash, verify_password
+from app.core.sso import AuthMethod
 from app.db.base import utcnow
-from app.models import MfaRecoveryCode, User
+from app.models import Membership, MfaRecoveryCode, User
 from app.schemas.auth import (
     AuthStatus,
     LoginRequest,
@@ -29,19 +30,28 @@ from app.schemas.auth import (
     PasswordChangeRequest,
     PasswordForgotRequest,
     SessionOut,
+    SsoOrganization,
     TokenPasswordRequest,
     UserOut,
 )
 from app.services import account_protection, account_tokens
 from app.services.audit import record_event
 from app.services.notifications import notify_mfa_changed, notify_mfa_enabled
-from app.services.sessions import IssuedSession, issue_session, revoke_all_sessions, rotate_session
+from app.services.sessions import (
+    IssuedSession,
+    issue_session,
+    revoke_all_sessions,
+    rotate_session,
+    visible_memberships,
+)
+from app.services.sso.flow import note_recovery_sign_in
 from app.services.users import get_user_by_email, normalize_email, requires_mfa
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-def user_out(user: User) -> UserOut:
+def user_out(user: User, memberships: list[Membership]) -> UserOut:
+    """``memberships``: what the session opens (``Auth.memberships``), never all."""
     return UserOut(
         id=user.id,
         email=user.email,
@@ -57,9 +67,10 @@ def user_out(user: User) -> UserOut:
                 organization_kind=m.organization.kind,
                 role=m.role,
             )
-            for m in user.memberships
+            for m in memberships
             if m.is_active and m.organization.is_active
         ],
+        has_password=user.password_hash is not None,
     )
 
 
@@ -69,7 +80,7 @@ def _status_for(user: User, mfa_verified: bool) -> AuthStatus:
     return "mfa_required" if user.mfa_enabled else "mfa_enrollment_required"
 
 
-def _set_cookies(response: Response, issued: IssuedSession) -> None:
+def set_session_cookies(response: Response, issued: IssuedSession) -> None:
     s = get_settings()
     max_age = int(timedelta(hours=s.session_absolute_timeout_hours).total_seconds())
     common = {
@@ -95,11 +106,24 @@ def _session_out(user: User, issued_or_auth: IssuedSession | Auth) -> SessionOut
         session, csrf = issued_or_auth.session, issued_or_auth.csrf_token
     else:
         session, csrf = issued_or_auth.session, None
+    sso = session.auth_method == AuthMethod.SSO
+    memberships = visible_memberships(user, session)
+    # SSO: the organisation it opens, and nothing about the person's others.
+    # Password: the ones it leaves closed.
+    named = memberships if sso else [m for m in user.memberships if m not in memberships]
+    organizations = [
+        SsoOrganization(organization_id=m.organization_id, organization_name=m.organization.name)
+        for m in named
+        if m.is_active and m.organization.is_active
+    ]
     return SessionOut(
         status=_status_for(user, session.mfa_verified),
-        user=user_out(user),
+        user=user_out(user, memberships),
         csrf_token=csrf,
         expires_at=session.expires_at,
+        auth_method=session.auth_method,
+        sso_organization=next(iter(organizations), None) if sso else None,
+        sso_required=[] if sso else organizations,
     )
 
 
@@ -224,7 +248,7 @@ def login(body: LoginRequest, response: Response, db: DB, ctx: Ctx) -> SessionOu
         details={"next": out.status},
     )
     db.commit()
-    _set_cookies(response, issued)
+    set_session_cookies(response, issued)
     return out
 
 
@@ -317,6 +341,8 @@ def mfa_verify(
         raise AppError("auth.mfa_invalid_code", status.HTTP_401_UNAUTHORIZED)
     issued = rotate_session(db, auth.session, ctx, mfa_verified=True)
     account_protection.remember_source(user.id, ctx.ip_address)  # R42: known source
+    if issued.session.auth_method == AuthMethod.PASSWORD:
+        note_recovery_sign_in(db, user, ctx)
     record_event(
         db,
         action="auth.mfa_verify",
@@ -327,7 +353,7 @@ def mfa_verify(
         details={"method": method},
     )
     db.commit()
-    _set_cookies(response, issued)
+    set_session_cookies(response, issued)
     return _session_out(user, issued)
 
 
@@ -397,6 +423,8 @@ def mfa_enroll_confirm(
     revoked = 0
     if replacing:
         revoked = revoke_all_sessions(db, user.id, except_id=issued.session.id)
+    elif issued.session.auth_method == AuthMethod.PASSWORD:
+        note_recovery_sign_in(db, user, ctx)
     record_event(
         db,
         action="auth.mfa_replaced" if replacing else "auth.mfa_enabled",
@@ -407,7 +435,7 @@ def mfa_enroll_confirm(
         details={"other_sessions_revoked": revoked} if replacing else None,
     )
     db.commit()
-    _set_cookies(response, issued)
+    set_session_cookies(response, issued)
     if replacing:
         notify_mfa_changed(user, "mfa_replaced")
     else:

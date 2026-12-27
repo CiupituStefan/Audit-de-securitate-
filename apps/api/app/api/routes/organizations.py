@@ -82,7 +82,7 @@ def list_organizations(auth: CurrentAuth, db: DB) -> list[Organization]:
     if auth.user.is_platform_admin:
         return list(db.scalars(select(Organization).order_by(Organization.name)))
     return sorted(
-        (m.organization for m in auth.user.memberships if m.is_active and m.organization.is_active),
+        (m.organization for m in auth.memberships if m.is_active and m.organization.is_active),
         key=lambda o: o.name,
     )
 

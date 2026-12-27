@@ -201,6 +201,7 @@ def _tell_managers(
         kind,
         dedupe_key=f"disposal:{row.id}:{when}",
         params={"list": list_label(row.number), "subject": list_label(row.number)},
+        organization_id=row.organization_id,
         link=f"/app/retention/lists/{row.id}?org={row.organization_id}",
         actor_id=actor,
     )
@@ -487,6 +488,7 @@ def _finish(db: Session, list_id: uuid.UUID, now: datetime) -> dict[str, int]:
                 NotificationKind.RETENTION_DISPOSED,
                 dedupe_key=f"disposal:{row.id}:client",
                 params={"list": list_label(row.number)},
+                organization_id=client_id,
                 link=f"/app/retention?org={client_id}",
             )
     db.commit()

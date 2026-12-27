@@ -56,7 +56,7 @@ Side = Literal["provider", "client", "platform"]
 
 
 def active_role_in(auth: Auth, org_id: uuid.UUID) -> Role | None:
-    for m in auth.user.memberships:
+    for m in auth.memberships:
         if m.organization_id == org_id and m.is_active and m.organization.is_active:
             return m.role
     return None

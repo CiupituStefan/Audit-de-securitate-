@@ -1234,7 +1234,7 @@ def dashboard(auth: CurrentAuth, db: DB) -> DashboardOut:
     client members: published reports of their organisation only."""
     counts = dict.fromkeys(DASHBOARD_BUCKETS, 0)
     org_ids = [
-        m.organization_id for m in auth.user.memberships if active_role_in(auth, m.organization_id)
+        m.organization_id for m in auth.memberships if active_role_in(auth, m.organization_id)
     ]
     stmt = select(Report)
     if not auth.user.is_platform_admin:

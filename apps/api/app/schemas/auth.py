@@ -8,6 +8,7 @@ from pydantic import EmailStr, Field, field_validator
 
 from app.core.rbac import OrganizationKind, Role
 from app.core.security import password_policy_violations
+from app.core.sso import AuthMethod
 from app.schemas.common import ApiModel
 
 LocaleCode = Literal["ro", "en"]
@@ -70,6 +71,13 @@ class UserOut(ApiModel):
     mfa_enabled: bool
     created_at: datetime
     memberships: list[MembershipOut]
+    # False for people who joined through single sign-on and never chose a password.
+    has_password: bool
+
+
+class SsoOrganization(ApiModel):
+    organization_id: uuid.UUID
+    organization_name: str
 
 
 class SessionOut(ApiModel):
@@ -77,6 +85,11 @@ class SessionOut(ApiModel):
     user: UserOut
     csrf_token: str | None = None
     expires_at: datetime
+    # Sprint 13. ``sso_organization``: the only one an SSO session opens.
+    # ``sso_required``: organisations this password session leaves closed.
+    auth_method: AuthMethod
+    sso_organization: SsoOrganization | None = None
+    sso_required: list[SsoOrganization] = []
 
 
 class MfaEnrollmentStart(ApiModel):

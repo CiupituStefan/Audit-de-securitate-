@@ -230,6 +230,14 @@ class NotificationKind(StrEnum):
     RETENTION_DISPOSED = "retention_disposed"
     LEGAL_HOLD_PLACED = "legal_hold_placed"
     LEGAL_HOLD_RELEASED = "legal_hold_released"
+    # Sprint 13 — single sign-on.
+    SSO_APPROVAL_REQUIRED = "sso_approval_required"
+    SSO_ACTIVATED = "sso_activated"
+    SSO_DISABLED = "sso_disabled"
+    SSO_EXPIRING = "sso_expiring"  # domain proof or client secret
+    SSO_FAILURES = "sso_failures"
+    SSO_RECOVERY_USED = "sso_recovery_used"  # password sign-in where SSO is required
+    SSO_LINKED = "sso_linked"  # to the account's owner
 
 
 class DomainVerificationStatus(StrEnum):

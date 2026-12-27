@@ -92,7 +92,7 @@ router = APIRouter(prefix="/audits/{audit_id}", tags=["risks"], dependencies=[Wr
 
 def _manager_orgs(auth: Any) -> list[uuid.UUID]:
     out = []
-    for m in auth.user.memberships:
+    for m in auth.memberships:
         role = active_role_in(auth, m.organization_id)
         if (
             role is not None
@@ -210,7 +210,7 @@ def create_methodology(
     org_id: uuid.UUID, body: MethodologyCreate, auth: CurrentAuth, db: DB, ctx: Ctx
 ) -> MethodologyOut:
     role = active_role_in(auth, org_id)
-    membership = next((m for m in auth.user.memberships if m.organization_id == org_id), None)
+    membership = next((m for m in auth.memberships if m.organization_id == org_id), None)
     if role is None or membership is None:
         raise not_found()
     if membership.organization.kind != OrganizationKind.PROVIDER or not has_permission(

@@ -124,7 +124,7 @@ jobs:
           CA_RUN_CONCURRENCY: "1"
           CA_CONCURRENCY_REPORT: ${{ runner.temp }}/concurrency.json
         run: |
-          uv run pytest tests/test_report_concurrency.py tests/test_operations_concurrency.py tests/test_questionnaire_concurrency.py tests/test_risk_concurrency.py tests/test_library_concurrency.py tests/test_contestation_concurrency.py tests/test_retention_concurrency.py --no-cov -q
+          uv run pytest tests/test_report_concurrency.py tests/test_operations_concurrency.py tests/test_questionnaire_concurrency.py tests/test_risk_concurrency.py tests/test_library_concurrency.py tests/test_contestation_concurrency.py tests/test_retention_concurrency.py tests/test_sso_concurrency.py --no-cov -q
           cat "$CA_CONCURRENCY_REPORT"
       - name: Migrations match models
         env:
@@ -147,6 +147,66 @@ jobs:
           node --permission --allow-fs-read="$ref/" --allow-fs-read="$PWD/scripts/first_cvss31/" \
             scripts/first_cvss31/first_runner.mjs "$ref/cvsscalc31.js" "$ref/vectors.json" > "$ref/first.json"
           uv run python scripts/first_cvss31/compare.py "$ref/vectors.json" "$ref/ours.json" "$ref/first.json"
+
+  # Sprint 13: sign-in through a real OpenID Connect provider. Keycloak runs in memory with
+  # a per-run administrator password; every test makes its own realm.
+  keycloak:
+    name: Single sign-on with Keycloak
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
+        env:
+          POSTGRES_USER: cyberaudit
+          POSTGRES_PASSWORD: cyberaudit_ci
+          POSTGRES_DB: cyberaudit_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U cyberaudit" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      CA_TEST_DATABASE_URL: postgresql+psycopg://cyberaudit:cyberaudit_ci@localhost:5432/cyberaudit_test
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      # The repository uses SHA-256 object ids, which actions/checkout@v4 cannot fetch by
+      # commit ("couldn't find remote ref <sha>"). A plain clone detects the object format.
+      - name: Checkout (SHA-256 repository)
+        working-directory: ${{ github.workspace }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git clone --quiet --no-checkout "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+          git remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" \
+            fetch --quiet --depth 1 origin "$GITHUB_REF"
+          git checkout --quiet --detach FETCH_HEAD
+          git log -1 --format='checked out %H'
+      - name: Start Keycloak 26.8.4 (pinned by digest)
+        env:
+          IMAGE: quay.io/keycloak/keycloak@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
+        run: |
+          password="$(openssl rand -hex 16)"
+          echo "::add-mask::$password"
+          echo "CA_TEST_KEYCLOAK_ADMIN_PASSWORD=$password" >> "$GITHUB_ENV"
+          echo "CA_TEST_KEYCLOAK_URL=http://127.0.0.1:8085" >> "$GITHUB_ENV"
+          for i in 1 2 3 4; do docker pull -q "$IMAGE" && break; sleep $((i * 5)); done
+          docker run -d --name keycloak -p 127.0.0.1:8085:8080 \
+            -e KC_BOOTSTRAP_ADMIN_USERNAME=admin -e KC_BOOTSTRAP_ADMIN_PASSWORD="$password" \
+            "$IMAGE" start-dev
+          for i in $(seq 1 90); do
+            curl -sf http://127.0.0.1:8085/realms/master >/dev/null && exit 0
+            sleep 2
+          done
+          docker logs keycloak; exit 1
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - name: Sign-in, linking, refusals, key and secret changes
+        run: uv run pytest tests/test_sso_keycloak.py --no-cov -q -rs | tee /tmp/keycloak.txt
+      - name: Nothing was skipped
+        run: grep -Eq "^[0-9]+ passed" /tmp/keycloak.txt && ! grep -q skipped /tmp/keycloak.txt
 
   agent:
     name: Agent (lint, types, tests against local targets)

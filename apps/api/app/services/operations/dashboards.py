@@ -58,6 +58,7 @@ from app.services import contestations
 from app.services.library import engagement as lib_eng
 from app.services.retention import views as retention_views
 from app.services.risks import register as risk_svc
+from app.services.sso import common as sso
 
 ACTIVE = [
     AuditStatus.APPROVED,
@@ -81,7 +82,7 @@ def _count(db: Session, stmt: Any) -> int:
 def _orgs(auth: Auth, roles: set[Role]) -> list[uuid.UUID]:
     return [
         m.organization_id
-        for m in auth.user.memberships
+        for m in auth.memberships
         if m.is_active and m.organization.is_active and m.role in roles
     ]
 
@@ -243,7 +244,11 @@ def lead(db: Session, auth: Auth) -> tuple[dict[str, int], dict[str, list[dict[s
         db.scalars(
             select(Audit.id).where(
                 Audit.status.not_in([AuditStatus.COMPLETED, AuditStatus.CANCELLED]),
-                or_(Audit.lead_auditor_id == me, Audit.provider_organization_id.in_(managed)),
+                or_(
+                    (Audit.lead_auditor_id == me)
+                    & Audit.provider_organization_id.in_(_orgs(auth, set(Role))),
+                    Audit.provider_organization_id.in_(managed),
+                ),
             )
         )
     )
@@ -333,6 +338,7 @@ def lead(db: Session, auth: Auth) -> tuple[dict[str, int], dict[str, list[dict[s
     # Sprint 12: retention, for the provider's administrators only.
     if managed:
         counters.update(retention_views.provider_counters(db, managed, me))
+        counters.update(sso.dashboard_counters(db, managed, me))
     deadlines = [
         {
             "task_id": str(t.id),
@@ -363,6 +369,7 @@ def reviewer(db: Session, auth: Auth) -> tuple[dict[str, int], dict[str, list[di
                 or_(AuditTeamMember.starts_on.is_(None), AuditTeamMember.starts_on <= today),
                 or_(AuditTeamMember.ends_on.is_(None), AuditTeamMember.ends_on >= today),
                 Audit.lead_auditor_id != me,
+                Audit.provider_organization_id.in_(_orgs(auth, set(Role))),
             )
         )
     )
@@ -503,6 +510,8 @@ def client(db: Session, auth: Auth) -> tuple[dict[str, int], dict[str, list[dict
         "published_reports": len(published),
         # Sprint 12: files due for disposal within 90 days, active holds.
         **retention_views.client_counters(db, _orgs(auth, {Role.CLIENT_ADMIN})),
+        # Sprint 13: single sign-on, for the client's administrators.
+        **sso.dashboard_counters(db, _orgs(auth, {Role.CLIENT_ADMIN}), auth.user.id),
     }
     items = {
         "audits": [

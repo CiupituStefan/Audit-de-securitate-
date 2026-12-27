@@ -89,6 +89,13 @@ from app.models.risk_register import (
     RiskRegister,
     RiskSource,
 )
+from app.models.sso import (
+    SsoActiveDomain,
+    SsoAttempt,
+    SsoConnection,
+    SsoEvent,
+    SsoIdentity,
+)
 from app.models.technical import (
     Agent,
     AgentLogReceipt,
@@ -223,6 +230,11 @@ __all__ = [
     "RiskRegister",
     "RiskSource",
     "SoftwareInventoryCollection",
+    "SsoActiveDomain",
+    "SsoAttempt",
+    "SsoConnection",
+    "SsoEvent",
+    "SsoIdentity",
     "TechnicalEvidence",
     "TechnicalFinding",
     "TechnicalTask",

@@ -132,6 +132,7 @@ def scan(
                 NotificationKind.DOCUMENT_INFECTED,
                 dedupe_key=f"library_infected:{row.id}",
                 params={"reference": label(doc.number), "filename": row.filename},
+                organization_id=doc.organization_id,
                 link=f"/app/documents/{doc.id}",
             )
     else:

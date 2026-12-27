@@ -104,6 +104,10 @@ class Permission(StrEnum):
     RETENTION_MANAGE = "retention:manage"  # policies, holds, review of disposal lists
     RETENTION_APPROVE = "retention:approve"  # as the second person
     RETENTION_READ = "retention:read"  # what applies to one's own organisation (client)
+    # Sprint 13 — single sign-on of one's own organisation, provider or client. Putting a
+    # connection into use takes two different administrators (service and database).
+    SSO_MANAGE = "sso:manage"  # write, test, disable; linked identities
+    SSO_APPROVE = "sso:approve"  # as the second person
 
 
 ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
@@ -175,6 +179,8 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.DOCUMENT_SHARE,
             Permission.FINDING_CONTEST,
             Permission.RETENTION_READ,
+            Permission.SSO_MANAGE,
+            Permission.SSO_APPROVE,
         }
     ),
     Role.CLIENT_USER: frozenset(

@@ -160,7 +160,7 @@ class MappingOut(BaseModel):
 def _orgs(auth: Any) -> list[uuid.UUID]:
     return [
         m.organization_id
-        for m in auth.user.memberships
+        for m in auth.memberships
         if active_role_in(auth, m.organization_id) is not None
     ]
 

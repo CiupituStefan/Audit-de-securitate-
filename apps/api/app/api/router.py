@@ -26,6 +26,7 @@ from app.api.routes import (
     retention,
     risks,
     signing,
+    sso,
     technical,
     users,
     vuln_intel,
@@ -35,6 +36,7 @@ from app.api.routes import (
 api_router = APIRouter()
 api_router.include_router(health.router)
 api_router.include_router(auth.router)
+api_router.include_router(sso.auth_router)
 api_router.include_router(users.router)
 api_router.include_router(organizations.router)
 api_router.include_router(admin.router)
@@ -53,6 +55,7 @@ api_router.include_router(library.library_router)
 api_router.include_router(library.router)
 api_router.include_router(contestations.router)
 api_router.include_router(retention.router)
+api_router.include_router(sso.router)
 api_router.include_router(dashboards.router)
 api_router.include_router(assets.router)
 api_router.include_router(ownership.router)

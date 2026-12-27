@@ -8,6 +8,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
+    Enum,
     ForeignKey,
     Index,
     Integer,
@@ -18,6 +19,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.core.sso import AuthMethod
 from app.db.base import Base, Timestamps, UUIDPrimaryKey, utcnow
 
 if TYPE_CHECKING:
@@ -29,13 +31,6 @@ class User(UUIDPrimaryKey, Timestamps, Base):
     __table_args__ = (
         CheckConstraint("email = lower(email)", name="email_lowercase"),
         CheckConstraint("locale IN ('ro', 'en')", name="locale_supported"),
-        Index(
-            "uq_users_idp_identity",
-            "idp_issuer",
-            "idp_subject",
-            unique=True,
-            postgresql_where=text("idp_subject IS NOT NULL"),
-        ),
     )
 
     # Stored lower-cased; uniqueness enforced by a unique index.
@@ -45,10 +40,6 @@ class User(UUIDPrimaryKey, Timestamps, Base):
     locale: Mapped[str] = mapped_column(String(5), default="ro", nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     is_platform_admin: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-
-    # Federated identity (OIDC) — populated by the OIDC integration (roadmap phase 2).
-    idp_issuer: Mapped[str | None] = mapped_column(String(500))
-    idp_subject: Mapped[str | None] = mapped_column(String(255))
 
     # MFA (TOTP). Secrets are encrypted at rest with app.core.crypto.
     mfa_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
@@ -71,6 +62,16 @@ class UserSession(UUIDPrimaryKey, Base):
     """Server-side session. Only the SHA-256 of the cookie token is stored."""
 
     __tablename__ = "user_sessions"
+    __table_args__ = (
+        CheckConstraint(
+            "(auth_method = 'sso') = (sso_organization_id IS NOT NULL)", name="sso_organization"
+        ),
+        Index(
+            "ix_user_sessions_sso_organization",
+            "sso_organization_id",
+            postgresql_where=text("sso_organization_id IS NOT NULL"),
+        ),
+    )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
@@ -88,6 +89,24 @@ class UserSession(UUIDPrimaryKey, Base):
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ip_address: Mapped[str | None] = mapped_column(String(64))
     user_agent: Mapped[str | None] = mapped_column(String(500))
+    # Sprint 13: how the first factor was proven. An SSO session opens only this
+    # organisation (app.api.deps.Auth.memberships).
+    auth_method: Mapped[AuthMethod] = mapped_column(
+        Enum(
+            AuthMethod,
+            name="auth_method",
+            values_callable=lambda e: [m.value for m in e],
+            native_enum=False,
+            length=16,
+            validate_strings=True,
+        ),
+        default=AuthMethod.PASSWORD,
+        server_default="password",
+        nullable=False,
+    )
+    sso_organization_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE")
+    )
 
     user: Mapped[User] = relationship()
 

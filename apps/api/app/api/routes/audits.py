@@ -55,7 +55,7 @@ def _visible_audits(auth: CurrentAuth) -> Select[Audit]:
     if auth.user.is_platform_admin:
         return stmt
     org_ids = [
-        m.organization_id for m in auth.user.memberships if m.is_active and m.organization.is_active
+        m.organization_id for m in auth.memberships if m.is_active and m.organization.is_active
     ]
     return stmt.where(
         or_(

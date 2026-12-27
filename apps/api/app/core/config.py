@@ -285,6 +285,20 @@ class Settings(BaseSettings):
     db_backup_role: str = ""
     db_privilege_check: bool = False
 
+    # Sprint 13 — single sign-on (OpenID Connect). The addresses come from customers:
+    # https and public addresses only, no redirects, bounded in time and size. With an
+    # egress proxy (allow-listed, forward) the proxy resolves the names and is the one
+    # that must refuse internal addresses.
+    sso_timeout_seconds: float = Field(default=10, gt=0, le=60)
+    sso_max_response_bytes: int = Field(default=512 * 1024, ge=1024, le=8 * 1024**2)
+    sso_attempt_minutes: int = Field(default=10, ge=1, le=60)
+    sso_key_cache_seconds: int = Field(default=3600, ge=60, le=24 * 3600)
+    sso_key_refresh_seconds: int = Field(default=60, ge=5, le=3600)
+    sso_proxy_url: str = Field(default="", pattern=r"^(https?://[^\s]+)?$")
+    sso_ca_bundle: str = ""
+    # Development and tests only: exact issuers that may use http or a private address.
+    sso_test_issuers: list[str] = []
+
     # Sprint 05 — vulnerability intelligence feeds (official sources only).
     # Scheduled synchronisation runs only when enabled; manual sync (platform admin)
     # works regardless. Feeds are read-only public data; no scan is ever started.
@@ -373,6 +387,8 @@ class Settings(BaseSettings):
     def _check_test_only_switches(self) -> None:
         """R26: the sandbox signer and the switches that skip a safeguard exist for the
         test suite only; any other environment refuses to start with them."""
+        if self.environment not in ("development", "test") and self.sso_test_issuers:
+            raise ValueError("CA_SSO_TEST_ISSUERS is for development and tests only")
         if self.environment != "test":
             if self.report_signature_provider == "sandbox":
                 raise ValueError("CA_REPORT_SIGNATURE_PROVIDER=sandbox is for tests only (R26)")

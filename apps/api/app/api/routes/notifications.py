@@ -9,15 +9,15 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Response, status
-from sqlalchemy import func, select, update
+from sqlalchemy import ColumnElement, and_, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 
-from app.api.deps import DB, CurrentAuth
+from app.api.deps import DB, Auth, CurrentAuth
 from app.api.ratelimit import WriteLimit
 from app.core.audit_domain import NotificationKind
 from app.core.errors import not_found
 from app.db.base import utcnow
-from app.models import Notification, NotificationPreference
+from app.models import Audit, Notification, NotificationPreference
 from app.schemas.notifications import (
     NotificationOut,
     NotificationPage,
@@ -29,16 +29,32 @@ from app.services.notifications import preferences_for, render_notification
 router = APIRouter(prefix="/notifications", tags=["notifications"], dependencies=[WriteLimit])
 
 
-def _visible(user_id: uuid.UUID):  # type: ignore[no-untyped-def]
-    return (Notification.user_id == user_id) & Notification.in_app.is_(True)
+def _own(auth: Auth) -> ColumnElement[bool]:
+    """The caller's notifications that this session may show: when it does not open all
+    the person's organisations, only those of the organisations it opens (Sprint 13)."""
+    mine = Notification.user_id == auth.user.id
+    if not auth.limited:
+        return mine
+    orgs = [m.organization_id for m in auth.memberships]
+    audits = select(Audit.id).where(
+        or_(Audit.provider_organization_id.in_(orgs), Audit.client_organization_id.in_(orgs))
+    )
+    return and_(
+        mine,
+        or_(Notification.audit_id.in_(audits), Notification.organization_id.in_(orgs)),
+    )
 
 
-def _unread(db: DB, user_id: uuid.UUID) -> int:
+def _visible(auth: Auth) -> ColumnElement[bool]:
+    return and_(_own(auth), Notification.in_app.is_(True))
+
+
+def _unread(db: DB, auth: Auth) -> int:
     return (
         db.scalar(
             select(func.count())
             .select_from(Notification)
-            .where(_visible(user_id), Notification.read_at.is_(None))
+            .where(_visible(auth), Notification.read_at.is_(None))
         )
         or 0
     )
@@ -52,7 +68,7 @@ def list_notifications(
     limit: Annotated[int, Query(ge=1, le=100)] = 30,
     before: Annotated[uuid.UUID | None, Query()] = None,
 ) -> NotificationPage:
-    stmt = select(Notification).where(_visible(auth.user.id))
+    stmt = select(Notification).where(_visible(auth))
     if unread_only:
         stmt = stmt.where(Notification.read_at.is_(None))
     if before is not None:
@@ -74,19 +90,19 @@ def list_notifications(
             )
             for n in rows
         ],
-        unread=_unread(db, auth.user.id),
+        unread=_unread(db, auth),
     )
 
 
 @router.get("/unread-count", response_model=UnreadCount)
 def unread_count(auth: CurrentAuth, db: DB) -> UnreadCount:
-    return UnreadCount(unread=_unread(db, auth.user.id))
+    return UnreadCount(unread=_unread(db, auth))
 
 
 @router.post("/{notification_id}/read", status_code=status.HTTP_204_NO_CONTENT)
 def mark_read(notification_id: uuid.UUID, auth: CurrentAuth, db: DB) -> Response:
-    n = db.get(Notification, notification_id)
-    if n is None or n.user_id != auth.user.id:
+    n = db.scalar(select(Notification).where(Notification.id == notification_id, _own(auth)))
+    if n is None:
         raise not_found()
     if n.read_at is None:
         n.read_at = utcnow()
@@ -98,7 +114,7 @@ def mark_read(notification_id: uuid.UUID, auth: CurrentAuth, db: DB) -> Response
 def mark_all_read(auth: CurrentAuth, db: DB) -> UnreadCount:
     db.execute(
         update(Notification)
-        .where(Notification.user_id == auth.user.id, Notification.read_at.is_(None))
+        .where(_own(auth), Notification.read_at.is_(None))
         .values(read_at=utcnow())
     )
     db.commit()

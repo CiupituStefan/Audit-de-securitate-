@@ -1177,7 +1177,7 @@ def my_recent_tasks(
     limit: int = Query(default=50, ge=1, le=200),
 ) -> list[TaskOut]:
     org_ids = [
-        m.organization_id for m in auth.user.memberships if m.is_active and m.organization.is_active
+        m.organization_id for m in auth.memberships if m.is_active and m.organization.is_active
     ]
     if not org_ids:
         return []

@@ -848,6 +848,7 @@ dependencies = [
     { name = "dnspython" },
     { name = "email-validator" },
     { name = "fastapi" },
+    { name = "httpcore" },
     { name = "httpx" },
     { name = "jinja2" },
     { name = "packaging" },
@@ -856,6 +857,7 @@ dependencies = [
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "pyhanko" },
+    { name = "pyjwt", extra = ["crypto"] },
     { name = "pyotp" },
     { name = "python-multipart" },
     { name = "redis" },
@@ -888,6 +890,7 @@ requires-dist = [
     { name = "dnspython", specifier = ">=2.9" },
     { name = "email-validator", specifier = ">=2.4.0" },
     { name = "fastapi", specifier = ">=0.166.0" },
+    { name = "httpcore", specifier = ">=1.0.9" },
     { name = "httpx", specifier = ">=0.28" },
     { name = "jinja2", specifier = ">=3.1.6" },
     { name = "packaging", specifier = ">=26.3" },
@@ -896,6 +899,7 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "pydantic-settings", specifier = ">=2.16.4" },
     { name = "pyhanko", specifier = ">=0.38.2" },
+    { name = "pyjwt", extras = ["crypto"], specifier = "==2.15.1" },
     { name = "pyotp", specifier = ">=2.12.4" },
     { name = "python-multipart", specifier = ">=0.0.34" },
     { name = "redis", specifier = ">=8.2.0" },
@@ -2199,6 +2203,20 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/cc/6a/60655ae82fefa671cd4ae9232b4c69cbffa9ddb06f70e94188d142b8abdd/pyhanko_certvalidator-0.33.1.tar.gz", hash = "sha256:b393848acd48e4727b4a8cd3fdc168afcea169b5d3b13781947034de0fac848e", size = 606807, upload-time = "2026-12-08T22:44:17.122Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/97/d5/30e4e6aba8f2a894e7d37aba8b0d883abb83260a2c2b29c29d792909af8e/pyhanko_certvalidator-0.33.1-py3-none-any.whl", hash = "sha256:25e40350a8a1d00ccc634038f243e894735009d9a8b0ad1d83e48db877799631", size = 119492, upload-time = "2026-12-08T22:44:15.719Z" },
+]
+
+[[package]]
+name = "pyjwt"
+version = "2.15.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/43/ea/5194e52748b0da83d71e082d75496eaec6e58f419f5e184786ded517e6a9/pyjwt-2.15.1.tar.gz", hash = "sha256:4f259e80cdfb6b3fc18a7de51fd1ef9ec79652f25019bae68975ca2468a34df8", size = 121252, upload-time = "2026-09-28T18:40:42.598Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/50/ca/44de4e75f8aadc457f0634be3b542815078ded46dca30efb960edeecad6e/pyjwt-2.15.1-py3-none-any.whl", hash = "sha256:42d59d631f7768a1028a64c7ff581a9bf7519804daf91fc5b6c56e30eec5e193", size = 33860, upload-time = "2026-09-28T18:40:41.429Z" },
+]
+
+[package.optional-dependencies]
+crypto = [
+    { name = "cryptography" },
 ]
 
 [[package]]

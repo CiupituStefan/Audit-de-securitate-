@@ -86,6 +86,8 @@ TABLE_CLASSES: dict[str, str] = {
     "contestation_events": APPEND_ONLY,
     # Sprint 12: every step of a policy, a hold and a disposal list
     "retention_events": APPEND_ONLY,
+    # Sprint 13: every step of a single sign-on connection and of a linked identity
+    "sso_events": APPEND_ONLY,
     # state machines guarded by triggers: updated, never deleted
     "report_versions": NO_DELETE,
     "report_signatures": NO_DELETE,
@@ -126,6 +128,9 @@ TABLE_CLASSES: dict[str, str] = {
     "legal_holds": NO_DELETE,
     "disposal_lists": NO_DELETE,
     "disposal_items": NO_DELETE,
+    # Sprint 13: connections closed, identities removed (trigger-frozen), never deleted
+    "sso_connections": NO_DELETE,
+    "sso_identities": NO_DELETE,
     # written by migrations only
     "alembic_version": READ_ONLY,
     # R27 watchdog baselines: recorded by the migrator (db-grants), never by the
@@ -163,6 +168,8 @@ TABLE_CLASSES: dict[str, str] = {
     "remediations": DML,
     "report_signing_policies": DML,
     "software_inventory_collections": DML,
+    "sso_active_domains": DML,  # Sprint 13: domains of the connections in use
+    "sso_attempts": DML,  # sign-ins in progress, purged daily
     "technical_evidence": DML,
     "technical_finding_evidence": DML,
     "technical_findings": DML,

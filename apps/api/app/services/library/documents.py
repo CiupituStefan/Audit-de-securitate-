@@ -100,7 +100,7 @@ def can_share(doc: LibraryDocument, role: Role | None, user_id: uuid.UUID) -> bo
 
 def library_orgs(db: Session, auth: Any) -> list[uuid.UUID]:
     out = []
-    for m in auth.user.memberships:
+    for m in auth.memberships:
         if library_role(db, auth, m.organization_id) is not None:
             out.append(m.organization_id)
     return out

@@ -1287,7 +1287,7 @@ def org_dashboard(org_id: uuid.UUID, auth: CurrentAuth, db: DB) -> DashboardOut:
     if not client_member:
         provider_ids = [
             m.organization_id
-            for m in auth.user.memberships
+            for m in auth.memberships
             if active_role_in(auth, m.organization_id) is not None
         ]
         if not provider_ids and not auth.user.is_platform_admin:

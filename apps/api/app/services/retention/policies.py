@@ -84,6 +84,7 @@ def _ask_approval(db: Session, row: RetentionPolicy, actor: uuid.UUID) -> None:
         NotificationKind.RETENTION_APPROVAL_REQUIRED,
         dedupe_key=f"retention_policy:{row.id}:{row.version}",
         params={"subject": f"v{row.number}"},
+        organization_id=row.organization_id,
         link=provider_link(row.organization_id),
         actor_id=actor,
     )
