@@ -26,7 +26,7 @@ All notable changes to this project are documented here. The format follows
 - All pages are generated per request (a nonce must not repeat) and are not cached.
 - Dashboards: queries that ran once per audit or loaded whole lists are now grouped counts.
 - Darker warning, success and error colours; links inside texts are underlined; progress bars
-  have a name.
+  have a name; the raw evidence of a vulnerability can be scrolled by keyboard.
 
 ### Fixed
 - `DELETE /auth/sso/link` had no rate limit.

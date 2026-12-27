@@ -49,7 +49,8 @@ Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
   - `DELETE /auth/sso/link` had no rate limit;
   - the report form showed raw keys instead of the names of nine sections added since
     Sprint 08;
-  - an address that does not exist showed an untranslated page.
+  - an address that does not exist showed an untranslated page;
+  - the raw evidence of a vulnerability could not be scrolled by keyboard.
 - **No existing test was removed or weakened.** `test_risks.py`, the E2E specs and the others
   got additions only.
 
@@ -93,15 +94,20 @@ once, a separate database server, the pilot's machine.
 | `tests/test_csp_reports.py` (size, limits, nothing personal in the log) | **PASS** 13/13 |
 | `tests/test_route_guards.py` (every write endpoint, every answer) | **PASS** |
 | `tests/test_dashboards_volume.py` (constant number of queries, right figures; the measurement runs on request) | **PASS** |
-| Full backend suite (four parallel parts, one database each) | **PASS** 1025 passed, 54 skipped |
+| Full backend suite (four parallel parts, one database each) | **PASS** 1025 passed, 54 skipped (CI, with S3, ClamAV, Vault and nginx: 1033 passed, 46 skipped, coverage 91%) |
 | All concurrency suites (`CA_RUN_CONCURRENCY=1`) | **PASS** 37/37 |
 | ruff, ruff format, mypy | **PASS** |
 | Migration 0020: upgrade, `alembic check`, downgrade 0019, re-upgrade | **PASS** |
 | Web tsc, eslint, build | **PASS** |
 | Vitest | **PASS** 173/173 |
-| Full E2E suite with the enforced policy (local, real stack; PDF/A validation off: veraPDF not installed locally, on in CI) | **INCOMPLETE**: running on the final code |
+| Full E2E suite with the enforced policy (local, real stack; PDF/A validation off: veraPDF not installed locally, on in CI) | **PASS** 121/121, no violation of the policy |
 
-CI: **INCOMPLETE**, runs after the push.
+**CI runs of this sprint**
+
+| Run | Commit | Result |
+|---|---|---|
+| 52122797254 | `aab3466` | API **PASS** (1033 passed, 46 skipped; concurrency 37/37), Keycloak, web, agent, Docker builds and release images **PASS**; E2E cancelled by the next push |
+| 52125370424 | `a6e6586` | all jobs green: API **PASS**, Keycloak **PASS**, E2E **PASS** 121/121 with PDF/A validation, web, agent, Docker builds and release images **PASS** |
 
 ## 7. Still open
 
