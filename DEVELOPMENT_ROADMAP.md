@@ -112,7 +112,7 @@ the organisation whose provider signed them in. Connections are tested, then app
 second administrator. "SSO required" per organisation; "My sessions" for everybody.
 Verified with Keycloak; other providers need a real tenant (R75).
 
-### Sprint 14 — Following a client's risks across audits 🟡 awaiting acceptance (see docs/sprints/SPRINT_14.md)
+### Sprint 14 — Following a client's risks across audits ✅ accepted (see docs/sprints/SPRINT_14.md)
 Open risks enter the client's own list when an audit is completed. The client records what
 it did and shares chosen risks with the next audit, whose team rates them again; the list
 shows the level in every audit. Accepted risks expire at their review date. Closes R60.
