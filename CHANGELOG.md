@@ -4,6 +4,38 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.14.0] — 2026-12-27 — Sprint 14: following a client's risks across audits
+
+### Added
+- Migration `0019`: the client's risk list (`CRK-nnn`), one assessment per audit, updates,
+  shares with audits, append-only events; a nullable origin on audit risks; the trigger
+  `client_risk_guard`.
+- When an audit is completed, the open risks of its shared register enter the client's
+  list. A client administrator brings in the audits completed before.
+- Between audits the owner records progress, proposes a date and declares the treatment
+  done ("not verified"). A client administrator decides dates, and changes the owner, the
+  plan and the due date. No client action changes a level.
+- "Review by" dates of accepted risks count: reminders 30 and 7 days before, then
+  "acceptance expired". Nothing reopens by itself.
+- A client administrator shares chosen risks with a running audit. Its team takes them over
+  as unrated risks; the new assessment goes to the same `CRK` entry.
+- Change over time per risk (only the four levels are compared), a mark for a different
+  methodology, "same risk" marks that can be undone, the list as an HTML record (RO/EN).
+- Web (RO/EN): the page "Risks" for client members, "From earlier audits" in the audit's
+  "Risks" tab, the risks that stay open shown before an audit is completed.
+- Report "Risk register", template version 3: the earlier level and what the client declared.
+- Eight notification kinds, four client dashboard counters, daily reminders
+  (`client-risks-daily`).
+- Tests: `test_client_risks.py`, `test_client_risk_concurrency.py` (in CI), Vitest, E2E
+  `client-risks.spec.ts`.
+
+### Fixed
+- Treatment reminders were still sent for completed audits, to a page where nothing could
+  be recorded. They now come from the client's list.
+- Closing a risk that was never rated failed with an internal error (since 0.9.0). The API
+  now answers 422 `risk.rating_required`, and the page does not offer it.
+- A change to an audit risk now checks again, under lock, that the audit is still open.
+
 ## [0.13.0] — 2026-12-27 — Sprint 13: single sign-on (OIDC) per organisation
 
 ### Added

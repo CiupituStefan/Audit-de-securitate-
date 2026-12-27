@@ -20,12 +20,12 @@ import {
   type PublishedMethodology,
   type Rating,
   type RiskDetail,
-  type RiskLevel,
   type RiskRegister,
   type RiskStatus,
   type Suggestion,
   type Treatment,
 } from "@/lib/risk";
+import type { SeenEntry } from "@/lib/client-risk";
 import type { UserRef } from "@/lib/types";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -36,6 +36,8 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useAction } from "@/components/operations/use-action";
+import { EarlierLevels } from "./carried-risks";
+import { LevelBadge } from "./level-badge";
 
 type T = ReturnType<typeof useTranslations<"Risks">>;
 const tk = (t: T, key: string, params?: Record<string, string | number>) => t(key as Parameters<T>[0], params as never);
@@ -55,16 +57,6 @@ export interface AuditRisksProps {
   clientView: boolean;
   meId: string;
   today: string;
-}
-
-export function LevelBadge({ level }: { level: RiskLevel | null | undefined }) {
-  const t = useTranslations("Risks");
-  if (!level) return <span className="text-xs text-muted-foreground">{t("notRated")}</span>;
-  return (
-    <span className={`inline-flex rounded px-1.5 py-0.5 text-xs font-medium ${LEVEL_CLASS[level]}`} data-level={level}>
-      {tk(t, `levels.${level}`)}
-    </span>
-  );
 }
 
 function RatingText({ rating }: { rating: Rating | null }) {
@@ -472,6 +464,7 @@ function RiskPanel(props: AuditRisksProps & { risk: RiskDetail; defn: Methodolog
           <dd>{risk.due_date ?? "—"}</dd>
           {risk.closed_reason ? (<><dt className="text-muted-foreground">{t("closedReason")}</dt><dd className="break-words">{risk.closed_reason}</dd></>) : null}
         </dl>
+        {risk.origin ? <Origin risk={risk} origin={risk.origin} /> : null}
         <Sources {...props} />
         {!clientView && canManage && !closed ? (
           <>
@@ -486,6 +479,24 @@ function RiskPanel(props: AuditRisksProps & { risk: RiskDetail; defn: Methodolog
         {!clientView && risk.ratings.length > 0 ? <Ratings risk={risk} /> : null}
       </CardContent>
     </Card>
+  );
+}
+
+/** Sprint 14: the entry of the client's list this risk assesses again. */
+function Origin({ risk, origin }: { risk: RiskDetail; origin: SeenEntry }) {
+  const t = useTranslations("ClientRisks");
+  return (
+    <section className="flex flex-col gap-2 rounded-md border p-3" aria-labelledby="origin-title" data-testid="risk-origin">
+      <h3 id="origin-title" className="font-medium">
+        {t("originTitle", { entry: origin.label })}
+      </h3>
+      <EarlierLevels entry={origin} />
+      {risk.origin_id ? (
+        <Link href={`/app/client-risks/${risk.origin_id}`} className="text-sm text-primary hover:underline">
+          {t("openEntry")}
+        </Link>
+      ) : null}
+    </section>
   );
 }
 
@@ -697,7 +708,8 @@ function MoveRisk({ risk, auditId }: AuditRisksProps & { risk: RiskDetail }) {
   const t = useTranslations("Risks");
   const locale = useLocale() as Loc;
   const { busy, error, run } = useAction();
-  const targets = RISK_TRANSITIONS[risk.status].filter((s) => !(risk.status === "IDENTIFIED" && s === "ASSESSED"));
+  // Nothing before the first rating: the API refuses every status for an unrated risk.
+  const targets = risk.inherent ? RISK_TRANSITIONS[risk.status] : [];
   const [to, setTo] = useState<RiskStatus | "">(targets[0] ?? "");
   const [note, setNote] = useState("");
   if (targets.length === 0) return null;

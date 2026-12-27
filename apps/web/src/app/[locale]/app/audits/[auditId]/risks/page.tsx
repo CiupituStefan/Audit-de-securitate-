@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { load, loadAudit } from "@/lib/audit-data";
+import type { SharedEntry } from "@/lib/client-risk";
 import type { HistoryEntry, PublishedMethodology, RiskDetail, RiskRegister, Suggestion } from "@/lib/risk";
 import { getSession } from "@/lib/server-api";
 import type { UserRef } from "@/lib/types";
 import { AuditHeader } from "@/components/audits/audit-header";
 import { AuditRisks } from "@/components/risks/audit-risks";
+import { CarriedRisks } from "@/components/risks/carried-risks";
 import { Alert } from "@/components/ui/alert";
 
 type Props = PageProps<"/[locale]/app/audits/[auditId]/risks">;
@@ -51,6 +53,8 @@ export default async function AuditRisksPage({ params, searchParams }: Props) {
       : Promise.resolve(null),
     register && canManage ? load<UserRef[]>(`${base}/client-contacts`, locale) : Promise.resolve(null),
   ]);
+  // Sprint 14: what the client shared from its own list, for the audit's team.
+  const carried = clientView ? null : await load<SharedEntry[]>(`${base}/client-risks`, locale);
   const failed = (!reg.ok && reg.status !== 404) || (detail && !detail.ok && detail.status !== 404);
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
@@ -63,6 +67,8 @@ export default async function AuditRisksPage({ params, searchParams }: Props) {
       {failed ? (
         <Alert variant="error">{t("loadError")}</Alert>
       ) : (
+        <>
+        <CarriedRisks auditId={audit.id} items={carried?.ok ? carried.data : []} canPick={canManage && !!register} running={!closed} />
         <AuditRisks
           auditId={audit.id}
           register={register}
@@ -78,6 +84,7 @@ export default async function AuditRisksPage({ params, searchParams }: Props) {
           meId={session?.user.id ?? ""}
           today={new Date().toISOString().slice(0, 10)}
         />
+        </>
       )}
     </div>
   );

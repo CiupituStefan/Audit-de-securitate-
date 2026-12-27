@@ -184,6 +184,15 @@ class AuditRisk(UUIDPrimaryKey, Timestamps, Base):
             name="fk_audit_risks_register_tenant",
             ondelete="CASCADE",
         ),
+        # Sprint 14: the entry of the client's list this risk assesses again. The same
+        # client organisation, and once per audit.
+        ForeignKeyConstraint(
+            ["origin_client_risk_id", "client_organization_id"],
+            ["client_risks.id", "client_risks.organization_id"],
+            name="fk_audit_risks_origin",
+            ondelete="RESTRICT",
+        ),
+        UniqueConstraint("audit_id", "origin_client_risk_id", name="uq_audit_risks_origin"),
         UniqueConstraint("audit_id", "number", name="uq_audit_risks_number"),
         UniqueConstraint("id", "audit_id", "client_organization_id", name="uq_audit_risks_tenant"),
         CheckConstraint("version >= 1", name="version_positive"),
@@ -248,6 +257,7 @@ class AuditRisk(UUIDPrimaryKey, Timestamps, Base):
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     idempotency_key: Mapped[str | None] = mapped_column(String(100))
     due_notified_on: Mapped[date | None] = mapped_column(Date)
+    origin_client_risk_id: Mapped[uuid.UUID | None] = mapped_column()
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
     )

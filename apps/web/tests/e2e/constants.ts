@@ -31,6 +31,8 @@ export const CONTEST_ADMIN_EMAIL = "platform.contest@e2e.example.com";
 export const RETENTION_ADMIN_EMAIL = "platform.retention@e2e.example.com";
 /** Sprint 13: administrator of the single sign-on suite (independent MFA enrolment). */
 export const SSO_ADMIN_EMAIL = "platform.sso@e2e.example.com";
+/** Sprint 14: administrator of the client-risks suite (independent MFA enrolment). */
+export const CLIENT_RISK_ADMIN_EMAIL = "platform.crisk@e2e.example.com";
 /** Sprint 13: the test identity provider (apps/api/tests/fake_idp.py); test values. */
 export const IDP_PORT = 9400;
 export const IDP_ISSUER = `http://127.0.0.1:${IDP_PORT}`;

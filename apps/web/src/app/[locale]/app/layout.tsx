@@ -1,3 +1,4 @@
+import { clientRiskMemberships } from "@/lib/client-risk";
 import { libraryMemberships } from "@/lib/library";
 import { retentionMemberships } from "@/lib/retention";
 import { ssoMemberships } from "@/lib/sso";
@@ -45,6 +46,8 @@ export default async function AppLayout({ children, params }: LayoutProps<"/[loc
     ...(auditManagerMemberships(user.memberships).length > 0 ? [{ href: "/app/questionnaires", label: "questionnaires" } as const] : []),
     // Sprint 09: risk methodologies (same authors as questionnaire templates; the API re-checks).
     ...(auditManagerMemberships(user.memberships).length > 0 ? [{ href: "/app/risk-methodologies", label: "riskMethodologies" } as const] : []),
+    // Sprint 14: the client's risks across audits (its members; the API re-checks).
+    ...(clientRiskMemberships(user.memberships).length > 0 ? [{ href: "/app/client-risks", label: "clientRisks" } as const] : []),
     // Sprint 10: the client's document library (client admins and users; the API re-checks).
     ...(libraryMemberships(user.memberships).length > 0 ? [{ href: "/app/documents", label: "documents" } as const] : []),
     // Sprint 12: retention, holds and disposal (administrators; the API re-checks).

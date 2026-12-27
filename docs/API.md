@@ -992,3 +992,45 @@ Other changes:
   organisation has a connection;
 - notification kinds `sso_approval_required`, `sso_activated`, `sso_disabled`,
   `sso_expiring`, `sso_failures`, `sso_recovery_used` and `sso_linked`.
+
+## Sprint 14 — a client's risks across audits
+
+Full description: `docs/sprints/SPRINT_14.md`.
+
+**The client's list** (`/organizations/{org_id}/client-risks`; permission `client_risk:read`:
+every member of the client; `client_risk:manage`: `client_admin`; 404 for non-members).
+Writes carry the entry's `version`; an outdated one gets 409.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/` | entries with their latest level, audits to bring in, running audits (the last two for administrators) |
+| GET | `/record?locale=ro\|en` | the list as an HTML file |
+| POST | `/import` | manage; `{audit_id}` → `{count}`; a completed audit of this client |
+| POST | `/share` | manage; `{audit_id, entry_ids}` → `{count}`; a running audit of this client |
+| GET | `/{id}` | the entry with assessments, updates, shares and history |
+| PATCH | `/{id}` | manage; `{version, owner_user_id?, treatment_plan?, due_date?}` |
+| POST | `/{id}/updates` | the owner or manage; `{version, kind, body, proposed_due_date?}`; kinds `progress`, `due_date`, `done`, `reopen` |
+| POST | `/{id}/updates/{update_id}/decision` | manage; `{version, decision: apply\|decline, note?}`; declining needs a note |
+| POST | `/{id}/merge` | manage; `{version, into_id}`; the entry kept must hold the most recent assessment |
+| POST | `/{id}/unmerge` | manage; `{version}` |
+| POST | `/{id}/shares/{share_id}/withdraw` | manage; until the team uses it |
+
+**The audit's team**
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/audits/{id}/client-risks` | what the client shared with this audit; another firm is not named |
+| POST | `/audits/{id}/client-risks/{share_id}/pick` | permission to manage the audit's risks; creates an unrated risk linked to the entry |
+| GET | `/audits/{id}/risk-register/before-completion` | risks that stay open, unrated risks, shared entries not taken over |
+
+Other changes:
+
+- audit risks gain `origin` (the earlier levels and declarations) and, for the client only,
+  `origin_id`;
+- closing an unrated risk answers 422 `risk.rating_required` instead of failing;
+- completing an audit fills the client's list in the same transaction;
+- dashboards gain `client_risks_open`, `client_risks_high`, `client_risks_overdue` and
+  `client_risks_acceptance_expired` for client members;
+- notification kinds `client_risks_received`, `client_risk_assigned`, `client_risk_due`,
+  `client_risk_update`, `client_risk_owner_missing`, `client_risks_shared`,
+  `risk_acceptance_expiring` and `risk_acceptance_expired`.

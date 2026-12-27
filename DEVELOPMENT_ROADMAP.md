@@ -18,7 +18,7 @@ A module is marked done only when it works against real data and has automated t
 | 9 | Technical audit engine | ✅ hybrid engine: gate, signed tasks, cloud scanner + local agent (mTLS), 7 low-impact profiles, evidence, emergency stop (Sprint 04) · ⬜ Greenbone (INCOMPLETE), agent auto-update | 6 |
 | 10 | Compliance assessment engine | 🟡 compliance assessments per control with six statuses, applicability from the approved scope and append-only history; versioned catalogue (Sprint 06, 06.1) · questionnaire answers linked to controls as information for the auditor (Sprint 08) · ⬜ full content of licensed standards (identifiers only) | 5 |
 | 11 | Vulnerability management | ✅ rule-based findings with human review (Sprint 04); NVD / KEV / EPSS, CVE–asset correlation with review, risk model, remediation, retest, four-eyes exceptions (Sprint 05); agent software inventory, EPSS import (Sprint 05.1); report integration (Sprint 06); remediation lifecycle (Sprint 07) · formal contestation of findings with an independent decision, evidence, due dates and a report gate (Sprint 11) · ⬜ de-duplication across audits | 6 |
-| 12 | Risk assessment engine | ✅ explainable versioned risk model for vulnerabilities (Sprint 05, 05.1) · organisational risk register: versioned frozen methodologies (likelihood × impact matrix), one register per audit, inherent and residual ratings by the auditor, sources as evidence only, four-eyes acceptance above the threshold, client owner updates, heat maps and report (Sprint 09) · ⬜ cross-audit register, quantitative analysis | 5 |
+| 12 | Risk assessment engine | ✅ explainable versioned risk model for vulnerabilities (Sprint 05, 05.1) · organisational risk register: versioned frozen methodologies (likelihood × impact matrix), one register per audit, inherent and residual ratings by the auditor, sources as evidence only, four-eyes acceptance above the threshold, client owner updates, heat maps and report (Sprint 09) · the client's own list followed across audits, acceptance expiry (Sprint 14) · ⬜ quantitative analysis | 5 |
 | 13 | AI document analysis | ⬜ | 7 |
 | 14 | Report generation | ✅ frozen snapshots, templates A–D, RO/EN HTML and PDF/A, four-eyes approval, versions and corrections, async rendering (Sprint 06, 06.1) | 7 |
 | 15 | Digital signature integration | 🟡 signature provider interface, independent DSS validation, EU trusted lists (Sprint 06.1–06.3) · ⬜ a real qualified provider (QTSP contract needed, R24) | 8 |
@@ -112,13 +112,17 @@ the organisation whose provider signed them in. Connections are tested, then app
 second administrator. "SSO required" per organisation; "My sessions" for everybody.
 Verified with Keycloak; other providers need a real tenant (R75).
 
+### Sprint 14 — Following a client's risks across audits 🟡 awaiting acceptance (see docs/sprints/SPRINT_14.md)
+Open risks enter the client's own list when an audit is completed. The client records what
+it did and shares chosen risks with the next audit, whose team rates them again; the list
+shows the level in every audit. Accepted risks expire at their review date. Closes R60.
+
 ### Remaining work (not started unless stated)
 - **Needs an external resource** (cannot be completed in the repository): a real QTSP
   (R24), real Entra ID, Google Workspace and Okta tenants for SSO (R75), an SMTP provider and domain (R32, R36), a second host (R8, R39), the Vault
   custody ceremony (stages C–H), independent archive account (R38).
 - **Needs a product decision:** read access after a team suspension (R50); review of
-  the starter questionnaire by a qualified person (R55); review of the starter risk methodology (R57) and of the example retention periods (R69); a cross-audit
-  risk register (R60).
+  the starter questionnaire by a qualified person (R55); review of the starter risk methodology (R57) and of the example retention periods (R69).
 - **Not started:** AI document analysis (Phase 7); SIEM export; legal pages; Greenbone
   integration (INCOMPLETE since Sprint 04); agent auto-update.
 

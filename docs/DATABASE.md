@@ -745,7 +745,6 @@ and content already deleted does not come back.
 
 ## Changes in revision `0018` (Sprint 13)
 
-Alembic head: **`0018`**.
 
 | Object | Purpose |
 |---|---|
@@ -767,3 +766,24 @@ the listed status steps and freezes a version once it leaves the draft.
 
 **Downgrade to `0017`** closes the open SSO sessions, then drops connections and links.
 People sign in with their password; those without one use "Forgot your password?".
+
+## Changes in revision `0019` (Sprint 14)
+
+Alembic head: **`0019`**.
+
+| Object | Purpose |
+|---|---|
+| `client_risks` | the client's list. `number` is unique per organisation (`CRK-nnn`); status OPEN, DECLARED_DONE, ACCEPTED or CLOSED; `merged_into_id` marks the same risk; `version` for optimistic locking |
+| `client_risk_assessments` | what one audit concluded about an entry: level (inherent, residual, the one that counts), outcome, methodology version. One per audit risk; append-only |
+| `client_risk_updates` | progress, proposed dates, declarations; at most one open date proposal per entry |
+| `client_risk_shares` | entries shown to an audit. `seen` keeps what the team saw when the audit ended |
+| `client_risk_events` | history; append-only |
+| `audit_risks.origin_client_risk_id` | the entry this risk assesses again; unique per audit, null for all others |
+
+The trigger `client_risk_guard` refuses DELETE and TRUNCATE, freezes the origin of an entry,
+and accepts a status given by an audit only when the latest assessment says so. Role classes:
+`client_risk_assessments` and `client_risk_events` are APPEND_ONLY; the other three NO_DELETE.
+
+**Downgrade to `0018`** drops the lists with their history. The audits' registers stay
+complete, and a client administrator can bring them in again after an upgrade, but progress,
+declarations and "same risk" marks are lost.

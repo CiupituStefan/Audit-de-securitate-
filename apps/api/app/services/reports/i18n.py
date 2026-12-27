@@ -376,6 +376,34 @@ TEXT: dict[str, dict[str, str]] = {
     "sec.risks": {"ro": "Riscuri identificate", "en": "Identified risks"},
     "sec.risk_treatment": {"ro": "Tratarea riscurilor", "en": "Risk treatment"},
     "sec.risk_summary": {"ro": "Riscuri organizaționale", "en": "Organisational risks"},
+    # Sprint 14: risks carried over from the client's list
+    "sec.risk_carried": {
+        "ro": "Riscuri urmărite din audituri anterioare",
+        "en": "Risks followed from earlier audits",
+    },
+    "risk.carried.note": {
+        "ro": "Riscurile de mai jos au mai fost evaluate. Se compară numai cele patru "
+        "niveluri, nu probabilitățile sau impactul: metodologiile pot diferi. Ce a declarat "
+        "clientul între audituri nu a fost verificat înaintea acestui audit.",
+        "en": "The risks below were assessed before. Only the four levels are compared, not "
+        "likelihood or impact: the methodologies may differ. What the client declared "
+        "between audits was not verified before this audit.",
+    },
+    "risk.carried.none": {
+        "ro": "Niciun risc preluat dintr-un audit anterior.",
+        "en": "No risk was carried over from an earlier audit.",
+    },
+    "risk.carried.nothing": {"ro": "nimic declarat", "en": "nothing declared"},
+    "risk.change.lower": {"ro": "mai scăzut", "en": "lower"},
+    "risk.change.same": {"ro": "la fel", "en": "the same"},
+    "risk.change.higher": {"ro": "mai ridicat", "en": "higher"},
+    "risk.declared.progress": {"ro": "progres", "en": "progress"},
+    "risk.declared.due_date": {"ro": "termen nou propus", "en": "new date proposed"},
+    "risk.declared.done": {"ro": "tratare declarată încheiată", "en": "treatment declared done"},
+    "risk.declared.reopen": {"ro": "tratare reluată", "en": "treatment resumed"},
+    "col.earlier_level": {"ro": "Nivel anterior", "en": "Earlier level"},
+    "col.level_now": {"ro": "Nivel în acest audit", "en": "Level in this audit"},
+    "col.declared": {"ro": "Declarat de client", "en": "Declared by the client"},
     "risk.disclaimer": {
         "ro": "Probabilitatea și impactul fiecărui risc au fost alese de auditor, iar nivelul "
         "este citit din matricea metodologiei de mai jos. Sursele (vulnerabilități, "

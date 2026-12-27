@@ -108,6 +108,10 @@ class Permission(StrEnum):
     # connection into use takes two different administrators (service and database).
     SSO_MANAGE = "sso:manage"  # write, test, disable; linked identities
     SSO_APPROVE = "sso:approve"  # as the second person
+    # Sprint 14 — the client's risks across audits. Organisation-level rights in client
+    # organisations; the owner of a risk records progress with risk:respond.
+    CLIENT_RISK_READ = "client_risk:read"
+    CLIENT_RISK_MANAGE = "client_risk:manage"  # owner, plan, dates; share with an audit
 
 
 ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
@@ -181,6 +185,8 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.RETENTION_READ,
             Permission.SSO_MANAGE,
             Permission.SSO_APPROVE,
+            Permission.CLIENT_RISK_READ,
+            Permission.CLIENT_RISK_MANAGE,
         }
     ),
     Role.CLIENT_USER: frozenset(
@@ -196,9 +202,17 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.QUESTIONNAIRE_ANSWER,
             Permission.RISK_RESPOND,
             Permission.DOCUMENT_MANAGE,
+            Permission.CLIENT_RISK_READ,
         }
     ),
-    Role.VIEWER: frozenset({Permission.ORG_READ, Permission.AUDIT_READ, Permission.ASSET_READ}),
+    Role.VIEWER: frozenset(
+        {
+            Permission.ORG_READ,
+            Permission.AUDIT_READ,
+            Permission.ASSET_READ,
+            Permission.CLIENT_RISK_READ,
+        }
+    ),
 }
 
 # Roles allowed in each organisation kind (auditor roles only in provider orgs).
@@ -266,6 +280,8 @@ CLIENT_ONLY_PERMISSIONS: frozenset[Permission] = frozenset(
         Permission.DOCUMENT_SHARE,
         Permission.FINDING_CONTEST,
         Permission.RETENTION_READ,
+        Permission.CLIENT_RISK_READ,
+        Permission.CLIENT_RISK_MANAGE,
     }
 )
 

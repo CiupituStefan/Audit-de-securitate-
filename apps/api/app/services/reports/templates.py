@@ -16,6 +16,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.core.client_risks import compare
 from app.core.reports import ReportKind
 from app.services.reports.i18n import t
 
@@ -1141,6 +1142,41 @@ def sec_risk_treatment(c: Context) -> list[Block]:
     return blocks
 
 
+def sec_risk_carried(c: Context) -> list[Block]:
+    """Sprint 14 (risk-register template v3): the earlier level of each risk the client
+    shared from its own list, and what it declared since."""
+    reg: dict[str, Any] | None = c.snapshot.get("risk_register")
+    blocks: list[Block] = [h(1, c.t("sec.risk_carried"))]
+    carried = [r for r in reg["risks"] if r.get("earlier")] if reg else []
+    if not carried:
+        return [*blocks, p(c.t("risk.carried.none"))]
+    rows = []
+    for r in carried:
+        before = r["earlier"]["assessments"][-1]
+        now = (r["residual"] or r["inherent"] or {}).get("level")
+        level = c.t(f"risk.level.{now}") if now else c.t("risk.none")
+        if now:
+            level += f" ({c.t('risk.change.' + compare(before['level'], now).value)})"
+        rows.append(
+            [
+                f"{r['label']} — {r['title']} ({r['earlier']['label']})",
+                f"{c.t('risk.level.' + before['level'])} ({before['assessed_on']})",
+                level,
+                "; ".join(
+                    f"{u['on']}, {c.t('risk.declared.' + u['kind'])}: {u['body']}"
+                    for u in r["earlier"]["updates"]
+                )
+                or c.t("risk.carried.nothing"),
+            ]
+        )
+    head = [c.t(f"col.{k}") for k in ("org_risk", "earlier_level", "level_now", "declared")]
+    return [
+        *blocks,
+        p(c.t("risk.carried.note"), "warning"),
+        table(head, rows, widths=[2.4, 1.4, 1.6, 3.0]),
+    ]
+
+
 def sec_risk_summary(c: Context) -> list[Block]:
     """Short risk section of the compliance report (template v3)."""
     reg: dict[str, Any] | None = c.snapshot.get("risk_register")
@@ -1421,6 +1457,9 @@ TEMPLATES[("risk_register", 2)] = _with_section(
     sec_library_documents,
 )
 
+TEMPLATES[("risk_register", 3)] = _with_section(
+    TEMPLATES[("risk_register", 2)], 3, "risk_treatment", "risk_carried", sec_risk_carried
+)
 TEMPLATES[("technical", 2)] = _with_section(
     TEMPLATES[("technical", 1)], 2, "remediation", "contestations", sec_contestations
 )
@@ -1433,7 +1472,7 @@ CURRENT_TEMPLATE: dict[ReportKind, tuple[str, int]] = {
     ReportKind.TECHNICAL: ("technical", 2),
     ReportKind.COMPLIANCE: ("compliance", 4),
     ReportKind.EVIDENCE_ANNEX: ("evidence_annex", 1),
-    ReportKind.RISK_REGISTER: ("risk_register", 2),
+    ReportKind.RISK_REGISTER: ("risk_register", 3),
 }
 
 

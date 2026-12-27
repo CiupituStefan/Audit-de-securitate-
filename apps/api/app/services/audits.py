@@ -25,6 +25,7 @@ from app.schemas.audits import OrgRef, UserRef
 from app.services import contestations, testing_gate
 from app.services.audit import Outcome, record_event
 from app.services.engagement_access import AuditAccess
+from app.services.risks import following
 
 # Provider roles that can lead or be responsible for an audit.
 AUDITOR_ROLES: frozenset[Role] = frozenset({Role.ORG_ADMIN, Role.LEAD_AUDITOR, Role.AUDITOR})
@@ -167,6 +168,10 @@ def apply_transition(
     audit.status_changed_at = utcnow()
     if target == AuditStatus.CANCELLED:
         audit.cancellation_reason = reason
+    if target in TERMINAL_STATUSES:
+        # Sprint 14: the client's list takes in what the audit concluded, or nothing at
+        # all: the same transaction.
+        following.on_audit_end(db, audit)
     log_audit_event(
         db,
         access,

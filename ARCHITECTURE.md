@@ -413,3 +413,21 @@ Full description: `docs/sprints/SPRINT_13.md`.
   session opens; the API reads it as `auth.memberships`.
 - **Browser.** `/api/v1/auth/sso/callback` is reached through the web proxy, on the same
   site as the pages. The proxy forwards a `Location` only if it stays on that site.
+
+## Sprint 14 — a client's risks across audits
+
+Full description: `docs/sprints/SPRINT_14.md`.
+
+- **Core.** `app/core/client_risks.py`: statuses, comparison of levels, reminder steps. The
+  web mirror is `src/lib/client-risk.ts`.
+- **Services.** `app/services/risks/following.py`: intake, work between audits, sharing,
+  taking over, the change over time, reminders. `following_record.py`: the HTML record.
+- **Two owners, two records.** The audit's register belongs to the audit and freezes with
+  it. The list belongs to the client and refers to the register. An assessment is copied
+  once, in the transaction that completes the audit (`on_audit_end`); nothing is written
+  back.
+- **What a team sees** is computed while the audit runs and stored in the share
+  (`seen`) when it ends.
+- **Locks.** The client's advisory lock comes first, then the entries. A change to an audit
+  risk reads the audit's status again after locking the register, so completion never
+  misses one.

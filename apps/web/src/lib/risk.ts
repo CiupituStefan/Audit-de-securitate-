@@ -7,6 +7,7 @@
  * and an impact: the API reads the level from the frozen matrix and is the source of
  * truth. Nothing here computes a level from a vulnerability, a finding or an answer.
  */
+import type { SeenEntry } from "./client-risk";
 import type { UserRef } from "./types";
 
 export const RISK_LEVELS = ["low", "medium", "high", "critical"] as const;
@@ -195,6 +196,9 @@ export interface Risk {
   sources: RiskSource[];
   pending_acceptance: Acceptance | null;
   open_proposals: number;
+  /** Sprint 14: this risk assesses again an entry of the client's list. */
+  origin_id?: string | null;
+  origin?: SeenEntry | null;
 }
 
 export interface RiskDetail extends Risk {

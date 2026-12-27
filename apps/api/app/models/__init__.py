@@ -11,6 +11,13 @@ from app.models.audit import (
     ProviderClientLink,
 )
 from app.models.audit_event import AuditEvent
+from app.models.client_risk import (
+    ClientRisk,
+    ClientRiskAssessment,
+    ClientRiskEvent,
+    ClientRiskShare,
+    ClientRiskUpdate,
+)
 from app.models.compliance import (
     ComplianceCatalog,
     ComplianceCatalogControl,
@@ -160,6 +167,11 @@ __all__ = [
     "CalendarAttendee",
     "CalendarEvent",
     "CalendarEventHistory",
+    "ClientRisk",
+    "ClientRiskAssessment",
+    "ClientRiskEvent",
+    "ClientRiskShare",
+    "ClientRiskUpdate",
     "ComplianceAssessment",
     "ComplianceCatalog",
     "ComplianceCatalogControl",

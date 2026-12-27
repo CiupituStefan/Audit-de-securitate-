@@ -151,6 +151,33 @@ has the final say.
 - **The "Risk register" report** contains the methodology, the inherent and residual
   heat maps, the risks and their treatment; the compliance report has a risk summary.
 
+### The organisation's risks, from one audit to the next (the "Risks" menu)
+
+For the members of a client organisation.
+
+- **What it holds.** When an audit is completed, the open risks of its shared register enter
+  the organisation's list, with a number of their own (`CRK-001`). For audits completed
+  earlier, the organisation's administrator uses "Add to the list".
+- **Between audits.** The owner of a risk records progress, proposes a new date or declares
+  the treatment done. The administrator accepts or declines the proposed date and can
+  change the owner, the date and the plan.
+- **The level** changes only through an audit team. "Treatment declared done" means that the
+  organisation says so; no auditor has verified it yet.
+- **Accepted risks** expire at their review date. You get a message 30 and 7 days before. A
+  new acceptance is given only in an audit.
+- **The next audit.** The administrator ticks the risks, chooses the audit and presses
+  "Share". A risk can be withdrawn until the team takes it over. The audit firm does not see
+  the rest of the list, and another audit firm's name is not shown to it.
+- **The level in each audit** is on the page of the risk, with the date and the methodology.
+  When two audits described the same risk, the administrator can mark them as the same; the
+  mark can be undone.
+- **"Download the list"** saves it as an HTML file.
+
+For the audit team: the risks shared by the client are in the "Risks" tab, under "From
+earlier audits". "Take into this audit" creates an unrated risk, which you rate with the
+audit's methodology. Before completion, the audit's page shows which risks stay open and
+which ones you did not take over; the list informs, it does not block.
+
 ### Document library
 
 - **The library** (the "Documents" menu; client administrators and client users): keep
@@ -323,4 +350,4 @@ Each user sees only the dashboards of their role, computed by the server:
 - A person's data cannot be erased or anonymised on request, and a client's data cannot be exported in one step.
 - There is no external calendar and no push notifications.
 - Questionnaire templates cannot be imported or exported; answers are not scored.
-- The risk register is per audit (it does not span audits); there is no quantitative analysis (monetary loss).
+- The client organisation cannot add risks by itself, without an audit; there is no quantitative risk analysis (monetary loss).

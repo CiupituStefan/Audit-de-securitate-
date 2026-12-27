@@ -98,6 +98,10 @@ celery_app.conf.update(
             "task": "app.worker.sso_daily",
             "schedule": crontab(hour=5, minute=13),
         },
+        "client-risks-daily": {
+            "task": "app.worker.client_risks_daily",
+            "schedule": crontab(hour=5, minute=29),
+        },
         "operations-maintenance": {
             "task": "app.worker.operations_maintenance",
             "schedule": crontab(minute="*/15"),
@@ -273,6 +277,18 @@ def sso_daily() -> dict[str, int]:
 
     with get_sessionmaker()() as db:
         return {"reminders": remind(db), "attempts": purge_attempts(db)}
+
+
+@celery_app.task(name="app.worker.client_risks_daily")  # type: ignore[untyped-decorator]
+def client_risks_daily() -> int:
+    """Sprint 14: treatments due, acceptances to review, owners who left."""
+    from datetime import date
+
+    from app.db.session import get_sessionmaker
+    from app.services.risks.following import remind
+
+    with get_sessionmaker()() as db:
+        return remind(db, date.today())
 
 
 @celery_app.task(name="app.worker.rescan_quarantined")  # type: ignore[untyped-decorator]

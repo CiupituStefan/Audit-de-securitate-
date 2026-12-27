@@ -88,6 +88,9 @@ TABLE_CLASSES: dict[str, str] = {
     "retention_events": APPEND_ONLY,
     # Sprint 13: every step of a single sign-on connection and of a linked identity
     "sso_events": APPEND_ONLY,
+    # Sprint 14: what each audit concluded, and every step of a followed risk
+    "client_risk_assessments": APPEND_ONLY,
+    "client_risk_events": APPEND_ONLY,
     # state machines guarded by triggers: updated, never deleted
     "report_versions": NO_DELETE,
     "report_signatures": NO_DELETE,
@@ -131,6 +134,10 @@ TABLE_CLASSES: dict[str, str] = {
     # Sprint 13: connections closed, identities removed (trigger-frozen), never deleted
     "sso_connections": NO_DELETE,
     "sso_identities": NO_DELETE,
+    # Sprint 14: entries closed or merged, shares ended, notes frozen (trigger)
+    "client_risks": NO_DELETE,
+    "client_risk_updates": NO_DELETE,
+    "client_risk_shares": NO_DELETE,
     # written by migrations only
     "alembic_version": READ_ONLY,
     # R27 watchdog baselines: recorded by the migrator (db-grants), never by the

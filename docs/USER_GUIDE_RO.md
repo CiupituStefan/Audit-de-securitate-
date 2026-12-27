@@ -156,6 +156,33 @@ dar serverul are ultimul cuvânt.
   și reziduale, riscurile și tratarea lor; raportul de conformitate are un rezumat al
   riscurilor.
 
+### Riscurile organizației, de la un audit la altul (meniul „Riscuri”)
+
+Pentru membrii organizației client.
+
+- **Ce conține.** Când un audit se încheie, riscurile rămase deschise din registrul
+  partajat intră în lista organizației, cu un număr propriu (`CRK-001`). Pentru auditurile
+  încheiate mai demult, administratorul organizației folosește „Adaugă în listă”.
+- **Între audituri.** Responsabilul unui risc consemnează progresul, propune un termen nou
+  sau declară tratarea încheiată. Administratorul acceptă sau refuză termenul propus și
+  poate schimba responsabilul, termenul și planul.
+- **Nivelul** îl schimbă doar o echipă de audit. „Tratare declarată încheiată” înseamnă că
+  organizația spune asta; un auditor nu a verificat încă.
+- **Riscurile acceptate** expiră la data de revizuire. Primiți mesaje cu 30 și cu 7 zile
+  înainte. O nouă acceptare se face doar într-un audit.
+- **Următorul audit.** Administratorul bifează riscurile, alege auditul și apasă „Arată
+  riscuri”. Le poate retrage până când echipa le preia. Firma de audit nu vede restul
+  listei, iar numele altei firme de audit nu îi este arătat.
+- **Nivelul în fiecare audit** apare pe pagina riscului, cu data și metodologia. Dacă două
+  audituri au descris același risc, administratorul le poate marca drept același risc;
+  marcajul se poate anula.
+- **„Descarcă lista”** salvează lista ca fișier HTML.
+
+Pentru echipa de audit: riscurile arătate de client apar în fila „Riscuri”, la „Din audituri
+anterioare”. „Preia în acest audit” creează un risc neevaluat, pe care îl evaluați cu
+metodologia auditului. Înainte de finalizare, pagina auditului arată ce riscuri rămân
+deschise și ce nu ați preluat; lista informează, nu blochează.
+
 ### Biblioteca de documente
 
 - **Biblioteca** (meniul „Documente”; administratorii și utilizatorii clientului):
@@ -336,4 +363,4 @@ Fiecare utilizator vede doar panourile rolului său, calculate de server:
 - Datele unei persoane nu pot fi șterse sau anonimizate la cerere, iar datele unui client nu pot fi exportate dintr-o dată.
 - Nu există calendar extern și nici notificări push.
 - Șabloanele de chestionare nu pot fi importate sau exportate; răspunsurile nu sunt punctate.
-- Registrul de riscuri este per audit (nu acoperă mai multe audituri); analiza cantitativă (pierderi monetare) nu există.
+- Organizația client nu poate adăuga singură riscuri, fără un audit; analiza cantitativă a riscurilor (pierderi monetare) nu există.

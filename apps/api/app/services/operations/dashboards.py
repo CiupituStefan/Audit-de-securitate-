@@ -57,6 +57,7 @@ from app.models import (
 from app.services import contestations
 from app.services.library import engagement as lib_eng
 from app.services.retention import views as retention_views
+from app.services.risks import following
 from app.services.risks import register as risk_svc
 from app.services.sso import common as sso
 
@@ -512,6 +513,8 @@ def client(db: Session, auth: Auth) -> tuple[dict[str, int], dict[str, list[dict
         **retention_views.client_counters(db, _orgs(auth, {Role.CLIENT_ADMIN})),
         # Sprint 13: single sign-on, for the client's administrators.
         **sso.dashboard_counters(db, _orgs(auth, {Role.CLIENT_ADMIN}), auth.user.id),
+        # Sprint 14: the organisation's risks across audits.
+        **following.dashboard_counters(db, orgs),
     }
     items = {
         "audits": [

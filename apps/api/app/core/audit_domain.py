@@ -238,6 +238,15 @@ class NotificationKind(StrEnum):
     SSO_FAILURES = "sso_failures"
     SSO_RECOVERY_USED = "sso_recovery_used"  # password sign-in where SSO is required
     SSO_LINKED = "sso_linked"  # to the account's owner
+    # Sprint 14 — a client's risks across audits.
+    CLIENT_RISKS_RECEIVED = "client_risks_received"  # an audit ended with open risks
+    CLIENT_RISK_ASSIGNED = "client_risk_assigned"
+    CLIENT_RISK_DUE = "client_risk_due"
+    CLIENT_RISK_UPDATE = "client_risk_update"  # declared done, or a new date to decide
+    CLIENT_RISK_OWNER_MISSING = "client_risk_owner_missing"
+    CLIENT_RISKS_SHARED = "client_risks_shared"  # to the lead auditor
+    RISK_ACCEPTANCE_EXPIRING = "risk_acceptance_expiring"
+    RISK_ACCEPTANCE_EXPIRED = "risk_acceptance_expired"
 
 
 class DomainVerificationStatus(StrEnum):

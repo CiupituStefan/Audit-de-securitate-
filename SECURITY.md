@@ -1009,3 +1009,25 @@ PASS.
 - **What people see.** The start answer depends on the address's domain only; a failure
   gives one general message. The reason is in the audit log and, for a test, on the page.
 - **Residual risks:** R73–R78.
+
+## Sprint 14 — a client's risks across audits
+
+- **Levels come from audit teams only.** A level exists only in the append-only assessments
+  written when an audit is completed. No request of the client's API has a field for a
+  level or an acceptance (unknown fields are refused), and the database trigger
+  `client_risk_guard` lets an entry become accepted or closed, or reopen after that, only
+  when its latest assessment says so.
+- **One audit firm never sees another's work by itself.** The list belongs to the client. A
+  team sees only the entries a client administrator shared with that audit. An earlier
+  level given by another firm is shown without the firm, the audit or the methodology.
+- **After the audit** its team keeps what it saw on that day. Nothing the client does later
+  reaches it.
+- **Permissions** (server side): `client_risk:read` for all members of the client,
+  `client_risk:manage` for `client_admin`. The owner of a risk may record updates on it.
+  Provider roles and platform administrators have neither.
+- **Isolation.** Composite foreign keys tie entries, assessments, updates and shares to one
+  organisation. Other tenants get 404. An SSO session sees only its own organisation.
+- **History.** `client_risk_assessments` and `client_risk_events` are append-only; entries,
+  updates and shares cannot be deleted (trigger and database role).
+- **Audit log** records the action, the entry's number and the audit, never the texts.
+- **Residual risks:** R79–R81.

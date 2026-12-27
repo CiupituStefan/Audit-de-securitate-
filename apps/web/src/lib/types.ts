@@ -484,6 +484,15 @@ export const NOTIFICATION_KINDS = [
   "sso_failures",
   "sso_recovery_used",
   "sso_linked",
+  // Sprint 14 — a client's risks across audits
+  "client_risks_received",
+  "client_risk_assigned",
+  "client_risk_due",
+  "client_risk_update",
+  "client_risk_owner_missing",
+  "client_risks_shared",
+  "risk_acceptance_expiring",
+  "risk_acceptance_expired",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

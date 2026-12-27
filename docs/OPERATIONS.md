@@ -2128,3 +2128,24 @@ No rebuild or redeployment of the pilot images is needed.
 - **CI.** `tests/test_sso_concurrency.py` runs with the other concurrency suites. The job
   "Single sign-on with Keycloak" starts Keycloak pinned by digest (`infra/ci/IMAGES.md`). To
   run it elsewhere: `CA_TEST_KEYCLOAK_URL` and `CA_TEST_KEYCLOAK_ADMIN_PASSWORD`.
+
+## 34. Sprint 14 — a client's risks across audits
+
+- **Migration.** Revision `0019`. Deploy order, unchanged: backup; `alembic upgrade head`
+  (migrator role); `python -m app.cli db-grants`; start the API, the worker and beat.
+  Rollback: `alembic downgrade 0018` drops the lists (`docs/DATABASE.md`).
+- **After the upgrade** the lists are empty. Audits completed from now on fill them. For the
+  earlier ones, a client administrator opens "Risks" and uses "Add to the list", audit by
+  audit. Nothing is brought in without that.
+- **Scheduled work:** `client-risks-daily`, 05:29 UTC. It reminds the owner 7 days before a
+  due date and once after it, and 30 and 7 days before an acceptance ends and once after it.
+  Administrators are told about what is late or expired, and when an owner is no longer an
+  active member. Each reminder is sent once; running the job again repeats nothing.
+- **First run after the upgrade:** accepted risks of running audits whose "Review by" date
+  has already passed are reported once, to the owner and the lead auditor.
+- **"A risk is missing from the list."** Check, in this order: the audit is completed, not
+  cancelled; its register was shared with the client; the risk was rated and not closed;
+  for an audit completed before the upgrade, somebody brought it in.
+- **"The audit team does not see our risks."** That is the rule: a client administrator
+  shares them with the running audit.
+- **CI.** `tests/test_client_risk_concurrency.py` runs with the other concurrency suites.

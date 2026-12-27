@@ -30,7 +30,7 @@ from fastapi import status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.audit_domain import NotificationKind, TeamRole
+from app.core.audit_domain import TERMINAL_STATUSES, NotificationKind, TeamRole
 from app.core.rbac import Permission
 from app.core.reports import ComplianceStatus
 from app.core.risks import (
@@ -120,7 +120,7 @@ def link(audit: Audit) -> str:
     return f"/app/audits/{audit.id}/risks"
 
 
-def _event(
+def log_event(
     db: Session,
     reg: RiskRegister,
     action: str,
@@ -188,7 +188,7 @@ def create_register(
     )
     db.add(reg)
     db.flush()
-    _event(
+    log_event(
         db,
         reg,
         "create",
@@ -214,7 +214,7 @@ def share(
     reg.shared_at = utcnow()
     reg.shared_by_user_id = actor
     reg.version += 1
-    _event(
+    log_event(
         db,
         reg,
         "share",
@@ -356,7 +356,7 @@ def create_risk(
     )
     db.add(r)
     db.flush()
-    _event(
+    log_event(
         db,
         reg,
         "create",
@@ -394,7 +394,7 @@ def update_risk(
     for k in changed:
         setattr(r, k, values[k])
     r.version += 1
-    _event(
+    log_event(
         db,
         reg,
         "update",
@@ -468,7 +468,7 @@ def rate(
     from_status = r.status
     if kind == "inherent" and r.status == RiskStatus.IDENTIFIED:
         r.status = RiskStatus.ASSESSED
-    _event(
+    log_event(
         db,
         reg,
         f"rate_{kind}",
@@ -500,7 +500,9 @@ def transition(
     if target not in RISK_TRANSITIONS[current]:
         raise err("risk.invalid_transition", current=current.value, target=target.value)
     note = _clean(note)
-    if target == RiskStatus.ASSESSED and r.inherent_level is None:
+    # Closing too (Sprint 14): a risk nobody rated stays internal to the team, and the
+    # database refuses any other status for it.
+    if r.inherent_level is None:
         raise err("risk.rating_required", UNPROCESSABLE)
     if target == RiskStatus.TREATMENT_PLANNED:
         missing = [k for k in ("treatment", "owner_user_id", "due_date") if getattr(r, k) is None]
@@ -516,7 +518,7 @@ def transition(
         r.closed_reason = note
     r.status = target
     r.version += 1
-    _event(
+    log_event(
         db,
         reg,
         "status",
@@ -626,7 +628,7 @@ def add_source(
     db.add(s)
     db.flush()
     # The link is evidence only: the risk's ratings, level and status are untouched.
-    _event(
+    log_event(
         db,
         reg,
         "source_add",
@@ -645,7 +647,7 @@ def remove_source(
         return
     s.removed_at = utcnow()
     s.removed_by_user_id = actor
-    _event(
+    log_event(
         db,
         reg,
         "source_remove",
@@ -781,7 +783,7 @@ def _withdraw_pending(
     if p is None:
         return
     p.status = AcceptanceStatus.WITHDRAWN
-    _event(
+    log_event(
         db,
         reg,
         "acceptance_withdrawn",
@@ -845,7 +847,7 @@ def request_acceptance(
     )
     db.add(acc)
     db.flush()
-    _event(
+    log_event(
         db,
         reg,
         "acceptance_request",
@@ -888,7 +890,7 @@ def _accept(
     current = r.status
     r.status = RiskStatus.ACCEPTED
     r.version += 1
-    _event(
+    log_event(
         db,
         reg,
         "status",
@@ -927,7 +929,7 @@ def decide_acceptance(
     acc.decided_by_user_id = actor
     acc.decided_at = utcnow()
     acc.decision_note = note
-    _event(
+    log_event(
         db,
         reg,
         "acceptance_decision",
@@ -1006,7 +1008,7 @@ def client_update(
     )
     db.add(u)
     db.flush()
-    _event(
+    log_event(
         db,
         reg,
         f"client_{kind.value}",
@@ -1055,7 +1057,7 @@ def review_update(
         if u.proposed_due_date is not None:
             r.due_date = u.proposed_due_date
         r.version += 1
-        _event(
+        log_event(
             db,
             reg,
             "update",
@@ -1073,7 +1075,7 @@ def review_update(
     u.reviewed_by_user_id = actor
     u.reviewed_at = utcnow()
     u.review_note = note
-    _event(
+    log_event(
         db,
         reg,
         "client_update_review",
@@ -1157,12 +1159,15 @@ def level_counts(risks: list[AuditRisk]) -> dict[str, int]:
 def snapshot_section(db: Session, audit: Audit) -> dict[str, Any] | None:
     """The risk register for the report snapshot: assessed risks only, with the frozen
     methodology; ``None`` when the audit has no register."""
+    from app.services.risks.following import origins
+
     reg = register_of(db, audit)
     if reg is None:
         return None
     v = version_of(db, reg)
     risks = risks_of(db, reg, client=True)
     srcs = sources_of(db, [r.id for r in risks])
+    carried = origins(db, audit)
     owners = {
         u.id: u.full_name
         for u in db.scalars(
@@ -1218,6 +1223,8 @@ def snapshot_section(db: Session, audit: Audit) -> dict[str, Any] | None:
                 "due_date": r.due_date.isoformat() if r.due_date else None,
                 "status": r.status.value,
                 "sources": [{"kind": s.kind.value, "label": s.label} for s in srcs.get(r.id, [])],
+                # Sprint 14: the entry of the client's list this risk assesses again.
+                "earlier": carried.get(r.id),
             }
             for r in risks
         ],
@@ -1270,12 +1277,16 @@ def due_reminders(db: Session, today: date) -> int:
     sent = 0
     rows = db.scalars(
         select(AuditRisk)
+        .join(Audit, Audit.id == AuditRisk.audit_id)
         .where(
             AuditRisk.status.in_([RiskStatus.TREATMENT_PLANNED, RiskStatus.IN_TREATMENT]),
             AuditRisk.due_date.is_not(None),
             AuditRisk.due_date <= today + timedelta(days=1),
+            # Sprint 14: once the audit has ended nobody can act in its register; the
+            # client's own list sends the reminders.
+            Audit.status.not_in(list(TERMINAL_STATUSES)),
         )
-        .with_for_update(skip_locked=True)
+        .with_for_update(skip_locked=True, of=AuditRisk)
     )
     for r in rows:
         if r.due_notified_on == r.due_date:

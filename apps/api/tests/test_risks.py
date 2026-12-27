@@ -571,7 +571,7 @@ def test_report_sections_escape_text_and_show_the_frozen_matrix(reg: Reg, db: Se
     # current: each is the Sprint 09 template plus the client library documents section.
     assert ("compliance", 2) in rtpl.TEMPLATES and ("compliance", 1) in rtpl.TEMPLATES
     assert rtpl.CURRENT_TEMPLATE[rtpl.ReportKind.COMPLIANCE] == ("compliance", 4)
-    assert rtpl.CURRENT_TEMPLATE[rtpl.ReportKind.RISK_REGISTER] == ("risk_register", 2)
+    assert rtpl.CURRENT_TEMPLATE[rtpl.ReportKind.RISK_REGISTER] == ("risk_register", 3)
     for new, old in (
         (("compliance", 4), ("compliance", 3)),
         (("risk_register", 2), ("risk_register", 1)),

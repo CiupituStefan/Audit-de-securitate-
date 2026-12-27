@@ -10,6 +10,7 @@ from app.api.routes import (
     audit_team,
     audits,
     auth,
+    client_risks,
     compliance,
     contestations,
     conversations,
@@ -51,6 +52,8 @@ api_router.include_router(questionnaires.template_router)
 api_router.include_router(questionnaires.router)
 api_router.include_router(risks.methodology_router)
 api_router.include_router(risks.router)
+api_router.include_router(client_risks.router)
+api_router.include_router(client_risks.audit_router)
 api_router.include_router(library.library_router)
 api_router.include_router(library.router)
 api_router.include_router(contestations.router)

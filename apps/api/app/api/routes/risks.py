@@ -42,6 +42,7 @@ from app.models import (
     RiskSource,
 )
 from app.schemas.audits import UserRef
+from app.schemas.client_risks import SeenEntry
 from app.schemas.operations import HistoryOut
 from app.schemas.risks import (
     AcceptanceIn,
@@ -78,6 +79,7 @@ from app.services import contestations
 from app.services.audit import record_event
 from app.services.engagement_access import AuditAccess, active_role_in, load_audit_access
 from app.services.operations.common import idempotency_key
+from app.services.risks import following
 from app.services.risks import methodologies as meth
 from app.services.risks import register as reg_svc
 
@@ -358,6 +360,11 @@ def _register(db: Session, access: AuditAccess, *, lock: bool = False) -> RiskRe
     reg = reg_svc.register_of(db, access.audit, lock=lock)
     if reg is None or (_client_view(access) and reg.status != RegisterStatus.SHARED):
         raise not_found()
+    if lock:
+        # The audit may have ended while this request waited for the register (Sprint 14:
+        # its risks are then already in the client's list).
+        db.refresh(access.audit)
+        _writable(access)
     return reg
 
 
@@ -429,6 +436,10 @@ def _risk_outs(db: Session, access: AuditAccess, risks: list[AuditRisk]) -> list
     refs = svc.user_refs(db, uids)
     # Sprint 11: badge only; the level never changes because a source is contested.
     contested = contestations.open_targets(db, risks[0].audit_id) if risks else set()
+    # Sprint 14: the entry of the client's list a risk assesses again.
+    carried = (
+        following.origins(db, access.audit) if any(r.origin_client_risk_id for r in risks) else {}
+    )
     out = []
     for r in risks:
         srcs = sources.get(r.id, [])
@@ -476,6 +487,8 @@ def _risk_outs(db: Session, access: AuditAccess, risks: list[AuditRisk]) -> list
                     _acceptance_out(pending[r.id], refs) if r.id in pending else None
                 ),
                 open_proposals=proposals.get(r.id, 0),
+                origin_id=r.origin_client_risk_id if client else None,
+                origin=SeenEntry.model_validate(carried[r.id]) if r.id in carried else None,
             )
         )
     return out

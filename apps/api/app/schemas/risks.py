@@ -24,6 +24,7 @@ from app.core.risks import (
     UpdateStatus,
 )
 from app.schemas.audits import UserRef
+from app.schemas.client_risks import SeenEntry
 from app.schemas.common import ApiModel
 
 ShortText = Field(default=None, max_length=4000)
@@ -248,6 +249,9 @@ class RiskOut(ApiModel):
     sources: list[SourceOut]
     pending_acceptance: AcceptanceOut | None
     open_proposals: int
+    # Sprint 14: this risk assesses again an entry of the client's list.
+    origin_id: uuid.UUID | None = None  # for the client only
+    origin: SeenEntry | None = None
 
 
 class RiskDetail(RiskOut):
