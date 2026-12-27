@@ -63,7 +63,7 @@ Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 |---|---|
 | `tests/test_client_risks.py` (what enters, roles, no level from the client, two audits, two firms, isolation, "same risk", acceptances, reminders, report, record, database rules, log) | **PASS** 20/20 |
 | `tests/test_client_risk_concurrency.py` (completion, import, sharing and taking over at once; two updates) | **PASS** 2/2 |
-| Full backend suite (four parallel parts, one database each) | **PASS** 987 passed, 52 skipped |
+| Full backend suite (four parallel parts, one database each) | **PASS** 987 passed, 52 skipped (CI, with S3, ClamAV, Vault and nginx: 995 passed, 44 skipped, coverage 91%) |
 | All concurrency suites (`CA_RUN_CONCURRENCY=1`) | **PASS** 36/36 |
 | ruff, ruff format, mypy | **PASS** |
 | Migration 0019: upgrade, `alembic check`, downgrade 0018, re-upgrade | **PASS** |
@@ -76,7 +76,7 @@ Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 
 | Run | Commit | Result |
 |---|---|---|
-| to be added | | after the push |
+| 52060814405 | `b4c8163` | all jobs green: API **PASS** (995 passed, 44 skipped, coverage 91%; concurrency 36/36), Keycloak **PASS** 3/3, E2E **PASS** 100/100 with PDF/A validation, web, agent, Docker builds and release images **PASS** |
 
 ## 5. Still open
 
