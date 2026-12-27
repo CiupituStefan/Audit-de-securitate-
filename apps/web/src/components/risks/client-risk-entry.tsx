@@ -223,7 +223,7 @@ export function ClientRiskEntry({ orgId, risk, others }: { orgId: string; risk: 
           <CardContent className="flex flex-col gap-3 text-sm">
             <p className="text-muted-foreground">{t("sameHelp")}</p>
             {risk.same_as.map((s) => (
-              <Link key={s.id} href={`/app/client-risks/${s.id}`} className="text-primary hover:underline">
+              <Link key={s.id} href={`/app/client-risks/${s.id}`} className="text-primary underline">
                 {s.label} · {s.title}
               </Link>
             ))}

@@ -295,7 +295,7 @@ function Hold({ h, base }: { h: LegalHold; base: string }) {
           {t(`holdStatuses.${h.status}`)}
         </Badge>
         <span>
-          {t(`scopes.${h.scope}`)}: {h.audit_id ? <Link href={`/app/audits/${h.audit_id}`} className="text-primary hover:underline">{h.subject}</Link> : h.subject}
+          {t(`scopes.${h.scope}`)}: {h.audit_id ? <Link href={`/app/audits/${h.audit_id}`} className="text-primary underline">{h.subject}</Link> : h.subject}
           {h.audit_id ? ` · ${h.client}` : ""}
         </span>
       </div>

@@ -92,7 +92,7 @@ export default async function FindingsPage({ params }: PageProps<"/[locale]/app/
                         <span key={r}>
                           {i > 0 ? ", " : ""}
                           {r.startsWith("https://") ? (
-                            <a href={r} rel="noopener noreferrer nofollow" target="_blank" className="text-primary hover:underline">
+                            <a href={r} rel="noopener noreferrer nofollow" target="_blank" className="text-primary underline">
                               {r}
                             </a>
                           ) : SAFE_REF.test(r) ? (

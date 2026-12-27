@@ -92,7 +92,7 @@ export function DocumentLibrary({
             <ul className="flex flex-col gap-1 text-sm">
               {approvals.map((a) => (
                 <li key={a.share.id}>
-                  <Link href={`/app/documents/${a.document_id}`} className="hover:underline">
+                  <Link href={`/app/documents/${a.document_id}`} className="underline">
                     {a.reference} · {a.title}
                   </Link>{" "}
                   <span className="text-muted-foreground">

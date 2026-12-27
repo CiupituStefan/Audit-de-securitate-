@@ -131,7 +131,8 @@ export default async function MatchPage({ params }: PageProps<"/[locale]/app/aud
             </dl>
             <details className="mt-2 text-xs">
               <summary className="cursor-pointer text-muted-foreground">{t("rawEvidence")}</summary>
-              <pre className="mt-1 max-h-64 overflow-auto rounded bg-muted/40 p-2 whitespace-pre-wrap break-all">{JSON.stringify(m.evidence, null, 2)}</pre>
+              {/* Reachable with the Tab key, so that it can be scrolled without a mouse. */}
+              <pre tabIndex={0} role="region" aria-label={t("rawEvidence")} className="mt-1 max-h-64 overflow-auto rounded bg-muted/40 p-2 whitespace-pre-wrap break-all">{JSON.stringify(m.evidence, null, 2)}</pre>
             </details>
           </CardContent>
         </Card>
@@ -359,7 +360,7 @@ export default async function MatchPage({ params }: PageProps<"/[locale]/app/aud
                       {doc.filename} <DisposedMark at={doc.disposed_at} />
                     </>
                   ) : doc.scan_status === "clean" ? (
-                    <a href={`/api/v1${base}/documents/${doc.id}/download`} className="text-primary hover:underline">
+                    <a href={`/api/v1${base}/documents/${doc.id}/download`} className="text-primary underline">
                       {doc.filename}
                     </a>
                   ) : (

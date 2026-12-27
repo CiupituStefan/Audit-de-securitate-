@@ -140,7 +140,7 @@ export default async function VulnerabilityIntelPage({ params, searchParams }: P
                   {listRes.data.items.map((v) => (
                     <tr key={v.id} className="border-t align-top">
                       <td className="px-3 py-2 font-mono whitespace-nowrap">
-                        <Link href={`/app/vulnerabilities/${v.cve_id}`} className="text-primary hover:underline">
+                        <Link href={`/app/vulnerabilities/${v.cve_id}`} className="text-primary underline">
                           {v.cve_id}
                         </Link>
                       </td>

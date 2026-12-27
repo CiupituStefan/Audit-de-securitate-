@@ -40,7 +40,8 @@ Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 - **Accessibility goes further than "the main pages":** the check follows the links each role
   can reach and opens one page of each kind. Up to 62 kinds for one role. Pages that nothing
   links to, and states that need a click (an open form, an error message), are covered only
-  where a test opens them; closed sections are opened before the check.
+  where a test opens them; closed sections are opened before the check. The signed-in
+  pages are checked at desktop width; the public ones also at 375 px.
 - **The checks change the look a little:** darker warning, success and error colours, and
   underlined links inside texts.
 - **A new development dependency:** `@axe-core/playwright` (MPL-2.0), used only by tests.

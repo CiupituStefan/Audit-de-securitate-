@@ -196,7 +196,7 @@ function TemplateCard({
           <li key={v.id} className="flex flex-wrap items-center gap-2">
             <Link
               href={`/app/questionnaires/${tpl.id}?v=${v.id}`}
-              className="hover:underline"
+              className="underline"
             >
               v{v.number} · {v.title[locale] ?? v.title.ro}
             </Link>

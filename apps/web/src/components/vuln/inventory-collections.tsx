@@ -50,7 +50,7 @@ export async function InventoryCollectionList({ items, auditLink = true }: { ite
               <dt className="text-muted-foreground">{t("invTask")}</dt>
               <dd className="font-mono">
                 {auditLink ? (
-                  <Link className="text-primary hover:underline" href={`/app/audits/${c.audit_id}/technical/tasks/${c.task_id}`}>
+                  <Link className="text-primary underline" href={`/app/audits/${c.audit_id}/technical/tasks/${c.task_id}`}>
                     {c.task_id.slice(0, 8)}
                   </Link>
                 ) : (

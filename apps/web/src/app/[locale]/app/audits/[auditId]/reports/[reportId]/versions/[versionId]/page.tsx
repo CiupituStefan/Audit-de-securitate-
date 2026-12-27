@@ -159,10 +159,10 @@ export default async function VersionPage({ params, searchParams }: Params) {
           <div className="mt-3 flex flex-wrap gap-3 text-sm">
             {final ? (
               <>
-                <a href={`/api/v1${path}/render?format=pdf`} className="text-primary hover:underline" data-testid="download-pdf">
+                <a href={`/api/v1${path}/render?format=pdf`} className="text-primary underline" data-testid="download-pdf">
                   {t("downloadPdf")}
                 </a>
-                <a href={`/api/v1${path}/render?format=html`} className="text-primary hover:underline">
+                <a href={`/api/v1${path}/render?format=html`} className="text-primary underline">
                   {t("downloadHtml")}
                 </a>
               </>
@@ -173,11 +173,11 @@ export default async function VersionPage({ params, searchParams }: Params) {
               </>
             ) : null}
             {isProvider ? (
-              <a href={`/api/v1${path}/snapshot`} className="text-primary hover:underline">
+              <a href={`/api/v1${path}/snapshot`} className="text-primary underline">
                 {t("downloadSnapshot")}
               </a>
             ) : null}
-            <Link href={`/app/audits/${audit.id}/reports/${reportId}/versions/${v.id}?verify=1`} className="text-primary hover:underline" data-testid="verify-link">
+            <Link href={`/app/audits/${audit.id}/reports/${reportId}/versions/${v.id}?verify=1`} className="text-primary underline" data-testid="verify-link">
               {t("verify")}
             </Link>
           </div>

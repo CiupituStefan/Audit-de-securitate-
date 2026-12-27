@@ -118,7 +118,7 @@ export function DisposalListView({ orgId, list }: { orgId: string; list: Disposa
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {i.client} ·{" "}
-                    <Link href={`/app/audits/${i.audit_id}`} className="hover:underline">
+                    <Link href={`/app/audits/${i.audit_id}`} className="underline">
                       {i.audit_reference}
                     </Link>{" "}
                     · {format.number(i.size_bytes)} B · {t("received", { date: day(i.stored_at) })} · {t("periodEnded", { from: day(i.period_from), to: day(i.eligible_at) })}

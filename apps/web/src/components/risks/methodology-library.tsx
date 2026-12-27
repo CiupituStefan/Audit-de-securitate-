@@ -137,7 +137,7 @@ function MethodologyCard({ m, orgName }: { m: Methodology; orgName?: string }) {
       <ul className="mt-2 flex flex-col gap-1 text-sm">
         {m.versions.map((v) => (
           <li key={v.id} className="flex flex-wrap items-center gap-2">
-            <Link href={`/app/risk-methodologies/${m.id}?v=${v.id}`} className="hover:underline">
+            <Link href={`/app/risk-methodologies/${m.id}?v=${v.id}`} className="underline">
               v{v.number} · {localized(v.title, locale)}
             </Link>
             <Badge variant={v.status === "PUBLISHED" ? "success" : v.status === "RETIRED" ? "neutral" : "warning"}>

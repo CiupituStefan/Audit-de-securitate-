@@ -212,7 +212,7 @@ export default async function CvePage({ params }: PageProps<"/[locale]/app/vulne
               {v.references.slice(0, 50).map((r, i) => (
                 <li key={i}>
                   {r.url && r.url.startsWith("https://") ? (
-                    <a href={r.url} rel="noopener noreferrer nofollow" target="_blank" className="text-primary hover:underline">
+                    <a href={r.url} rel="noopener noreferrer nofollow" target="_blank" className="text-primary underline">
                       {r.url}
                     </a>
                   ) : (

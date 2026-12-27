@@ -107,7 +107,7 @@ function RiskRefs({ auditId, items }: { auditId: string; items: OpenRiskRef[] })
       {items.map((r) => (
         <li key={r.id} className="flex flex-wrap items-center gap-2">
           <LevelBadge level={r.level} />
-          <Link href={`/app/audits/${auditId}/risks?rid=${r.id}`} className="break-words hover:underline">
+          <Link href={`/app/audits/${auditId}/risks?rid=${r.id}`} className="break-words underline">
             {r.label} · {r.title}
           </Link>
           <span className="text-xs text-muted-foreground">

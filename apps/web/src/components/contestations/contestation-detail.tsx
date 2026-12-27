@@ -51,7 +51,7 @@ export function ContestationDetail({ auditId, c, clientView, canUseLibrary, toda
         {due ? <span data-testid="contestation-due"> · {stage === "decision" ? t("decisionBy", { date: day(due) }) : t("responseBy", { date: day(due) })}</span> : null}
       </p>
       <p className="text-sm">
-        <Link href={targetHref(auditId, c)} className="text-primary hover:underline">
+        <Link href={targetHref(auditId, c)} className="text-primary underline">
           {t("openItem")}
         </Link>{" "}
         <span className="text-muted-foreground" data-testid="contestation-item">
@@ -80,7 +80,7 @@ export function ContestationDetail({ auditId, c, clientView, canUseLibrary, toda
                     {f.filename} <DisposedMark at={f.disposed_at} />
                   </>
                 ) : f.scan_status === "clean" ? (
-                  <a className="inline-flex items-center gap-1 hover:underline" href={`/api/v1${path}/files/${f.id}/download`}>
+                  <a className="inline-flex items-center gap-1 underline" href={`/api/v1${path}/files/${f.id}/download`}>
                     <Download className="size-3" aria-hidden /> {f.filename}
                   </a>
                 ) : (
@@ -92,7 +92,7 @@ export function ContestationDetail({ auditId, c, clientView, canUseLibrary, toda
             {c.documents.map((d) => (
               <li key={d.id} className="flex flex-wrap items-center gap-2 break-all">
                 <Badge>{t("fromLibrary")}</Badge>
-                <Link href={`/app/audits/${auditId}/documents`} className="hover:underline">
+                <Link href={`/app/audits/${auditId}/documents`} className="underline">
                   {d.reference} · {d.title} · v{d.version}
                 </Link>
                 <code className="text-[11px] text-muted-foreground">SHA-256 {d.sha256.slice(0, 16)}…</code>

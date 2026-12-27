@@ -83,7 +83,7 @@ export default async function OperationsDashboardPage({ params }: PageProps<"/[l
                           return (
                             <li key={i} className="py-1.5">
                               {auditId ? (
-                                <Link href={`/app/audits/${auditId}/operations`} className="hover:underline">
+                                <Link href={`/app/audits/${auditId}/operations`} className="underline">
                                   {text || auditId}
                                 </Link>
                               ) : (

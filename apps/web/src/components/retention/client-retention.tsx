@@ -55,7 +55,7 @@ export function ClientRetentionView({ data }: { data: ClientRetention }) {
             {data.holds.map((h) => (
               <li key={`${h.provider}-${h.label}`} className="flex flex-wrap items-center gap-2" data-testid="client-hold">
                 <Badge variant="danger">{h.label}</Badge>
-                {t(`scopes.${h.scope}`)}: {h.audit_id ? <Link href={`/app/audits/${h.audit_id}`} className="text-primary hover:underline">{h.subject}</Link> : h.subject}
+                {t(`scopes.${h.scope}`)}: {h.audit_id ? <Link href={`/app/audits/${h.audit_id}`} className="text-primary underline">{h.subject}</Link> : h.subject}
                 <span className="text-xs text-muted-foreground">
                   {h.provider} · {t("holdSince", { date: day(h.since) })}
                 </span>
