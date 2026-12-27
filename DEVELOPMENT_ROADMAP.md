@@ -106,7 +106,7 @@ and clients that take two people to lift, and disposal lists that delete content
 after a second administrator's approval, with a record for both sides. Deletion on S3 now
 removes every version of the object. Closes R64.
 
-### Sprint 13 — Single sign-on (OIDC) per organisation 🟡 delivered, awaiting acceptance (see docs/sprints/SPRINT_13.md)
+### Sprint 13 — Single sign-on (OIDC) per organisation ✅ accepted (see docs/sprints/SPRINT_13.md)
 Members sign in with the company account and the platform's authenticator, and reach only
 the organisation whose provider signed them in. Connections are tested, then approved by a
 second administrator. "SSO required" per organisation; "My sessions" for everybody.
