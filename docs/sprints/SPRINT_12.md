@@ -7,7 +7,7 @@ user ("Aprob Sprint 12") with the default answers Q1–Q6. Branch
 - Vault and the pilot were not touched. **Nothing was deleted in the pilot.**
 - The product is **not production-ready**.
 
-**Acceptance:** waiting for the user's decision.
+**Acceptance:** accepted by the user ("Accept Sprint 12") after CI run 52031709117 on `eaafe8a` (all jobs green).
 
 Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 
@@ -98,6 +98,7 @@ Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 | 52026524044 | `78e1b9e` | all jobs green except E2E, cancelled by the next push |
 | 52028204286 | `7d4040e` | **FAIL**: three older tests, run across midnight UTC (§3) |
 | 52029670696 | `cf47cb4` | API **PASS** (884 passed, 31 skipped; concurrency 26/26), E2E **PASS** 88/88 with PDF/A validation, web, agent and Docker builds **PASS**; "Release images" **FAIL**: Docker Hub could not be reached (`i/o timeout`) before anything was built. The same job passed on `78e1b9e` and `7d4040e` |
+| 52031709117 | `eaafe8a` | all jobs green: API **PASS** (884 passed, 31 skipped; concurrency 26/26), E2E **PASS** 88/88, release images **PASS** |
 
 ## 5. Still open
 

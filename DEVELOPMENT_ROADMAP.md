@@ -100,7 +100,7 @@ an upheld decision changes the item, through a closed list of changes. Due dates
 extension each, reminders, dashboards, a gate on report approval, technical and executive
 templates v2. Closes R51.
 
-### Sprint 12 — Data retention, legal hold and controlled disposal ⏳ delivered, waiting for acceptance (see docs/sprints/SPRINT_12.md)
+### Sprint 12 — Data retention, legal hold and controlled disposal ✅ accepted (see docs/sprints/SPRINT_12.md)
 A retention policy per provider approved by a second administrator, legal holds on audits
 and clients that take two people to lift, and disposal lists that delete content only
 after a second administrator's approval, with a record for both sides. Deletion on S3 now
