@@ -1,4 +1,5 @@
 import { expect, request, test, type Browser, type Page } from "@playwright/test";
+import { crawlAccessible } from "./a11y";
 import { API_URL, E2E_PASSWORD, VULN_ADMIN_EMAIL, WEB_URL } from "./constants";
 import { completeMfa } from "./mfa";
 import { totp } from "./totp";
@@ -283,5 +284,11 @@ test.describe.serial("Sprint 05 — vulnerability intelligence", () => {
       const res = await outsider.request.get(`/api/v1/${path}`);
       expect(res.status(), path).toBe(404);
     }
+  });
+
+  test("the pages of this module are accessible, in both languages", async () => {
+    test.setTimeout(300_000);
+    await crawlAccessible(lead, { only: /vulnerabilities|assets/, atLeast: 5 });
+    await crawlAccessible(client, { only: /vulnerabilities|assets/, atLeast: 4 });
   });
 });

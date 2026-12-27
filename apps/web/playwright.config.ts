@@ -6,7 +6,7 @@ import { defineConfig, devices } from "@playwright/test";
  * Override the database with E2E_DATABASE_URL.
  */
 const DB = process.env.E2E_DATABASE_URL ?? "postgresql+psycopg://cyberaudit:cyberaudit_dev@localhost:5432/cyberaudit_e2e";
-import { AGENT_GATEWAY_SECRET, API_PORT, CLIENT_RISK_ADMIN_EMAIL, CONTEST_ADMIN_EMAIL, DOC_ADMIN_EMAIL, E2E_PASSWORD, INTEL_ADMIN_EMAIL, REPORTS_ADMIN_EMAIL, OPS_ADMIN_EMAIL, FLOW_ADMIN_EMAIL, PLATFORM_ADMIN_EMAIL, QST_ADMIN_EMAIL, RETENTION_ADMIN_EMAIL, RISK_ADMIN_EMAIL, SSO_ADMIN_EMAIL, IDP_CLIENT_ID, IDP_CLIENT_SECRET, IDP_ISSUER, IDP_PORT, TECH_ADMIN_EMAIL, VULN_ADMIN_EMAIL, WEB_PORT } from "./tests/e2e/constants";
+import { A11Y_ADMIN_EMAIL, AGENT_GATEWAY_SECRET, API_PORT, CLIENT_RISK_ADMIN_EMAIL, CONTEST_ADMIN_EMAIL, CSP_LOG, DOC_ADMIN_EMAIL, E2E_PASSWORD, INTEL_ADMIN_EMAIL, REPORTS_ADMIN_EMAIL, OPS_ADMIN_EMAIL, FLOW_ADMIN_EMAIL, PLATFORM_ADMIN_EMAIL, QST_ADMIN_EMAIL, RETENTION_ADMIN_EMAIL, RISK_ADMIN_EMAIL, SSO_ADMIN_EMAIL, IDP_CLIENT_ID, IDP_CLIENT_SECRET, IDP_ISSUER, IDP_PORT, TECH_ADMIN_EMAIL, VULN_ADMIN_EMAIL, WEB_PORT } from "./tests/e2e/constants";
 
 const CLAMD_HOST = process.env.E2E_CLAMD_HOST ?? "127.0.0.1";
 const CLAMD_PORT = Number(process.env.E2E_CLAMD_PORT ?? 13311);
@@ -62,6 +62,7 @@ const apiEnv = {
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  globalTeardown: "./tests/e2e/csp-teardown.ts",
   fullyParallel: false,
   workers: 1,
   retries: process.env.CI ? 1 : 0,
@@ -97,11 +98,13 @@ export default defineConfig({
         `uv run python -m app.cli create-platform-admin --email ${RETENTION_ADMIN_EMAIL} --name "E2E Retention Admin" && ` +
         `uv run python -m app.cli create-platform-admin --email ${SSO_ADMIN_EMAIL} --name "E2E SSO Admin" && ` +
         `uv run python -m app.cli create-platform-admin --email ${CLIENT_RISK_ADMIN_EMAIL} --name "E2E Client Risk Admin" && ` +
+        `uv run python -m app.cli create-platform-admin --email ${A11Y_ADMIN_EMAIL} --name "E2E Accessibility Admin" && ` +
         // Sprint 05: real NVD / CISA KEV records (versioned fixtures, see tests/fixtures/vuln/README.md)
         // imported offline exactly like an air-gapped installation; no feed is contacted.
         "uv run python -m app.cli vuln-import --source nvd --file tests/fixtures/vuln/nvd_cve_2021_41773.json && " +
         "uv run python -m app.cli vuln-import --source kev --file tests/fixtures/vuln/cisa_kev_subset.json && " +
-        `uv run uvicorn app.main:app --port ${API_PORT}`,
+        // Sprint 15: the log is kept for the check in csp-teardown.ts.
+        `uv run uvicorn app.main:app --port ${API_PORT} 2>&1 | tee ${CSP_LOG}`,
       cwd: "../api",
       env: apiEnv,
       url: `http://127.0.0.1:${API_PORT}/api/v1/health/ready`,

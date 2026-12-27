@@ -4,6 +4,7 @@ import { getFormatter, getTranslations, setRequestLocale } from "next-intl/serve
 import { Link } from "@/i18n/navigation";
 import { getSession } from "@/lib/server-api";
 import { load } from "@/lib/audit-data";
+import { cspReportOnly } from "@/lib/csp";
 import type { AdminOrganization, AdminUser, AuditEvent, ProviderClientLinkInfo } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { CreateOrganizationForm, LinkForm, MfaResetButton, OrgActiveToggle, RevokeLinkButton, UserActiveToggle } from "@/components/admin/admin-actions";
@@ -234,6 +235,11 @@ export default async function AdminPage({ params, searchParams }: PageProps<"/[l
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
       <PageHeader title={t("title")} subtitle={t("subtitle")} />
+      {cspReportOnly() && (
+        <Alert variant="warning" data-testid="csp-report-only">
+          {t("cspReportOnly")}
+        </Alert>
+      )}
       <nav aria-label={t("title")} className="-mb-px flex gap-1 overflow-x-auto border-b">
         {TABS.map((x) => (
           <Link

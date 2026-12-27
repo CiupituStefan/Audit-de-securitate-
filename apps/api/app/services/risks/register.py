@@ -1235,25 +1235,20 @@ def open_counts_for_audits(db: Session, audit_ids: list[uuid.UUID]) -> dict[str,
     """Dashboard counters across audits."""
     if not audit_ids:
         return {"risks_open": 0, "risks_high": 0, "risk_treatments_overdue": 0}
-    rows = list(
-        db.scalars(
-            select(AuditRisk).where(
-                AuditRisk.audit_id.in_(audit_ids), AuditRisk.status.in_(OPEN_RISK)
-            )
-        )
-    )
-    today = date.today()
-    high = sum(
-        1 for r in rows if (lvl := effective_level(r)) is not None and LEVEL_ORDER[lvl.value] >= 2
-    )
-    overdue = sum(
-        1
-        for r in rows
-        if r.due_date is not None
-        and r.due_date < today
-        and r.status in (RiskStatus.TREATMENT_PLANNED, RiskStatus.IN_TREATMENT)
-    )
-    return {"risks_open": len(rows), "risks_high": high, "risk_treatments_overdue": overdue}
+    r = AuditRisk
+    high = [lvl for lvl in OrgRiskLevel if LEVEL_ORDER[lvl.value] >= 2]
+    total, high_n, overdue = db.execute(
+        select(
+            func.count(),
+            # as in ``effective_level``
+            func.count().filter(func.coalesce(r.residual_level, r.inherent_level).in_(high)),
+            func.count().filter(
+                r.due_date < date.today(),
+                r.status.in_([RiskStatus.TREATMENT_PLANNED, RiskStatus.IN_TREATMENT]),
+            ),
+        ).where(r.audit_id.in_(audit_ids), r.status.in_(OPEN_RISK))
+    ).one()
+    return {"risks_open": total, "risks_high": high_n, "risk_treatments_overdue": overdue}
 
 
 def pending_acceptances_for(db: Session, audit_ids: list[uuid.UUID]) -> int:

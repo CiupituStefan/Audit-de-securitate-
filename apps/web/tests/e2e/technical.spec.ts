@@ -1,5 +1,6 @@
 import { expect, request, test, type Browser, type Page } from "@playwright/test";
 import { TestAgent } from "./agent";
+import { crawlAccessible } from "./a11y";
 import { AGENT_GATEWAY_SECRET, API_URL, E2E_PASSWORD, TECH_ADMIN_EMAIL, WEB_URL } from "./constants";
 import { completeMfa } from "./mfa";
 import { totp } from "./totp";
@@ -400,5 +401,11 @@ test.describe.serial("technical audit engine", () => {
     const direct = await outsider.request.get(`/api/v1/audits/${auditId}/technical/tasks`);
     expect(direct.status()).toBe(404);
     await outsider.context().close();
+  });
+
+  test("the pages of this module are accessible, in both languages", async () => {
+    test.setTimeout(300_000);
+    await crawlAccessible(lead, { only: /technical/, atLeast: 4 });
+    await crawlAccessible(client, { only: /technical/, atLeast: 3 });
   });
 });

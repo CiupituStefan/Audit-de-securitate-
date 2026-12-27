@@ -236,7 +236,7 @@ def confirm_link(request: Request, auth: CurrentAuth, db: DB, ctx: Ctx) -> Respo
     return response
 
 
-@auth_router.delete("/link", status_code=status.HTTP_204_NO_CONTENT)
+@auth_router.delete("/link", status_code=status.HTTP_204_NO_CONTENT, dependencies=[SensitiveLimit])
 def refuse_link(request: Request, auth: CurrentAuth, db: DB) -> Response:
     token = request.cookies.get(LINK_COOKIE, "")
     if token:

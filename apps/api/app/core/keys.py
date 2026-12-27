@@ -95,6 +95,8 @@ def validate_production_key_material(settings: Settings, now: datetime | None = 
         "CA_TASK_SIGNING_KEY": settings.task_signing_key.get_secret_value(),
         "CA_AGENT_GATEWAY_SECRET": settings.agent_gateway_secret.get_secret_value(),
     }
+    for i, previous in enumerate(settings.encryption_previous_key_list, start=1):
+        secrets[f"CA_ENCRYPTION_PREVIOUS_KEYS (no. {i})"] = previous
     seen: dict[str, str] = {}
     for name, value in secrets.items():
         if value in seen:

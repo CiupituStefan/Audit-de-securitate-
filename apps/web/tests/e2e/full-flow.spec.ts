@@ -1,4 +1,5 @@
 import { expect, request, test, type Browser, type Page } from "@playwright/test";
+import { crawlAccessible } from "./a11y";
 import { API_URL, E2E_PASSWORD, FLOW_ADMIN_EMAIL, WEB_URL } from "./constants";
 import { totp } from "./totp";
 
@@ -319,4 +320,16 @@ test.describe.serial("Sprint 07.1 — one continuous engagement", () => {
     // The approved snapshot carries the verified finding.
     await expect(reviewer.getByText(/vulnerabilități confirmate 1, neconfirmate 0/)).toBeVisible();
   });
+
+  // Every page each role can reach; one test per role, because each takes minutes.
+  for (const [role, person, atLeast] of [
+    ["lead auditor", () => lead, 50],
+    ["reviewer", () => reviewer, 45],
+    ["client", () => client, 30],
+  ] as const) {
+    test(`the pages of the ${role} are accessible, in both languages`, async () => {
+      test.setTimeout(300_000);
+      await crawlAccessible(person(), { atLeast });
+    });
+  }
 });

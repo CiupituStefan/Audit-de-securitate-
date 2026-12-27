@@ -4,6 +4,34 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.15.0] — 2026-12-27 — Sprint 15: declared security gaps of the web application
+
+### Added
+- Content-Security-Policy with a nonce per request, enforced on every page; no
+  `unsafe-inline` or `unsafe-eval` for scripts. `CSP_REPORT_ONLY` switches to reporting; the
+  platform administrator sees when it is on.
+- `POST /security/csp-reports`: violation reports, limited in number and size, logged without
+  query strings, identifiers or page content.
+- Replacing `CA_ENCRYPTION_KEY`: `CA_ENCRYPTION_PREVIOUS_KEYS` (decrypt only) and the commands
+  `crypto-status` and `crypto-reencrypt`. Migration `0020` (one trigger function).
+- Accessibility check (axe, WCAG 2.2 A and AA) over every kind of page each role can reach, in
+  Romanian and English, and a keyboard check of the main flows, in the E2E suite. No
+  conformity is claimed.
+- Tests that fail for a write endpoint without a rate limit, a page or file answer without a
+  policy, a report section without a name in the interface, and a dashboard whose number of
+  queries grows with the number of audits.
+- A translated "page not found" page.
+
+### Changed
+- All pages are generated per request (a nonce must not repeat) and are not cached.
+- Dashboards: queries that ran once per audit or loaded whole lists are now grouped counts.
+- Darker warning, success and error colours; links inside texts are underlined; progress bars
+  have a name.
+
+### Fixed
+- `DELETE /auth/sso/link` had no rate limit.
+- The report form showed raw keys instead of the names of the sections added since Sprint 08.
+
 ## [0.14.0] — 2026-12-27 — Sprint 14: following a client's risks across audits
 
 ### Added

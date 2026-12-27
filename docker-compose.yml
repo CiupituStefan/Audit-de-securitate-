@@ -12,6 +12,8 @@ x-api-env: &api-env
   CA_DB_OWNER_ROLE: cyberaudit_owner
   CA_REDIS_URL: redis://redis:6379/0
   CA_ENCRYPTION_KEY: ${CA_ENCRYPTION_KEY:?set CA_ENCRYPTION_KEY in .env}
+  # Sprint 15: earlier keys, only while the key is being replaced (docs/OPERATIONS.md §35).
+  CA_ENCRYPTION_PREVIOUS_KEYS: ${CA_ENCRYPTION_PREVIOUS_KEYS:-}
   CA_COOKIE_SECURE: ${CA_COOKIE_SECURE:-false}
   CA_ALLOWED_ORIGINS: ${CA_ALLOWED_ORIGINS:-["http://localhost:3000"]}
   CA_SMTP_HOST: mailpit
@@ -175,6 +177,9 @@ services:
     environment:
       API_INTERNAL_URL: http://api:8000
       TRUSTED_PROXY_HOPS: "0" # the edge overwrites X-Forwarded-For with the socket address
+      # Sprint 15: "true" makes browsers report violations of the page policy without
+      # blocking them. For a short investigation only; administrators see a warning.
+      CSP_REPORT_ONLY: ${CSP_REPORT_ONLY:-false}
     # Not published: browsers must go through the edge proxy (see infra/edge/nginx.conf).
     expose: ["3000"]
     healthcheck:

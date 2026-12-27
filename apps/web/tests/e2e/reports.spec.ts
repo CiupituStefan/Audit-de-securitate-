@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { crawlAccessible } from "./a11y";
 import { E2E_PASSWORD, REPORTS_ADMIN_EMAIL, WEB_URL } from "./constants";
 import { completeMfa } from "./mfa";
 import { totp } from "./totp";
@@ -305,5 +306,11 @@ test.describe.serial("Sprint 06 — audit reporting", () => {
     await gen.getByRole("button", { name: "Generate version" }).click();
     await expect(lead.getByTestId("version-2").getByTestId("version-status")).toHaveText("Draft");
     await expect(lead.getByTestId("version-1").getByTestId("version-status")).toHaveText("Published");
+  });
+
+  test("the pages of this module are accessible, in both languages", async () => {
+    test.setTimeout(300_000);
+    await crawlAccessible(lead, { only: /reports|compliance/, atLeast: 4 });
+    await crawlAccessible(client, { only: /reports/, atLeast: 2 });
   });
 });

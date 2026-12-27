@@ -769,7 +769,6 @@ People sign in with their password; those without one use "Forgot your password?
 
 ## Changes in revision `0019` (Sprint 14)
 
-Alembic head: **`0019`**.
 
 | Object | Purpose |
 |---|---|
@@ -787,3 +786,16 @@ and accepts a status given by an audit only when the latest assessment says so. 
 **Downgrade to `0018`** drops the lists with their history. The audits' registers stay
 complete, and a client administrator can bring them in again after an upgrade, but progress,
 declarations and "same risk" marks are lost.
+
+## Changes in revision `0020` (Sprint 15)
+
+Alembic head: **`0020`**.
+
+No table or column changes. The function `sso_guard` is replaced: a new ciphertext in
+`sso_connections.client_secret_encrypted` is accepted only when the statement runs as the
+table owner, the transaction has set `cyberaudit.reencrypt = 'on'` and nothing else in the
+row changes. All its other rules are the same. Record the integrity baseline again after the
+migration (`python -m app.cli db-integrity-baseline`), as after any change to a trigger.
+
+**Downgrade to `0019`** restores the earlier function. Values already encrypted with a new
+key stay valid with that key.

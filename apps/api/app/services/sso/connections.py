@@ -61,7 +61,8 @@ def _write(row: SsoConnection, values: dict[str, Any], base: SsoConnection | Non
     if secret:
         encrypted: str | None = crypto.encrypt(secret)
     elif base is not None and (base.issuer, base.client_id) == (issuer, client_id):
-        encrypted = base.client_secret_encrypted
+        kept = base.client_secret_encrypted
+        encrypted = crypto.refresh(kept) if kept else None
     else:
         encrypted = None
     if encrypted is None:

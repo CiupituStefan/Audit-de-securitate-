@@ -1,3 +1,6 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 export const E2E_PASSWORD = "E2e-Demo-Passw0rd!";
 export const API_PORT = 8100;
 export const WEB_PORT = 3100;
@@ -33,6 +36,11 @@ export const RETENTION_ADMIN_EMAIL = "platform.retention@e2e.example.com";
 export const SSO_ADMIN_EMAIL = "platform.sso@e2e.example.com";
 /** Sprint 14: administrator of the client-risks suite (independent MFA enrolment). */
 export const CLIENT_RISK_ADMIN_EMAIL = "platform.crisk@e2e.example.com";
+/** Sprint 15: administrator of the accessibility suite (independent MFA enrolment). */
+export const A11Y_ADMIN_EMAIL = "platform.a11y@e2e.example.com";
+/** Sprint 15: the API's log, read at the end for policy violations, and the page of the deliberate one. */
+export const CSP_LOG = join(tmpdir(), "cyberaudit-e2e-api.log");
+export const CSP_PROBE = "/ro/csp-probe";
 /** Sprint 13: the test identity provider (apps/api/tests/fake_idp.py); test values. */
 export const IDP_PORT = 9400;
 export const IDP_ISSUER = `http://127.0.0.1:${IDP_PORT}`;

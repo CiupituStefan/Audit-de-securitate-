@@ -117,6 +117,12 @@ Open risks enter the client's own list when an audit is completed. The client re
 it did and shares chosen risks with the next audit, whose team rates them again; the list
 shows the level in every audit. Accepted risks expire at their review date. Closes R60.
 
+### Sprint 15 — Declared security gaps of the web application (see docs/sprints/SPRINT_15.md)
+A nonce-based Content-Security-Policy on every page, replacement of the encryption key by
+command, automated accessibility checks for every role in both languages, dashboards
+measured and repaired at a declared volume, and tests that refuse a write endpoint without a
+rate limit or a page without a policy.
+
 ### Remaining work (not started unless stated)
 - **Needs an external resource** (cannot be completed in the repository): a real QTSP
   (R24), real Entra ID, Google Workspace and Okta tenants for SSO (R75), an SMTP provider and domain (R32, R36), a second host (R8, R39), the Vault
@@ -132,7 +138,8 @@ shows the level in every audit. Accepted risks expire at their review date. Clos
 - Organisation & member administration UI; platform admin dashboard.
 - Notification centre (in-app + email), user preferences.
 - Security monitoring: alert rules (lockouts, denied spikes), log export (SIEM).
-- Nonce-based CSP for Next.js; rate limiting extended to all write endpoints.
+- ~~Nonce-based CSP for Next.js; rate limiting extended to all write endpoints~~ (done, kept
+  by tests since Sprint 15).
 
 ### Phase 3 — Audit project management
 Engagements between provider and client organisations; cross-tenant access only via an
@@ -165,4 +172,5 @@ report archive with integrity verification.
 
 ### Phase 9 — Production readiness
 Staging/production infrastructure as code, backups with tested restore, monitoring,
-penetration test, accessibility audit, performance testing, legal pages.
+penetration test, accessibility audit by a specialist (automated checks run since Sprint 15),
+performance testing on the production host, legal pages.

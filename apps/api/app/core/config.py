@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     # Secret used to derive the field-encryption key (Fernet) for MFA secrets etc.
     # Must be a urlsafe base64-encoded 32-byte key in staging/production.
     encryption_key: SecretStr = SecretStr(_DEV_PLACEHOLDER)
+    # Sprint 15: other keys accepted for reading only, comma separated, while the key above
+    # is being replaced (docs/OPERATIONS.md §35). Empty the rest of the time.
+    encryption_previous_keys: SecretStr | None = None
 
     # Sessions
     session_cookie_name: str = "ca_session"
@@ -84,6 +87,8 @@ class Settings(BaseSettings):
     # Administrator MFA resets: per administrator per hour.
     rate_limit_webhook_per_minute: int = 120  # Sprint 06.4: email provider callbacks
     rate_limit_mfa_reset_per_hour: int = Field(default=10, ge=1)
+    # Sprint 15: reports of the pages' Content-Security-Policy, per client address (no session).
+    rate_limit_csp_reports_per_minute: int = Field(default=30, ge=1)
 
     # MFA
     mfa_issuer: str = "CYBERAUDIT PRO"
@@ -340,6 +345,7 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "CA_ENCRYPTION_KEY must be a urlsafe base64-encoded 32-byte Fernet key"
                 ) from None
+            self._check_previous_keys(key)
             if not self.cookie_secure:
                 raise ValueError("CA_COOKIE_SECURE must be true in staging/production")
             storage_key = self.storage_encryption_key.get_secret_value()
@@ -383,6 +389,20 @@ class Settings(BaseSettings):
             ):
                 raise ValueError("Only explicit https origins are allowed in staging/production")
         return self
+
+    @property
+    def encryption_previous_key_list(self) -> list[str]:
+        raw = self.encryption_previous_keys
+        return [k.strip() for k in raw.get_secret_value().split(",") if k.strip()] if raw else []
+
+    def _check_previous_keys(self, current: str) -> None:
+        for previous in self.encryption_previous_key_list:
+            if previous == current:
+                raise ValueError("CA_ENCRYPTION_PREVIOUS_KEYS repeats CA_ENCRYPTION_KEY")
+            if not _is_32_byte_key(previous):
+                raise ValueError(
+                    "CA_ENCRYPTION_PREVIOUS_KEYS must be urlsafe base64-encoded 32-byte keys"
+                )
 
     def _check_test_only_switches(self) -> None:
         """R26: the sandbox signer and the switches that skip a safeguard exist for the

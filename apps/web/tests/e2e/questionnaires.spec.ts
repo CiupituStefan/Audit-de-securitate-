@@ -5,6 +5,7 @@ import {
   type Browser,
   type Page,
 } from "@playwright/test";
+import { crawlAccessible } from "./a11y";
 import { API_URL, E2E_PASSWORD, QST_ADMIN_EMAIL, WEB_URL } from "./constants";
 import { completeMfa } from "./mfa";
 import { totp } from "./totp";
@@ -583,5 +584,12 @@ test.describe.serial("Sprint 08 — questionnaires", () => {
         `audits/${auditId}/questionnaires/${qid}/history`,
       ),
     ).toBe(404);
+  });
+
+  test("the pages of this module are accessible, in both languages", async () => {
+    test.setTimeout(300_000);
+    // Inside an audit they are a tab of "Operations" and the compliance page of "Reports".
+    await crawlAccessible(lead, { only: /questionnaires|operations$|reports$|compliance/, atLeast: 6 });
+    await crawlAccessible(client, { only: /questionnaires|operations$/, atLeast: 3 });
   });
 });

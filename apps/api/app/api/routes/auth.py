@@ -408,7 +408,7 @@ def mfa_enroll_confirm(
             commit=True,
         )
         raise AppError("auth.mfa_invalid_code", status.HTTP_401_UNAUTHORIZED)
-    user.mfa_secret_encrypted = user.mfa_pending_secret_encrypted
+    user.mfa_secret_encrypted = crypto.refresh(user.mfa_pending_secret_encrypted)
     user.mfa_pending_secret_encrypted = None
     user.mfa_enabled = True
     user.mfa_last_used_step = step

@@ -350,6 +350,7 @@
     "loadError": "Auditurile nu au putut fi încărcate. Încercați din nou.",
     "notScheduled": "Neprogramat",
     "period": "{start} – {end}",
+    "progressTitle": "Progresul auditului",
     "progressLabel": "Etapa {step} din {steps}",
     "viewAll": "Vedeți toate auditurile"
   },
@@ -906,6 +907,7 @@
     "sendInvite": "Trimite invitația"
   },
   "Admin": {
+    "cspReportOnly": "Politica de securitate a paginilor (CSP) este în modul „doar raportare”: încălcările sunt înregistrate, dar nu sunt blocate. Modul este pentru prima instalare; după verificare, scoate setarea CSP_REPORT_ONLY.",
     "title": "Administrarea platformei",
     "subtitle": "Organizații, legături prestator–client, utilizatori și istoricul administrativ.",
     "loadError": "Datele nu au putut fi încărcate.",
@@ -2278,7 +2280,16 @@
       "compliance_deficiencies": "Deficiențe de conformitate",
       "compliance_recommendations": "Recomandări de conformitate",
       "not_applicable": "Controale neaplicabile",
-      "interpretation": "Cerințe care necesită interpretare umană"
+      "interpretation": "Cerințe care necesită interpretare umană",
+      "client_information": "Informații furnizate de client (chestionare)",
+      "risk_summary": "Riscuri organizaționale",
+      "risk_methodology": "Metodologia de evaluare a riscurilor",
+      "risk_heatmap": "Harta riscurilor",
+      "risks": "Riscuri identificate",
+      "risk_treatment": "Tratarea riscurilor",
+      "library_documents": "Documente ale clientului pe care s-a bazat auditul",
+      "risk_carried": "Riscuri urmărite din audituri anterioare",
+      "contestations": "Contestații"
     },
     "controlField": "Control",
     "pdfa": {

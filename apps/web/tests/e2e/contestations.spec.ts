@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { expect, request, test, type Browser, type Page } from "@playwright/test";
 import { TestAgent } from "./agent";
+import { crawlAccessible } from "./a11y";
 import { API_URL, CONTEST_ADMIN_EMAIL, E2E_PASSWORD, WEB_URL } from "./constants";
 import { completeMfa } from "./mfa";
 import { totp } from "./totp";
@@ -430,5 +431,11 @@ test.describe.serial("Sprint 11 — contestation of findings", () => {
     await expect(lead.getByRole("heading", { name: "Contestations", level: 2 })).toBeVisible();
     await expect(lead.getByTestId("contestation-CTS-001")).toContainText("Upheld");
     await expect(lead.getByTestId("contestation-CTS-002")).toContainText("Dismissed");
+  });
+
+  test("the pages of this module are accessible, in both languages", async () => {
+    test.setTimeout(300_000);
+    await crawlAccessible(lead, { only: /contestations/, atLeast: 2 });
+    await crawlAccessible(admin, { only: /contestations/, atLeast: 2 });
   });
 });

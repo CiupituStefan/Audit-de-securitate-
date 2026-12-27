@@ -1,4 +1,5 @@
 import { expect, request, test, type Browser, type Page } from "@playwright/test";
+import { crawlAccessible } from "./a11y";
 import { API_URL, DOC_ADMIN_EMAIL, E2E_PASSWORD, WEB_URL } from "./constants";
 import { completeMfa } from "./mfa";
 import { totp } from "./totp";
@@ -253,5 +254,11 @@ test.describe.serial("Sprint 10 — document library", () => {
     expect(await status(outsider, "GET", `audits/${auditId}/documents`)).toBe(404);
     // Provider users have no library access.
     expect(await status(lead, "GET", `library/documents/${docId}`)).toBe(404);
+  });
+
+  test("the pages of this module are accessible, in both languages", async () => {
+    test.setTimeout(300_000);
+    await crawlAccessible(admin, { only: /\/documents/, atLeast: 2 });
+    await crawlAccessible(lead, { only: /\/documents/, atLeast: 1 });
   });
 });

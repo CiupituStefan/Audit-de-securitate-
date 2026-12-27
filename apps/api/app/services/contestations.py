@@ -1091,13 +1091,29 @@ def to_decide(db: Session, audits: list[uuid.UUID], user_id: uuid.UUID) -> int:
     """Contestations waiting for a decision this reviewer may take."""
     if not audits:
         return 0
-    rows = db.scalars(
-        select(FindingContestation).where(
-            FindingContestation.audit_id.in_(audits),
-            FindingContestation.status == ContestStatus.RESPONDED,
-        )
+    c = FindingContestation
+    # The same rule as ``four_eyes_conflict``, for all of them at once.
+    people = (
+        c.confirmed_by_user_id,
+        c.responded_by_user_id,
+        c.created_by_user_id,
+        TechnicalFinding.reviewed_by_user_id,
+        VulnerabilityMatch.decided_by_user_id,
     )
-    return sum(1 for c in rows if not four_eyes_conflict(db, c, user_id))
+    return int(
+        db.scalar(
+            select(func.count())
+            .select_from(c)
+            .outerjoin(TechnicalFinding, TechnicalFinding.id == c.finding_id)
+            .outerjoin(VulnerabilityMatch, VulnerabilityMatch.id == c.match_id)
+            .where(
+                c.audit_id.in_(audits),
+                c.status == ContestStatus.RESPONDED,
+                *(person.is_distinct_from(user_id) for person in people),
+            )
+        )
+        or 0
+    )
 
 
 def client_open(db: Session, audits: list[uuid.UUID], user_id: uuid.UUID) -> int:

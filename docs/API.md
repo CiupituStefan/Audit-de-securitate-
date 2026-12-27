@@ -1034,3 +1034,12 @@ Other changes:
 - notification kinds `client_risks_received`, `client_risk_assigned`, `client_risk_due`,
   `client_risk_update`, `client_risk_owner_missing`, `client_risks_shared`,
   `risk_acceptance_expiring` and `risk_acceptance_expired`.
+
+## Sprint 15 — page policy reports
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| POST | `/security/csp-reports` | – (sent by browsers) | the `csp-report` format, at most 16 KiB. Always 204, also when the report is dropped by a limit or cannot be read |
+
+`DELETE /auth/sso/link` now uses the sensitive rate limit (429 + `Retry-After`). There is no
+endpoint for replacing the encryption key; it is a command on the server.

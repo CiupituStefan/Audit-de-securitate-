@@ -1,4 +1,5 @@
 import { expect, request, test, type Browser, type Page } from "@playwright/test";
+import { crawlAccessible } from "./a11y";
 import { API_URL, CLIENT_RISK_ADMIN_EMAIL, E2E_PASSWORD, WEB_URL } from "./constants";
 import { completeMfa } from "./mfa";
 import { totp } from "./totp";
@@ -345,5 +346,12 @@ test.describe.serial("Sprint 14 — a client's risks across audits", () => {
     const entry = await call<{ version: number }>(owner, "GET", `${base}/${entryId}`);
     expect(await status(owner, "PATCH", `${base}/${entryId}`, { version: entry.version, treatment_plan: "x" })).toBe(403);
     expect(await status(admin, "PATCH", `${base}/${entryId}`, { version: entry.version, level: "low" })).toBe(422);
+  });
+
+  test("the pages of this module are accessible, in both languages", async () => {
+    test.setTimeout(300_000);
+    await crawlAccessible(admin, { only: /client-risks/, atLeast: 2 });
+    await crawlAccessible(owner, { only: /client-risks/, atLeast: 2 });
+    await crawlAccessible(lead2, { only: /client-risks|risks/, atLeast: 2 });
   });
 });

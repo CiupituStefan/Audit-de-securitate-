@@ -94,19 +94,22 @@ def _audit_rows(
     if not audit_ids:
         return []
     today = date.today()
+    # One query for all audits (Sprint 15, R53): this list has no upper limit.
+    counts: dict[uuid.UUID, list[tuple[TaskStatus, int]]] = {}
+    visible = [AuditTask.client_visible.is_(True)] if client_only else []
+    for audit_id, status, n in db.execute(
+        select(AuditTask.audit_id, AuditTask.status, func.count())
+        .where(
+            AuditTask.audit_id.in_(audit_ids), AuditTask.status != TaskStatus.CANCELLED, *visible
+        )
+        .group_by(AuditTask.audit_id, AuditTask.status)
+    ):
+        counts.setdefault(audit_id, []).append((status, n))
     out = []
     for a in db.scalars(
         select(Audit).where(Audit.id.in_(audit_ids)).order_by(Audit.end_date.asc().nulls_last())
     ):
-        tasks = db.execute(
-            select(AuditTask.status, func.count())
-            .where(
-                AuditTask.audit_id == a.id,
-                AuditTask.status != TaskStatus.CANCELLED,
-                AuditTask.client_visible.is_(True) if client_only else AuditTask.id.is_not(None),
-            )
-            .group_by(AuditTask.status)
-        ).all()
+        tasks = counts.get(a.id, [])
         total = sum(n for _, n in tasks)
         done = sum(n for s, n in tasks if s == TaskStatus.DONE)
         out.append(
@@ -431,13 +434,14 @@ def reviewer(db: Session, auth: Auth) -> tuple[dict[str, int], dict[str, list[di
 
 def client(db: Session, auth: Auth) -> tuple[dict[str, int], dict[str, list[dict[str, Any]]]]:
     orgs = _orgs(auth, {Role.CLIENT_ADMIN, Role.CLIENT_USER, Role.VIEWER})
-    audits = list(
-        db.scalars(
-            select(Audit.id).where(
+    statuses = dict(
+        db.execute(
+            select(Audit.id, Audit.status).where(
                 Audit.client_organization_id.in_(orgs), Audit.status != AuditStatus.CANCELLED
             )
-        )
+        ).all()
     )
+    audits = list(statuses)
     open_requests = select(DocumentRequest).where(
         DocumentRequest.audit_id.in_(audits),
         DocumentRequest.client_organization_id.in_(orgs),
@@ -521,11 +525,7 @@ def client(db: Session, auth: Auth) -> tuple[dict[str, int], dict[str, list[dict
             {k: v for k, v in row.items() if k != "blocked_tasks"}
             for row in _audit_rows(
                 db,
-                [
-                    a
-                    for a in audits
-                    if db.scalar(select(Audit.status).where(Audit.id == a)) in ACTIVE
-                ],
+                [a for a, status in statuses.items() if status in ACTIVE],
                 client_only=True,
             )
         ],

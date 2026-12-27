@@ -24,7 +24,7 @@ export default async function NotificationsPage({ params }: PageProps<"/[locale]
         <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
         <p className="text-sm text-muted-foreground">
           {t("subtitle")}{" "}
-          <Link href="/app/settings#notifications" className="text-primary hover:underline">
+          <Link href="/app/settings#notifications" className="text-primary underline underline-offset-2 hover:no-underline">
             {t("preferencesLink")}
           </Link>
         </p>

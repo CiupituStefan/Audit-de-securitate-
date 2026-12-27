@@ -63,7 +63,7 @@ async function forward(request: NextRequest, { params }: { params: Promise<{ pat
   } catch {
     return Response.json(
       { error: { code: "server.unavailable", message: "Service unavailable" } },
-      { status: 502 },
+      { status: 502, headers: { "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'" } },
     );
   }
 

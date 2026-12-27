@@ -1,9 +1,12 @@
+import json
 from datetime import UTC, datetime
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 
 from app.core.i18n import catalog, negotiate_locale, t
 from app.emails.render import render_email
+from app.services.reports.templates import TEMPLATES
 from tests.conftest import API
 
 
@@ -62,3 +65,13 @@ def test_email_templates_render_in_both_languages() -> None:
     assert "Bună ziua, Maria," in ro.body and "05.03.2026" in ro.body
     assert en.subject == "Multi-factor authentication enabled"
     assert "Hello Maria," in en.body and "March 5, 2026" in en.body
+
+
+def test_every_report_section_has_a_name_in_the_web_catalogs() -> None:
+    """The report form lists the sections of the template by name (Sprint 15: the ones
+    added by later sprints had been forgotten and showed as raw keys)."""
+    sections = {name for template in TEMPLATES.values() for name, _ in template.sections}
+    messages = Path(__file__).parents[2] / "web" / "src" / "messages"
+    for locale in ("ro", "en"):
+        known = json.loads((messages / f"{locale}.json").read_text(encoding="utf-8"))
+        assert sections <= set(known["Reports"]["section"]), locale

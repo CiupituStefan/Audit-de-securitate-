@@ -297,6 +297,30 @@ def db_check_privileges() -> None:
     print("OK: the connected role has runtime privileges only")
 
 
+def crypto_keys(*, replace: bool) -> None:
+    """Sprint 15: move the encrypted values to the current CA_ENCRYPTION_KEY, or only count
+    those that still need an earlier key. Prints counts, never a value or a key. Run as the
+    migrator; exit 1 while an earlier key is still needed or a value cannot be read."""
+    from app.db.session import get_engine
+    from app.services import encryption
+
+    engine = get_engine()
+    if replace:
+        for name, t in encryption.reencrypt(engine).items():
+            print(f"{name}: {t.replaced} replaced, {t.current} already current")
+        print("--- after the run")
+    result = encryption.status(engine)
+    for name, t in result.items():
+        print(
+            f"{name}: {t.current} current, {t.earlier} need an earlier key, "
+            f"{t.unreadable} unreadable"
+        )
+    if not encryption.finished(result):
+        print("PROBLEM: do not remove the earlier keys yet")
+        sys.exit(1)
+    print("OK: every value uses the current key")
+
+
 def _platform_roles() -> list[str]:
     from app.db.roles import roles_from_settings
 
@@ -537,6 +561,8 @@ def main(argv: list[str] | None = None) -> None:
     aver.add_argument("--prev-hash", default="0" * 64)
     bver = sub.add_parser("backup-verify")
     bver.add_argument("--expected-revision")
+    sub.add_parser("crypto-status")
+    sub.add_parser("crypto-reencrypt")
     sub.add_parser("db-integrity-baseline")
     sub.add_parser("db-integrity-check")
     tls = sub.add_parser("trusted-lists-sync")
@@ -579,6 +605,8 @@ def main(argv: list[str] | None = None) -> None:
         audit_verify(args.path, args.prev_hash)
     elif args.command == "backup-verify":
         backup_verify(args.expected_revision)
+    elif args.command in ("crypto-status", "crypto-reencrypt"):
+        crypto_keys(replace=args.command == "crypto-reencrypt")
     elif args.command == "db-integrity-baseline":
         db_integrity_baseline()
     elif args.command == "db-integrity-check":

@@ -99,7 +99,7 @@ export function ClientRiskEntry({ orgId, risk, others }: { orgId: string; risk: 
                   {a.entry !== risk.label ? <span className="text-xs text-muted-foreground">{a.entry}</span> : null}
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  <Link href={`/app/audits/${a.audit.id}/risks?rid=${a.risk_id}`} className="text-primary hover:underline">
+                  <Link href={`/app/audits/${a.audit.id}/risks?rid=${a.risk_id}`} className="text-primary underline underline-offset-2 hover:no-underline">
                     {a.audit.reference} · {a.risk}
                   </Link>{" "}
                   · {a.audit.provider} · {localized(a.methodology_title, locale)} v{a.methodology_version} · {tr(`statuses.${a.outcome}`)}

@@ -26,6 +26,7 @@ from typing import Any
 
 from fastapi import status
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
 from app.core.audit_domain import TERMINAL_STATUSES, AuditStatus, NotificationKind, TeamRole
@@ -38,7 +39,6 @@ from app.core.client_risks import (
     ShareStatus,
     compare,
     entry_label,
-    expired,
     follow_status,
     reminder_step,
 )
@@ -47,6 +47,7 @@ from app.core.risks import (
     CLIENT_VISIBLE_RISK,
     LEVEL_ORDER,
     AcceptanceStatus,
+    OrgRiskLevel,
     RegisterStatus,
     RiskStatus,
     UpdateStatus,
@@ -948,25 +949,39 @@ def before_completion(db: Session, audit: Audit) -> BeforeCompletion:
 def dashboard_counters(db: Session, org_ids: list[uuid.UUID]) -> dict[str, int]:
     if not org_ids:
         return {}
-    rows = db.scalars(
-        select(ClientRisk).where(
-            ClientRisk.organization_id.in_(org_ids), ClientRisk.merged_into_id.is_(None)
-        )
-    ).all()
     today = date.today()
-    active = [e for e in rows if e.status in ACTIVE]
-    levels = latest(db, [e.id for e in active])
+    a = ClientRiskAssessment
+    # The latest assessment of each entry, chosen by the database (Sprint 15, R53).
+    last = (
+        select(a.client_risk_id, a.level)
+        .where(a.organization_id.in_(org_ids))
+        .ext(distinct_on(a.client_risk_id))
+        .order_by(a.client_risk_id, a.number.desc())
+        .subquery()
+    )
+    active = ClientRisk.status.in_(list(ACTIVE))
+    high = [lvl for lvl in OrgRiskLevel if LEVEL_ORDER[lvl.value] >= 2]
+    opened, high_n, late, lapsed = db.execute(
+        select(
+            func.count().filter(active),
+            func.count().filter(active, last.c.level.in_(high)),
+            # as in ``overdue`` and ``expired``
+            func.count().filter(
+                ClientRisk.status == FollowStatus.OPEN, ClientRisk.due_date < today
+            ),
+            func.count().filter(
+                ClientRisk.status == FollowStatus.ACCEPTED, ClientRisk.accepted_until < today
+            ),
+        )
+        .select_from(ClientRisk)
+        .outerjoin(last, last.c.client_risk_id == ClientRisk.id)
+        .where(ClientRisk.organization_id.in_(org_ids), ClientRisk.merged_into_id.is_(None))
+    ).one()
     return {
-        "client_risks_open": len(active),
-        "client_risks_high": sum(
-            1 for e in active if (a := levels.get(e.id)) and LEVEL_ORDER[a.level] >= 2
-        ),
-        "client_risks_overdue": sum(1 for e in active if overdue(e, today)),
-        "client_risks_acceptance_expired": sum(
-            1
-            for e in rows
-            if e.status == FollowStatus.ACCEPTED and expired(e.accepted_until, today)
-        ),
+        "client_risks_open": opened,
+        "client_risks_high": high_n,
+        "client_risks_overdue": late,
+        "client_risks_acceptance_expired": lapsed,
     }
 
 

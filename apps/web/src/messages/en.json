@@ -350,6 +350,7 @@
     "loadError": "The audits could not be loaded. Please try again.",
     "notScheduled": "Not scheduled",
     "period": "{start} – {end}",
+    "progressTitle": "Progress of the audit",
     "progressLabel": "Stage {step} of {steps}",
     "viewAll": "View all audits"
   },
@@ -906,6 +907,7 @@
     "sendInvite": "Send invitation"
   },
   "Admin": {
+    "cspReportOnly": "The security policy of the pages (CSP) is in \"report only\" mode: violations are recorded but not blocked. The mode is meant for a first deployment; after checking, remove the setting CSP_REPORT_ONLY.",
     "title": "Platform administration",
     "subtitle": "Organizations, provider–client links, users and the administrative history.",
     "loadError": "Data could not be loaded.",
@@ -2278,7 +2280,16 @@
       "compliance_deficiencies": "Compliance deficiencies",
       "compliance_recommendations": "Compliance recommendations",
       "not_applicable": "Controls not applicable",
-      "interpretation": "Requirements needing human interpretation"
+      "interpretation": "Requirements needing human interpretation",
+      "client_information": "Information provided by the client (questionnaires)",
+      "risk_summary": "Organisational risks",
+      "risk_methodology": "Risk assessment methodology",
+      "risk_heatmap": "Risk heat map",
+      "risks": "Identified risks",
+      "risk_treatment": "Risk treatment",
+      "library_documents": "Client documents the audit relied on",
+      "risk_carried": "Risks followed from earlier audits",
+      "contestations": "Contestations"
     },
     "controlField": "Control",
     "pdfa": {

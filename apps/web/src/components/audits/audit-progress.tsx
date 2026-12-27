@@ -19,6 +19,7 @@ export function AuditProgress({ status, steps }: { status: AuditStatus; steps: A
       </p>
       <div
         role="progressbar"
+        aria-label={ta("progressTitle")}
         aria-valuemin={1}
         aria-valuemax={steps.length}
         aria-valuenow={current + 1}

@@ -1,4 +1,5 @@
 import { expect, request, test, type Browser, type Page } from "@playwright/test";
+import { crawlAccessible } from "./a11y";
 import { API_URL, E2E_PASSWORD, OPS_ADMIN_EMAIL, WEB_URL } from "./constants";
 import { completeMfa } from "./mfa";
 import { totp } from "./totp";
@@ -276,5 +277,11 @@ test.describe.serial("Sprint 07 — audit operations", () => {
     for (const path of ["tasks", "requests", "calendar", "conversations"]) {
       expect(await status(outsider, "GET", `audits/${auditId}/${path}`)).toBe(404);
     }
+  });
+
+  test("the pages of this module are accessible, in both languages", async () => {
+    test.setTimeout(300_000);
+    await crawlAccessible(lead, { only: /operations|calendar|team/, atLeast: 3 });
+    await crawlAccessible(client, { only: /operations|calendar/, atLeast: 2 });
   });
 });

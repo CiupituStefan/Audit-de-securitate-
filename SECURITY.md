@@ -17,7 +17,7 @@ reproduction steps and impact. We aim to acknowledge reports within 3 business d
 | Brute force | Per-IP and per-email rate limit (Redis); 5 wrong passwords block the source (account + IP / IPv6 /64) with progressive backoff, distributed guessing switches the account to known-sources-only (Sprint 06.5, R42); account lockout for wrong MFA codes | `core/rate_limit.py`, `services/account_protection.py`, `routes/auth.py` | ✅ |
 | MFA | TOTP (RFC 6238), ±1 step drift, replay protection (last used step stored), 10 single-use recovery codes stored hashed | `core/mfa.py` | ✅ |
 | MFA policy | Mandatory for platform admins, `org_admin`, `lead_auditor`, `auditor`, `client_admin`; enforced once enabled for any user | `services/users.py`, `api/deps.py` | ✅ |
-| Secrets at rest | TOTP secrets encrypted with Fernet (AES-128-CBC + HMAC-SHA256) using `CA_ENCRYPTION_KEY` | `core/crypto.py` | ✅ |
+| Secrets at rest | TOTP secrets and SSO client secrets encrypted with Fernet (AES-128-CBC + HMAC-SHA256) using `CA_ENCRYPTION_KEY`; the key can be replaced (Sprint 15) | `core/crypto.py`, `services/encryption.py` | ✅ |
 | Sessions | Opaque 256-bit token, stored as SHA-256, `HttpOnly` + `SameSite=Lax` + `Secure` (enforced outside dev), 30 min idle / 12 h absolute timeout, rotation after MFA, revocation on logout and password change | `services/sessions.py` | ✅ |
 | CSRF | Double-submit token (`ca_csrf` cookie + `X-CSRF-Token` header, also bound to the session hash) on all state-changing authenticated requests; `Origin` allow-list check on every unsafe request (covers login CSRF) | `api/deps.py`, `core/middleware.py` | ✅ |
 | Authorization | RBAC permission matrix per membership role (`core/rbac.py`); platform-admin flag; role/organisation-kind compatibility; client admins cannot grant `org_admin` | `api/deps.py`, `routes/organizations.py` | ✅ |
@@ -25,8 +25,8 @@ reproduction steps and impact. We aim to acknowledge reports within 3 business d
 | Audit log | All auth events, MFA changes, permission denials and admin changes recorded with actor, IP, user agent, request id. UPDATE/DELETE/TRUNCATE blocked by PostgreSQL triggers | `services/audit.py`, migration `0001` | ✅ |
 | Input validation | Pydantic models with `extra="forbid"`, length limits, email validation, slug/country validation; localised field errors | `schemas/` | ✅ |
 | SQL injection | SQLAlchemy ORM / bound parameters only; no string-built SQL | — | by construction |
-| XSS | React escaping; no `dangerouslySetInnerHTML`; API sends `Content-Security-Policy: default-src 'none'` and `nosniff` | — | partial (see gaps) |
-| Security headers | API: CSP, X-Frame-Options DENY, nosniff, Referrer-Policy, COOP/CORP, Permissions-Policy, `Cache-Control: no-store`, HSTS outside dev. Web: frame/nosniff/referrer/permissions/COOP | `core/middleware.py`, `next.config.ts` | ✅ (API) |
+| XSS | React escaping; no `dangerouslySetInnerHTML`; every page sends an enforced Content-Security-Policy with a nonce per request (Sprint 15); the API sends `default-src 'none'` and `nosniff` | `apps/web/src/lib/csp.ts`, `core/middleware.py` | ✅ (inline styles allowed) |
+| Security headers | API: CSP, X-Frame-Options DENY, nosniff, Referrer-Policy, COOP/CORP, Permissions-Policy, `Cache-Control: no-store`, HSTS outside dev. Web: CSP (Sprint 15), frame/nosniff/referrer/permissions/COOP | `core/middleware.py`, `next.config.ts`, `proxy.ts` | ✅ |
 | Secure defaults | App refuses to start in staging/production with the dev encryption key, insecure cookies or http origins; OpenAPI disabled in production; demo seeding refused outside dev/test | `core/config.py`, `cli.py` | ✅ |
 | Secrets management | No secrets in source; configuration via environment; `.env` ignored by git; bootstrap passwords read from prompt/env, never CLI args | — | review |
 | Client IP integrity | Edge proxy overwrites `X-Forwarded-For`; web tier not exposed directly; Next.js proxy forwards only the trusted right-most hop (`TRUSTED_PROXY_HOPS`); API trusts forwarding headers only from the web tier | `infra/edge/nginx.conf`, `apps/web/src/lib/client-ip.ts` | ✅ unit + verified on Docker stack |
@@ -107,10 +107,10 @@ members of the audit's provider organisation.
 
 ## Known gaps (tracked in DEVELOPMENT_ROADMAP.md)
 
-- Next.js pages do not yet send a nonce-based Content-Security-Policy.
-- `CA_ENCRYPTION_KEY` (MFA secrets) rotation (MultiFernet) and KMS integration are not
-  implemented; the storage key supports rotation via key ids but has no automatic
-  re-encryption job.
+- The Content-Security-Policy of the pages allows inline styles (Sprint 15). They cannot
+  run code, but injected markup could change how a page looks.
+- KMS integration is not implemented. The storage key supports rotation via key ids but has
+  no automatic re-encryption job.
 - Antivirus coverage is limited to ClamAV signatures; no sandbox/detonation, no second
   engine. Archives nested in PDFs are scanned only as far as clamd unpacks them.
 - DNS verification trusts the configured resolvers (DNSSEC is not validated by the app);
@@ -1031,3 +1031,34 @@ PASS.
   updates and shares cannot be deleted (trigger and database role).
 - **Audit log** records the action, the entry's number and the audit, never the texts.
 - **Residual risks:** R79–R81.
+
+## Sprint 15 — page policy, key replacement, rules that stay true
+
+- **Content-Security-Policy on every page.** `default-src 'none'`; scripts run only with the
+  nonce of that request (`'strict-dynamic'`), with no `unsafe-inline` or `unsafe-eval`;
+  plugins, `<base>`, frames by other sites, forms and connections to other sites are
+  refused. Inline styles are allowed (declared limitation). The nonce is random, 128 bits,
+  new for each request, so no page may be cached: `Cache-Control` is `no-store`.
+- **`CSP_REPORT_ONLY=true`** makes browsers report without blocking. It is meant for a short
+  investigation; the platform administrator sees a warning on the administration page.
+- **Violation reports** (`POST /api/v1/security/csp-reports`) need no session, because the
+  browser sends them by itself. They are limited per address and in total, and to 16 KiB;
+  above the limit they are dropped without an answer that tells so. The log gets the
+  directive, the kind of page, the blocked host and the line; never a query string, an
+  identifier in the address or a piece of the page. Anyone can send a false report, so a
+  line in this log is a hint, not evidence.
+- **Replacing `CA_ENCRYPTION_KEY`.** Earlier keys can only decrypt. Re-encryption is a
+  command for a person with access to the server (`crypto-reencrypt`, migrator role), with
+  counts in the output and in the audit log, never a value or a key. It writes a value only
+  if nobody changed it in the meantime. The trigger `sso_guard` accepts a new ciphertext of
+  an SSO secret only from the table owner, inside this command, and refuses any other change
+  in the same statement. The application's roles cannot do it.
+- **What a new key does not repair:** whoever had the old key and a copy of the database has
+  read the secrets. After a leak, authenticators and SSO client secrets must be replaced
+  too, and old backups still hold values under the old key (`docs/OPERATIONS.md` §35).
+- **Rules kept by tests** (`tests/test_route_guards.py`, `tests/unit/csp.test.ts`,
+  `tests/e2e/security-headers.spec.ts`): a write endpoint without a rate limit, or a page or
+  file answer without a policy, fails the build. The first of them found one endpoint
+  without a limit (`DELETE /auth/sso/link`); it has one now. The whole E2E suite runs with
+  the enforced policy and fails on any violation.
+- **Residual risks:** R82–R85.

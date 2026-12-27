@@ -168,7 +168,9 @@ Lock COMPLIANCE retention cannot be shortened once applied.
 | Variable | development | test (pytest / e2e) | staging / production |
 |---|---|---|---|
 | `CA_ENVIRONMENT` | `development` | `test` | `staging` / `production` |
-| `CA_ENCRYPTION_KEY` (Fernet, MFA secrets) | any | any | **required**, valid Fernet key |
+| `CA_ENCRYPTION_KEY` (Fernet, MFA and SSO client secrets) | any | any | **required**, valid Fernet key |
+| `CA_ENCRYPTION_PREVIOUS_KEYS` (comma separated; only while the key is replaced, §35) | empty | empty | empty, or valid keys other than the current one |
+| `CSP_REPORT_ONLY` (web; §35) | `false` | `false` | `false`; `true` only for a short investigation |
 | `CA_STORAGE_ENCRYPTION_KEY` | dev placeholder allowed | dev placeholder / test key | **required**, 32-byte urlsafe base64 |
 | `CA_STORAGE_BACKEND` | `s3` (SeaweedFS in compose) | `local`; S3 tests via `CA_TEST_S3_*` | `s3` |
 | `CA_S3_MANAGE_BUCKET` | `true` (SeaweedFS) | `true` in S3 tests | `false` |
@@ -2149,3 +2151,82 @@ No rebuild or redeployment of the pilot images is needed.
 - **"The audit team does not see our risks."** That is the rule: a client administrator
   shares them with the running audit.
 - **CI.** `tests/test_client_risk_concurrency.py` runs with the other concurrency suites.
+
+## 35. Sprint 15 — page policy, replacing the encryption key
+
+**Migration.** Revision `0020` replaces one trigger function; no data changes. Deploy order,
+unchanged: backup; `alembic upgrade head` (migrator role); `python -m app.cli db-grants`;
+`db-integrity-baseline`; start the API, the worker and beat, then the web. Rollback:
+`alembic downgrade 0019`.
+
+### 35.1 The page policy (CSP)
+
+- It is enforced from the first start. If something is blocked in your deployment, look for
+  `cyberaudit.csp` in the API log: `csp violation rule=… page=… blocked=… line=… enforced=…`.
+- Browser extensions of the visitors also cause reports. Look for what repeats from many
+  people on the same page.
+- To investigate without blocking, set `CSP_REPORT_ONLY=true` for the web service and
+  restart it. The platform administrator sees a warning as long as it is on. Set it back to
+  `false` afterwards.
+- A reverse proxy in front of the platform must not add a second policy, nor cache pages, nor
+  insert scripts (analytics, banners): they would be blocked.
+- Pages are now generated per request. Measured locally on the first page, 8 clients at once:
+  about 50 pages per second instead of about 180, median 145–168 ms instead of 43–47 ms.
+
+### 35.2 Replacing `CA_ENCRYPTION_KEY` (planned)
+
+Before: a verified backup, and the current key kept where the backups can be restored from.
+The commands run with the migrator's connection, on the server:
+
+```bash
+docker compose run --rm migrate python -m app.cli crypto-status
+```
+
+1. **Generate the new key** and store it with the other secrets. Never put it in a ticket or
+   a chat.
+2. **Make every process able to read both.** Set `CA_ENCRYPTION_KEY=<old>` and
+   `CA_ENCRYPTION_PREVIOUS_KEYS=<new>`; restart the API, the worker and beat. When all of them
+   are stopped and started together, this step can be left out.
+3. **Switch.** Set `CA_ENCRYPTION_KEY=<new>` and `CA_ENCRYPTION_PREVIOUS_KEYS=<old>`; restart.
+   People keep signing in; new values use the new key.
+4. **Encrypt the existing values again.** It can be stopped and repeated at any time:
+
+```bash
+docker compose run --rm migrate python -m app.cli crypto-reencrypt
+```
+
+5. **Check.** `crypto-status` must end with "OK: every value uses the current key" (exit 0).
+   With "need an earlier key", run step 4 again. "unreadable" means that no configured key
+   reads the value: do not go on, find the missing key first.
+6. **Remove the old key** from `CA_ENCRYPTION_PREVIOUS_KEYS`; restart. Keep it, apart from the
+   running system, as long as you keep backups made before step 4: restoring one of them
+   needs it.
+
+**Going back** before step 6: exchange the two keys and repeat steps 4 and 5.
+
+### 35.3 The key has leaked
+
+Do 35.2 at once, then also what a new key does not repair. Whoever had the old key and a copy
+of the database (or of a backup) has read these secrets:
+
+1. **SSO client secrets:** each organisation creates a new secret at its identity provider,
+   and a new version of the connection (§33). The old secret is deleted at the provider.
+2. **Authenticators:** every account that had one before the leak needs a new one. People can
+   replace their own (**Settings → Security → Replace authenticator**); for the others an
+   administrator uses **Administration → Users → Reset MFA** (§16), at most 10 per hour for
+   each administrator. Start with platform administrators and organisation administrators.
+   There is no command that resets all of them at once.
+3. **Sessions:** both ways of replacing the authenticator sign out the other sessions. For
+   accounts not yet handled, a session ends by itself after 12 hours at most.
+4. **Old backups** still hold values under the old key: restrict them, and delete them when
+   retention allows.
+5. Record the incident. The audit log has `encryption.reencrypted` with the counts and time.
+
+### 35.4 Dashboards
+
+`CA_RUN_VOLUME=1 pytest tests/test_dashboards_volume.py -s --no-cov` measures them with 200
+audits, 20 000 tasks and findings and 5 000 client risks, on a test database; everything is
+rolled back. The results of this sprint are in `docs/sprints/SPRINT_15.md` §5.
+
+**CI.** `tests/test_encryption_concurrency.py` runs with the other concurrency suites. The E2E
+job also checks accessibility (axe) and fails on any violation of the page policy.

@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { expect, request, test, type Browser, type Page } from "@playwright/test";
+import { crawlAccessible } from "./a11y";
 import { API_URL, E2E_PASSWORD, RETENTION_ADMIN_EMAIL, WEB_URL } from "./constants";
 import { completeMfa } from "./mfa";
 import { totp } from "./totp";
@@ -273,5 +274,11 @@ test.describe.serial("Sprint 12 — retention, legal hold and disposal", () => {
     expect((await send(outsider, "POST", `organizations/${providerId}/retention/lists/${list}/approve`, { version: 1 })).status()).toBe(404);
     await outsider.goto("/en/app/retention");
     await expect(outsider.getByTestId("single-admin")).toBeVisible();
+  });
+
+  test("the pages of this module are accessible, in both languages", async () => {
+    test.setTimeout(300_000);
+    await crawlAccessible(ana, { only: /retention|members|ownership|sso/, atLeast: 4 });
+    await crawlAccessible(client, { only: /retention/, atLeast: 1 });
   });
 });

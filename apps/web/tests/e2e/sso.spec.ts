@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { expect, request, test, type Browser, type Page } from "@playwright/test";
+import { crawlAccessible } from "./a11y";
 import { API_URL, E2E_PASSWORD, IDP_CLIENT_ID, IDP_CLIENT_SECRET, IDP_ISSUER, SSO_ADMIN_EMAIL, WEB_URL } from "./constants";
 import { completeMfa } from "./mfa";
 import { totp } from "./totp";
@@ -292,5 +293,10 @@ test.describe.serial("Sprint 13 — single sign-on", () => {
     await bob.goto(`/en/app/sso?org=${orgId}`);
     await expect(bob.getByRole("heading", { name: "Single sign-on (SSO)", level: 1 })).toBeVisible();
     await expect(bob.getByTestId("history")).toContainText("Connection disabled");
+  });
+
+  test("the pages of this module are accessible, in both languages", async () => {
+    test.setTimeout(300_000);
+    await crawlAccessible(bob, { only: /\/sso/, atLeast: 1 });
   });
 });

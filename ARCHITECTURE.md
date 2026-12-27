@@ -431,3 +431,24 @@ Full description: `docs/sprints/SPRINT_14.md`.
 - **Locks.** The client's advisory lock comes first, then the entries. A change to an audit
   risk reads the audit's status again after locking the register, so completion never
   misses one.
+
+## Sprint 15 — page policy, key replacement, dashboards
+
+Full description: `docs/sprints/SPRINT_15.md`.
+
+- **Page policy.** `apps/web/src/proxy.ts` creates the nonce, builds the policy
+  (`src/lib/csp.ts`) and puts it on the request, where Next.js reads the nonce for its own
+  scripts, and on the response. A nonce must not repeat, so every page is rendered per
+  request: `await connection()` in the root layout, and no page is generated at build time.
+- **Encryption keys.** `app/core/crypto.py` encrypts with the current key and decrypts with
+  the current or an earlier one. A ciphertext that is copied from one row to another is
+  encrypted again on the way (`refresh`). `app/services/encryption.py` lists the four
+  encrypted columns (`TARGETS`); a new encrypted column has to be added there. Batches are
+  separate transactions with compare-and-swap, so sign-in is never blocked for long and an
+  interrupted run is simply repeated.
+- **Dashboards.** No query inside a loop over audits or risks: grouped counts, computed by
+  the database. `tests/test_dashboards_volume.py` compares the number of queries for 2 and
+  for 12 audits; it must be the same.
+- **Accessibility.** `tests/e2e/a11y.ts` follows the links a signed-in person can reach and
+  runs axe on one page of each kind, in both languages. A new page is checked as soon as
+  something links to it.

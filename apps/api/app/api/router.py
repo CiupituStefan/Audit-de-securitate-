@@ -26,6 +26,7 @@ from app.api.routes import (
     reports,
     retention,
     risks,
+    security,
     signing,
     sso,
     technical,
@@ -36,6 +37,7 @@ from app.api.routes import (
 
 api_router = APIRouter()
 api_router.include_router(health.router)
+api_router.include_router(security.router)
 api_router.include_router(auth.router)
 api_router.include_router(sso.auth_router)
 api_router.include_router(users.router)
