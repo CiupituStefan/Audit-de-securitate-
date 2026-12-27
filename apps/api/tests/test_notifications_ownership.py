@@ -17,7 +17,6 @@ from app.services import account_tokens, lifecycle, notifications, ownership
 from tests.conftest import API, PASSWORD
 from tests.test_audits import (  # noqa: F401  (pytest fixtures)
     SCOPE,
-    TODAY,
     Engagement,
     approve_scope,
     approved_authorization,
@@ -25,6 +24,7 @@ from tests.test_audits import (  # noqa: F401  (pytest fixtures)
     eng,
     make_asset,
     privileged,
+    today,
 )
 
 
@@ -64,9 +64,9 @@ def test_no_duplicate_notifications_for_the_same_operation(eng: Engagement, db: 
         json={
             "client_signatory_name": "Maria Ionescu",
             "provider_responsible_user_id": str(eng.lead.user.id),
-            "issued_on": str(TODAY),
-            "valid_from": str(TODAY),
-            "valid_until": str(TODAY + timedelta(days=10)),
+            "issued_on": str(today()),
+            "valid_from": str(today()),
+            "valid_until": str(today() + timedelta(days=10)),
             "asset_ids": [asset["id"]],
         },
     )
@@ -134,7 +134,7 @@ def test_expiry_warning_is_sent_once(eng: Engagement, db: Session) -> None:
     aid = create_audit(eng)["id"]
     approve_scope(eng, aid)
     asset = make_asset(eng.client_admin, eng.client)
-    approved_authorization(eng, aid, [asset["id"]], valid_until=TODAY + timedelta(days=5))
+    approved_authorization(eng, aid, [asset["id"]], valid_until=today() + timedelta(days=5))
     assert lifecycle.warn_expiring_authorizations(db) >= 1
     assert lifecycle.warn_expiring_authorizations(db) == 0
     assert len(notes(db, eng.lead.user.id, "authorization_expiring")) == 1

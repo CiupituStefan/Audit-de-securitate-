@@ -36,7 +36,7 @@ from app.services.risks import register as reg_svc
 from tests.conftest import API, LoggedIn
 from tests.test_audits import Engagement, create_audit, eng, make_asset, privileged  # noqa: F401
 
-TODAY = date.today()
+today = date.today  # at the time of use: a run may cross midnight
 
 
 def code(r: Any) -> str:
@@ -298,7 +298,7 @@ def test_full_cycle_with_four_eyes_acceptance_and_nothing_automatic(
         treatment="mitigate",
         treatment_plan="Offline backups and EDR.",
         owner_user_id=str(e.client_admin.user.id),
-        due_date=str(TODAY + timedelta(days=30)),
+        due_date=str(today() + timedelta(days=30)),
     )
     assert resp.status_code == 200, resp.text
     assert reg.move(rid, "TREATMENT_PLANNED").status_code == 200
@@ -320,7 +320,7 @@ def test_full_cycle_with_four_eyes_acceptance_and_nothing_automatic(
             "kind": "treatment_proposal",
             "body": "<b>Cyber insurance</b> policy",
             "proposed_treatment": "transfer",
-            "proposed_due_date": str(TODAY + timedelta(days=60)),
+            "proposed_due_date": str(today() + timedelta(days=60)),
         },
     )
     assert r.status_code == 200, r.text
@@ -591,7 +591,7 @@ def test_reminders_and_dashboards(reg: Reg, db: Session) -> None:
         owner_user_id=str(e.client_admin.user.id),
         treatment="avoid",
         treatment_plan="Retire the service.",
-        due_date=str(TODAY + timedelta(days=1)),
+        due_date=str(today() + timedelta(days=1)),
     )["id"]
     reg.rate(rid, "inherent", 5, 4)
     assert reg.move(rid, "TREATMENT_PLANNED").status_code == 200

@@ -24,7 +24,7 @@ from tests.conftest import API, LoggedIn
 from tests.test_audits import Engagement, create_audit, eng, link, make_asset, privileged  # noqa: F401
 from tests.test_documents_av import INFECTED_PDF, PDF
 
-TODAY = date.today()
+today = date.today  # at the time of use: a run may cross midnight
 
 
 def team_add(e: Engagement, aid: str, user_id: Any, role: str, **kw: Any) -> dict[str, Any]:
@@ -72,15 +72,15 @@ def test_team_assignment_fields_status_and_history(
         f"/audits/{audit}/team/{member['id']}",
         json={
             "responsibilities": "External perimeter tests",
-            "starts_on": str(TODAY),
-            "ends_on": str(TODAY + timedelta(days=10)),
+            "starts_on": str(today()),
+            "ends_on": str(today() + timedelta(days=10)),
         },
     )
     assert r.status_code == 200, r.text
     # Ends before it starts: refused.
     r = eng.lead.patch(
         f"/audits/{audit}/team/{member['id']}",
-        json={"starts_on": str(TODAY), "ends_on": str(TODAY - timedelta(days=1))},
+        json={"starts_on": str(today()), "ends_on": str(today() - timedelta(days=1))},
     )
     assert r.status_code == 422
     # Suspension needs a reason, removes rights at once.
@@ -152,7 +152,7 @@ def test_future_assignment_grants_nothing_yet(
 ) -> None:
     aid = create_audit(eng)["id"]
     later = privileged(eng.provider, Role.AUDITOR)
-    team_add(eng, aid, later.user.id, "auditor", starts_on=str(TODAY + timedelta(days=3)))
+    team_add(eng, aid, later.user.id, "auditor", starts_on=str(today() + timedelta(days=3)))
     r = later.post(f"/audits/{aid}/conversations", json=_conv("audit", aid))
     assert r.status_code == 403
     r = eng.lead.post(
@@ -191,7 +191,7 @@ def test_task_workflow_permissions_and_history(eng: Engagement, audit: str, db: 
         eng,
         audit,
         assignee_user_id=str(eng.auditor.user.id),
-        due_date=str(TODAY + timedelta(days=5)),
+        due_date=str(today() + timedelta(days=5)),
     )
     assert t["status"] == "TODO" and t["assignee"]["id"] == str(eng.auditor.user.id)
     assert "IN_PROGRESS" in t["allowed_transitions"]
@@ -477,7 +477,7 @@ def new_request(e: Engagement, aid: str, **kw: Any) -> dict[str, Any]:
         "kind": "document",
         "title": "Information security policy",
         "description": "Current approved version, signed.",
-        "due_date": str(TODAY + timedelta(days=7)),
+        "due_date": str(today() + timedelta(days=7)),
         **kw,
     }
     r = e.lead.post(f"/audits/{aid}/requests", json=body)
@@ -609,7 +609,7 @@ def test_clarification_and_expiry(eng: Engagement, audit: str, db: Session) -> N
     late = new_request(eng, audit, title="Asset inventory")
     db.execute(
         text("UPDATE document_requests SET due_date = :d WHERE id = :i"),
-        {"d": TODAY - timedelta(days=1), "i": late["id"]},
+        {"d": today() - timedelta(days=1), "i": late["id"]},
     )
     assert maintenance.run(db)["expired"] == 1
     got = eng.lead.get(f"/audits/{audit}/requests/{late['id']}").json()
@@ -617,7 +617,7 @@ def test_clarification_and_expiry(eng: Engagement, audit: str, db: Session) -> N
     assert upload(eng.client_admin, audit, late["id"]).status_code == 409
     r = eng.lead.post(
         f"/audits/{audit}/requests/{late['id']}/reopen",
-        json={"version": got["version"], "due_date": str(TODAY + timedelta(days=3))},
+        json={"version": got["version"], "due_date": str(today() + timedelta(days=3))},
     )
     assert r.status_code == 200 and r.json()["status"] == "OPEN"
     assert (
@@ -626,7 +626,7 @@ def test_clarification_and_expiry(eng: Engagement, audit: str, db: Session) -> N
             json={
                 "kind": "document",
                 "title": "Old date",
-                "due_date": str(TODAY - timedelta(days=1)),
+                "due_date": str(today() - timedelta(days=1)),
             },
         ).status_code
         == 422
@@ -909,7 +909,7 @@ def test_remediation_lifecycle_requires_auditor_verification(
         json={
             "measure": "Upgrade to 2.4.58 in next window",
             "owner_user_id": str(env.e.client_user.user.id),
-            "due_date": str(TODAY + timedelta(days=14)),
+            "due_date": str(today() + timedelta(days=14)),
         },
     )
     assert r.status_code == 200 and r.json()["lifecycle_status"] == "PLANNED"
@@ -1042,7 +1042,7 @@ def test_overdue_remediation_notified_once(vuln_env: Any, db: Session) -> None:
     env.e.lead.post(f"{env.base}/{mid}/remediation", json={"recommendation": "Upgrade."})
     rem = db.scalar(select(Remediation).where(Remediation.match_id == mid))
     assert rem is not None
-    rem.due_date = TODAY - timedelta(days=2)
+    rem.due_date = today() - timedelta(days=2)
     db.flush()
     assert maintenance.run(db)["overdue"] == 1
     assert maintenance.run(db)["overdue"] == 0

@@ -41,7 +41,7 @@ from tests.test_questionnaires import publish as publish_template
 from tests.test_risks import new_methodology
 from tests.test_risks import publish as publish_methodology
 
-TODAY = date.today()
+today = date.today  # at the time of use: a run may cross midnight
 
 
 def code(r: Any) -> str:
@@ -124,8 +124,8 @@ def test_library_documents_versions_history_and_database_immutability(
         eng.client_user,
         org,
         tags=["iso", " ISO ", "access"],
-        review_date=str(TODAY + timedelta(days=10)),
-        expiry_date=str(TODAY + timedelta(days=200)),
+        review_date=str(today() + timedelta(days=10)),
+        expiry_date=str(today() + timedelta(days=200)),
     )
     assert d["reference"] == "DOC-001" and d["status"] == "DRAFT"
     assert d["owner"]["id"] == str(eng.client_user.user.id)
@@ -142,8 +142,8 @@ def test_library_documents_versions_history_and_database_immutability(
             "title": "Plan",
             "doc_type": "plan",
             "classification": "internal",
-            "review_date": str(TODAY + timedelta(days=9)),
-            "expiry_date": str(TODAY),
+            "review_date": str(today() + timedelta(days=9)),
+            "expiry_date": str(today()),
         },
     )
     assert r.status_code == 422 and code(r) == "library.review_after_expiry"
@@ -537,7 +537,7 @@ def test_reuse_in_requests_and_questionnaires(
             "kind": "document",
             "title": "Access control policy",
             "description": "Current signed version",
-            "due_date": str(TODAY + timedelta(days=7)),
+            "due_date": str(today() + timedelta(days=7)),
         },
     )
     assert req.status_code == 201, req.text
@@ -564,7 +564,7 @@ def test_reuse_in_requests_and_questionnaires(
         f"/audits/{audit}/questionnaires",
         json={
             "template_version_id": t["id"],
-            "due_date": str(TODAY + timedelta(days=14)),
+            "due_date": str(today() + timedelta(days=14)),
             "send": True,
         },
     )
@@ -597,8 +597,8 @@ def test_report_section_dashboards_and_reminders(
         eng.client_user,
         eng.client.id,
         title="<script>alert(1)</script> policy",
-        review_date=str(TODAY + timedelta(days=5)),
-        expiry_date=str(TODAY + timedelta(days=6)),
+        review_date=str(today() + timedelta(days=5)),
+        expiry_date=str(today() + timedelta(days=6)),
     )
     sid = share(eng.client_user, d, audit).json()["shares"][0]["id"]
     a = db.get(Audit, audit)
@@ -654,7 +654,7 @@ def test_report_section_dashboards_and_reminders(
     # Expired document still shared: the lead is told.
     db.execute(
         text("UPDATE library_documents SET review_date = NULL, expiry_date = :d WHERE id = :id"),
-        {"d": TODAY - timedelta(days=1), "id": d["id"]},
+        {"d": today() - timedelta(days=1), "id": d["id"]},
     )
     db.flush()
     maintenance.run(db)

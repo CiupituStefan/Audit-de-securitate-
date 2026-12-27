@@ -67,6 +67,10 @@ Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 - **Existing tests changed, not weakened.** Two suites that build a production
   configuration now also set `CA_DISPOSAL_MODE=worker`, because the test environment uses
   `inline`, which production refuses. A new case proves that refusal.
+- **Existing tests made independent of midnight.** CI run 52028204286 started at 23:59 UTC
+  and three older tests (contestations, questionnaires) failed, because six test modules
+  read today's date once, when loaded. They now read it when they use it; no assertion
+  changed.
 - **E2E helper.** `tests/e2e_backdate.py` moves the closing date of one audit back; it
   refuses any database that is not the end-to-end one.
 

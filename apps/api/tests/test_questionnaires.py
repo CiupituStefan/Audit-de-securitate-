@@ -39,7 +39,7 @@ from tests.conftest import API, LoggedIn
 from tests.test_audits import Engagement, create_audit, eng, privileged  # noqa: F401
 from tests.test_documents_av import INFECTED_PDF, PDF
 
-TODAY = date.today()
+today = date.today  # at the time of use: a run may cross midnight
 
 
 def code(r: Any) -> str:
@@ -340,7 +340,7 @@ def published(eng: Engagement) -> dict[str, Any]:  # noqa: F811
 def send(e: Engagement, aid: str, version_id: str, **kw: Any) -> dict[str, Any]:
     body = {
         "template_version_id": version_id,
-        "due_date": str(TODAY + timedelta(days=14)),
+        "due_date": str(today() + timedelta(days=14)),
         "send": True,
         **kw,
     }
@@ -656,7 +656,7 @@ def test_isolation_permissions_and_visibility(
     # A DRAFT is invisible to the client.
     r = eng.lead.post(
         f"/audits/{audit}/questionnaires",
-        json={"template_version_id": published["id"], "due_date": str(TODAY + timedelta(days=3))},
+        json={"template_version_id": published["id"], "due_date": str(today() + timedelta(days=3))},
     )
     assert r.status_code == 201 and r.json()["status"] == "DRAFT"
     draft = r.json()
@@ -674,7 +674,7 @@ def test_isolation_permissions_and_visibility(
     t2 = new_template(eng.lead, eng.provider.id, name="Unpublished")
     r = eng.lead.post(
         f"/audits/{audit}/questionnaires",
-        json={"template_version_id": draft_of(eng.lead, t2)["id"], "due_date": str(TODAY)},
+        json={"template_version_id": draft_of(eng.lead, t2)["id"], "due_date": str(today())},
     )
     assert r.status_code == 422 and code(r) == "questionnaire.invalid_template"
     foreign_org = make_org(OrganizationKind.PROVIDER, name="Firm B")
@@ -682,7 +682,7 @@ def test_isolation_permissions_and_visibility(
     foreign = publish(foreign_lead, new_template(foreign_lead, foreign_org.id))
     r = eng.lead.post(
         f"/audits/{audit}/questionnaires",
-        json={"template_version_id": foreign["id"], "due_date": str(TODAY)},
+        json={"template_version_id": foreign["id"], "due_date": str(today())},
     )
     assert r.status_code == 422 and code(r) == "questionnaire.invalid_template"
     versions = eng.lead.get(f"/audits/{audit}/questionnaire-versions").json()
@@ -690,14 +690,14 @@ def test_isolation_permissions_and_visibility(
     # Validation of the engagement fields.
     r = eng.lead.post(
         f"/audits/{audit}/questionnaires",
-        json={"template_version_id": published["id"], "due_date": str(TODAY - timedelta(days=1))},
+        json={"template_version_id": published["id"], "due_date": str(today() - timedelta(days=1))},
     )
     assert r.status_code == 422 and code(r) == "questionnaire.due_in_past"
     r = eng.lead.post(
         f"/audits/{audit}/questionnaires",
         json={
             "template_version_id": published["id"],
-            "due_date": str(TODAY),
+            "due_date": str(today()),
             "assignee_user_id": str(eng.auditor.user.id),
         },
     )
@@ -724,7 +724,7 @@ def test_isolation_permissions_and_visibility(
     assert answer(eng.client_user, audit, sent["id"], "access_policy", "yes").status_code == 409
     # Idempotency key: same key, same questionnaire.
     headers = {**eng.lead.headers(), "Idempotency-Key": "qst-create-0001"}
-    body = {"template_version_id": published["id"], "due_date": str(TODAY + timedelta(days=3))}
+    body = {"template_version_id": published["id"], "due_date": str(today() + timedelta(days=3))}
     r1 = eng.lead.client.post(f"{API}/audits/{audit}/questionnaires", json=body, headers=headers)
     r2 = eng.lead.client.post(f"{API}/audits/{audit}/questionnaires", json=body, headers=headers)
     assert r1.status_code == 201 and r1.json()["id"] == r2.json()["id"]
@@ -747,7 +747,7 @@ def test_deadline_reminders_and_dashboards(
         eng,
         audit,
         published["id"],
-        due_date=str(TODAY + timedelta(days=1)),
+        due_date=str(today() + timedelta(days=1)),
         assignee_user_id=str(eng.client_user.user.id),
     )
     first = maintenance.run(db)

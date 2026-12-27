@@ -27,7 +27,7 @@ from app.services import testing_gate
 from tests.conftest import LoggedIn
 
 PDF = b"%PDF-1.4\n1 0 obj<< /Type /Catalog >>endobj\ntrailer<<>>\n%%EOF\n"
-TODAY = date.today()
+today = date.today  # at the time of use: a run may cross midnight
 
 
 @dataclass
@@ -79,8 +79,8 @@ def create_audit(e: Engagement, **over: Any) -> dict[str, Any]:
         "title": "ISO 27001 readiness audit",
         "description": "Annual audit",
         "lead_auditor_id": str(e.lead.user.id),
-        "start_date": str(TODAY),
-        "end_date": str(TODAY + timedelta(days=30)),
+        "start_date": str(today()),
+        "end_date": str(today() + timedelta(days=30)),
         **over,
     }
     r = e.lead.post("/audits", json=body)
@@ -128,8 +128,8 @@ def approved_authorization(
     e: Engagement,
     audit_id: str,
     asset_ids: list[str],
-    valid_from: date = TODAY,
-    valid_until: date = TODAY + timedelta(days=30),
+    valid_from: date = today(),
+    valid_until: date = today() + timedelta(days=30),
 ) -> dict[str, Any]:
     r = e.lead.post(
         f"/audits/{audit_id}/authorizations",
@@ -169,7 +169,7 @@ def transition(s: LoggedIn, audit_id: str, to: str, reason: str | None = None): 
 def test_create_and_edit_audit(eng: Engagement) -> None:
     audit = create_audit(eng)
     assert audit["status"] == "DRAFT"
-    assert audit["reference"] == f"AUD-{TODAY.year}-0001"
+    assert audit["reference"] == f"AUD-{today().year}-0001"
     assert audit["client_organization"]["name"] == "Acme Client"
     assert audit["lead_auditor"]["id"] == str(eng.lead.user.id)
     assert audit["viewer_side"] == "provider"
@@ -177,7 +177,7 @@ def test_create_and_edit_audit(eng: Engagement) -> None:
     assert audit["allowed_transitions"] == ["CANCELLED"]  # PENDING_APPROVAL needs a scope
 
     second = create_audit(eng, title="Second audit")
-    assert second["reference"] == f"AUD-{TODAY.year}-0002"
+    assert second["reference"] == f"AUD-{today().year}-0002"
 
     r = eng.lead.patch(
         f"/audits/{audit['id']}",
@@ -432,9 +432,9 @@ def test_authorization_lifecycle(eng: Engagement, make_org, db: Session) -> None
     payload = {
         "client_signatory_name": "Maria Ionescu",
         "provider_responsible_user_id": str(eng.lead.user.id),
-        "issued_on": str(TODAY),
-        "valid_from": str(TODAY),
-        "valid_until": str(TODAY + timedelta(days=10)),
+        "issued_on": str(today()),
+        "valid_from": str(today()),
+        "valid_until": str(today() + timedelta(days=10)),
         "asset_ids": [asset["id"]],
     }
     base = f"/audits/{aid}/authorizations"
@@ -443,7 +443,7 @@ def test_authorization_lifecycle(eng: Engagement, make_org, db: Session) -> None
 
     approve_scope(eng, aid)
     assert eng.client_admin.post(base, json=payload).status_code == 403  # provider records it
-    bad_dates = {**payload, "valid_until": str(TODAY - timedelta(days=1))}
+    bad_dates = {**payload, "valid_until": str(today() - timedelta(days=1))}
     assert eng.lead.post(base, json=bad_dates).status_code == 422
 
     foreign_org = make_org(OrganizationKind.CLIENT)
@@ -518,7 +518,7 @@ def test_authorization_expiry(eng: Engagement, db: Session) -> None:
     asset = make_asset(eng.client_admin, eng.client)
     auth = approved_authorization(eng, aid, [asset["id"]])
     assert eng.lead.get(f"/audits/{aid}").json()["authorization"]["active_until"] == str(
-        TODAY + timedelta(days=30)
+        today() + timedelta(days=30)
     )
 
     # Time passes: the validity period ends.
@@ -526,9 +526,9 @@ def test_authorization_expiry(eng: Engagement, db: Session) -> None:
         update(AuditAuthorization)
         .where(AuditAuthorization.id == auth["id"])
         .values(
-            valid_from=TODAY - timedelta(days=20),
-            issued_on=TODAY - timedelta(days=20),
-            valid_until=TODAY - timedelta(days=1),
+            valid_from=today() - timedelta(days=20),
+            issued_on=today() - timedelta(days=20),
+            valid_until=today() - timedelta(days=1),
         )
     )
     db.flush()
@@ -546,9 +546,9 @@ def test_authorization_expiry(eng: Engagement, db: Session) -> None:
         update(AuditAuthorization)
         .where(AuditAuthorization.id == auth["id"])
         .values(
-            valid_from=TODAY + timedelta(days=5),
-            issued_on=TODAY,
-            valid_until=TODAY + timedelta(days=9),
+            valid_from=today() + timedelta(days=5),
+            issued_on=today(),
+            valid_until=today() + timedelta(days=9),
         )
     )
     db.flush()
@@ -562,9 +562,9 @@ def test_authorization_expiry(eng: Engagement, db: Session) -> None:
         json={
             "client_signatory_name": "Maria Ionescu",
             "provider_responsible_user_id": str(eng.lead.user.id),
-            "issued_on": str(TODAY - timedelta(days=30)),
-            "valid_from": str(TODAY - timedelta(days=30)),
-            "valid_until": str(TODAY - timedelta(days=2)),
+            "issued_on": str(today() - timedelta(days=30)),
+            "valid_from": str(today() - timedelta(days=30)),
+            "valid_until": str(today() - timedelta(days=2)),
             "asset_ids": [asset["id"]],
         },
     )
@@ -731,9 +731,9 @@ def draft_authorization(eng: Engagement) -> tuple[str, str]:
         json={
             "client_signatory_name": "Maria Ionescu",
             "provider_responsible_user_id": str(eng.lead.user.id),
-            "issued_on": str(TODAY),
-            "valid_from": str(TODAY),
-            "valid_until": str(TODAY + timedelta(days=5)),
+            "issued_on": str(today()),
+            "valid_from": str(today()),
+            "valid_until": str(today() + timedelta(days=5)),
             "asset_ids": [asset["id"]],
         },
     )

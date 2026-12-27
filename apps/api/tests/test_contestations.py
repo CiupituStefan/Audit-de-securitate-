@@ -54,7 +54,7 @@ from tests.test_reports import (  # noqa: F401
 )
 from tests.test_risks import new_methodology, publish
 
-TODAY = date.today()
+today = date.today  # at the time of use: a run may cross midnight
 HOSTILE = "<script>alert(1)</script> The host sits behind a reverse proxy {{ 7*7 }}."
 STATEMENT = "The service is reachable only from the management network."
 
@@ -144,7 +144,7 @@ def confirm_match(rep: Rep) -> None:  # noqa: F811
         json={
             "recommendation": "Upgrade the web server.",
             "priority": "P2",
-            "due_date": str(TODAY + timedelta(days=30)),
+            "due_date": str(today() + timedelta(days=30)),
             "justification": "Exposed service.",
         },
     )
@@ -191,7 +191,7 @@ def test_full_cycle_lowers_the_severity_only_when_upheld(cts: Cts, db: Session) 
     c = cts.opened(statement=HOSTILE, proposed_outcome="Medium at most.")
     cid = c["id"]
     assert c["label"] == "CTS-001" and c["status"] == "OPEN"
-    assert c["response_due_on"] == str(TODAY + timedelta(days=10))
+    assert c["response_due_on"] == str(today() + timedelta(days=10))
     assert c["statement"] == HOSTILE  # stored as text, escaped where it is shown
     # Evidence: a scanned upload and a library version (then shared with the audit).
     r = e.client_admin.post(
@@ -230,7 +230,7 @@ def test_full_cycle_lowers_the_severity_only_when_upheld(cts: Cts, db: Session) 
     assert r.status_code == 409 and code(r) == "contestation.info_already_requested"
     detail = cts.respond(cid, internal_note="INTERNAL-RESPONSE-NOTE")
     assert detail["status"] == "RESPONDED"
-    assert detail["decision_due_on"] == str(TODAY + timedelta(days=5))
+    assert detail["decision_due_on"] == str(today() + timedelta(days=5))
     assert world(db) == before
     # Evidence is closed once the team responded.
     r = e.client_admin.post(
@@ -380,14 +380,14 @@ def test_vulnerability_priority_exception_and_rejection(
         "exception": {
             "compensating_controls": "Web application firewall in blocking mode.",
             "responsible_name": "Security officer",
-            "starts_on": str(TODAY),
-            "expires_on": str(TODAY + timedelta(days=400)),
+            "starts_on": str(today()),
+            "expires_on": str(today() + timedelta(days=400)),
         },
     }
     r = cts.decide(c["id"], "UPHELD", change)
     assert r.status_code == 422 and code(r) == "vuln.exception_too_long"
     assert cts.get(c["id"])["status"] == "RESPONDED"  # nothing half applied
-    change["exception"]["expires_on"] = str(TODAY + timedelta(days=90))
+    change["exception"]["expires_on"] = str(today() + timedelta(days=90))
     r = cts.decide(c["id"], "UPHELD", change)
     assert r.status_code == 200, r.text
     exc = db.scalar(select(VulnerabilityException))
@@ -409,7 +409,7 @@ def test_vulnerability_priority_exception_and_rejection(
     # Nothing left to remediate: no overdue reminder.
     rem = db.scalar(select(Remediation).where(Remediation.match_id == match.id))
     assert rem is not None
-    rem.due_date = TODAY - timedelta(days=1)
+    rem.due_date = today() - timedelta(days=1)
     db.flush()
     assert maintenance.run(db)["overdue"] == 0
 
@@ -580,17 +580,17 @@ def test_deadlines_extension_reminders_and_dashboards(cts: Cts, db: Session) -> 
     assert counters(e.client_user, "client")["open_contestations"] == 0
     assert maintenance.run(db)["contestation_reminders"] == 0
     # Only the lead extends, once, within the limit.
-    until = str(TODAY + timedelta(days=20))
+    until = str(today() + timedelta(days=20))
     note = "The client sent a large export."
     body = {"stage": "response", "until": until, "note": note}
     assert cts.act(cts.r.reviewer, cid, "extend", **body).status_code == 403
-    r = cts.act(e.lead, cid, "extend", **{**body, "until": str(TODAY + timedelta(days=90))})
+    r = cts.act(e.lead, cid, "extend", **{**body, "until": str(today() + timedelta(days=90))})
     assert r.status_code == 422 and code(r) == "contestation.invalid_extension"
     r = cts.act(e.lead, cid, "extend", **{**body, "stage": "decision"})
     assert r.status_code == 409
     r = cts.act(e.lead, cid, "extend", **body)
     assert r.status_code == 200 and r.json()["response_due_on"] == until, r.text
-    r = cts.act(e.lead, cid, "extend", **{**body, "until": str(TODAY + timedelta(days=25))})
+    r = cts.act(e.lead, cid, "extend", **{**body, "until": str(today() + timedelta(days=25))})
     assert r.status_code == 409 and code(r) == "contestation.already_extended"
 
     def kinds(user: LoggedIn) -> list[str]:
@@ -602,12 +602,12 @@ def test_deadlines_extension_reminders_and_dashboards(cts: Cts, db: Session) -> 
     row = db.get(FindingContestation, cid)
     assert row is not None
     db.refresh(row)
-    row.response_due_on = TODAY + timedelta(days=1)
+    row.response_due_on = today() + timedelta(days=1)
     db.flush()
     assert maintenance.run(db)["contestation_reminders"] == 1
     assert maintenance.run(db)["contestation_reminders"] == 0  # once per date
     assert kinds(e.lead).count("contestation_due") == 1
-    row.response_due_on = TODAY - timedelta(days=1)
+    row.response_due_on = today() - timedelta(days=1)
     db.flush()
     assert maintenance.run(db)["contestation_reminders"] == 1
     assert kinds(e.lead).count("contestation_overdue") == 1
@@ -615,7 +615,7 @@ def test_deadlines_extension_reminders_and_dashboards(cts: Cts, db: Session) -> 
     assert cts.get(cid)["status"] == "OPEN"  # nothing happens by itself
     cts.respond(cid)
     db.refresh(row)
-    row.decision_due_on = TODAY
+    row.decision_due_on = today()
     db.flush()
     assert counters(cts.r.reviewer, "reviewer")["contestations_to_decide"] == 1
     assert maintenance.run(db)["contestation_reminders"] == 1

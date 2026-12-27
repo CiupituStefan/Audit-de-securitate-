@@ -34,6 +34,8 @@ All notable changes to this project are documented here. The format follows
 - On a versioned S3 bucket a purge only hid the object: its content stayed readable by
   version id while the record said "purged". Every version is now removed, and a file is
   marked as disposed only when none remains.
+- Tests that read today's date when loaded failed when a run crossed midnight UTC; they
+  now read it at the time of use (assertions unchanged).
 
 ## [0.11.0] — 2026-12-26 — Sprint 11: formal contestation of findings
 
