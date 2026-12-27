@@ -89,7 +89,7 @@ Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 
 | Run | Commit | Result |
 |---|---|---|
-| 52051242277 | `103eec0` (backend) | API **PASS** (973 passed, 42 skipped; concurrency 34/34), Keycloak **PASS** 3/3, web, agent, Docker builds and release images **PASS**; E2E cancelled or unfinished, replaced by the next push |
+| 52051242277 | `103eec0` (backend) | API **PASS** (973 passed, 42 skipped; concurrency 34/34), Keycloak **PASS** 3/3, web, agent, Docker builds and release images **PASS**; E2E **PASS** (88 passed, without the new `sso.spec.ts`) |
 | 52053609514 | `35d4948` | all jobs green: API **PASS** (973 passed, 42 skipped, coverage 91%; concurrency 34/34), Keycloak **PASS**, E2E **PASS** 96/96 with PDF/A validation, web, agent, Docker builds and release images **PASS** |
 
 ## 5. Still open
