@@ -8,7 +8,7 @@ A module is marked done only when it works against real data and has automated t
 | # | Module | Status | Phase |
 |---|---|---|---|
 | 1 | Public website | 🟡 landing page (ro/en); legal pages, contact, pricing pending | 1 / 9 |
-| 2 | Authentication & user management | ✅ password + TOTP MFA, sessions, lockout, password change, invitations, password reset (Sprint 03) · ⬜ OIDC | 1 / 2 |
+| 2 | Authentication & user management | ✅ password + TOTP MFA, sessions, lockout, password change, invitations, password reset (Sprint 03), single sign-on with OpenID Connect and "My sessions" (Sprint 13) | 1 / 2 |
 | 3 | Organization management | ✅ tenants, memberships, RBAC, member administration UI, deactivation/reactivation, provider↔client links with revocation (Sprint 03) | 1 / 2 |
 | 4 | Client portal | 🟡 skeleton with real account/org data, honest empty states | 1 |
 | 5 | Auditor dashboard | 🟡 skeleton with real KPIs and security log | 1 |
@@ -106,18 +106,24 @@ and clients that take two people to lift, and disposal lists that delete content
 after a second administrator's approval, with a record for both sides. Deletion on S3 now
 removes every version of the object. Closes R64.
 
+### Sprint 13 — Single sign-on (OIDC) per organisation 🟡 delivered, awaiting acceptance (see docs/sprints/SPRINT_13.md)
+Members sign in with the company account and the platform's authenticator, and reach only
+the organisation whose provider signed them in. Connections are tested, then approved by a
+second administrator. "SSO required" per organisation; "My sessions" for everybody.
+Verified with Keycloak; other providers need a real tenant (R75).
+
 ### Remaining work (not started unless stated)
 - **Needs an external resource** (cannot be completed in the repository): a real QTSP
-  (R24), an SMTP provider and domain (R32, R36), a second host (R8, R39), the Vault
+  (R24), real Entra ID, Google Workspace and Okta tenants for SSO (R75), an SMTP provider and domain (R32, R36), a second host (R8, R39), the Vault
   custody ceremony (stages C–H), independent archive account (R38).
 - **Needs a product decision:** read access after a team suspension (R50); review of
   the starter questionnaire by a qualified person (R55); review of the starter risk methodology (R57) and of the example retention periods (R69); a cross-audit
   risk register (R60).
-- **Not started:** OIDC login; AI document analysis (Phase 7); SIEM export; legal pages; Greenbone
+- **Not started:** AI document analysis (Phase 7); SIEM export; legal pages; Greenbone
   integration (INCOMPLETE since Sprint 04); agent auto-update.
 
 ### Phase 2 — Identity, administration, notifications (remaining)
-- OIDC login (authorization code + PKCE) per organisation, JIT provisioning, account linking.
+- SAML, SCIM and automatic accounts (OIDC per organisation: done in Sprint 13).
 - Invitations by email, password reset, session management UI (list/revoke devices).
 - Organisation & member administration UI; platform admin dashboard.
 - Notification centre (in-app + email), user preferences.

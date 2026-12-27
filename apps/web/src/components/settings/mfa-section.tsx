@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 
-export function MfaSection({ enabled }: { enabled: boolean }) {
+export function MfaSection({ enabled, hasPassword = true }: { enabled: boolean; hasPassword?: boolean }) {
   const t = useTranslations("Settings");
   const [enrolling, setEnrolling] = useState(false);
   const [replacing, setReplacing] = useState(false);
@@ -29,7 +29,8 @@ export function MfaSection({ enabled }: { enabled: boolean }) {
         </div>
       ) : null}
       {!enabled && enrolling ? <MfaFlow status="mfa_enrollment_required" embedded /> : null}
-      {enabled && !replacing ? (
+      {enabled && !hasPassword ? <p className="text-sm text-muted-foreground">{t("replaceNeedsPassword")}</p> : null}
+      {enabled && hasPassword && !replacing ? (
         <form
           method="post"
           className="flex flex-col gap-3"

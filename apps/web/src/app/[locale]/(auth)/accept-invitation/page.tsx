@@ -20,6 +20,7 @@ export default async function Page({ params }: PageProps<"/[locale]/accept-invit
         <p className="text-sm text-muted-foreground">{t("invitation.subtitle")}</p>
       </div>
       <TokenPasswordForm endpoint="/auth/invitations/accept" />
+      <p className="text-sm text-muted-foreground">{t("invitation.companyAccount")}</p>
       <Link href="/login" className="border-t pt-4 text-sm text-muted-foreground hover:text-foreground">
         {t("backToLogin")}
       </Link>

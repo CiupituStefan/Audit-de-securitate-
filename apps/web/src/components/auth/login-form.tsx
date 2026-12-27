@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
-import { Loader2, ShieldCheck } from "lucide-react";
+import { Building2, Loader2, ShieldCheck } from "lucide-react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { ApiError, apiFetch } from "@/lib/api";
 import { homePathFor } from "@/lib/roles";
@@ -14,7 +14,9 @@ import { Input } from "@/components/ui/input";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function LoginForm() {
+/** ``confirmLink``: the person comes back from the company's identity provider and has to
+ * prove the existing account once, with its password and authenticator. */
+export function LoginForm({ confirmLink = false }: { confirmLink?: boolean }) {
   const t = useTranslations("Login");
   const locale = useLocale();
   const router = useRouter();
@@ -23,6 +25,7 @@ export function LoginForm() {
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [leaving, setLeaving] = useState(false);
 
   function validateEmail(value: string) {
     if (!value.trim()) return t("errors.emailRequired");
@@ -50,7 +53,7 @@ export function LoginForm() {
         // Continue in the user's saved language preference.
         router.replace(homePathFor(session.user), { locale: session.user.locale });
       } else {
-        router.replace("/mfa");
+        router.replace(confirmLink ? "/mfa?sso=confirm" : "/mfa");
       }
       router.refresh();
     } catch (err) {
@@ -61,6 +64,27 @@ export function LoginForm() {
         setFormError(t("errors.network"));
       }
       setSubmitting(false);
+    }
+  }
+
+  /** Sign-in with the company account: the API answers with the address of the identity
+   * provider of the e-mail's domain, and the browser goes there. */
+  async function onCompanyAccount() {
+    const problem = validateEmail(email);
+    setErrors({ email: problem });
+    if (problem) return;
+    setLeaving(true);
+    setFormError(null);
+    try {
+      const { authorization_url } = await apiFetch<{ authorization_url: string }>("/auth/sso/start", {
+        method: "POST",
+        body: { email: email.trim(), locale },
+        locale,
+      });
+      window.location.assign(authorization_url);
+    } catch (err) {
+      setFormError(err instanceof ApiError && err.code !== "network" ? err.message : t("errors.network"));
+      setLeaving(false);
     }
   }
 
@@ -100,10 +124,19 @@ export function LoginForm() {
       <Link href="/forgot-password" className="-mt-2 self-end text-sm font-medium text-primary hover:underline">
         {t("forgotPassword")}
       </Link>
-      <Button type="submit" size="lg" disabled={submitting}>
+      <Button type="submit" size="lg" disabled={submitting || leaving}>
         {submitting ? <Loader2 className="animate-spin" aria-hidden /> : null}
         {submitting ? t("submitting") : t("submit")}
       </Button>
+      {confirmLink ? null : (
+        <div className="flex flex-col gap-2 border-t pt-5">
+          <Button type="button" variant="outline" size="lg" disabled={submitting || leaving} onClick={onCompanyAccount}>
+            {leaving ? <Loader2 className="animate-spin" aria-hidden /> : <Building2 aria-hidden />}
+            {t("companyAccount")}
+          </Button>
+          <p className="text-xs text-muted-foreground">{t("companyAccountHelp")}</p>
+        </div>
+      )}
       <p className="flex items-start gap-2 text-xs text-muted-foreground">
         <ShieldCheck aria-hidden className="mt-px size-3.5 shrink-0" />
         {t("securityNotice")}

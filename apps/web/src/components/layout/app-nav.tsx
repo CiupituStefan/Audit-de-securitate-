@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Archive, Bell, Bug, FolderOpen, Grid3x3, CalendarDays, ClipboardList, ListChecks, Gauge, FileText, Fingerprint, LayoutDashboard, Radar, Server, Settings, ShieldHalf, UserCog, Users } from "lucide-react";
+import { Archive, Bell, Bug, FolderOpen, Grid3x3, KeyRound, CalendarDays, ClipboardList, ListChecks, Gauge, FileText, Fingerprint, LayoutDashboard, Radar, Server, Settings, ShieldHalf, UserCog, Users } from "lucide-react";
 import { Link, usePathname } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
 
@@ -21,11 +21,12 @@ export interface NavItem {
     | "/app/documents"
     | "/app/retention"
     | "/app/ownership"
+    | "/app/sso"
     | "/app/members"
     | "/app/notifications"
     | "/app/admin"
     | "/app/settings";
-  label: "auditorDashboard" | "clientPortal" | "operations" | "calendar" | "audits" | "assets" | "technical" | "vulnerabilities" | "reports" | "questionnaires" | "riskMethodologies" | "documents" | "retention" | "ownership" | "members" | "notifications" | "admin" | "settings";
+  label: "auditorDashboard" | "clientPortal" | "operations" | "calendar" | "audits" | "assets" | "technical" | "vulnerabilities" | "reports" | "questionnaires" | "riskMethodologies" | "documents" | "retention" | "ownership" | "sso" | "members" | "notifications" | "admin" | "settings";
 }
 
 const ICONS = {
@@ -43,6 +44,7 @@ const ICONS = {
   documents: FolderOpen,
   retention: Archive,
   ownership: Fingerprint,
+  sso: KeyRound,
   members: UserCog,
   notifications: Bell,
   admin: ShieldHalf,

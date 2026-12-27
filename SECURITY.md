@@ -107,7 +107,6 @@ members of the audit's provider organisation.
 
 ## Known gaps (tracked in DEVELOPMENT_ROADMAP.md)
 
-- OIDC single sign-on not implemented yet (data model ready: `users.idp_issuer/idp_subject`).
 - Next.js pages do not yet send a nonce-based Content-Security-Policy.
 - `CA_ENCRYPTION_KEY` (MFA secrets) rotation (MultiFernet) and KMS integration are not
   implemented; the storage key supports rotation via key ids but has no automatic
@@ -976,3 +975,37 @@ PASS.
   E2E tests).
 - **Limits.** Backup copies made before a deletion keep the content until they expire. The
   periods offered are examples, not legal advice.
+
+## Sprint 13 — single sign-on (OIDC) per organisation
+
+- **What the company account proves.** It replaces the password, nothing else. The
+  platform's authenticator is asked after every sign-in, whatever the provider claims about
+  its own MFA (R34 unchanged).
+- **One organisation.** The session records the organisation whose provider signed the
+  person in, and opens only that one. All access rules go through `auth.memberships`;
+  `test_memberships_are_read_in_one_place` refuses code that reads the person's full list,
+  and a test walks every GET endpoint of the API with such a session.
+- **No accounts, no roles** from the provider. Platform administrators cannot use SSO.
+- **Four eyes.** The author of a version cannot approve it, and an untested version cannot
+  be approved: checked in the service and by database checks. Disabling and lifting "SSO
+  required" take one person, because they return to password and authenticator.
+- **Sign-in attempts** live on the server: one use, 10 minutes, bound to the browser by an
+  `HttpOnly` cookie, with `state`, `nonce` and PKCE (S256). Only hashes are stored; the PKCE
+  verifier is encrypted. An attempt shown by another browser is spent and refused.
+- **ID token.** Signature with an asymmetric algorithm from a closed list, with a key from
+  the provider's published set (RSA at least 2048 bits); exact issuer; audience and `azp`;
+  expiry, issue time and nonce. `none`, HMAC, and keys carried by the token are refused.
+  Unknown key ids trigger at most one refresh per minute.
+- **Who the person is.** After linking, the provider's `sub`. The address only has to stay in
+  a domain the organisation still proves by DNS. Public mail domains are refused; Google
+  accounts must carry the company's `hd`.
+- **Requests made by the server** (discovery, keys, token): https only, every address the
+  name resolves to must be public, the connection goes to the address that was checked, no
+  redirects, limits on size and time. `CA_SSO_TEST_ISSUERS`, the exception for tests, is
+  refused outside development and test.
+- **The client secret** is encrypted, never returned, and never reused for another issuer
+  or client: otherwise an administrator could have it sent to a server of their own. It is
+  erased when a version is closed.
+- **What people see.** The start answer depends on the address's domain only; a failure
+  gives one general message. The reason is in the audit log and, for a test, on the page.
+- **Residual risks:** R73–R78.

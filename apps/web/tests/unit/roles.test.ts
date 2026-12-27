@@ -13,6 +13,7 @@ const base: User = {
   mfa_enabled: false,
   created_at: "",
   memberships: [],
+  has_password: true,
 };
 
 describe("role routing", () => {

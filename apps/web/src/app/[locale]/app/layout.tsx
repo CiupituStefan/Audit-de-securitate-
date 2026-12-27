@@ -1,5 +1,6 @@
 import { libraryMemberships } from "@/lib/library";
 import { retentionMemberships } from "@/lib/retention";
+import { ssoMemberships } from "@/lib/sso";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { Link, redirect } from "@/i18n/navigation";
@@ -11,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { AppNav, type NavItem } from "@/components/layout/app-nav";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
 import { NotificationBell } from "@/components/notifications/notification-bell";
+import { SsoRequiredNotice } from "@/components/sso/required-notice";
 import { SignOutButton } from "@/components/layout/sign-out-button";
 
 export default async function AppLayout({ children, params }: LayoutProps<"/[locale]/app">) {
@@ -49,6 +51,8 @@ export default async function AppLayout({ children, params }: LayoutProps<"/[loc
     ...(retentionMemberships(user.memberships).length > 0 ? [{ href: "/app/retention", label: "retention" } as const] : []),
     // Proof of asset control lives on client organisations (own or linked).
     ...(user.memberships.length > 0 ? [{ href: "/app/ownership", label: "ownership" } as const] : []),
+    // Sprint 13: single sign-on (the organisation's administrators; the API re-checks).
+    ...(ssoMemberships(user.memberships).length > 0 ? [{ href: "/app/sso", label: "sso" } as const] : []),
     ...(user.memberships.some((m) => MEMBERS_READ_ROLES.includes(m.role)) ? [{ href: "/app/members", label: "members" } as const] : []),
     { href: "/app/notifications", label: "notifications" },
     // UI hint only: every /admin endpoint re-checks is_platform_admin server-side.
@@ -71,6 +75,11 @@ export default async function AppLayout({ children, params }: LayoutProps<"/[loc
           </p>
           {membership ? <p className="mt-0.5 text-ink-muted">{tr(membership.role)}</p> : null}
           {user.is_platform_admin ? <p className="mt-0.5 text-[#7fa6ff]">{t("platformAdmin")}</p> : null}
+          {session.sso_organization ? (
+            <p className="mt-2 text-ink-muted" data-testid="sso-session">
+              {t("ssoSession")}
+            </p>
+          ) : null}
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
@@ -94,6 +103,7 @@ export default async function AppLayout({ children, params }: LayoutProps<"/[loc
           <SignOutButton />
         </header>
         <main id="main" className="flex-1 p-4 sm:p-6 lg:p-8">
+          <SsoRequiredNotice organizations={session.sso_required} />
           {children}
         </main>
       </div>

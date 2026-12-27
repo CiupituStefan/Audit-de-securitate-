@@ -391,3 +391,25 @@ Full description: `docs/sprints/SPRINT_12.md`.
 - **Frontend.** `/app/retention` (provider or client view) and `/app/retention/lists/[id]`;
   components in `src/components/retention/`, including `DisposedMark` and `HoldBadges`,
   used wherever files and audits are shown.
+
+## Sprint 13 — single sign-on (OIDC) per organisation
+
+Full description: `docs/sprints/SPRINT_13.md`.
+
+- **Core.** `app/core/sso.py`: statuses, failure reasons, accepted algorithms, public mail
+  domains, limits. The web mirror is `src/lib/sso.ts`.
+- **Services** (`app/services/sso/`):
+  - `outbound.py`: the only code that contacts a provider. Checks the address, connects to
+    the address it checked, no redirects, limits on size and time, optional egress proxy;
+  - `oidc.py`: discovery, key cache, authorization address, code exchange, ID token checks;
+  - `connections.py`: draft, test result, approval, disabling, "SSO required";
+  - `flow.py`: attempts, sign-in, invitation, one-time confirmation, failure signals;
+  - `identities.py`, `maintenance.py`: removing links; reminders and clean-up.
+- **No transaction is open while a provider is contacted.** What was checked before is
+  checked again under lock when the result is used. Locks are always taken in the order
+  connection, attempt, identity. A sign-in and the rotation after the authenticator hold the
+  connection, so disabling it leaves no session behind.
+- **Sessions.** `visible_memberships` (`app/services/sessions.py`) is the one rule for what a
+  session opens; the API reads it as `auth.memberships`.
+- **Browser.** `/api/v1/auth/sso/callback` is reached through the web proxy, on the same
+  site as the pages. The proxy forwards a `Location` only if it stays on that site.

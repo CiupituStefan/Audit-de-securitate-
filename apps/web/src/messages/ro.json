@@ -59,7 +59,8 @@
     "questionnaires": "Chestionare",
     "riskMethodologies": "Metodologii de risc",
     "documents": "Documente",
-    "retention": "Păstrarea datelor"
+    "retention": "Păstrarea datelor",
+    "sso": "Autentificare unică (SSO)"
   },
   "Landing": {
     "eyebrow": "Platformă enterprise de audit de securitate cibernetică",
@@ -146,9 +147,12 @@
       "passwordRequired": "Introduceți parola.",
       "network": "Serviciul nu a putut fi contactat. Verificați conexiunea și încercați din nou."
     },
-    "ssoNotice": "Autentificarea unică (OIDC) pentru organizații va fi disponibilă într-o versiune ulterioară.",
     "securityNotice": "Accesul este monitorizat și înregistrat în jurnalul de audit de securitate.",
-    "forgotPassword": "Ați uitat parola?"
+    "forgotPassword": "Ați uitat parola?",
+    "companyAccount": "Intră cu contul companiei",
+    "companyAccountHelp": "Introduceți adresa de email de serviciu. Funcționează dacă organizația a activat autentificarea unică.",
+    "ssoFailed": "Autentificarea cu contul companiei nu a reușit. Încercați din nou sau folosiți parola. Dacă se repetă, contactați administratorul organizației.",
+    "ssoConfirm": "Contul companiei a fost recunoscut. Pentru a-l lega de contul existent, autentificați-vă o singură dată cu parola."
   },
   "Mfa": {
     "verifyTitle": "Verificare în doi pași",
@@ -173,7 +177,9 @@
     "noOrganization": "Nicio organizație atribuită",
     "platformAdmin": "Administrator platformă",
     "mfaOn": "MFA activ",
-    "mfaOff": "MFA neconfigurat"
+    "mfaOff": "MFA neconfigurat",
+    "ssoSession": "Sesiune deschisă cu contul companiei: include doar această organizație.",
+    "ssoRequired": "Pentru a deschide {names} trebuie să intrați cu contul companiei: deconectați-vă, apoi alegeți „Intră cu contul companiei”."
   },
   "Roles": {
     "org_admin": "Administrator organizație",
@@ -261,7 +267,26 @@
     "newPasswordHelp": "Minimum 12 caractere, cu cel puțin trei dintre: litere mici, litere mari, cifre, simboluri.",
     "passwordChanged": "Parola a fost schimbată. Celelalte sesiuni au fost deconectate.",
     "replaceMfa": "Înlocuiește dispozitivul de autentificare",
-    "replaceMfaHelp": "Ați pierdut sau schimbat telefonul? După autentificarea cu un cod de recuperare, configurați aici un nou dispozitiv. Cel actual rămâne valabil până la confirmarea celui nou; codurile de recuperare vechi nu mai funcționează, iar celelalte sesiuni sunt închise."
+    "replaceMfaHelp": "Ați pierdut sau schimbat telefonul? După autentificarea cu un cod de recuperare, configurați aici un nou dispozitiv. Cel actual rămâne valabil până la confirmarea celui nou; codurile de recuperare vechi nu mai funcționează, iar celelalte sesiuni sunt închise.",
+    "noPassword": "Contul nu are parolă: intrați cu contul companiei. Pentru a seta una, deconectați-vă și folosiți „Ați uitat parola?”.",
+    "replaceNeedsPassword": "Pentru a înlocui aplicația de autentificare aveți nevoie de o parolă.",
+    "sessions": "Sesiunile mele",
+    "sessionsHelp": "Locurile în care sunteți autentificat. Închideți orice sesiune pe care nu o recunoașteți și schimbați parola.",
+    "sessionsError": "Sesiunile nu au putut fi încărcate.",
+    "unknownDevice": "Dispozitiv necunoscut",
+    "thisSession": "sesiunea curentă",
+    "bySso": "Cu contul companiei: {name}",
+    "byPassword": "Cu parola",
+    "otherOrganization": "altă organizație",
+    "sessionTimes": "Deschisă la {opened}, folosită ultima dată la {seen}",
+    "closeSession": "Închide sesiunea",
+    "closeOthers": "Închide toate celelalte sesiuni",
+    "identities": "Conturi ale companiei legate",
+    "identitiesHelp": "Conturile companiei cu care puteți intra pe platformă.",
+    "noIdentities": "Niciun cont legat.",
+    "linkedOn": "legat la {date}",
+    "unlink": "Scoate legătura",
+    "unlinkNoPassword": "Contul nu are parolă. Dacă scoateți legătura, setați mai întâi o parolă din „Ați uitat parola?”."
   },
   "Modules": {
     "publicWebsite": "Website public",
@@ -802,7 +827,14 @@
       "retention_approval_required": "Decizie de păstrare de aprobat",
       "retention_disposed": "Listă de ștergere executată",
       "legal_hold_placed": "Ștergere blocată",
-      "legal_hold_released": "Blocare a ștergerii ridicată"
+      "legal_hold_released": "Blocare a ștergerii ridicată",
+      "sso_approval_required": "Conexiune SSO de aprobat",
+      "sso_activated": "Conexiune SSO pusă în uz",
+      "sso_disabled": "Conexiune SSO dezactivată",
+      "sso_expiring": "Expirare pentru SSO",
+      "sso_failures": "Autentificări SSO nereușite",
+      "sso_recovery_used": "Autentificare de rezervă cu parola",
+      "sso_linked": "Cont al companiei legat"
     },
     "preferences": "Notificări",
     "event": "Eveniment",
@@ -835,7 +867,8 @@
     },
     "invitation": {
       "title": "Acceptați invitația",
-      "subtitle": "Setați o parolă pentru a vă activa contul."
+      "subtitle": "Setați o parolă pentru a vă activa contul.",
+      "companyAccount": "Dacă organizația folosește autentificarea unică, nu aveți nevoie de parolă: reveniți la autentificare și alegeți „Intră cu contul companiei”."
     }
   },
   "Members": {
@@ -2567,7 +2600,9 @@
       "legal_holds_active": "Blocări active ale ștergerii",
       "disposals_failed": "Ștergeri eșuate",
       "files_due_90d": "Fișiere cu perioada aproape încheiată",
-      "legal_holds": "Blocări ale ștergerii"
+      "legal_holds": "Blocări ale ștergerii",
+      "sso_to_approve": "Conexiuni SSO de aprobat",
+      "sso_unlinked": "Membri fără cont al companiei legat"
     },
     "lists": "Detalii",
     "itemsEmpty": "Nimic de afișat.",
@@ -3448,5 +3483,140 @@
     "periodEnds": "perioada: până la {date}",
     "clientDisposals": "Ce s-a șters",
     "noDisposals": "Nu s-a șters nimic."
+  },
+  "Sso": {
+    "title": "Autentificare unică (SSO)",
+    "subtitle": "{name}: membrii intră cu contul companiei, apoi confirmă cu aplicația de autentificare a platformei.",
+    "organisation": "Organizația",
+    "noAccess": "Pagina este destinată administratorilor organizației.",
+    "loadError": "Setările nu au putut fi încărcate.",
+    "singleAdmin": "Organizația are un singur administrator. Conexiunea trebuie aprobată de un al doilea administrator, deci nu poate fi pusă în uz până când adăugați unul.",
+    "testOk": "Testul a reușit. Un alt administrator poate aproba acum conexiunea.",
+    "testFailed": "Testul nu a reușit: {reason}",
+    "activeTitle": "Conexiunea în uz",
+    "noConnection": "Nicio conexiune în uz: toți membrii se autentifică cu parola și aplicația de autentificare.",
+    "requiredOn": "Obligatorie: sesiunile deschise cu parola nu ajung la această organizație. Administratorii pot intra în continuare cu parola, dacă furnizorul nu răspunde; fiecare astfel de intrare este anunțată celorlalți administratori.",
+    "requiredOff": "Opțională: membrii pot intra cu contul companiei sau cu parola.",
+    "lift": "Fă SSO opțional",
+    "disable": "Dezactivează conexiunea",
+    "disableHelp": "Efectul este imediat: toate sesiunile deschise prin această conexiune se închid, iar membrii intră cu parola. Cine nu are parolă o poate seta din „Ați uitat parola?”.",
+    "disableNow": "Dezactivează acum",
+    "draftTitle": "Versiunea în lucru",
+    "draftHelp": "Setările se testează cu un cont real al companiei, apoi un alt administrator le aprobă. Versiunea în uz rămâne neschimbată până atunci.",
+    "firstVersion": "Configurează o conexiune",
+    "newVersion": "Scrie o versiune nouă",
+    "createDraft": "Creează versiunea în lucru",
+    "editDraft": "Modifică versiunea în lucru",
+    "editHelp": "Cine salvează devine autorul versiunii, iar testul trebuie refăcut.",
+    "saveDraft": "Salvează versiunea în lucru",
+    "runTest": "Testează autentificarea",
+    "testHelp": "Testul vă trimite la furnizor și înapoi. Nu deschide o sesiune și nu leagă niciun cont.",
+    "approve": "Aprobă și pune în uz",
+    "discard": "Renunță la versiune",
+    "needsSecond": "Așteaptă aprobarea altui administrator: cine a scris versiunea nu o poate și aproba.",
+    "name": "Denumire",
+    "nameHelp": "Cum recunosc oamenii conexiunea, de exemplu „Contul Firma SA”.",
+    "issuer": "Emitent (issuer)",
+    "issuerHelp": "Exact așa cum îl arată furnizorul, începând cu https.",
+    "clientId": "Identificator client (client ID)",
+    "clientSecret": "Secret client (client secret)",
+    "secretHelp": "Se păstrează criptat și nu mai este afișat niciodată.",
+    "secretKept": "Lăsați gol pentru a păstra secretul actual. Dacă schimbați emitentul sau identificatorul, trebuie introdus din nou.",
+    "secretExpires": "Expirarea secretului",
+    "secretExpiresHelp": "Opțional. Primiți un memento înainte de această dată.",
+    "notGiven": "nespecificată",
+    "domains": "Domenii de e-mail",
+    "domainsHelp": "Separate prin virgulă. Fiecare trebuie dovedit prin DNS (mai jos).",
+    "provenUntil": "dovedit până la {date}",
+    "notProven": "nedovedit",
+    "requireSso": "SSO obligatoriu pentru această organizație",
+    "requireSsoHelp": "Se aplică după aprobare. Sesiunile cu parolă nu mai deschid organizația; administratorii păstrează parola ca soluție de rezervă.",
+    "requiredBadge": "SSO obligatoriu",
+    "versionNumber": "versiunea {number}",
+    "statuses": {
+      "DRAFT": "În lucru",
+      "ACTIVE": "În uz",
+      "REPLACED": "Înlocuită",
+      "DISABLED": "Dezactivată",
+      "DISCARDED": "Abandonată"
+    },
+    "writtenBy": "Autor",
+    "lastTest": "Test reușit",
+    "notTested": "încă nu",
+    "approvedBy": "Aprobată de",
+    "errors": {
+      "cancelled": "autentificarea a fost anulată sau refuzată de furnizor.",
+      "attempt_invalid": "încercarea a expirat sau a fost deja folosită. Reluați testul.",
+      "connection_changed": "versiunea s-a modificat în timpul testului. Reluați testul.",
+      "address_refused": "adresa furnizorului nu este permisă. Trebuie să fie publică, cu https și fără redirecționări.",
+      "provider_unavailable": "furnizorul nu a răspuns. Verificați adresa emitentului.",
+      "provider_invalid": "datele publicate de furnizor nu corespund emitentului indicat.",
+      "code_refused": "furnizorul a refuzat identificatorul, secretul sau adresa de întoarcere.",
+      "token_invalid": "răspunsul furnizorului nu a trecut verificările (semnătură, emitent, destinatar sau oră).",
+      "email_missing": "furnizorul nu trimite adresa de e-mail. Permiteți câmpul „email” în setările aplicației.",
+      "email_unverified": "furnizorul declară adresa de e-mail ca neverificată.",
+      "email_domain": "adresa folosită nu aparține unui domeniu dovedit al conexiunii.",
+      "account_refused": "contul nu mai are dreptul de a testa conexiunea."
+    },
+    "setupTitle": "Ce setați la furnizor",
+    "setupHelp": "Creați o aplicație web OpenID Connect cu cod de autorizare și această adresă de întoarcere:",
+    "guides": {
+      "entra": {
+        "name": "Microsoft Entra ID",
+        "steps": "App registrations → New registration, platforma „Web”; secretul din Certificates & secrets; emitentul are forma https://login.microsoftonline.com/ID-ul-directorului/v2.0. Adăugați câmpul opțional „email” în ID token."
+      },
+      "google": {
+        "name": "Google Workspace",
+        "steps": "Google Cloud → OAuth client ID de tip „Web application”; emitentul este https://accounts.google.com. Conturile Google personale sunt refuzate."
+      },
+      "okta": {
+        "name": "Okta",
+        "steps": "Applications → Create App Integration → OIDC, „Web Application”; emitentul este adresa organizației Okta."
+      },
+      "keycloak": {
+        "name": "Keycloak",
+        "steps": "client OpenID Connect cu „Client authentication” activat; emitentul este https://adresa-serverului/realms/numele-realmului."
+      }
+    },
+    "guidesNote": "Conexiunea a fost verificată cu Keycloak. Pentru ceilalți furnizori pașii urmează documentația lor și trebuie confirmați prin test.",
+    "membersTitle": "Membri: {linked} din {total} și-au legat contul companiei",
+    "membersHelp": "Un membru cu cont existent confirmă legătura o singură dată, cu parola și aplicația de autentificare. O invitație în așteptare se completează direct cu contul companiei. Aici nu se creează conturi și nu se acordă roluri.",
+    "administrator": "administrator",
+    "linked": "legat",
+    "notLinked": "nelegat",
+    "methods": {
+      "invitation": "legat prin invitație la {date}",
+      "confirmed": "legat prin confirmare la {date}"
+    },
+    "unlink": "Scoate legătura",
+    "historyTitle": "Istoric",
+    "previous": "Versiuni anterioare ({count})",
+    "events": {
+      "created": "Versiune creată",
+      "edited": "Versiune modificată",
+      "tested": "Test reușit",
+      "test_failed": "Test nereușit",
+      "approved": "Aprobată și pusă în uz",
+      "replaced": "Înlocuită de o versiune nouă",
+      "discarded": "Versiune abandonată",
+      "disabled": "Conexiune dezactivată",
+      "requirement_lifted": "SSO a devenit opțional",
+      "linked": "Cont legat",
+      "unlinked": "Legătură scoasă"
+    }
+  },
+  "LinkAccount": {
+    "title": "Legați contul companiei?",
+    "loading": "Se verifică cererea…",
+    "expired": "Cererea de legare a expirat sau nu este pentru acest cont. Reluați autentificarea cu contul companiei.",
+    "continue": "Continuă către platformă",
+    "question": "{organization} folosește autentificarea unică. Confirmați că acest cont al companiei vă aparține:",
+    "companyAccount": "Contul companiei",
+    "provider": "Conexiunea",
+    "platformAccount": "Contul de pe platformă",
+    "effect": "De acum înainte contul companiei vă deschide accesul la această organizație, împreună cu aplicația de autentificare. Puteți scoate legătura din Setări.",
+    "confirm": "Leagă contul",
+    "decline": "Nu acum",
+    "network": "Serviciul nu a putut fi contactat. Încercați din nou."
   }
 }

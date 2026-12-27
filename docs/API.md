@@ -945,3 +945,50 @@ Other changes:
   (client administrators);
 - notification kinds `retention_list_ready`, `retention_approval_required`,
   `retention_disposed`, `legal_hold_placed` and `legal_hold_released`.
+
+## Sprint 13 — single sign-on (OIDC) per organisation
+
+Full description: `docs/sprints/SPRINT_13.md`.
+
+**Sign-in** (`/auth/sso`)
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| POST | `/start` | public | `{email, locale}` → `{authorization_url}`; 404 `sso.not_available` depends on the domain only; 503 when the provider is down; limited per IP |
+| GET | `/callback` | the provider's redirect | always 303 to a page of the site: `/mfa`, `/login?sso=confirm`, `/login?sso=failed`, or the settings page after a test |
+| GET | `/link` | full password session | the company account waiting to be linked to this person; 404 if none |
+| POST | `/link` | full password session | links it; 409 `sso.link_expired` |
+| DELETE | `/link` | full password session | refuses it |
+
+**Settings** (`/organizations/{org_id}/sso`; permission `sso:manage`: `org_admin` and
+`client_admin`; 403 for other members and platform administrators, 404 for non-members).
+Except for `/draft/test` and `/domains`, every answer is the whole overview.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/` | `redirect_uri`, active version, draft, earlier versions, domains, members with their link, history. Never the secret |
+| POST | `/draft` | `{display_name, issuer, client_id, client_secret?, secret_expires_on?, domains, sso_required?}`; the secret may be left out only for the same issuer and client |
+| PUT | `/draft` | the same plus `version`; the editor becomes the author and the test is cleared |
+| POST | `/draft/test` | `{version}` → `{authorization_url}`; domains must be proven and free |
+| POST | `/draft/approve` | `{version}`; permission `sso:approve`; 403 `sso.approver_is_author`, 409 `sso.not_tested` |
+| POST | `/draft/discard` | `{version}` |
+| POST | `/disable` | at once; closes the sessions the connection opened and makes SSO optional |
+| POST | `/requirement/lift` | makes SSO optional, keeps the connection |
+| DELETE | `/identities/{id}` | removes a member's link and closes their SSO sessions |
+| POST | `/domains`, `/domains/{id}/check`, `/domains/{id}/revoke` | the DNS proof of Sprint 03, for provider organisations too |
+
+**The person** (`/users/me`): `GET /sessions`, `DELETE /sessions/{id}` (409
+`session.current` for the one in use), `POST /sessions/close-others`, `GET /identities`,
+`DELETE /identities/{id}`.
+
+Other changes:
+
+- `GET /auth/session` gains `auth_method`, `sso_organization` (the only one the session
+  opens) and `sso_required` (organisations this password session leaves closed);
+  `user.has_password` is new, and `user.memberships` lists only what the session opens;
+- with an SSO session every other organisation answers 404, and lists, dashboards and
+  notifications leave it out;
+- dashboards gain `sso_to_approve` and `sso_unlinked` for administrators, when the
+  organisation has a connection;
+- notification kinds `sso_approval_required`, `sso_activated`, `sso_disabled`,
+  `sso_expiring`, `sso_failures`, `sso_recovery_used` and `sso_linked`.

@@ -6,7 +6,7 @@ import { defineConfig, devices } from "@playwright/test";
  * Override the database with E2E_DATABASE_URL.
  */
 const DB = process.env.E2E_DATABASE_URL ?? "postgresql+psycopg://cyberaudit:cyberaudit_dev@localhost:5432/cyberaudit_e2e";
-import { AGENT_GATEWAY_SECRET, API_PORT, CONTEST_ADMIN_EMAIL, DOC_ADMIN_EMAIL, E2E_PASSWORD, INTEL_ADMIN_EMAIL, REPORTS_ADMIN_EMAIL, OPS_ADMIN_EMAIL, FLOW_ADMIN_EMAIL, PLATFORM_ADMIN_EMAIL, QST_ADMIN_EMAIL, RETENTION_ADMIN_EMAIL, RISK_ADMIN_EMAIL, TECH_ADMIN_EMAIL, VULN_ADMIN_EMAIL, WEB_PORT } from "./tests/e2e/constants";
+import { AGENT_GATEWAY_SECRET, API_PORT, CONTEST_ADMIN_EMAIL, DOC_ADMIN_EMAIL, E2E_PASSWORD, INTEL_ADMIN_EMAIL, REPORTS_ADMIN_EMAIL, OPS_ADMIN_EMAIL, FLOW_ADMIN_EMAIL, PLATFORM_ADMIN_EMAIL, QST_ADMIN_EMAIL, RETENTION_ADMIN_EMAIL, RISK_ADMIN_EMAIL, SSO_ADMIN_EMAIL, IDP_CLIENT_ID, IDP_CLIENT_SECRET, IDP_ISSUER, IDP_PORT, TECH_ADMIN_EMAIL, VULN_ADMIN_EMAIL, WEB_PORT } from "./tests/e2e/constants";
 
 const CLAMD_HOST = process.env.E2E_CLAMD_HOST ?? "127.0.0.1";
 const CLAMD_PORT = Number(process.env.E2E_CLAMD_PORT ?? 13311);
@@ -54,6 +54,9 @@ const apiEnv = {
   // Sprint 04: the agent gateway's shared secret (test value) and the isolated test
   // network the cloud scanner may treat as public. Both are refused in production.
   CA_AGENT_GATEWAY_SECRET: AGENT_GATEWAY_SECRET,
+  // Sprint 13: the test identity provider runs on this machine over http; refused outside
+  // development and test.
+  CA_SSO_TEST_ISSUERS: JSON.stringify([IDP_ISSUER]),
   CA_TECHNICAL_TEST_PUBLIC_CIDRS: JSON.stringify(["10.20.0.0/24"]),
 };
 
@@ -71,6 +74,13 @@ export default defineConfig({
   webServer: [
     ...fakeClamd,
     {
+      command: `uv run python -m tests.fake_idp ${IDP_PORT} ${IDP_CLIENT_ID} ${IDP_CLIENT_SECRET}`,
+      cwd: "../api",
+      url: `${IDP_ISSUER}/.well-known/openid-configuration`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
       command:
         "uv run alembic downgrade base && uv run alembic upgrade head && uv run python -m app.cli seed-dev && " +
         `uv run python -m app.cli create-platform-admin --email ${PLATFORM_ADMIN_EMAIL} --name "E2E Platform Admin" && ` +
@@ -85,6 +95,7 @@ export default defineConfig({
         `uv run python -m app.cli create-platform-admin --email ${DOC_ADMIN_EMAIL} --name "E2E Document Admin" && ` +
         `uv run python -m app.cli create-platform-admin --email ${CONTEST_ADMIN_EMAIL} --name "E2E Contestation Admin" && ` +
         `uv run python -m app.cli create-platform-admin --email ${RETENTION_ADMIN_EMAIL} --name "E2E Retention Admin" && ` +
+        `uv run python -m app.cli create-platform-admin --email ${SSO_ADMIN_EMAIL} --name "E2E SSO Admin" && ` +
         // Sprint 05: real NVD / CISA KEV records (versioned fixtures, see tests/fixtures/vuln/README.md)
         // imported offline exactly like an air-gapped installation; no feed is contacted.
         "uv run python -m app.cli vuln-import --source nvd --file tests/fixtures/vuln/nvd_cve_2021_41773.json && " +

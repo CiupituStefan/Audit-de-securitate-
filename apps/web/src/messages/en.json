@@ -59,7 +59,8 @@
     "questionnaires": "Questionnaires",
     "riskMethodologies": "Risk methodologies",
     "documents": "Documents",
-    "retention": "Data retention"
+    "retention": "Data retention",
+    "sso": "Single sign-on (SSO)"
   },
   "Landing": {
     "eyebrow": "Enterprise cybersecurity audit platform",
@@ -146,9 +147,12 @@
       "passwordRequired": "Enter your password.",
       "network": "The service could not be reached. Check your connection and try again."
     },
-    "ssoNotice": "Single sign-on (OIDC) for organizations will be available in a later release.",
     "securityNotice": "Access is monitored and recorded in the security audit log.",
-    "forgotPassword": "Forgot your password?"
+    "forgotPassword": "Forgot your password?",
+    "companyAccount": "Sign in with your company account",
+    "companyAccountHelp": "Enter your work email address. This works if your organisation has turned on single sign-on.",
+    "ssoFailed": "Signing in with the company account did not work. Try again or use your password. If it keeps happening, contact your organisation's administrator.",
+    "ssoConfirm": "Your company account was recognised. To link it to your existing account, sign in once with your password."
   },
   "Mfa": {
     "verifyTitle": "Two-step verification",
@@ -173,7 +177,9 @@
     "noOrganization": "No organization assigned",
     "platformAdmin": "Platform administrator",
     "mfaOn": "MFA active",
-    "mfaOff": "MFA not configured"
+    "mfaOff": "MFA not configured",
+    "ssoSession": "Session opened with the company account: it covers this organisation only.",
+    "ssoRequired": "To open {names} you have to use your company account: sign out, then choose “Sign in with your company account”."
   },
   "Roles": {
     "org_admin": "Organization administrator",
@@ -261,7 +267,26 @@
     "newPasswordHelp": "At least 12 characters, with at least three of: lowercase, uppercase, digits, symbols.",
     "passwordChanged": "Password changed. Your other sessions were signed out.",
     "replaceMfa": "Replace authenticator",
-    "replaceMfaHelp": "Lost or changed your phone? After signing in with a recovery code, set up a new authenticator here. The current one stays valid until the new one is confirmed; your old recovery codes stop working and your other sessions are signed out."
+    "replaceMfaHelp": "Lost or changed your phone? After signing in with a recovery code, set up a new authenticator here. The current one stays valid until the new one is confirmed; your old recovery codes stop working and your other sessions are signed out.",
+    "noPassword": "This account has no password: you sign in with the company account. To set one, sign out and use “Forgot your password?”.",
+    "replaceNeedsPassword": "You need a password to replace the authenticator.",
+    "sessions": "My sessions",
+    "sessionsHelp": "Where you are signed in. Close any session you do not recognise and change your password.",
+    "sessionsError": "The sessions could not be loaded.",
+    "unknownDevice": "Unknown device",
+    "thisSession": "this session",
+    "bySso": "With the company account: {name}",
+    "byPassword": "With the password",
+    "otherOrganization": "another organisation",
+    "sessionTimes": "Opened {opened}, last used {seen}",
+    "closeSession": "Close session",
+    "closeOthers": "Close all other sessions",
+    "identities": "Linked company accounts",
+    "identitiesHelp": "The company accounts you can use to sign in.",
+    "noIdentities": "No linked accounts.",
+    "linkedOn": "linked on {date}",
+    "unlink": "Remove link",
+    "unlinkNoPassword": "This account has no password. Before removing the link, set one through “Forgot your password?”."
   },
   "Modules": {
     "publicWebsite": "Public website",
@@ -802,7 +827,14 @@
       "retention_approval_required": "Retention decision to approve",
       "retention_disposed": "Disposal list executed",
       "legal_hold_placed": "Legal hold placed",
-      "legal_hold_released": "Legal hold released"
+      "legal_hold_released": "Legal hold released",
+      "sso_approval_required": "SSO connection to approve",
+      "sso_activated": "SSO connection put into use",
+      "sso_disabled": "SSO connection disabled",
+      "sso_expiring": "SSO expiry",
+      "sso_failures": "Failed SSO sign-ins",
+      "sso_recovery_used": "Fallback password sign-in",
+      "sso_linked": "Company account linked"
     },
     "preferences": "Notifications",
     "event": "Event",
@@ -835,7 +867,8 @@
     },
     "invitation": {
       "title": "Accept the invitation",
-      "subtitle": "Set a password to activate your account."
+      "subtitle": "Set a password to activate your account.",
+      "companyAccount": "If your organisation uses single sign-on you do not need a password: go back to sign in and choose “Sign in with your company account”."
     }
   },
   "Members": {
@@ -2567,7 +2600,9 @@
       "legal_holds_active": "Active legal holds",
       "disposals_failed": "Failed deletions",
       "files_due_90d": "Files near the end of their period",
-      "legal_holds": "Legal holds"
+      "legal_holds": "Legal holds",
+      "sso_to_approve": "SSO connections to approve",
+      "sso_unlinked": "Members without a linked company account"
     },
     "lists": "Details",
     "itemsEmpty": "Nothing to show.",
@@ -3448,5 +3483,140 @@
     "periodEnds": "period until {date}",
     "clientDisposals": "What was deleted",
     "noDisposals": "Nothing was deleted."
+  },
+  "Sso": {
+    "title": "Single sign-on (SSO)",
+    "subtitle": "{name}: members sign in with the company account, then confirm with the platform's authenticator.",
+    "organisation": "Organisation",
+    "noAccess": "This page is for the organisation's administrators.",
+    "loadError": "The settings could not be loaded.",
+    "singleAdmin": "The organisation has a single administrator. A connection must be approved by a second one, so it cannot be put into use until you add another.",
+    "testOk": "The test succeeded. Another administrator can now approve the connection.",
+    "testFailed": "The test failed: {reason}",
+    "activeTitle": "Connection in use",
+    "noConnection": "No connection in use: all members sign in with a password and the authenticator.",
+    "requiredOn": "Required: sessions opened with a password do not reach this organisation. Administrators can still sign in with a password if the provider is down; every such sign-in is reported to the other administrators.",
+    "requiredOff": "Optional: members can sign in with the company account or with a password.",
+    "lift": "Make SSO optional",
+    "disable": "Disable the connection",
+    "disableHelp": "This takes effect at once: all sessions opened through this connection are closed and members sign in with a password. Anyone without one can set it through “Forgot your password?”.",
+    "disableNow": "Disable now",
+    "draftTitle": "Draft",
+    "draftHelp": "The settings are tested with a real company account, then approved by another administrator. The version in use stays unchanged until then.",
+    "firstVersion": "Set up a connection",
+    "newVersion": "Write a new version",
+    "createDraft": "Create draft",
+    "editDraft": "Edit the draft",
+    "editHelp": "Whoever saves becomes the author of the version, and the test has to be run again.",
+    "saveDraft": "Save draft",
+    "runTest": "Test the sign-in",
+    "testHelp": "The test sends you to the provider and back. It opens no session and links no account.",
+    "approve": "Approve and put into use",
+    "discard": "Discard the draft",
+    "needsSecond": "Waiting for another administrator: whoever wrote the version cannot also approve it.",
+    "name": "Name",
+    "nameHelp": "How people recognise the connection, for example “Firma SA account”.",
+    "issuer": "Issuer",
+    "issuerHelp": "Exactly as the provider shows it, starting with https.",
+    "clientId": "Client ID",
+    "clientSecret": "Client secret",
+    "secretHelp": "Stored encrypted and never shown again.",
+    "secretKept": "Leave empty to keep the current secret. If you change the issuer or the client ID, it has to be entered again.",
+    "secretExpires": "Secret expiry",
+    "secretExpiresHelp": "Optional. You get a reminder before this date.",
+    "notGiven": "not given",
+    "domains": "E-mail domains",
+    "domainsHelp": "Separated by commas. Each one must be proven through DNS (below).",
+    "provenUntil": "proven until {date}",
+    "notProven": "not proven",
+    "requireSso": "Require SSO for this organisation",
+    "requireSsoHelp": "Applies after approval. Password sessions no longer open the organisation; administrators keep their password as a fallback.",
+    "requiredBadge": "SSO required",
+    "versionNumber": "version {number}",
+    "statuses": {
+      "DRAFT": "Draft",
+      "ACTIVE": "In use",
+      "REPLACED": "Replaced",
+      "DISABLED": "Disabled",
+      "DISCARDED": "Discarded"
+    },
+    "writtenBy": "Author",
+    "lastTest": "Successful test",
+    "notTested": "not yet",
+    "approvedBy": "Approved by",
+    "errors": {
+      "cancelled": "the sign-in was cancelled or refused by the provider.",
+      "attempt_invalid": "the attempt expired or was already used. Run the test again.",
+      "connection_changed": "the draft changed during the test. Run the test again.",
+      "address_refused": "the provider's address is not allowed. It must be public, use https and not redirect.",
+      "provider_unavailable": "the provider did not answer. Check the issuer address.",
+      "provider_invalid": "the data published by the provider does not match the issuer.",
+      "code_refused": "the provider refused the client ID, the secret or the redirect address.",
+      "token_invalid": "the provider's answer did not pass the checks (signature, issuer, audience or time).",
+      "email_missing": "the provider does not send the e-mail address. Allow the “email” claim in the application settings.",
+      "email_unverified": "the provider says the e-mail address is not verified.",
+      "email_domain": "the address used does not belong to a proven domain of the connection.",
+      "account_refused": "the account may no longer test the connection."
+    },
+    "setupTitle": "What to set at the provider",
+    "setupHelp": "Create an OpenID Connect web application with authorization code and this redirect address:",
+    "guides": {
+      "entra": {
+        "name": "Microsoft Entra ID",
+        "steps": "App registrations → New registration, platform “Web”; the secret under Certificates & secrets; the issuer looks like https://login.microsoftonline.com/your-tenant-id/v2.0. Add the optional claim “email” to the ID token."
+      },
+      "google": {
+        "name": "Google Workspace",
+        "steps": "Google Cloud → OAuth client ID of type “Web application”; the issuer is https://accounts.google.com. Personal Google accounts are refused."
+      },
+      "okta": {
+        "name": "Okta",
+        "steps": "Applications → Create App Integration → OIDC, “Web Application”; the issuer is the address of your Okta organisation."
+      },
+      "keycloak": {
+        "name": "Keycloak",
+        "steps": "an OpenID Connect client with “Client authentication” on; the issuer is https://your-server/realms/your-realm."
+      }
+    },
+    "guidesNote": "The connection was verified with Keycloak. For the other providers the steps follow their documentation and must be confirmed by the test.",
+    "membersTitle": "Members: {linked} of {total} have linked the company account",
+    "membersHelp": "A member with an existing account confirms the link once, with password and authenticator. A pending invitation is completed directly with the company account. No accounts are created and no roles are granted here.",
+    "administrator": "administrator",
+    "linked": "linked",
+    "notLinked": "not linked",
+    "methods": {
+      "invitation": "linked through the invitation on {date}",
+      "confirmed": "linked by confirmation on {date}"
+    },
+    "unlink": "Remove link",
+    "historyTitle": "History",
+    "previous": "Earlier versions ({count})",
+    "events": {
+      "created": "Version created",
+      "edited": "Version edited",
+      "tested": "Test succeeded",
+      "test_failed": "Test failed",
+      "approved": "Approved and put into use",
+      "replaced": "Replaced by a new version",
+      "discarded": "Draft discarded",
+      "disabled": "Connection disabled",
+      "requirement_lifted": "SSO made optional",
+      "linked": "Account linked",
+      "unlinked": "Link removed"
+    }
+  },
+  "LinkAccount": {
+    "title": "Link the company account?",
+    "loading": "Checking the request…",
+    "expired": "The link request has expired or is not for this account. Sign in with the company account again.",
+    "continue": "Continue to the platform",
+    "question": "{organization} uses single sign-on. Confirm that this company account is yours:",
+    "companyAccount": "Company account",
+    "provider": "Connection",
+    "platformAccount": "Platform account",
+    "effect": "From now on the company account opens this organisation for you, together with your authenticator. You can remove the link in Settings.",
+    "confirm": "Link the account",
+    "decline": "Not now",
+    "network": "The service could not be reached. Try again."
   }
 }

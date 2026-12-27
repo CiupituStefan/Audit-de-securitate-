@@ -8,6 +8,7 @@
  */
 import type { NextRequest } from "next/server";
 import { clientIpFromForwardedFor, trustedHopsFromEnv } from "@/lib/client-ip";
+import { localRedirect } from "@/lib/sso";
 
 export const dynamic = "force-dynamic";
 
@@ -71,6 +72,9 @@ async function forward(request: NextRequest, { params }: { params: Promise<{ pat
     const value = res.headers.get(name);
     if (value) out.set(name, value);
   }
+  // Sprint 13: the single sign-on callback answers with a redirect to a page of this site.
+  const location = localRedirect(res.headers.get("location"));
+  if (location) out.set("location", location);
   for (const cookie of res.headers.getSetCookie()) out.append("set-cookie", cookie);
   return new Response(res.status === 204 ? null : res.body, { status: res.status, headers: out });
 }

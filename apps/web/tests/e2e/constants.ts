@@ -29,3 +29,10 @@ export const DOC_ADMIN_EMAIL = "platform.doc@e2e.example.com";
 export const CONTEST_ADMIN_EMAIL = "platform.contest@e2e.example.com";
 /** Sprint 12: administrator of the retention suite (independent MFA enrolment). */
 export const RETENTION_ADMIN_EMAIL = "platform.retention@e2e.example.com";
+/** Sprint 13: administrator of the single sign-on suite (independent MFA enrolment). */
+export const SSO_ADMIN_EMAIL = "platform.sso@e2e.example.com";
+/** Sprint 13: the test identity provider (apps/api/tests/fake_idp.py); test values. */
+export const IDP_PORT = 9400;
+export const IDP_ISSUER = `http://127.0.0.1:${IDP_PORT}`;
+export const IDP_CLIENT_ID = "e2e-client";
+export const IDP_CLIENT_SECRET = "e2e-idp-secret-not-for-production";

@@ -11,12 +11,13 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/mfa">): 
   return { title: t("verifyTitle"), robots: { index: false } };
 }
 
-export default async function MfaPage({ params }: PageProps<"/[locale]/mfa">) {
+export default async function MfaPage({ params, searchParams }: PageProps<"/[locale]/mfa">) {
   const { locale: raw } = await params;
   const locale = raw as "ro" | "en";
   setRequestLocale(locale);
+  const confirmLink = (await searchParams).sso === "confirm";
   const session = await getSession(locale);
   if (!session) return redirect({ href: "/login", locale });
-  if (session.status === "authenticated") return redirect({ href: homePathFor(session.user), locale });
-  return <MfaFlow status={session.status} />;
+  if (session.status === "authenticated") return redirect({ href: confirmLink ? "/link-account" : homePathFor(session.user), locale });
+  return <MfaFlow status={session.status} confirmLink={confirmLink} />;
 }

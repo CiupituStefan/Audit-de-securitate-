@@ -25,6 +25,13 @@ export interface User {
   mfa_enabled: boolean;
   created_at: string;
   memberships: Membership[];
+  /** False for people who joined through single sign-on and never chose a password. */
+  has_password: boolean;
+}
+
+export interface SsoOrganization {
+  organization_id: string;
+  organization_name: string;
 }
 
 export interface SessionInfo {
@@ -32,6 +39,11 @@ export interface SessionInfo {
   user: User;
   csrf_token: string | null;
   expires_at: string;
+  auth_method: "password" | "sso";
+  /** The only organisation a session opened with the company account reaches. */
+  sso_organization: SsoOrganization | null;
+  /** Organisations this password session leaves closed. */
+  sso_required: SsoOrganization[];
 }
 
 export interface Organization {
@@ -464,6 +476,14 @@ export const NOTIFICATION_KINDS = [
   "retention_disposed",
   "legal_hold_placed",
   "legal_hold_released",
+  // Sprint 13 — single sign-on
+  "sso_approval_required",
+  "sso_activated",
+  "sso_disabled",
+  "sso_expiring",
+  "sso_failures",
+  "sso_recovery_used",
+  "sso_linked",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

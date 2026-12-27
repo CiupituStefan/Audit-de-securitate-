@@ -15,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 export type FieldSpec = {
   name: string;
   label: string;
-  kind?: "text" | "textarea" | "select" | "date" | "number" | "email" | "checkbox" | "file";
+  kind?: "text" | "textarea" | "select" | "date" | "number" | "email" | "checkbox" | "file" | "password";
   options?: { value: string; label: string }[];
   required?: boolean;
   help?: string;
@@ -25,6 +25,11 @@ export type FieldSpec = {
 };
 
 type Values = Record<string, string>;
+
+/** The field's error, or the one of an item of a list ("domains.1"). */
+function errorOf(errors: Values, name: string): string | undefined {
+  return errors[name] || Object.entries(errors).find(([k]) => k.startsWith(`${name}.`))?.[1];
+}
 
 /**
  * Small JSON (or multipart) form for one workflow action. The API remains the authority:
@@ -64,7 +69,7 @@ export function ActionForm({
   const [done, setDone] = useState(false);
   const set = (name: string, value: string) => {
     setValues((v) => ({ ...v, [name]: value }));
-    setErrors((e) => ({ ...e, [name]: "" }));
+    setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => k !== name && !k.startsWith(`${name}.`))));
   };
 
   return (
@@ -144,6 +149,7 @@ export function ActionForm({
               ) : (
                 <Input
                   type={f.kind ?? "text"}
+                  autoComplete={f.kind === "password" ? "new-password" : undefined}
                   value={values[f.name]}
                   maxLength={f.maxLength}
                   placeholder={f.placeholder}
@@ -152,7 +158,7 @@ export function ActionForm({
               );
             return (
               <div key={f.name} className={wide ? "sm:col-span-2" : undefined}>
-                <Field id={fid} label={f.required ? `${f.label} *` : f.label} help={f.help} error={errors[f.name]}>
+                <Field id={fid} label={f.required ? `${f.label} *` : f.label} help={f.help} error={errorOf(errors, f.name)}>
                   {control}
                 </Field>
               </div>

@@ -43,7 +43,7 @@ async function freshCode(page: Page, rec: Rec): Promise<{ code: string; step: nu
 
 /** Call right after submitting the password form. Returns when the user is in /app/. */
 export async function completeMfa(page: Page, email: string): Promise<void> {
-  await expect(page).toHaveURL(/\/(app\/.*|mfa)$/);
+  await expect(page).toHaveURL(/\/(app\/.*|mfa(\?sso=confirm)?)$/);
   if (!/\/mfa$/.test(new URL(page.url()).pathname)) return;
   const enroll = page.getByRole("button", { name: /^(Generează cheia de configurare|Generate setup key)$/ });
   const verify = page.getByRole("button", { name: /^(Verifică|Verify)$/ });
@@ -66,5 +66,6 @@ export async function completeMfa(page: Page, email: string): Promise<void> {
     save(email, { secret: rec!.secret, lastStep: step });
     await verify.click();
   }
-  await expect(page).toHaveURL(/\/app\//);
+  // Sprint 13: with a company account to link, the question about it comes first.
+  await expect(page).toHaveURL(/\/(app\/|link-account)/);
 }

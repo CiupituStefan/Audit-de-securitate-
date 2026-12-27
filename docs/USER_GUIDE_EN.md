@@ -228,6 +228,55 @@ The page is for the provider's administrators and the client's administrator.
 - **The client** sees the periods, the files whose period ends within 90 days, the holds
   (without the reason) and what was deleted. Download in time what you want to keep.
 
+## Signing in with the company account (SSO)
+
+### For everybody
+
+- On the sign-in page enter your work e-mail address and press **"Sign in with your company
+  account"**. After your company's provider, the platform asks for the code from your
+  authenticator, every time.
+- **Do you already have an account?** The first time you also sign in with the password and
+  confirm the link ("Link the account"). Once only.
+- **Is an invitation waiting?** Go straight in with the company account; no password needed.
+- Such a session covers **that organisation only**. For other organisations sign in with the
+  password.
+- **Settings → My sessions** shows where you are signed in and lets you close the other
+  sessions. You can also remove the link with a company account there.
+
+### For administrators (the "Single sign-on (SSO)" menu)
+
+1. **Prove the e-mail domain:** generate the token, publish the DNS TXT record, then press
+   "Check now". Public domains (gmail.com and so on) are not accepted.
+2. **At the identity provider** create an OpenID Connect web application with the redirect
+   address shown on the page:
+   - *Microsoft Entra ID:* App registrations → New registration, platform "Web"; the secret
+     under Certificates & secrets; add the optional claim `email` to the ID token. Issuer:
+     `https://login.microsoftonline.com/<tenant id>/v2.0`.
+   - *Google Workspace:* Google Cloud → OAuth client ID, "Web application". Issuer:
+     `https://accounts.google.com`.
+   - *Okta:* Applications → Create App Integration → OIDC, "Web Application". The issuer is
+     the address of your Okta organisation.
+   - *Keycloak:* an OpenID Connect client with "Client authentication". Issuer:
+     `https://<server>/realms/<realm>`.
+
+   Only Keycloak was verified by us. For the others, the test in step 4 shows whether the
+   settings are right.
+3. **Write the connection:** issuer, client ID, secret and domains. The secret is never shown
+   again.
+4. **Test it** with a company account. If the test fails, the page says why.
+5. **Another administrator approves it.** With a single administrator a connection cannot be
+   put into use.
+
+- **SSO required** is ticked in the connection and applies after approval. Members no longer
+  open the organisation with a password. Administrators can, as a fallback; the other
+  administrators are told.
+- **Disabling** takes one administrator, applies at once and closes the sessions the
+  connection opened.
+- The platform creates no accounts and takes no roles from the provider: invite people as
+  before. **When somebody leaves**, deactivate them under "Members" too.
+- Invite people shortly before they start: whoever administers the company's provider could
+  complete an invitation nobody has used yet.
+
 ## Remediation (vulnerability page)
 
 The "Remediation lifecycle" card shows the current stage:

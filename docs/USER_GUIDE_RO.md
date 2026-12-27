@@ -241,6 +241,54 @@ Pagina este pentru administratorii furnizorului și pentru administratorul clien
 - **Clientul** vede perioadele, fișierele a căror perioadă se încheie în 90 de zile,
   blocările (fără motiv) și ce s-a șters. Descărcați din timp ce vreți să păstrați.
 
+## Autentificarea cu contul companiei (SSO)
+
+### Pentru toți utilizatorii
+
+- Pe pagina de autentificare introduceți adresa de e-mail de serviciu și apăsați **„Intră cu
+  contul companiei”**. După furnizorul companiei urmează codul din aplicația de
+  autentificare a platformei, de fiecare dată.
+- **Aveți deja cont?** Prima dată vă autentificați și cu parola, apoi confirmați legătura
+  („Leagă contul”). O singură dată.
+- **Aveți o invitație în așteptare?** Intrați direct cu contul companiei; nu vă trebuie parolă.
+- Sesiunea deschisă astfel include **doar organizația respectivă**. Pentru celelalte
+  organizații intrați cu parola.
+- În **Setări → Sesiunile mele** vedeți unde sunteți autentificat și puteți închide
+  celelalte sesiuni. Tot acolo puteți scoate legătura cu un cont al companiei.
+
+### Pentru administratori (meniul „Autentificare unică (SSO)”)
+
+1. **Dovediți domeniul** de e-mail: generați tokenul, publicați înregistrarea DNS TXT, apoi
+   apăsați „Verifică acum”. Domeniile publice (gmail.com etc.) nu sunt acceptate.
+2. **La furnizorul de identitate** creați o aplicație web OpenID Connect cu adresa de
+   întoarcere afișată pe pagină:
+   - *Microsoft Entra ID:* App registrations → New registration, platforma „Web”; secretul
+     din Certificates & secrets; adăugați câmpul opțional `email` în ID token. Emitentul:
+     `https://login.microsoftonline.com/<ID-ul directorului>/v2.0`.
+   - *Google Workspace:* Google Cloud → OAuth client ID, „Web application”. Emitentul:
+     `https://accounts.google.com`.
+   - *Okta:* Applications → Create App Integration → OIDC, „Web Application”. Emitentul este
+     adresa organizației Okta.
+   - *Keycloak:* client OpenID Connect cu „Client authentication”. Emitentul:
+     `https://<server>/realms/<realm>`.
+
+   Doar Keycloak a fost verificat de noi. Pentru ceilalți, testul de la pasul 4 arată dacă
+   setările sunt bune.
+3. **Scrieți conexiunea:** emitentul, identificatorul, secretul și domeniile. Secretul nu mai
+   este afișat niciodată.
+4. **Testați** cu un cont al companiei. Dacă testul nu reușește, pagina spune motivul.
+5. **Alt administrator aprobă.** Cu un singur administrator conexiunea nu poate fi pusă în uz.
+
+- **SSO obligatoriu** se bifează în conexiune și se aplică după aprobare. Membrii nu mai
+  deschid organizația cu parola. Administratorii o pot face, ca soluție de rezervă;
+  ceilalți administratori sunt anunțați.
+- **Dezactivarea** o face un singur administrator, are efect imediat și închide sesiunile
+  deschise prin conexiune.
+- Platforma nu creează conturi și nu preia roluri de la furnizor: invitați oamenii ca până
+  acum. **Când cineva pleacă**, dezactivați-l și din „Membri”.
+- Invitați oamenii cu puțin timp înainte să înceapă lucrul: cine administrează furnizorul
+  companiei ar putea completa o invitație încă nefolosită.
+
 ## Remedierea (pagina unei vulnerabilități)
 
 Cardul „Ciclul de remediere” arată etapa curentă:

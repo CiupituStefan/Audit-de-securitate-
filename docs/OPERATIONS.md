@@ -2073,3 +2073,58 @@ No rebuild or redeployment of the pilot images is needed.
   tests and is refused elsewhere.
 - **Concurrency suite.** CI runs `tests/test_retention_concurrency.py` with the others.
 - **No external services** are added.
+
+## 33. Sprint 13 — single sign-on (OIDC) per organisation
+
+- **Nothing to configure for the upgrade.** Without a connection, sign-in is unchanged. The
+  migration `0018` stops if `users.idp_issuer` or `idp_subject` holds a value (the platform
+  never wrote them).
+- **`CA_APP_BASE_URL` must be the public address.** The redirect address customers register
+  at their provider is `<CA_APP_BASE_URL>/api/v1/auth/sso/callback`. Changing it breaks every
+  connection until customers update it.
+- **Outgoing https.** The API needs to reach the customers' identity providers on port 443
+  (or the port in the issuer). Where outgoing traffic is closed, as in the pilot, either open
+  those hosts or set an egress proxy. The pilot was not changed.
+- **Settings**
+
+  | Variable | Default | Meaning |
+  |---|---|---|
+  | `CA_SSO_TIMEOUT_SECONDS` | 10 | per connection or read |
+  | `CA_SSO_MAX_RESPONSE_BYTES` | 524288 | largest answer accepted |
+  | `CA_SSO_ATTEMPT_MINUTES` | 10 | time to finish a sign-in |
+  | `CA_SSO_KEY_CACHE_SECONDS` | 3600 | how long discovery and keys are kept |
+  | `CA_SSO_KEY_REFRESH_SECONDS` | 60 | at most one refresh for an unknown key in this time |
+  | `CA_SSO_PROXY_URL` | empty | egress proxy for these requests only; the usual proxy variables are ignored |
+  | `CA_SSO_CA_BUNDLE` | empty | extra certificate authorities, for a provider with a private one |
+  | `CA_SSO_TEST_ISSUERS` | empty | development and tests only; refused elsewhere |
+
+  **The proxy must refuse private addresses** (R78): it resolves the names, so the
+  platform cannot check them.
+- **Scheduled work:** `sso-daily`, 05:13 UTC. Reminders 30, 7 and 1 days before a domain
+  proof or a client secret expires, and when it has expired; removes old attempts.
+- **A sign-in fails.** The person sees one general message. The reason is in the audit log:
+  action `auth.sso_login`, `details.reason`:
+
+  | Reason | Usual cause |
+  |---|---|
+  | `provider_unavailable`, `provider_invalid` | provider down, wrong issuer, no way out from the server |
+  | `address_refused` | the provider's address is not public, not https, or redirects |
+  | `code_refused` | secret expired or changed; redirect address not registered |
+  | `token_invalid` | server clock, or another client; `details.detail` has more |
+  | `email_missing`, `email_unverified`, `email_domain` | the `email` claim, or a domain whose proof ran out |
+  | `account_refused` | not invited, inactive, locked, platform administrator |
+  | `attempt_invalid` | took too long, used twice, or continued in another browser |
+
+  Ten failures in an hour are reported to the administrators, once a day.
+- **The provider is down and SSO is required.** An administrator signs in with password and
+  authenticator, then uses "Make SSO optional" or "Disable the connection". The use of this
+  path is recorded and told to the other administrators.
+- **No administrator can sign in.** The platform administrator cannot change a connection.
+  One administrator of the organisation has to get back in: "Forgot your password?", and
+  the authenticator recovery of section 16.
+- **A single administrator** cannot put a connection into use (R74). Add a second one.
+- **`CA_ENCRYPTION_KEY`** also protects client secrets. If it is lost, connections need a new
+  version with the secret typed again.
+- **CI.** `tests/test_sso_concurrency.py` runs with the other concurrency suites. The job
+  "Single sign-on with Keycloak" starts Keycloak pinned by digest (`infra/ci/IMAGES.md`). To
+  run it elsewhere: `CA_TEST_KEYCLOAK_URL` and `CA_TEST_KEYCLOAK_ADMIN_PASSWORD`.

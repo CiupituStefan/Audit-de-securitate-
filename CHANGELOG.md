@@ -4,6 +4,38 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.13.0] — 2026-12-27 — Sprint 13: single sign-on (OIDC) per organisation
+
+### Added
+- Migration `0018`: SSO connections in versions, their domains, linked identities, sign-in
+  attempts and append-only events; triggers `sso_guard` and `sso_domain_guard`.
+- Single sign-on with OpenID Connect (authorization code with PKCE), one connection per
+  organisation. One administrator writes and tests it, another puts it into use; one can
+  disable it at once.
+- The company account replaces the password only: the platform's authenticator is always
+  asked, and the session opens only the organisation whose provider signed the person in.
+- Existing accounts are linked once, with password and authenticator. A pending invitation
+  is completed with the company account. No accounts or roles are created.
+- "SSO required" per organisation, off by default; administrators keep the password as a
+  fallback, and its use is reported.
+- "My sessions" and linked company accounts in the account settings, for everybody.
+- Provider organisations can prove domains by DNS too.
+- Web (RO/EN): the page "Single sign-on (SSO)", company account on the sign-in page, page
+  that confirms a link.
+- Seven notification kinds, two dashboard counters, daily reminders (`sso-daily`).
+- Tests: `test_sso.py`, `test_sso_protocol.py`, `test_sso_concurrency.py`,
+  `test_sso_keycloak.py` (own CI job, Keycloak pinned by digest), Vitest, E2E `sso.spec.ts`.
+
+### Changed
+- Every access rule reads the memberships the **session** opens (`auth.memberships`), not
+  all those of the person. A test refuses any other use.
+- Notifications carry their organisation, so that an SSO session lists only its own.
+- The web proxy forwards a redirect only when it stays on the same site.
+- New dependencies: `pyjwt[crypto]`, and `httpcore` declared directly.
+
+### Removed
+- `users.idp_issuer` and `users.idp_subject`, never used.
+
 ## [0.12.0] — 2026-12-26 — Sprint 12: data retention, legal hold and controlled disposal
 
 ### Added

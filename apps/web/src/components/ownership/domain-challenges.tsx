@@ -16,7 +16,18 @@ import { Input } from "@/components/ui/input";
 const VARIANT = { pending: "warning", verified: "success", expired: "danger", revoked: "neutral" } as const;
 const OUTCOME_VARIANT = { verified: "success", not_found: "warning", mismatch: "danger", error: "danger", expired: "danger" } as const;
 
-export function DomainChallenges({ orgId, items, canManage }: { orgId: string; items: DomainVerification[]; canManage: boolean }) {
+export function DomainChallenges({
+  orgId,
+  items,
+  canManage,
+  path = "ownership/domains",
+}: {
+  orgId: string;
+  items: DomainVerification[];
+  canManage: boolean;
+  /** Sprint 13: the single sign-on page offers the same proof to provider organisations. */
+  path?: "ownership/domains" | "sso/domains";
+}) {
   const t = useTranslations("Ownership");
   const tc = useTranslations("Common");
   const locale = useLocale();
@@ -25,7 +36,7 @@ export function DomainChallenges({ orgId, items, canManage }: { orgId: string; i
   const [domain, setDomain] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const base = `/organizations/${orgId}/ownership/domains`;
+  const base = `/organizations/${orgId}/${path}`;
   const when = (v: string) => format.dateTime(new Date(v), { dateStyle: "medium", timeStyle: "short" });
 
   async function run(key: string, fn: () => Promise<unknown>) {

@@ -82,12 +82,15 @@ export function MfaFlow({
   status,
   embedded = false,
   replacePassword,
+  confirmLink = false,
 }: {
   status: Exclude<AuthStatus, "authenticated">;
   /** Rendered inside settings (voluntary enrollment): stay on the page when done. */
   embedded?: boolean;
   /** Replacing a lost / changed authenticator (settings): the password, asked again. */
   replacePassword?: string;
+  /** Sprint 13: a company account waits to be linked; the next page asks about it. */
+  confirmLink?: boolean;
 }) {
   const t = useTranslations("Mfa");
   const tc = useTranslations("Common");
@@ -105,7 +108,7 @@ export function MfaFlow({
       router.refresh();
       return;
     }
-    router.replace(homePathFor(user), { locale: user.locale });
+    router.replace(confirmLink ? "/link-account" : homePathFor(user), { locale: user.locale });
     router.refresh();
   }
 

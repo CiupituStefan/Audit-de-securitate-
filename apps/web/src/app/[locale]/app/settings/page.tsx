@@ -2,11 +2,14 @@ import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { getSession } from "@/lib/server-api";
 import { load } from "@/lib/audit-data";
+import type { MyIdentity, MySession } from "@/lib/sso";
 import type { NotificationPreference } from "@/lib/types";
 import { NotificationPreferences } from "@/components/settings/notification-preferences";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MfaSection } from "@/components/settings/mfa-section";
 import { PasswordForm } from "@/components/settings/password-form";
+import { IdentitiesSection, SessionsSection } from "@/components/settings/sessions-section";
+import { Alert } from "@/components/ui/alert";
 import { ProfileForm } from "@/components/settings/profile-form";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/app/settings">): Promise<Metadata> {
@@ -22,7 +25,12 @@ export default async function SettingsPage({ params }: PageProps<"/[locale]/app/
   const t = await getTranslations("Settings");
   const session = await getSession(locale);
   if (!session) return null; // layout already redirects
-  const prefs = await load<NotificationPreference[]>("/notifications/preferences", locale);
+  const [prefs, sessions, identities] = await Promise.all([
+    load<NotificationPreference[]>("/notifications/preferences", locale),
+    load<MySession[]>("/users/me/sessions", locale),
+    load<MyIdentity[]>("/users/me/identities", locale),
+  ]);
+  const hasPassword = session.user.has_password;
   const tn = await getTranslations("Notifications");
 
   return (
@@ -41,13 +49,35 @@ export default async function SettingsPage({ params }: PageProps<"/[locale]/app/
           <CardTitle>{t("security")}</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-8">
-          <MfaSection enabled={session.user.mfa_enabled} />
+          <MfaSection enabled={session.user.mfa_enabled} hasPassword={hasPassword} />
           <div className="border-t pt-6">
             <h3 className="mb-4 text-sm font-semibold">{t("changePassword")}</h3>
-            <PasswordForm />
+            {hasPassword ? (
+              <PasswordForm />
+            ) : (
+              <Alert variant="info" data-testid="no-password">
+                {t("noPassword")}
+              </Alert>
+            )}
           </div>
         </CardContent>
       </Card>
+      <Card id="sessions">
+        <CardHeader>
+          <CardTitle>{t("sessions")}</CardTitle>
+        </CardHeader>
+        <CardContent>{sessions.ok ? <SessionsSection sessions={sessions.data} /> : <p className="text-sm text-muted-foreground">{t("sessionsError")}</p>}</CardContent>
+      </Card>
+      {identities.ok ? (
+        <Card id="identities">
+          <CardHeader>
+            <CardTitle>{t("identities")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <IdentitiesSection identities={identities.data} hasPassword={hasPassword} />
+          </CardContent>
+        </Card>
+      ) : null}
       <Card id="notifications">
         <CardHeader>
           <CardTitle>{tn("preferences")}</CardTitle>

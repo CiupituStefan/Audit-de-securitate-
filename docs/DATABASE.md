@@ -31,10 +31,9 @@ PostgreSQL 16. Schema managed exclusively by Alembic (`apps/api/alembic`). CI ru
 | id | uuid PK | |
 | email | varchar(320) unique | check: lower-case |
 | full_name | varchar(200) | |
-| password_hash | varchar(255) null | Argon2id; null for future SSO-only users |
+| password_hash | varchar(255) null | Argon2id; null for people who joined through SSO |
 | locale | varchar(5) | check: `ro` or `en`; drives emails/reports language |
 | is_active, is_platform_admin | boolean | |
-| idp_issuer, idp_subject | varchar null | OIDC identity (phase 2); unique pair when set |
 | mfa_enabled | boolean | |
 | mfa_secret_encrypted, mfa_pending_secret_encrypted | text null | Fernet ciphertext |
 | mfa_last_used_step | int null | TOTP replay protection |
@@ -724,7 +723,7 @@ the attribute moved to its own login. Both passwords are Vault static roles (`ba
 
 ## Changes in revision `0017` (Sprint 12)
 
-Alembic head: **`0017`**. (Revisions `0012`–`0016` are described in the sprint reports and
+(Revisions `0012`–`0016` are described in the sprint reports and
 in `ARCHITECTURE.md`.)
 
 | Object | Purpose |
@@ -743,3 +742,28 @@ NO_DELETE.
 
 **Downgrade to `0016`** drops these tables: policies, holds and disposal history are lost,
 and content already deleted does not come back.
+
+## Changes in revision `0018` (Sprint 13)
+
+Alembic head: **`0018`**.
+
+| Object | Purpose |
+|---|---|
+| `sso_connections` | versions of an organisation's connection. The client secret is Fernet ciphertext (`CA_ENCRYPTION_KEY`), erased when the version closes. Partial unique indexes: one draft and one active version per organisation. Checks: an active version was tested, and its approver is not its author |
+| `sso_active_domains` | the domains of the connections in use; the primary key gives a domain to one connection |
+| `sso_identities` | links between a person and a company account (`issuer`, `subject`) per organisation. Partial unique indexes on links not removed: one per person, one per company account |
+| `sso_attempts` | sign-ins in progress: hashes of state, browser and nonce, the encrypted PKCE verifier. Removed one day after they expire |
+| `sso_events` | history; append-only |
+| `organizations.sso_required` | password sessions do not open the organisation, except for its administrators |
+| `user_sessions.auth_method`, `.sso_organization_id` | how the session was opened and the only organisation it opens. Check: both or neither |
+| `notifications.organization_id` | whom the notification is about, filled in for older rows from their link |
+
+Dropped: `users.idp_issuer` and `users.idp_subject`. The upgrade stops if either holds a value.
+
+The trigger `sso_guard` refuses DELETE and TRUNCATE on connections and links, allows only
+the listed status steps and freezes a version once it leaves the draft.
+`sso_domain_guard` accepts only domains of an active connection. Role classes:
+`sso_events` is APPEND_ONLY, `sso_connections` and `sso_identities` NO_DELETE.
+
+**Downgrade to `0017`** closes the open SSO sessions, then drops connections and links.
+People sign in with their password; those without one use "Forgot your password?".
