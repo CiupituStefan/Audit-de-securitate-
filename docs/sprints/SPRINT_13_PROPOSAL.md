@@ -80,8 +80,8 @@ organisations. So SSO replaces **the password only**:
 ### 2.5 Session limited to the organisation
 
 - An SSO session sees one membership; other organisations answer 404, as for an outsider.
-  The rule is applied in one central place, because 23 places in the code read a person's
-  memberships, and a test covers each area.
+  The rule is applied in one central place, because 18 places in the code read the signed-in
+  person's memberships, and a test covers each area.
 - Someone in several organisations signs in separately for the others.
 
 ### 2.6 "SSO required" (optional, per organisation)
