@@ -8,6 +8,9 @@ user ("Aprob Sprint 15") with the default answers Q1–Q5. Branch
 - The product is **not production-ready**.
 - **No accessibility conformity is claimed.**
 
+**Acceptance:** accepted by the user ("Accept Sprint 15") after CI runs 52125370424 on
+`a6e6586` and 52129371278 on `6e54140` finished with all jobs green.
+
 Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 
 ## 1. Decisions applied (proposal §4)

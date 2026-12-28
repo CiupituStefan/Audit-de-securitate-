@@ -117,7 +117,7 @@ Open risks enter the client's own list when an audit is completed. The client re
 it did and shares chosen risks with the next audit, whose team rates them again; the list
 shows the level in every audit. Accepted risks expire at their review date. Closes R60.
 
-### Sprint 15 — Declared security gaps of the web application (see docs/sprints/SPRINT_15.md)
+### Sprint 15 — Declared security gaps of the web application ✅ accepted (see docs/sprints/SPRINT_15.md)
 A nonce-based Content-Security-Policy on every page, replacement of the encryption key by
 command, automated accessibility checks for every role in both languages, dashboards
 measured and repaired at a declared volume, and tests that refuse a write endpoint without a
