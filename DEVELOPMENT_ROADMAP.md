@@ -123,7 +123,7 @@ command, automated accessibility checks for every role in both languages, dashbo
 measured and repaired at a declared volume, and tests that refuse a write endpoint without a
 rate limit or a page without a policy.
 
-### Sprint 16 — Following findings and vulnerabilities after an audit 🟡 awaiting acceptance (see docs/sprints/SPRINT_16.md)
+### Sprint 16 — Following findings and vulnerabilities after an audit ✅ accepted (see docs/sprints/SPRINT_16.md)
 Confirmed problems left unfixed enter the client's list "To fix" when an audit is completed.
 The client plans, records progress and declares; an audit team verifies, with evidence, the
 original one or that of a later audit. An ended audit no longer changes. Closes R86.
