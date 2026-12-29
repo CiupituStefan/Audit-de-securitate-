@@ -73,7 +73,7 @@ Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 | `tests/test_compliance_following.py` (import with hostile files, isolation of lists, every rule on sources, what enters the client's list and when, the cycle over several audits, reports made before this sprint, report version 5) | **PASS** 18/18 |
 | `tests/test_compliance_concurrency.py` (publication against completion, two lists and two assessments at once, the database rule at commit) | **PASS** 3/3 |
 | `tests/test_import_order.py` | **PASS** 1/1 |
-| Full backend suite (four parallel parts, one database each) | **PASS** 1082 passed, 59 skipped |
+| Full backend suite (four parallel parts, one database each) | **PASS** 1082 passed, 59 skipped (CI, with S3, ClamAV, Vault and nginx: 1090 passed, 51 skipped, coverage 92%) |
 | All concurrency suites (`CA_RUN_CONCURRENCY=1`) | **PASS** 42/42 |
 | ruff, ruff format, mypy | **PASS** |
 | Migration 0022: upgrade, `alembic check`, downgrade 0021, re-upgrade | **PASS** |
@@ -81,13 +81,13 @@ Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 | Web tsc, eslint, build | **PASS** |
 | Vitest | **PASS** 204/204 |
 | E2E `compliance.spec.ts` (whole cycle over two audits, both roles, own lists, outsiders refused, accessibility of the new pages in both languages) | **PASS** 7/7 |
-| Full E2E suite (local, PDF/A validation off: veraPDF not installed locally) | in progress |
+| Full E2E suite (local, PDF/A validation off: veraPDF not installed locally, on in CI) | **PASS** 133/133 |
 
 **CI runs of this sprint**
 
 | Run | Commit | Result |
 |---|---|---|
-| – | – | in progress |
+| 52601996650 | `a59cf3a` | all jobs green: API **PASS** (1090 passed, 51 skipped, coverage 92%; concurrency 42/42), Keycloak **PASS** 3/3, E2E **PASS** 133/133 with PDF/A validation, web (Vitest 204/204), agent, Docker builds and release images **PASS** |
 
 ## 5. Still open
 
