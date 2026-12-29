@@ -260,7 +260,7 @@ def test_review_is_an_event(db: Session, orgs: dict[str, Any]) -> None:
     assert r.json()["effective_status"] == "REJECTED"
     assert r.json()["verification_status"] == "VERIFIED"  # the import record is unchanged
     # A rejected catalogue is not offered for new assessments.
-    assert cat.latest_for_assessment(db, "owasp_top10", "A01:2021", orgs["a"].id) is None
+    assert cat.latest_official(db, "owasp_top10", "A01:2021") is None
     # An organisation's own catalogue cannot become VERIFIED without a source hash.
     own = (
         orgs["admin_a"]
@@ -322,6 +322,15 @@ def test_assessment_refers_to_the_versioned_catalogue(rep: Rep, db: Session) -> 
         "control_id": "PR.DS",
         "status": "PARTIALLY_COMPLIANT",
         "justification": "Encryption at rest is enabled for most stores, not all.",
+        "recommendation": "Enable it for the two remaining stores.",
+        "observations": [
+            {
+                "method": "inspection",
+                "observed_on": "2026-01-15",
+                "who": "Storage console",
+                "text": "Two of nine stores show encryption as disabled.",
+            }
+        ],
     }
     r = rep.e.lead.post(url, json=body)
     assert r.status_code == 201, r.text

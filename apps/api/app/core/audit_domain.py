@@ -257,6 +257,8 @@ class NotificationKind(StrEnum):
     CLIENT_FIX_CHECKED = "client_fix_checked"  # an audit team recorded a verification
     CLIENT_FIX_KEV = "client_fix_kev"  # the vulnerability is now exploited in practice
     CLIENT_FIX_READY = "client_fix_ready"  # to the audit's team: a finding declared fixed
+    # Sprint 17 — compliance.
+    CONTROL_LIST_OFFERED = "control_list_offered"  # to the lead auditor
 
 
 class DomainVerificationStatus(StrEnum):

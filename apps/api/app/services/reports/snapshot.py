@@ -25,7 +25,6 @@ import uuid
 from datetime import date, datetime
 from decimal import Decimal
 from enum import Enum
-from pathlib import Path
 from typing import Any
 
 from sqlalchemy import or_, select
@@ -42,7 +41,6 @@ from app.models import (
     AuditScopeVersion,
     AuthorizationAsset,
     AuthorizationDocument,
-    ComplianceAssessment,
     Organization,
     TechnicalEvidence,
     TechnicalFinding,
@@ -61,11 +59,11 @@ from app.models.vulnerability import (
     VulnerabilityMatchEvent,
     VulnerabilityRetest,
 )
+from app.services.reports.builtin_catalog import load_catalog as load_catalog
 from app.services.vuln import distro_map
 from app.services.vuln.feeds import feed_status
 
 GENERATOR = "cyberaudit-reports/1"
-CATALOG_PATH = Path(__file__).with_name("compliance_catalog.json")
 
 CONFIRMED_FINDING = frozenset(
     {FindingStatus.CONFIRMED, FindingStatus.REMEDIATION_IN_PROGRESS, FindingStatus.RESOLVED}
@@ -73,11 +71,6 @@ CONFIRMED_FINDING = frozenset(
 UNCONFIRMED_FINDING = frozenset(
     {FindingStatus.DETECTED, FindingStatus.NEEDS_REVIEW, FindingStatus.REOPENED}
 )
-
-
-def load_catalog() -> dict[str, Any]:
-    data: dict[str, Any] = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
-    return data
 
 
 def canonical(obj: Any) -> str:
@@ -487,48 +480,7 @@ def build_snapshot(db: Session, audit: Audit, *, as_of: datetime) -> dict[str, A
     # --- compliance --------------------------------------------------------------------
     catalog = load_catalog()
     in_scope = sorted(set(scope.frameworks) if scope else set())
-    current: dict[tuple[str, str], ComplianceAssessment] = {}
-    for row in db.scalars(
-        select(ComplianceAssessment)
-        .where(ComplianceAssessment.audit_id == audit.id)
-        .order_by(ComplianceAssessment.assessed_at, ComplianceAssessment.id)
-    ):
-        current[(row.framework, row.control_id)] = row
-    frameworks = []
-    for fw in catalog["frameworks"]:
-        assessed_here = any(k[0] == fw["key"] for k in current)
-        if fw["key"] not in in_scope and not assessed_here:
-            continue
-        controls = []
-        for ctl in fw["controls"]:
-            a = current.get((fw["key"], ctl["id"]))
-            controls.append(
-                {
-                    "id": ctl["id"],
-                    "title": ctl.get("title"),
-                    "status": _v(a.status) if a else "NOT_ASSESSED",
-                    "applicable": a.applicable if a else None,
-                    "justification": a.justification if a else None,
-                    "recommendation": a.recommendation if a else None,
-                    "evidence_refs": _v(a.evidence_refs) if a else [],
-                    "finding_refs": _v(a.finding_refs) if a else [],
-                    "assessed_by": name(a.assessed_by_user_id) if a else None,
-                    "assessed_at": _v(a.assessed_at) if a else None,
-                }
-            )
-        frameworks.append(
-            {
-                "key": fw["key"],
-                "name": fw["name"],
-                "version": fw["version"],
-                "source": fw["source"],
-                "in_scope": fw["key"] in in_scope,
-                "completeness": fw["completeness"],
-                "completeness_note": fw["completeness_note"],
-                "requires_human_interpretation": fw["requires_human_interpretation"],
-                "controls": controls,
-            }
-        )
+    frameworks, unassessed = _compliance(db, audit, name)
 
     feeds = [
         {
@@ -630,6 +582,8 @@ def build_snapshot(db: Session, audit: Audit, *, as_of: datetime) -> dict[str, A
             "catalog_version": catalog["version"],
             "notice": catalog["notice"],
             "frameworks": frameworks,
+            # Sprint 17 (R91): frameworks of the approved scope without any conclusion.
+            "unassessed": unassessed,
         },
         # Sprint 08: answers provided by the client, kept apart from verified evidence.
         "client_information": _client_information(db, audit),
@@ -640,7 +594,9 @@ def build_snapshot(db: Session, audit: Audit, *, as_of: datetime) -> dict[str, A
         # Sprint 11: contestations of findings (positions and outcomes, no internal notes).
         "contestations": _contestations(db, audit),
         # Sprint 16: earlier problems the client showed to this audit, and what it verified.
-        "earlier_problems": _earlier_problems(db, audit),
+        "earlier_problems": _earlier_problems(db, audit, compliance=False),
+        # Sprint 17: the same for non-compliances, shown in the compliance report.
+        "earlier_noncompliances": _earlier_problems(db, audit, compliance=True),
     }
     # Tuples (methods) become lists, everything else is already JSON-compatible.
     result: dict[str, Any] = json.loads(canonical(_v(snapshot)))
@@ -666,10 +622,77 @@ def _contestations(db: Session, audit: Audit) -> list[dict[str, Any]]:
     return snapshot_section(db, audit)
 
 
-def _earlier_problems(db: Session, audit: Audit) -> list[dict[str, Any]]:
+def _earlier_problems(db: Session, audit: Audit, *, compliance: bool) -> list[dict[str, Any]]:
     from app.services.fixes.following import snapshot_section
 
-    return snapshot_section(db, audit)
+    return snapshot_section(db, audit, compliance=compliance)
+
+
+def _compliance(db: Session, audit: Audit, name: _Names) -> tuple[list[dict[str, Any]], Any]:
+    """The frameworks with a list, control by control, and those of the scope that have no
+    conclusion at all, with the reason (Sprint 17)."""
+    from app.services.compliance.assessments import frameworks as states
+    from app.services.compliance.assessments import unassessed
+
+    found = states(db, audit)
+    out = []
+    for f in found:
+        ref = f.current
+        if ref is None:
+            continue
+        controls = []
+        for s in f.assessable:
+            a = s.assessment
+            controls.append(
+                {
+                    "id": s.control.id,
+                    "title": s.control.title,
+                    "status": _v(s.status),
+                    "applicable": a.applicable if a else None,
+                    "justification": a.justification if a else None,
+                    "recommendation": a.recommendation if a else None,
+                    "evidence_refs": _v(a.evidence_refs) if a else [],
+                    "finding_refs": _v(a.finding_refs) if a else [],
+                    "assessed_by": name(a.assessed_by_user_id) if a else None,
+                    "assessed_at": _v(a.assessed_at) if a else None,
+                    "assessment_id": str(a.id) if a else None,
+                    "sources": [
+                        {
+                            "kind": _v(u.kind),
+                            "label": u.label,
+                            "sha256": u.sha256,
+                            "problem": _v(u.problem),
+                            "method": u.method,
+                            "on": _v(u.on),
+                            "text": u.text,
+                        }
+                        for u in s.used
+                    ],
+                }
+            )
+        out.append(
+            {
+                "key": f.key,
+                "name": ref.name,
+                "version": ref.version,
+                "source": ref.source,
+                "in_scope": f.in_scope,
+                "completeness": ref.completeness,
+                "completeness_note": ref.completeness_note,
+                "requires_human_interpretation": ref.needs_interpretation,
+                "list_owner": _v(ref.owner),
+                "list_version": ref.version_key,
+                "licence": ref.licence,
+                "reviewed": ref.reviewed,
+                "controls": controls,
+            }
+        )
+    missing = [
+        {"key": f.key, "name": f.name, "reason": _v(reason)}
+        for f in found
+        if f.in_scope and (reason := unassessed(f)) is not None
+    ]
+    return out, missing
 
 
 def _library_documents(db: Session, audit: Audit) -> list[dict[str, Any]]:

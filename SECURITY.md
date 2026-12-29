@@ -1091,3 +1091,28 @@ PASS.
 - **History** is append-only (trigger and database role). The audit log records the action and
   the entry's number, never the texts.
 - **Residual risks:** R87–R90.
+
+## Sprint 17 — compliance: lists, sources, what the client reads
+
+- **No conclusion without a basis (R92 repaired).** The API and a deferred database trigger
+  both refuse a new "compliant" or "partially compliant" conclusion without a source.
+- **No framework passes in silence (R91 repaired).** A framework of the scope without a list
+  or without assessments is named in the scope, before completion and in the report.
+- **Isolation of lists.** A list belongs to one organisation. An audit can use its firm's
+  lists and those its client offered to it; it is not told that others exist. The rule is in
+  the service, in composite foreign keys and in two database triggers.
+- **Imported files are data.** Size, rows, lengths and depth are limited; the file is read
+  from memory and not stored; hidden and control characters are refused; no formula, markup,
+  link or reference is interpreted. Texts are escaped in pages and reports, a source is never
+  shown as a link, and exported cells cannot start a formula.
+- **The client reads what was published.** Its page is built from the frozen snapshots of
+  published reports. The team's pages answer 404 to the client.
+- **The client closes nothing.** A followed non-compliance is verified only by an audit team,
+  with evidence, a scanned file of the team, or its own newer assessment with a source.
+- **A source can lose its value.** Evidence rejected, a document withdrawn, an answer
+  reopened, a file disposed of: the assessment shows it. Nothing changes by itself.
+- **Permissions** (server side): `control_list:manage`, `control_list:offer`,
+  `client_compliance:read`; assessing stays `compliance:assess` in the audit.
+- **History** (assessments, sources, fixed lists, offers) cannot be edited or deleted by the
+  application's role.
+- **Residual risks:** R93–R97.

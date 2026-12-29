@@ -1097,3 +1097,47 @@ Other changes:
 - notification kinds `client_fixes_received`, `client_fix_assigned`, `client_fix_due`,
   `client_fix_update`, `client_fix_owner_missing`, `client_fixes_shared`,
   `client_fix_checked`, `client_fix_kev` and `client_fix_ready`.
+
+## Sprint 17 — compliance that can be proven and followed
+
+Full description: `docs/sprints/SPRINT_17.md`.
+
+**An organisation's own lists of controls** (`/organizations/{org_id}/compliance`; members
+read; `control_list:manage`: administrators of the firm or of the client;
+`control_list:offer`: `client_admin`; 404 for non-members)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/lists` | the lists with source, licence, status, number of audits; for a client administrator also the offers and the running audits |
+| POST | `/catalogs/import-file` | manage; multipart `file` (CSV or JSON, at most 2 MiB and 5 000 rows), `metadata` (JSON), `dry_run`. 200 with the preview or with `errors` (row, code, detail); a file with any error stores nothing |
+| GET | `/catalogs/{id}/export` | manage; CSV, cells safe for spreadsheets |
+| POST | `/catalogs/{id}/offers` | offer; `{audit_id}`; a running audit of this client |
+| POST | `/catalogs/{id}/offers/{offer_id}/withdraw` | offer; until the audit has used the list |
+| GET | `/overview` | `client_compliance:read`: published conclusions, per framework and version, audits side by side |
+
+**The audit's team** (404 for the client, except the first row)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/audits/{id}/scope/frameworks` | team and client: the frameworks a scope can contain and whether this audit has a list for each |
+| GET | `/audits/{id}/compliance` | progress per framework, the list used, why a framework of the scope has no conclusion (`no_list`, `not_assessed`) |
+| GET | `/audits/{id}/compliance/framework?framework=&list_id=` | every control with its state |
+| GET | `/audits/{id}/compliance/control?framework=&control_id=&list_id=` | history with sources, linked documents and answers, related controls, the non-compliance the client showed |
+| GET | `/audits/{id}/compliance/sources` | what can be cited now |
+| POST | `/audits/{id}/compliance/not-applicable` | `compliance:assess`; `{framework, control_ids, justification, list_id?}`; one assessment per control |
+| GET | `/audits/{id}/compliance/before-completion` | not assessed, without a source, non-compliances and whether they are published |
+
+Changes to existing endpoints:
+
+- `POST /audits/{id}/compliance/assessments` also takes `list_id`, `document_share_ids`,
+  `answer_ids`, `observations` (`method: interview|inspection`, `observed_on`, `who`, `text`)
+  and `previous_id`. **`COMPLIANT` and `PARTIALLY_COMPLIANT` without a source, and
+  `PARTIALLY_COMPLIANT` and `NON_COMPLIANT` without a recommendation, now get 422.** With
+  `previous_id`, an assessment made meanwhile by a colleague gets 409;
+- a scope accepts the key of an organisation's own framework when the audit can use its list
+  (422 `scope.unknown_framework` otherwise);
+- `client-fixes` entries gain the kind `compliance` with `framework`, `control_id` and
+  `conclusion`; they have no severity. A verification accepts `assessment_id`: the current
+  assessment of the same control in this audit, with a source, newer than the finding;
+- publishing a compliance report of a completed audit fills the client's list;
+- notification kind `control_list_offered`.

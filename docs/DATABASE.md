@@ -800,8 +800,6 @@ key stay valid with that key.
 
 ## Changes in revision `0021` (Sprint 16)
 
-Alembic head: **`0021`**.
-
 | Object | Purpose |
 |---|---|
 | `client_fixes` | the client's list. `number` is unique per organisation (`REM-nnn`); `identity` recognises the same problem; status OPEN, IN_PROGRESS, DECLARED_FIXED, ACCEPTED or VERIFIED; owner, plan, due date; optional link to a `client_risks` row; `version` for optimistic locking |
@@ -826,3 +824,32 @@ migration.
 (the stored objects stay until removed by hand). The audits stay complete, and a client
 administrator can bring them in again after an upgrade, but plans, progress, declarations and
 verifications of findings are lost. Retests and remediations of vulnerabilities stay.
+
+## Changes in revision `0022` (Sprint 17)
+
+Alembic head: **`0022`**.
+
+| Object | Purpose |
+|---|---|
+| `audit_control_lists` | the list an audit uses for a framework, written by its first assessment; one per audit and framework; append-only |
+| `control_list_offers` | a client's list offered to one audit; at most one active offer per list and audit; withdrawn once, never deleted |
+| `compliance_assessment_sources` | what a conclusion rests on: technical evidence, a document version, an answer or a written observation, with its label and SHA-256 then; append-only |
+| `client_fixes`, `client_fix_occurrences`, `client_fix_verifications` | the kind `compliance`: framework, control, conclusion, and the assessment that verified it |
+
+Triggers:
+
+- `compliance_needs_source` (deferred, on INSERT): at commit, a new "compliant" or
+  "partially compliant" conclusion has a source, and a new "partially compliant" or "not
+  compliant" one a recommendation. Assessments recorded earlier are not touched;
+- `audit_control_list_guard`: a fixed list is the audit firm's or was offered to this audit;
+- `control_list_offer_guard`: an offer only changes from offered to withdrawn, once, and is
+  never deleted (that an audit has not used the list yet is checked by the service);
+- `compliance_assessments_insert_guard` (of `0009`) is replaced: it knew only the client's
+  lists. It now accepts the platform's list or the one fixed for that audit and framework.
+
+`compliance_assessments` and `compliance_catalogs` gain unique constraints used by composite
+foreign keys. Record the integrity baseline again after the migration.
+
+**Downgrade to `0021`** drops the three tables, with the recorded sources and offers, and
+removes the followed non-compliances with what the client wrote on them. Assessments and
+reports stay; a published report keeps its sources in its snapshot.

@@ -6,6 +6,7 @@ import { Download } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { apiFetch } from "@/lib/api";
 import { FIX_VARIANT, VIEWS, fixTitle, inView, shareable, type ClientFix, type ClientFixList, type View } from "@/lib/client-fix";
+import type { ComplianceStatus } from "@/lib/reports";
 import { SEVERITIES, type Severity } from "@/lib/technical";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -14,11 +15,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { useAction } from "@/components/operations/use-action";
+import { ConclusionBadge } from "@/components/compliance/marks";
 import { SeverityBadge } from "@/components/technical/badges";
 
-/** Unknown stays unknown: it is never shown as low. */
-export function FixSeverity({ severity }: { severity: Severity | null }) {
+/** Unknown stays unknown: it is never shown as low. A non-compliance has a conclusion, and
+ * no severity is invented for it. */
+export function FixSeverity({ severity, conclusion }: { severity: Severity | null; conclusion?: ComplianceStatus | null }) {
   const t = useTranslations("ClientFixes");
+  if (conclusion) return <ConclusionBadge status={conclusion} />;
   return severity ? <SeverityBadge severity={severity} /> : <Badge>{t("notAssessed")}</Badge>;
 }
 
@@ -48,7 +52,7 @@ export function ClientFixesView({ data, meId }: { data: ClientFixList; meId: str
   const [picked, setPicked] = useState<string[]>([]);
   const [audit, setAudit] = useState("");
   const base = `/organizations/${data.organization.id}/client-fixes`;
-  const rows = data.entries.filter((e) => inView(e, view, meId) && (!severity || (e.severity ?? "none") === severity));
+  const rows = data.entries.filter((e) => inView(e, view, meId) && (!severity || (e.kind === "compliance" ? "compliance" : (e.severity ?? "none")) === severity));
   // Only what is on screen is shared: a hidden selection would be a surprise.
   const chosen = rows.filter((e) => picked.includes(e.id) && shareable(e)).map((e) => e.id);
   const canShare = data.manage && data.running_audits.length > 0;
@@ -104,6 +108,7 @@ export function ClientFixesView({ data, meId }: { data: ClientFixList; meId: str
               </option>
             ))}
             <option value="none">{t("notAssessed")}</option>
+            <option value="compliance">{t("nonCompliance")}</option>
           </Select>
         </Field>
         <a className="ml-auto inline-flex items-center gap-1 text-sm text-primary hover:underline" href={`/api/v1${base}/record?locale=${locale}`}>
@@ -153,7 +158,7 @@ export function ClientFixesView({ data, meId }: { data: ClientFixList; meId: str
                     </Link>
                     <span className="block text-xs text-muted-foreground break-all">{[e.asset, e.target].filter(Boolean).join(" · ")}</span>
                   </td>
-                  <td className="p-2"><FixSeverity severity={e.severity} /></td>
+                  <td className="p-2"><FixSeverity severity={e.severity} conclusion={e.conclusion} /></td>
                   <td className="p-2"><FixBadges entry={e} /></td>
                   <td className="p-2">{e.owner?.full_name ?? "—"}</td>
                   <td className="p-2 whitespace-nowrap">{(e.status === "ACCEPTED" ? e.accepted_until : e.due_date) ?? "—"}</td>

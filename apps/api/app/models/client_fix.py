@@ -2,8 +2,8 @@
 
 * ``client_fixes``: ``REM-nnn``, one per problem, with the work as the client runs it now.
   **No severity here**: it is read from the latest occurrence.
-* ``client_fix_occurrences``: the finding or vulnerability of each completed audit that
-  left the problem unresolved (append-only).
+* ``client_fix_occurrences``: the finding, the vulnerability or (Sprint 17) the control
+  assessment of each completed audit that left the problem unresolved (append-only).
 * ``client_fix_updates``: what the client declared.
 * ``client_fix_verifications``: what an audit team checked, with evidence (append-only).
 * ``client_fix_shares``: entries the client showed to the team of one running audit.
@@ -43,6 +43,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.client_fixes import FixKind, FixResult, FixShareStatus, FixStatus, FixUpdateKind
+from app.core.reports import ComplianceStatus
 from app.core.risks import UpdateStatus
 from app.core.technical import Severity
 from app.core.vuln import RemediationPriority
@@ -65,6 +66,19 @@ def _audit_fk(name: str) -> ForeignKeyConstraint:
     return ForeignKeyConstraint(
         ["audit_id", "organization_id"],
         ["audits.id", "audits.client_organization_id"],
+        name=name,
+        ondelete="RESTRICT",
+    )
+
+
+def _assessment_fk(name: str) -> ForeignKeyConstraint:
+    return ForeignKeyConstraint(
+        ["assessment_id", "audit_id", "organization_id"],
+        [
+            "compliance_assessments.id",
+            "compliance_assessments.audit_id",
+            "compliance_assessments.organization_id",
+        ],
         name=name,
         ondelete="RESTRICT",
     )
@@ -96,6 +110,10 @@ class ClientFix(UUIDPrimaryKey, Timestamps, Base):
         ),
         CheckConstraint("(kind = 'finding') = (rule_id IS NOT NULL)", name="rule_when_finding"),
         CheckConstraint(
+            "num_nonnulls(framework, control_id) = CASE WHEN kind = 'compliance' THEN 2 ELSE 0 END",
+            name="control_when_compliance",
+        ),
+        CheckConstraint(
             "(status = 'DECLARED_FIXED') = (declared_fixed_at IS NOT NULL)", name="declared_dated"
         ),
         CheckConstraint("(status = 'ACCEPTED') = (accepted_until IS NOT NULL)", name="until_dated"),
@@ -116,6 +134,9 @@ class ClientFix(UUIDPrimaryKey, Timestamps, Base):
     vulnerability_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("vulnerabilities.id", ondelete="RESTRICT")
     )
+    # Sprint 17: the control that is not met.
+    framework: Mapped[str | None] = mapped_column(String(32))
+    control_id: Mapped[str | None] = mapped_column(String(40))
     asset_id: Mapped[uuid.UUID | None] = mapped_column()
     target: Mapped[str] = mapped_column(String(300), nullable=False)
     recommendation: Mapped[str | None] = mapped_column(Text)
@@ -159,7 +180,12 @@ class ClientFixOccurrence(UUIDPrimaryKey, Base):
             name="fk_client_fix_occurrences_match",
             ondelete="RESTRICT",
         ),
-        CheckConstraint("(finding_id IS NULL) <> (match_id IS NULL)", name="one_source"),
+        _assessment_fk("fk_client_fix_occurrences_assessment"),
+        CheckConstraint("num_nonnulls(finding_id, match_id, assessment_id) = 1", name="one_source"),
+        CheckConstraint(
+            "(assessment_id IS NULL) = (conclusion IS NULL)", name="conclusion_when_assessed"
+        ),
+        UniqueConstraint("assessment_id", name="uq_client_fix_occurrences_assessment"),
         UniqueConstraint("finding_id", name="uq_client_fix_occurrences_finding"),
         UniqueConstraint("match_id", name="uq_client_fix_occurrences_match"),
         Index("ix_client_fix_occurrences_entry", "client_fix_id", "concluded_at"),
@@ -171,6 +197,11 @@ class ClientFixOccurrence(UUIDPrimaryKey, Base):
     audit_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
     finding_id: Mapped[uuid.UUID | None] = mapped_column()
     match_id: Mapped[uuid.UUID | None] = mapped_column()
+    assessment_id: Mapped[uuid.UUID | None] = mapped_column()
+    # Not met, or partly met; a non-compliance has no severity.
+    conclusion: Mapped[ComplianceStatus | None] = mapped_column(
+        _enum(ComplianceStatus, "compliance_status")
+    )
     # NULL: the audit could not calculate the risk (never shown as low).
     severity: Mapped[Severity | None] = mapped_column(_enum(Severity, "finding_severity"))
     priority: Mapped[RemediationPriority | None] = mapped_column(
@@ -230,9 +261,11 @@ class ClientFixVerification(UUIDPrimaryKey, Base):
         _audit_fk("fk_client_fix_verifications_audit"),
         CheckConstraint(
             "result <> 'FIXED' OR retest_id IS NOT NULL "
+            "OR assessment_id IS NOT NULL "
             "OR jsonb_array_length(evidence_ids) + jsonb_array_length(file_ids) > 0",
             name="fixed_needs_evidence",
         ),
+        _assessment_fk("fk_client_fix_verifications_assessment"),
         UniqueConstraint("retest_id", name="uq_client_fix_verifications_retest"),
         Index("ix_client_fix_verifications_entry", "client_fix_id", "created_at"),
     )
@@ -248,6 +281,8 @@ class ClientFixVerification(UUIDPrimaryKey, Base):
     retest_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("vulnerability_retests.id", ondelete="RESTRICT")
     )
+    # Sprint 17: the control assessed again by this audit, with its own sources.
+    assessment_id: Mapped[uuid.UUID | None] = mapped_column()
     verified_by_user_id: Mapped[uuid.UUID | None] = _user_fk()
     created_at: Mapped[datetime] = _created_at()
 

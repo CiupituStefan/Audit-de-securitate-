@@ -276,10 +276,21 @@ test.describe.serial("Sprint 06 — audit reporting", () => {
   test("compliance assessment is recorded with history; the client has no access", async () => {
     await lead.goto(`/ro/app/audits/${auditId}/reports/compliance`);
     await expect(lead.getByTestId("catalog").locator('[data-framework="iso_27001"]')).toHaveText("Catalog INCOMPLET");
+    // Sprint 17: each control has its own page, and this conclusion needs a source and a
+    // recommendation.
+    await lead.getByTestId("framework-iso_27001").getByRole("link").click();
+    await lead.getByTestId("control-A.5.1").getByRole("link").click();
     const form = lead.getByTestId("assess-control");
     await form.getByLabel("Stare").selectOption("PARTIALLY_COMPLIANT");
     await form.getByLabel("Justificare *").fill("Politica există, dar nu este aprobată formal.");
+    await form.getByLabel("Recomandare *").fill("Aprobați formal politica.");
+    await form.getByRole("button", { name: "Adaugă un interviu sau o inspecție" }).click();
+    await form.getByLabel("Când").fill(isoDate(-1));
+    await form.getByLabel("Cu cine sau unde").fill("Responsabil securitate");
+    await form.getByLabel("Ce ați constatat").fill("Politica nu are semnătura conducerii.");
     await form.getByRole("button", { name: "Salvează evaluarea" }).click();
+    await expect(lead.getByTestId("assessments")).toContainText("Parțial conform");
+    await lead.goto(`/ro/app/audits/${auditId}/reports/compliance`);
     await expect(lead.getByTestId("assessments")).toContainText("Parțial conform");
     await client.goto(`/ro/app/audits/${auditId}/reports/compliance`);
     await expect(client.getByRole("heading", { name: "Pagina nu a fost găsită" })).toBeVisible();

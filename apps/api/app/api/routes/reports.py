@@ -40,7 +40,6 @@ from app.core.reports import (
     SignatureStatus,
     VersionStatus,
 )
-from app.db.base import utcnow
 from app.models import (
     Audit,
     ComplianceAssessment,
@@ -80,7 +79,8 @@ from app.schemas.reports import (
     VersionSummary,
 )
 from app.services.audit import record_event
-from app.services.compliance import catalogs
+from app.services.compliance import assessments
+from app.services.compliance.sources import Observation
 from app.services.engagement_access import AuditAccess, active_role_in, load_audit_access
 from app.services.reports import jobs
 from app.services.reports import signature as sig
@@ -1091,14 +1091,6 @@ def download_snapshot(
 # ---------------------------------------------------------------------------
 
 
-def _catalog_framework(framework: str) -> dict[str, Any]:
-    fw = next((f for f in snap.load_catalog()["frameworks"] if f["key"] == framework), None)
-    if fw is None:
-        raise AppError("compliance.unknown_framework", status.HTTP_422_UNPROCESSABLE_CONTENT)
-    result: dict[str, Any] = fw
-    return result
-
-
 def _check_refs(db: Session, audit: Audit, refs: list[Any]) -> list[dict[str, str]]:
     """Referenced evidence / findings / matches must belong to this audit."""
     models: dict[str, Any] = {
@@ -1172,37 +1164,37 @@ def list_assessments(audit_id: uuid.UUID, auth: CurrentAuth, db: DB) -> list[Ass
 def assess_control(
     audit_id: uuid.UUID, body: AssessmentIn, auth: CurrentAuth, db: DB, ctx: Ctx
 ) -> AssessmentOut:
+    """The auditor's conclusion on one control. "Compliant" and "partially compliant" need
+    a source, "partially compliant" and "not compliant" a recommendation (Sprint 17)."""
     access = load_audit_access(db, auth, audit_id)
     access.require(Permission.COMPLIANCE_ASSESS, db, ctx)
-    if access.audit.status.value in ("COMPLETED", "CANCELLED"):
-        raise AppError("compliance.audit_closed", status.HTTP_409_CONFLICT)
-    fw = _catalog_framework(body.framework)
-    if not any(c["id"] == body.control_id for c in fw["controls"]):
-        raise AppError("compliance.unknown_control", status.HTTP_422_UNPROCESSABLE_CONTENT)
     if (body.status == ComplianceStatus.NOT_APPLICABLE) == body.applicable:
         raise AppError("compliance.applicability_mismatch", status.HTTP_422_UNPROCESSABLE_CONTENT)
-    org_id = access.audit.client_organization_id
-    catalog = catalogs.latest_for_assessment(db, fw["key"], body.control_id, org_id)
-    row = ComplianceAssessment(
-        audit_id=access.audit.id,
-        organization_id=org_id,
-        # The versioned catalogue (R25) the control comes from, when it is loaded.
-        catalog_id=catalog.id if catalog else None,
-        catalog_version=snap.load_catalog()["version"],
-        framework=fw["key"],
-        framework_version=fw["version"],
-        control_id=body.control_id,
-        applicable=body.applicable,
-        status=body.status,
-        justification=body.justification,
-        recommendation=body.recommendation,
-        evidence_refs=_check_refs(db, access.audit, body.evidence_refs),
-        finding_refs=_check_refs(db, access.audit, body.finding_refs),
-        assessed_by_user_id=auth.user.id,
-        assessed_at=utcnow(),
-    )
-    db.add(row)
-    db.flush()
+    cited = _check_refs(db, access.audit, body.evidence_refs)
+    row = assessments.assess(
+        db,
+        access.audit,
+        auth.user.id,
+        framework=body.framework,
+        list_id=body.list_id,
+        control_ids=[body.control_id],
+        entry=assessments.Entry(
+            body.status,
+            body.justification,
+            body.recommendation,
+            evidence_ids=[r.id for r in body.evidence_refs if r.type == "evidence"],
+            document_ids=body.document_share_ids,
+            answer_ids=body.answer_ids,
+            observations=[
+                Observation(o.method, o.observed_on, o.who, o.text) for o in body.observations
+            ],
+            evidence_refs=cited,
+            finding_refs=_check_refs(db, access.audit, body.finding_refs),
+        ),
+        seen={body.control_id: body.previous_id}
+        if "previous_id" in body.model_fields_set
+        else None,
+    )[0]
     _log(
         db,
         access,

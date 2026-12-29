@@ -27,10 +27,13 @@ from app.models.client_risk import (
     ClientRiskUpdate,
 )
 from app.models.compliance import (
+    AuditControlList,
+    ComplianceAssessmentSource,
     ComplianceCatalog,
     ComplianceCatalogControl,
     ComplianceCatalogEvent,
     ComplianceMapping,
+    ControlListOffer,
 )
 from app.models.contestation import (
     ContestationDocument,
@@ -162,6 +165,7 @@ __all__ = [
     "AssetSoftware",
     "Audit",
     "AuditAuthorization",
+    "AuditControlList",
     "AuditEvent",
     "AuditQuestionnaire",
     "AuditRisk",
@@ -187,12 +191,14 @@ __all__ = [
     "ClientRiskShare",
     "ClientRiskUpdate",
     "ComplianceAssessment",
+    "ComplianceAssessmentSource",
     "ComplianceCatalog",
     "ComplianceCatalogControl",
     "ComplianceCatalogEvent",
     "ComplianceMapping",
     "ContestationDocument",
     "ContestationEvent",
+    "ControlListOffer",
     "Conversation",
     "CvssContextAssessment",
     "DbIntegrityBaseline",

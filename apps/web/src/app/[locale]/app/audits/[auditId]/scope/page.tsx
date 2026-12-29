@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations, setRequestLocale } from "next-intl/server";
 import { load, loadAudit } from "@/lib/audit-data";
+import type { ScopeFramework } from "@/lib/compliance";
 import type { ScopeVersion } from "@/lib/types";
 import { AuditHeader } from "@/components/audits/audit-header";
 import { NewScopeVersionButton, ScopeDecisionActions } from "@/components/audits/scope-actions";
@@ -29,10 +30,11 @@ export default async function ScopePage({ params }: PageProps<"/[locale]/app/aud
   if (!result.ok) return <Alert variant="error">{ta("loadError")}</Alert>;
   const audit = result.data;
   const versionsRes = await load<ScopeVersion[]>(`/audits/${audit.id}/scope/versions`, locale);
+  const frameworks = await load<ScopeFramework[]>(`/audits/${audit.id}/scope/frameworks`, locale);
   const closed = audit.status === "COMPLETED" || audit.status === "CANCELLED";
   const when = (v: string | null) => (v ? format.dateTime(new Date(v), { dateStyle: "medium", timeStyle: "short" }) : "");
 
-  if (!versionsRes.ok) {
+  if (!versionsRes.ok || !frameworks.ok) {
     return (
       <div className="mx-auto flex max-w-6xl flex-col gap-6">
         <AuditHeader audit={audit} />
@@ -69,11 +71,11 @@ export default async function ScopePage({ params }: PageProps<"/[locale]/app/aud
           </CardHeader>
           <CardContent className="flex flex-col gap-5">
             {open.status === "DRAFT" && audit.permissions.manage_scope && !closed ? (
-              <ScopeEditor auditId={audit.id} version={open} />
+              <ScopeEditor auditId={audit.id} version={open} available={frameworks.data} />
             ) : (
               <>
                 {open.status === "DRAFT" ? <Alert variant="info">{t("draftInProgress")}</Alert> : null}
-                <ScopeView version={open} />
+                <ScopeView version={open} available={frameworks.data} warn />
                 {open.status === "SUBMITTED" ? (
                   audit.permissions.approve_scope && !closed ? (
                     <ScopeDecisionActions auditId={audit.id} versionId={open.id} />
@@ -108,7 +110,7 @@ export default async function ScopePage({ params }: PageProps<"/[locale]/app/aud
           ) : null}
         </CardHeader>
         <CardContent>
-          {approved ? <ScopeView version={approved} /> : <p className="text-sm text-muted-foreground">{versions.length ? t("noApproved") : t("empty")}</p>}
+          {approved ? <ScopeView version={approved} available={frameworks.data} warn /> : <p className="text-sm text-muted-foreground">{versions.length ? t("noApproved") : t("empty")}</p>}
         </CardContent>
       </Card>
 

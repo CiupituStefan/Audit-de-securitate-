@@ -474,3 +474,25 @@ Full description: `docs/sprints/SPRINT_16.md`.
   stored in the share (`seen`) when the audit ends.
 - **Locks.** The client's advisory lock for this list comes first, then audit rows, then
   entries and matches.
+
+## Sprint 17 — compliance that can be proven and followed
+
+Full description: `docs/sprints/SPRINT_17.md`.
+
+- **Lists of controls.** `app/services/compliance/lists.py` answers one question: which lists
+  can this audit work with. Three owners: the platform, the audit firm, and the client, whose
+  list counts only for an audit it was offered to. The first assessment of a framework writes
+  the choice in `audit_control_lists`, and nothing changes it afterwards.
+- **Import.** `importing.py` reads a CSV or JSON file once, from memory, as bounded text. A
+  file with one error stores nothing.
+- **Sources.** `sources.py` checks what a conclusion rests on when it is written, and again
+  each time it is read: a source that is no longer valid is marked, and the conclusion stays
+  the auditor's.
+- **What the client reads** comes from `published.py`, which reads the frozen snapshot of
+  published reports and never the audit's own tables.
+- **Following.** Non-compliances are a third kind in the list of Sprint 16
+  (`app/services/fixes/following.py`). They enter with the completion of the audit or the
+  publication of the report, whichever comes last; both paths call the same function.
+- **Built-in list.** `app/services/reports/builtin_catalog.py` has no other service among its
+  imports. `tests/test_import_order.py` imports every service first, in turn, because the
+  command line and the worker load them in an order the API never uses.

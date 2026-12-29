@@ -1041,11 +1041,11 @@ def test_the_technical_report_has_the_earlier_problems(
     fid, vid = left
     second = next_audit(rep)
     audit = db.get(Audit, uuid.UUID(second))
-    assert audit is not None and svc.snapshot_section(db, audit) == []
+    assert audit is not None and svc.snapshot_section(db, audit, compliance=False) == []
     share(cl, second, fid, vid)
     cl.ok(fid, "progress", body="For the team only.")
     verify(rep.e.lead, second, fid, "NOT_FIXED", note="<b>Still</b> expired.")
-    items = svc.snapshot_section(db, audit)
+    items = svc.snapshot_section(db, audit, compliance=False)
     assert {i["title"]: i["result"] for i in items}["CVE-2021-41773 — apache:http_server"] is None
     assert rtpl.CURRENT_TEMPLATE[rtpl.ReportKind.TECHNICAL] == ("technical", 3)
     assert "earlier_problems" not in rtpl.TEMPLATES[("technical", 2)].section_keys()
@@ -1069,7 +1069,8 @@ def test_the_technical_report_has_the_earlier_problems(
     # The same after the audit's end, whatever the client writes later.
     complete(db, rep.reviewer, second)
     cl.ok(vid, "done")
-    assert svc.snapshot_section(db, audit) == items
+    assert svc.snapshot_section(db, audit, compliance=False) == items
+    assert svc.snapshot_section(db, audit, compliance=True) == []  # Sprint 17: its own section
 
 
 def test_the_list_as_a_record(

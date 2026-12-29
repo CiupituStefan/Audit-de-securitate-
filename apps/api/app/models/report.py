@@ -537,7 +537,11 @@ class ReportRenderJobEvent(UUIDPrimaryKey, Base):
 
 
 class ComplianceAssessment(UUIDPrimaryKey, Base):
-    """Append-only: the latest row per (audit, framework, control) is current."""
+    """Append-only: the latest row per (audit, framework, control) is current.
+
+    Since Sprint 17 a deferred trigger refuses a new COMPLIANT or PARTIALLY_COMPLIANT row
+    without a row in ``compliance_assessment_sources``, and a new NON_COMPLIANT or
+    PARTIALLY_COMPLIANT one without a recommendation. Earlier rows stay as they are."""
 
     __tablename__ = "compliance_assessments"
     __table_args__ = (
@@ -547,6 +551,8 @@ class ComplianceAssessment(UUIDPrimaryKey, Base):
             name="fk_compliance_audit_same_org",
             ondelete="RESTRICT",
         ),
+        # Sprint 17: what the sources and the client's problems to fix point to.
+        UniqueConstraint("id", "audit_id", "organization_id", name="uq_compliance_id_audit_org"),
         CheckConstraint(
             "(status = 'NOT_APPLICABLE') = (NOT applicable)", name="applicability_consistent"
         ),

@@ -246,12 +246,12 @@ def limitation_items(c: Context, *, technical: bool) -> list[str]:
         items.append(c.t("lim.evidence_incomplete", n=incomplete))
     for fw in s["compliance"]["frameworks"]:
         if fw["completeness"] != "COMPLETE":
+            # An own list may be declared incomplete without saying what is missing.
+            note = fw["completeness_note"]
             items.append(
-                c.t(
-                    "lim.compliance_incomplete",
-                    name=fw["name"],
-                    note=fw["completeness_note"][c.lang],
-                )
+                c.t("lim.compliance_incomplete", name=fw["name"], note=note[c.lang])
+                if note
+                else c.t("lim.compliance_partial", name=fw["name"])
             )
     scope = s["scope"]
     if scope and scope["limitations"]:
@@ -925,6 +925,136 @@ def sec_interpretation(c: Context) -> list[Block]:
     return [*blocks, bullets(items) if items else p(c.t("interpretation.none"))]
 
 
+# Sprint 17 (compliance v5): what each conclusion rests on, whose list was used and which
+# frameworks of the scope have no conclusion.
+
+
+def sec_frameworks_v5(c: Context) -> list[Block]:
+    blocks: list[Block] = [h(1, c.t("sec.frameworks")), p(c.t("compliance.disclaimer"), "warning")]
+    missing: list[dict[str, Any]] = c.snapshot["compliance"]["unassessed"]
+    left_out = {m["key"] for m in missing}
+    fws = [f for f in _frameworks(c) if f["key"] not in left_out]
+    if fws:
+        blocks.append(
+            table(
+                [
+                    c.t("col.framework"),
+                    c.t("col.version"),
+                    c.t("col.list"),
+                    c.t("col.assessed"),
+                    c.t("col.completeness"),
+                    c.t("col.source"),
+                ],
+                [
+                    [
+                        f["name"],
+                        f["version"],
+                        c.t(f"list.{f['list_owner']}"),
+                        c.t(
+                            "list.assessed",
+                            n=sum(x["status"] != "NOT_ASSESSED" for x in f["controls"]),
+                            total=len(f["controls"]),
+                        ),
+                        f["completeness"],
+                        f["source"],
+                    ]
+                    for f in fws
+                ],
+                widths=[1.8, 0.9, 1.6, 0.9, 1.1, 2.2],
+            )
+        )
+    else:
+        blocks.append(p(c.t("frameworks.none_assessed")))
+    if missing:
+        blocks += [
+            h(2, c.t("frameworks.not_assessed")),
+            p(c.t("frameworks.not_assessed_text"), "warning"),
+            table(
+                [c.t("col.framework"), c.t("col.reason")],
+                [[m["name"], c.t(f"frameworks.reason.{m['reason']}")] for m in missing],
+            ),
+        ]
+    return blocks
+
+
+def _source_text(c: Context, s: dict[str, Any]) -> str:
+    out = c.t(f"source.{s['kind']}")
+    if s["kind"] == "observation":
+        out += f" ({c.t('source.method.' + s['method'])}, {s['on']}, {s['label']}): {s['text']}"
+    else:
+        out += f": {s['label']}"
+        if s["sha256"]:
+            out += f" (SHA-256 {s['sha256'][:16]}…)"
+    if s["problem"]:
+        out += f" — {c.t('source.problem.' + s['problem'])}"
+    return out
+
+
+def sec_control_sources(c: Context) -> list[Block]:
+    """Every "compliant" and "partially compliant" conclusion with its sources, and any
+    other conclusion that has some."""
+    blocks: list[Block] = [h(1, c.t("sec.control_sources")), p(c.t("sources.text"))]
+    empty = True
+    for fw in _frameworks(c):
+        rows = [
+            [ctl["id"], ctl["status"], _source_text(c, s)]
+            for ctl in fw["controls"]
+            for s in ctl["sources"]
+        ]
+        rows += [
+            [ctl["id"], ctl["status"], c.t("source.none")]
+            for ctl in fw["controls"]
+            if ctl["status"] in ("COMPLIANT", "PARTIALLY_COMPLIANT") and not ctl["sources"]
+        ]
+        if rows:
+            empty = False
+            blocks += [
+                h(2, f"{fw['name']} {fw['version']}"),
+                table(
+                    [c.t("col.control"), c.t("ctl.status"), c.t("col.rests_on")],
+                    rows,
+                    widths=[0.8, 1.3, 5.0],
+                ),
+            ]
+    return blocks if not empty else [*blocks, p(c.t("sources.none"))]
+
+
+def sec_earlier_noncompliances(c: Context) -> list[Block]:
+    """Non-compliances of earlier audits the client asked this one to check. The result is
+    this audit's; the conclusion is the earlier audit's."""
+    items: list[dict[str, Any]] = c.snapshot["earlier_noncompliances"]
+    blocks: list[Block] = [
+        h(1, c.t("sec.earlier_noncompliances")),
+        p(c.t("earlier_nc.disclaimer")),
+    ]
+    if not items:
+        return [*blocks, p(c.t("earlier_nc.none"))]
+    return [
+        *blocks,
+        table(
+            [
+                c.t("col.id"),
+                c.t("col.control"),
+                c.t("earlier_nc.col.conclusion"),
+                c.t("earlier.col.result"),
+                c.t("earlier.col.on"),
+                c.t("earlier.note"),
+            ],
+            [
+                [
+                    i["reference"],
+                    f"{i['title']} — {i['target']}",
+                    i["conclusion"] or c.t("none"),
+                    c.t(f"earlier.result.{i['result'] or 'none'}"),
+                    (i["checked_at"] or "")[:10] or c.t("none"),
+                    c.v(i["note"]),
+                ]
+                for i in items
+            ],
+        ),
+    ]
+
+
 # --- information provided by the client (Sprint 08) ----------------------------------------
 
 
@@ -1509,10 +1639,30 @@ TEMPLATES[("executive", 2)] = _with_section(
     TEMPLATES[("executive", 1)], 2, "deficiencies", "contestations", sec_contestation_count
 )
 
+# Sprint 17: compliance v5 = v4 + the frameworks of the scope without a conclusion, the
+# sources and the earlier non-compliances. What the client is later asked to fix comes
+# from this report, so the parts that show it cannot be left out.
+_COMPLIANCE_V5 = _with_section(
+    _with_section(
+        TEMPLATES[("compliance", 4)], 5, "controls", "control_sources", sec_control_sources
+    ),
+    5,
+    "compliance_recommendations",
+    "earlier_noncompliances",
+    sec_earlier_noncompliances,
+)
+TEMPLATES[("compliance", 5)] = Template(
+    "compliance",
+    5,
+    tuple((k, sec_frameworks_v5 if k == "frameworks" else fn) for k, fn in _COMPLIANCE_V5.sections),
+    _COMPLIANCE_V5.mandatory
+    | {"controls", "compliance_deficiencies", "compliance_recommendations"},
+)
+
 CURRENT_TEMPLATE: dict[ReportKind, tuple[str, int]] = {
     ReportKind.EXECUTIVE: ("executive", 2),
     ReportKind.TECHNICAL: ("technical", 3),
-    ReportKind.COMPLIANCE: ("compliance", 4),
+    ReportKind.COMPLIANCE: ("compliance", 5),
     ReportKind.EVIDENCE_ANNEX: ("evidence_annex", 1),
     ReportKind.RISK_REGISTER: ("risk_register", 3),
 }

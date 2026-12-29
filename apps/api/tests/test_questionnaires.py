@@ -624,10 +624,10 @@ def test_report_snapshot_keeps_client_information_apart_and_escapes_it(
         for c in fw["controls"]
     )
     template = rtpl.TEMPLATES[("compliance", 2)]
-    # Sprint 09 made v3 (v2 + organisational risks) the current compliance template and
-    # Sprint 10 v4 (v3 + client library documents); both keep the client-information
-    # section of v2 unchanged.
-    assert rtpl.CURRENT_TEMPLATE[rtpl.ReportKind.COMPLIANCE] == ("compliance", 4)
+    # Sprint 09 made v3 (v2 + organisational risks) the current compliance template,
+    # Sprint 10 v4 (v3 + client library documents) and Sprint 17 v5 (v4 + sources and
+    # earlier non-compliances); all keep the client-information section of v2 unchanged.
+    assert rtpl.CURRENT_TEMPLATE[rtpl.ReportKind.COMPLIANCE] == ("compliance", 5)
     v2_keys = rtpl.TEMPLATES[("compliance", 2)].section_keys()
     v3_keys = rtpl.TEMPLATES[("compliance", 3)].section_keys()
     v4_keys = rtpl.TEMPLATES[("compliance", 4)].section_keys()

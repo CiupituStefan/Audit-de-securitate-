@@ -209,6 +209,45 @@ problems this audit left, which the team may still verify. Before completion, th
 shows what stays unfixed; the list informs, it does not block. **After completion the findings
 can no longer be changed.**
 
+### Compliance: lists, assessments and what follows
+
+**Lists of controls** (menu "Lists of controls", for administrators)
+
+- Import a list from a CSV or JSON file: one row per control. "Check the file" shows what will
+  be imported and names every row with an error. Nothing is saved until "Import the list".
+- Say who wrote the list, where it comes from and why you may use it. The platform does not
+  check this statement.
+- An administrator records whether the list was compared with its source: verified, not
+  verified or rejected. A rejected list can no longer be chosen in new audits.
+- **A client's list** is used only in the audits its administrator offers it to. The offer can
+  be withdrawn until the audit starts to use the list.
+
+**Scope.** A framework without a list may stay in the scope, but a warning tells the lead and
+the client that it cannot be assessed. The report says it too.
+
+**The team's pages** (audit, "Reports", "Compliance")
+
+- One page per framework shows progress and filters. Several controls that do not apply for
+  the same reason can be marked together.
+- One page per control shows linked documents and answers, the history and the form.
+- "Compliant" and "Partially compliant" need at least one source: technical evidence, an
+  accepted document, a reviewed answer, or an interview or inspection you describe (who, when,
+  what you found). "Partially compliant" and "Non-compliant" need a recommendation.
+- The first assessment fixes the list for the audit. A source that is no longer valid is
+  marked; the conclusion stays until you assess again.
+- Before completing, the audit's page lists what was not assessed, what has no source and
+  which non-compliances will reach the client. Completion stays possible.
+
+**After the audit.** Non-compliances enter the client's list "To fix" once the audit is
+completed **and** the compliance report is published. The client plans, works and declares, as
+for the other problems. In a later audit, the page of the control shows what the client
+shared; after a new assessment the team can record it as the verification. An assessment
+closes nothing by itself.
+
+**The client's page "Compliance"** shows the published conclusion of each control, audit by
+audit. Different versions of a framework are shown apart. There is no score, and it is not a
+certification.
+
 ### Document library
 
 - **The library** (the "Documents" menu; client administrators and client users): keep
@@ -382,5 +421,8 @@ Each user sees only the dashboards of their role, computed by the server:
 - There is no external calendar and no push notifications.
 - Questionnaire templates cannot be imported or exported; answers are not scored.
 - The client organisation cannot add problems to fix by itself, without an audit, nor start scans. A problem is closed only when an audit team verifies the fix.
+- The platform has no lists of controls for DORA, PCI DSS and SOC 2, and only identifiers for ISO standards. An organisation imports its own list and answers for the right to use it.
+- The list of controls of an audit cannot be changed after the first assessment. Questionnaires and risks can be linked only to controls of the platform's lists.
+- There is no compliance score, certificate or statement of applicability, and a compliance conclusion cannot be contested in the platform.
 - The same problem is recognised only when it is identical (the same asset and rule, or the same asset, product and CVE). One server registered as two assets gives two entries.
 - The client organisation cannot add risks by itself, without an audit; there is no quantitative risk analysis (monetary loss).

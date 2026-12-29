@@ -268,7 +268,7 @@ export interface ScopeVersion extends Record<ScopeListField, string[]> {
   objectives: string | null;
   limitations: string | null;
   methodology: string | null;
-  frameworks: Framework[];
+  frameworks: string[]; // built-in keys or an organisation's own (Sprint 17)
   change_summary: string | null;
   created_by: UserRef | null;
   submitted_by: UserRef | null;
@@ -503,6 +503,8 @@ export const NOTIFICATION_KINDS = [
   "client_fix_checked",
   "client_fix_kev",
   "client_fix_ready",
+  // Sprint 17 — a client's own list of controls
+  "control_list_offered",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

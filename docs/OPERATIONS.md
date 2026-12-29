@@ -2264,3 +2264,33 @@ job also checks accessibility (axe) and fails on any violation of the page polic
 - **Retention.** Files of an entry are kept at least until the problem is verified as fixed;
   the period starts at the later of the audit's end and the verification.
 - **CI.** `tests/test_client_fix_concurrency.py` runs with the other concurrency suites.
+
+## 37. Sprint 17 — compliance that can be proven and followed
+
+- **Migration.** Revision `0022`. Deploy order, unchanged: backup; `alembic upgrade head`
+  (migrator role); `python -m app.cli db-grants`; `db-integrity-baseline`; start the API, the
+  worker and beat, then the web. Rollback: `alembic downgrade 0021` loses the recorded
+  sources, the offers and the followed non-compliances (`docs/DATABASE.md`).
+- **After the upgrade** nothing is added to the clients' lists. For audits completed earlier
+  with a published compliance report, a client administrator uses "Add to the list" in "To
+  fix". Assessments made before stay, marked "no source recorded".
+- **Tell the audit teams:** "Compliant" and "Partially compliant" now need a source, and
+  "Partially compliant" and "Non-compliant" a recommendation. Scripts that call the API
+  without them get 422.
+- **DORA, PCI DSS, SOC 2.** The platform has no list for them. An administrator of the firm
+  imports one the firm may use, before the framework is assessed ("Lists of controls"). The
+  platform stores the licence statement and does not check it.
+- **"The framework cannot be assessed."** There is no list the audit can use: none was
+  imported for that framework, it was rejected in review, or the client's list was not
+  offered to this audit.
+- **"We imported a newer version and the audit still uses the old one."** The first
+  assessment fixed it. The newer version counts for the next audit; there is no switch.
+- **"A non-compliance is missing from the client's list."** Check: the audit is completed;
+  a compliance report that contains exactly the current conclusion is published. A conclusion
+  changed after the report needs a new version of the report.
+- **"The team corrected it and it is still open."** Assessing the control as compliant does
+  not close the entry. Somebody records the verification on the page of the control or in
+  "From earlier audits".
+- **Import refused.** The page names each row. The usual causes: a file that is not UTF-8,
+  an identifier used twice, a parent that is not in the file.
+- **CI.** `tests/test_compliance_concurrency.py` runs with the other concurrency suites.

@@ -213,6 +213,47 @@ aceeași pagină arată problemele rămase din el, pe care echipa le mai poate v
 încheiere, pagina auditului arată ce rămâne neremediat; lista informează, nu blochează.
 **După încheiere, constatările nu mai pot fi modificate.**
 
+### Conformitatea: liste, evaluări și ce urmează
+
+**Liste de controale** (meniul „Liste de controale”, pentru administratori)
+
+- Importați o listă dintr-un fișier CSV sau JSON: un rând pentru fiecare control. „Verifică
+  fișierul” arată ce se va importa și numește fiecare rând cu o eroare. Nimic nu se salvează
+  până la „Importă lista”.
+- Spuneți cine a scris lista, de unde provine și de ce o puteți folosi. Platforma nu verifică
+  această declarație.
+- Un administrator consemnează dacă lista a fost comparată cu sursa: verificată, neverificată
+  sau respinsă. O listă respinsă nu mai poate fi aleasă în audituri noi.
+- **Lista unui client** este folosită doar în auditurile cărora administratorul lui le-o oferă.
+  Oferta poate fi retrasă până când auditul începe să folosească lista.
+
+**Domeniul.** Un cadru fără listă poate rămâne în domeniu, dar un avertisment le spune
+auditorului principal și clientului că nu poate fi evaluat. O spune și raportul.
+
+**Paginile echipei** (audit, „Rapoarte”, „Conformitate”)
+
+- O pagină pentru fiecare cadru arată progresul și filtrele. Mai multe controale care nu se
+  aplică din același motiv pot fi marcate împreună.
+- O pagină pentru fiecare control arată documentele și răspunsurile asociate, istoricul și
+  formularul.
+- „Conform” și „Parțial conform” cer cel puțin o sursă: o dovadă tehnică, un document
+  acceptat, un răspuns revizuit sau un interviu ori o inspecție pe care le descrieți (cu cine,
+  când, ce ați constatat). „Parțial conform” și „Neconform” cer o recomandare.
+- Prima evaluare fixează lista pentru audit. O sursă care nu mai este valabilă este marcată;
+  concluzia rămâne până evaluați din nou.
+- Înainte de încheiere, pagina auditului arată ce nu a fost evaluat, ce nu are sursă și ce
+  neconformități vor ajunge la client. Auditul poate fi încheiat și așa.
+
+**După audit.** Neconformitățile intră în lista „De remediat” a clientului după ce auditul este
+încheiat **și** raportul de conformitate este publicat. Clientul planifică, lucrează și declară,
+la fel ca pentru celelalte probleme. Într-un audit următor, pagina controlului arată ce a arătat
+clientul; după o evaluare nouă, echipa o poate consemna ca verificare. O evaluare nu închide
+nimic singură.
+
+**Pagina „Conformitate” a clientului** arată concluzia publicată a fiecărui control, audit cu
+audit. Versiunile diferite ale unui cadru apar separat. Nu există un scor și nu este o
+certificare.
+
 ### Biblioteca de documente
 
 - **Biblioteca** (meniul „Documente”; administratorii și utilizatorii clientului):
@@ -394,5 +435,8 @@ Fiecare utilizator vede doar panourile rolului său, calculate de server:
 - Nu există calendar extern și nici notificări push.
 - Șabloanele de chestionare nu pot fi importate sau exportate; răspunsurile nu sunt punctate.
 - Organizația client nu poate adăuga singură probleme de remediat, fără un audit, și nu poate porni scanări. O problemă se închide doar când o echipă de audit verifică remedierea.
+- Platforma nu are liste de controale pentru DORA, PCI DSS și SOC 2, iar pentru standardele ISO are doar identificatorii. Organizația își importă propria listă și răspunde de dreptul de a o folosi.
+- Lista de controale a unui audit nu poate fi schimbată după prima evaluare. Chestionarele și riscurile pot fi legate doar de controale din listele platformei.
+- Nu există scor de conformitate, certificat sau declarație de aplicabilitate, iar o concluzie de conformitate nu poate fi contestată în platformă.
 - Aceeași problemă este recunoscută doar dacă este identică (același activ și aceeași regulă, sau același activ, produs și CVE). Un server înregistrat ca două active dă două intrări.
 - Organizația client nu poate adăuga singură riscuri, fără un audit; analiza cantitativă a riscurilor (pierderi monetare) nu există.

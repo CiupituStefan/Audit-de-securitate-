@@ -4,7 +4,8 @@
   organisations, with provenance, licence, verification and completeness.
 * ``GET /compliance/catalogs/{id}``: one catalogue with its controls and events.
 * ``POST /organizations/{org_id}/compliance/catalogs``: an organisation administrator
-  imports the organisation's own LICENSED or CLIENT_PROVIDED catalogue.
+  imports the organisation's own LICENSED or CLIENT_PROVIDED catalogue (from a file, with
+  a preview: ``routes/control_lists.py``).
 * ``POST /compliance/catalogs/{id}/review``: review event (platform administrator for a
   global catalogue, organisation administrator for the organisation's own).
 * ``GET/POST /compliance/mappings``: correspondences between controls; always flagged as
@@ -28,7 +29,7 @@ from app.api.deps import DB, Ctx, CurrentAuth
 from app.api.ratelimit import WriteLimit
 from app.core.compliance import ContentClass
 from app.core.errors import AppError, not_found
-from app.core.rbac import Role
+from app.core.rbac import Permission, has_permission
 from app.models.compliance import (
     ComplianceCatalog,
     ComplianceCatalogControl,
@@ -165,6 +166,11 @@ def _orgs(auth: Any) -> list[uuid.UUID]:
     ]
 
 
+def _manages(auth: Any, org_id: uuid.UUID) -> bool:
+    role = active_role_in(auth, org_id)
+    return role is not None and has_permission(role, Permission.CONTROL_LIST_MANAGE)
+
+
 def _out(db: DB, c: ComplianceCatalog) -> CatalogOut:
     count = len(
         list(
@@ -235,7 +241,7 @@ def get_catalog(catalog_id: uuid.UUID, auth: CurrentAuth, db: DB) -> CatalogDeta
 def import_catalog(
     org_id: uuid.UUID, body: CatalogImportIn, auth: CurrentAuth, db: DB, ctx: Ctx
 ) -> CatalogOut:
-    if active_role_in(auth, org_id) not in (Role.ORG_ADMIN, Role.CLIENT_ADMIN):
+    if not _manages(auth, org_id):
         raise not_found()
     entry = body.model_dump()
     entry["controls"] = [{**c, "position": i} for i, c in enumerate(entry["controls"], start=1)]
@@ -279,7 +285,7 @@ def review_catalog(
     if row.organization_id is None:
         allowed = auth.user.is_platform_admin
     else:
-        allowed = active_role_in(auth, row.organization_id) in (Role.ORG_ADMIN, Role.CLIENT_ADMIN)
+        allowed = _manages(auth, row.organization_id)
     if not allowed:
         raise AppError("auth.forbidden", status.HTTP_403_FORBIDDEN)
     try:
@@ -327,7 +333,7 @@ def create_mapping(body: MappingIn, auth: CurrentAuth, db: DB, ctx: Ctx) -> Mapp
     if body.organization_id is None:
         if not auth.user.is_platform_admin:
             raise AppError("auth.forbidden", status.HTTP_403_FORBIDDEN)
-    elif active_role_in(auth, body.organization_id) not in (Role.ORG_ADMIN, Role.CLIENT_ADMIN):
+    elif not _manages(auth, body.organization_id):
         raise not_found()
     src = _load(db, auth, body.from_catalog_id)
     dst = _load(db, auth, body.to_catalog_id)

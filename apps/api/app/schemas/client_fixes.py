@@ -16,6 +16,7 @@ from app.core.client_fixes import (
     FixStatus,
     FixUpdateKind,
 )
+from app.core.reports import ComplianceStatus
 from app.core.risks import UpdateStatus
 from app.core.technical import Severity
 from app.schemas.audits import OrgRef, UserRef
@@ -46,6 +47,8 @@ class VerificationIn(ApiModel):
     note: str = Field(min_length=1, max_length=NOTE_MAX)
     evidence_ids: list[uuid.UUID] = Field(default_factory=list, max_length=20)
     file_ids: list[uuid.UUID] = Field(default_factory=list, max_length=20)
+    # Sprint 17: this audit's own conclusion on the control of a non-compliance.
+    assessment_id: uuid.UUID | None = None
 
 
 class ImportableFixes(ApiModel):
@@ -62,6 +65,9 @@ class ClientFixOut(ApiModel):
     rule_id: str | None
     cve: str | None
     kev: bool
+    framework: str | None
+    control_id: str | None
+    conclusion: ComplianceStatus | None  # of a non-compliance, from the latest audit
     target: str
     asset: str | None
     status: FixStatus
@@ -89,6 +95,7 @@ class ClientFixList(ApiModel):
 class OccurrenceOut(ApiModel):
     audit: AuditRef
     severity: Severity | None
+    conclusion: ComplianceStatus | None
     priority: str | None
     cvss_score: Decimal | None
     kev_listed: bool | None
@@ -159,6 +166,7 @@ class ClientFixDetail(ClientFixOut):
 
 class SeenFound(ApiModel):
     severity: Severity | None
+    conclusion: ComplianceStatus | None = None
     on: date
     audit_reference: str | None  # only for audits of the same firm
 
@@ -195,6 +203,10 @@ class SeenFix(ApiModel):
     rule_id: str | None
     cve: str | None
     kev: bool
+    # Absent from what an audit saw before Sprint 17.
+    framework: str | None = None
+    control_id: str | None = None
+    conclusion: ComplianceStatus | None = None
     cvss: Decimal | None
     target: str
     asset: str | None

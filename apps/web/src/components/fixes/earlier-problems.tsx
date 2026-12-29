@@ -14,6 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { controlHref } from "@/lib/compliance";
 import { ActionForm } from "@/components/vuln/action-form";
 import { useAction } from "@/components/operations/use-action";
 import { ScanBadge } from "./client-fix-entry";
@@ -105,7 +106,7 @@ function Problem({ auditId, item, evidence, canVerify }: { auditId: string; item
         <strong className="break-words">
           {e.label} · {fixTitle(tt, e)}
         </strong>
-        <FixSeverity severity={e.severity} />
+        <FixSeverity severity={e.severity} conclusion={e.conclusion} />
         <Badge variant={FIX_VARIANT[e.status]} data-testid="fix-status">{t(`statuses.${e.status}`)}</Badge>
         {item.share_status ? <Badge variant={SHARE_VARIANT[item.share_status]}>{t(`teamStatuses.${item.share_status}`)}</Badge> : null}
         {e.kev ? <Badge variant="danger">{t("kev")}</Badge> : null}
@@ -118,7 +119,7 @@ function Problem({ auditId, item, evidence, canVerify }: { auditId: string; item
       <ul className="flex flex-col gap-1">
         {e.found.map((f, i) => (
           <li key={`f${i}`} className="flex flex-wrap items-center gap-2">
-            {t("found")} <FixSeverity severity={f.severity} /> {f.on} <span className="text-xs text-muted-foreground">{where(f.audit_reference)}</span>
+            {t("found")} <FixSeverity severity={f.severity} conclusion={f.conclusion} /> {f.on} <span className="text-xs text-muted-foreground">{where(f.audit_reference)}</span>
           </li>
         ))}
         {e.verifications.map((v, i) => (
@@ -159,6 +160,11 @@ function Problem({ auditId, item, evidence, canVerify }: { auditId: string; item
       {item.open && item.use_retest && e.match_id ? (
         <Link href={`/app/audits/${auditId}/vulnerabilities/${e.match_id}`} className="self-start text-primary underline underline-offset-2 hover:no-underline">
           {t("retest")}
+        </Link>
+      ) : null}
+      {item.open && e.framework && e.control_id ? (
+        <Link href={controlHref(auditId, e.framework, e.control_id)} className="self-start text-primary underline underline-offset-2 hover:no-underline">
+          {t("openControl")}
         </Link>
       ) : null}
       {item.open && canVerify && !item.use_retest && e.status !== "VERIFIED" ? (

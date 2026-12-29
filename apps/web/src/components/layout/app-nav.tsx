@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Archive, Bell, Bug, CalendarDays, ClipboardList, FileText, Fingerprint, FolderOpen, Gauge, Grid3x3, KeyRound, LayoutDashboard, ListChecks, Radar, Server, Settings, ShieldHalf, TriangleAlert, UserCog, Users, Wrench } from "lucide-react";
+import { Archive, Bell, Bug, CalendarDays, ClipboardList, FileText, Fingerprint, FolderOpen, Gauge, Grid3x3, KeyRound, LayoutDashboard, ListChecks, ListTree, Radar, Scale, Server, Settings, ShieldHalf, TriangleAlert, UserCog, Users, Wrench } from "lucide-react";
 import { Link, usePathname } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
 
@@ -20,6 +20,8 @@ export interface NavItem {
     | "/app/risk-methodologies"
     | "/app/client-risks"
     | "/app/client-fixes"
+    | "/app/compliance"
+    | "/app/control-lists"
     | "/app/documents"
     | "/app/retention"
     | "/app/ownership"
@@ -28,7 +30,7 @@ export interface NavItem {
     | "/app/notifications"
     | "/app/admin"
     | "/app/settings";
-  label: "auditorDashboard" | "clientPortal" | "operations" | "calendar" | "audits" | "assets" | "technical" | "vulnerabilities" | "reports" | "questionnaires" | "riskMethodologies" | "clientRisks" | "clientFixes" | "documents" | "retention" | "ownership" | "sso" | "members" | "notifications" | "admin" | "settings";
+  label: "auditorDashboard" | "clientPortal" | "operations" | "calendar" | "audits" | "assets" | "technical" | "vulnerabilities" | "reports" | "questionnaires" | "riskMethodologies" | "clientRisks" | "clientFixes" | "compliance" | "controlLists" | "documents" | "retention" | "ownership" | "sso" | "members" | "notifications" | "admin" | "settings";
 }
 
 const ICONS = {
@@ -45,6 +47,8 @@ const ICONS = {
   riskMethodologies: Grid3x3,
   clientRisks: TriangleAlert,
   clientFixes: Wrench,
+  compliance: Scale,
+  controlLists: ListTree,
   documents: FolderOpen,
   retention: Archive,
   ownership: Fingerprint,

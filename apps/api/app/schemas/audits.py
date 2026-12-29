@@ -4,19 +4,19 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import EmailStr, Field, field_validator, model_validator
+from pydantic import EmailStr, Field, StringConstraints, field_validator, model_validator
 
 from app.core.audit_domain import (
     AuditStatus,
     AuthorizationEffectiveStatus,
     AuthorizationStatus,
     DocumentScanStatus,
-    Framework,
     ScopeStatus,
     TeamRole,
 )
+from app.core.compliance import FRAMEWORK_KEY
 from app.core.operations import TeamMemberStatus, TechnicalDomain
 from app.core.retention import HoldScope
 from app.schemas.common import ApiModel
@@ -238,7 +238,10 @@ class ScopeFields(ApiModel):
     exclusions: list[str] | None = None
     limitations: str | None = Text
     methodology: str | None = Text
-    frameworks: list[Framework] | None = None
+    # The platform's keys, or the key of a list the audit may use (Sprint 17).
+    frameworks: list[Annotated[str, StringConstraints(pattern=FRAMEWORK_KEY)]] | None = Field(
+        default=None, max_length=40
+    )
     change_summary: str | None = Field(default=None, max_length=2000)
 
     @field_validator(
@@ -262,7 +265,7 @@ class ScopeFields(ApiModel):
 
     @field_validator("frameworks", mode="after")
     @classmethod
-    def _frameworks(cls, v: list[Framework] | None) -> list[Framework] | None:
+    def _frameworks(cls, v: list[str] | None) -> list[str] | None:
         return None if v is None else list(dict.fromkeys(v))
 
 

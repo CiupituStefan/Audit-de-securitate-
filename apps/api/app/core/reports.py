@@ -170,3 +170,9 @@ ACTIVE_RENDER_STATUSES = frozenset({RenderJobStatus.QUEUED, RenderJobStatus.RUNN
 # Artifact profile of versions approved from Sprint 06.1 on. Versions approved before
 # keep artifact_profile NULL and are reproduced with the Sprint 06 pipeline (plain PDF).
 ARTIFACT_PROFILE = "pdfa-2b/1"
+
+
+# Sprint 17: a conclusion that something is in place needs at least one source; a
+# conclusion that something is missing needs a recommendation.
+NEEDS_SOURCE = frozenset({ComplianceStatus.COMPLIANT, ComplianceStatus.PARTIALLY_COMPLIANT})
+NON_COMPLIANCE = frozenset({ComplianceStatus.NON_COMPLIANT, ComplianceStatus.PARTIALLY_COMPLIANT})

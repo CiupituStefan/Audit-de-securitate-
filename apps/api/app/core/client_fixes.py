@@ -1,7 +1,8 @@
-"""A client's list of confirmed problems to fix, across audits (Sprint 16).
+"""A client's list of confirmed problems to fix, across audits (Sprints 16 and 17).
 
 The list belongs to the client organisation. Its entries (``REM-nnn``) come from the
-confirmed technical findings and vulnerabilities that a completed audit left unresolved.
+confirmed technical findings and vulnerabilities that a completed audit left unresolved,
+and from the non-compliances of its published compliance report.
 The client plans, records progress and *declares* a fix; only an audit team, with
 evidence, records that something was fixed. The web mirror is ``src/lib/client-fix.ts``.
 """
@@ -13,6 +14,7 @@ import uuid
 from collections.abc import Iterable
 from enum import StrEnum
 
+from app.core.audit_domain import Framework
 from app.core.technical import FindingStatus, Severity
 from app.core.vuln import RiskLevel, VulnStatus
 
@@ -20,6 +22,7 @@ from app.core.vuln import RiskLevel, VulnStatus
 class FixKind(StrEnum):
     FINDING = "finding"
     VULNERABILITY = "vulnerability"
+    COMPLIANCE = "compliance"  # Sprint 17: a control that is not, or only partly, met
 
 
 class FixStatus(StrEnum):
@@ -98,6 +101,14 @@ def vulnerability_key(asset_id: uuid.UUID, cve_id: str, product: str) -> str:
     fix the problem leaves the same problem."""
     material = f"vuln|{asset_id}|{cve_id.upper()}|{' '.join(product.lower().split())}"
     return hashlib.sha256(material.encode()).hexdigest()
+
+
+def requirement_key(framework: str, control_id: str, owner_id: uuid.UUID | None) -> str:
+    """The same control of the same framework, whatever its version. A framework only one
+    organisation knows is its own: two firms' "internal" lists are not the same."""
+    known = framework in set(Framework)
+    scope = framework if known or owner_id is None else f"{owner_id}:{framework}"
+    return hashlib.sha256(f"control|{scope}|{control_id}".encode()).hexdigest()
 
 
 # One step of an entry: ("update", kind) by the client or ("result", result) by a team.

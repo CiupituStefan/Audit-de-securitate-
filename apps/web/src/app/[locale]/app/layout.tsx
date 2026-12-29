@@ -1,5 +1,6 @@
 import { clientFixMemberships } from "@/lib/client-fix";
 import { clientRiskMemberships } from "@/lib/client-risk";
+import { listMemberships } from "@/lib/compliance";
 import { libraryMemberships } from "@/lib/library";
 import { retentionMemberships } from "@/lib/retention";
 import { ssoMemberships } from "@/lib/sso";
@@ -51,6 +52,10 @@ export default async function AppLayout({ children, params }: LayoutProps<"/[loc
     ...(clientRiskMemberships(user.memberships).length > 0 ? [{ href: "/app/client-risks", label: "clientRisks" } as const] : []),
     // Sprint 16: the client's problems to fix across audits (its members; the API re-checks).
     ...(clientFixMemberships(user.memberships).length > 0 ? [{ href: "/app/client-fixes", label: "clientFixes" } as const] : []),
+    // Sprint 17: published conclusions side by side (the client), and an organisation's own
+    // lists of controls (its administrators); the API re-checks.
+    ...(clientFixMemberships(user.memberships).length > 0 ? [{ href: "/app/compliance", label: "compliance" } as const] : []),
+    ...(listMemberships(user.memberships).length > 0 ? [{ href: "/app/control-lists", label: "controlLists" } as const] : []),
     // Sprint 10: the client's document library (client admins and users; the API re-checks).
     ...(libraryMemberships(user.memberships).length > 0 ? [{ href: "/app/documents", label: "documents" } as const] : []),
     // Sprint 12: retention, holds and disposal (administrators; the API re-checks).

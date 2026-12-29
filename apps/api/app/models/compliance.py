@@ -1,6 +1,7 @@
-"""Versioned compliance catalogues (Sprint 06.1, R25).
+"""Versioned compliance catalogues (Sprint 06.1, R25), the lists audits use and the
+sources of their assessments (Sprint 17).
 
-All four tables are append-only (``vuln_append_only_guard``): a correction is a new
+The first four tables are append-only (``vuln_append_only_guard``): a correction is a new
 catalogue that ``supersedes`` the old one, and every status change is an event. See
 ``app/core/compliance.py`` for the content classes and ``docs/EVIDENCE_MODEL.md``.
 
@@ -16,14 +17,16 @@ Database rules (migration 0009):
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     String,
@@ -52,6 +55,7 @@ class ComplianceCatalog(UUIDPrimaryKey, Base):
             name="uq_compliance_catalog_identity",
             postgresql_nulls_not_distinct=True,
         ),
+        UniqueConstraint("id", "organization_id", name="uq_compliance_catalogs_id_org"),
         CheckConstraint(f"content_class IN ({_CLASSES})", name="content_class_known"),
         CheckConstraint(
             "(organization_id IS NULL) = (content_class IN ('OFFICIAL','PLATFORM_GENERATED'))",
@@ -187,3 +191,133 @@ class ComplianceMapping(UUIDPrimaryKey, Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, server_default=text("now()"), nullable=False
     )
+
+
+# --- Sprint 17 -------------------------------------------------------------------------------
+
+
+def _audit_fk(name: str) -> ForeignKeyConstraint:
+    return ForeignKeyConstraint(
+        ["audit_id", "organization_id"],
+        ["audits.id", "audits.client_organization_id"],
+        name=name,
+        ondelete="RESTRICT",
+    )
+
+
+class ControlListOffer(UUIDPrimaryKey, Base):
+    """A client's own list, offered by its administrator to one audit of that client. The
+    composite foreign keys make any other combination impossible."""
+
+    __tablename__ = "control_list_offers"
+    __table_args__ = (
+        _audit_fk("fk_control_list_offers_audit"),
+        ForeignKeyConstraint(
+            ["catalog_id", "organization_id"],
+            ["compliance_catalogs.id", "compliance_catalogs.organization_id"],
+            name="fk_control_list_offers_catalog",
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint("status IN ('OFFERED','WITHDRAWN')", name="status_known"),
+        CheckConstraint(
+            "(status = 'WITHDRAWN') = (withdrawn_at IS NOT NULL)", name="withdrawn_dated"
+        ),
+        Index(
+            "uq_control_list_offers_active",
+            "audit_id",
+            "catalog_id",
+            unique=True,
+            postgresql_where=text("status = 'OFFERED'"),
+        ),
+        Index("ix_control_list_offers_catalog", "catalog_id"),
+    )
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    audit_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    catalog_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    offered_by_user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    offered_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, server_default=text("now()"), nullable=False
+    )
+    withdrawn_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT")
+    )
+    withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AuditControlList(UUIDPrimaryKey, Base):
+    """The list one audit uses for one framework, fixed at its first assessment.
+    Append-only. Audits assessed before Sprint 17 have no row: they used the built-in one."""
+
+    __tablename__ = "audit_control_lists"
+    __table_args__ = (
+        _audit_fk("fk_audit_control_lists_audit"),
+        UniqueConstraint("audit_id", "framework", name="uq_audit_control_lists_framework"),
+        Index("ix_audit_control_lists_catalog", "catalog_id"),
+    )
+
+    audit_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    organization_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    framework: Mapped[str] = mapped_column(String(32), nullable=False)
+    # NULL: the list built into the platform, whose version is in ``list_version``.
+    catalog_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("compliance_catalogs.id", ondelete="RESTRICT")
+    )
+    list_version: Mapped[str] = mapped_column(String(60), nullable=False)
+    fixed_by_user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    fixed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, server_default=text("now()"), nullable=False
+    )
+
+
+class ComplianceAssessmentSource(UUIDPrimaryKey, Base):
+    """What one conclusion rests on. Append-only: a source that is later rejected or
+    withdrawn is marked when read (``services/compliance/sources.py``), never removed."""
+
+    __tablename__ = "compliance_assessment_sources"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["assessment_id", "audit_id", "organization_id"],
+            [
+                "compliance_assessments.id",
+                "compliance_assessments.audit_id",
+                "compliance_assessments.organization_id",
+            ],
+            name="fk_compliance_sources_assessment",
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint(
+            "kind IN ('evidence','document','answer','observation')", name="kind_known"
+        ),
+        CheckConstraint("(kind = 'observation') = (source_id IS NULL)", name="source_unless_seen"),
+        CheckConstraint(
+            "CASE WHEN kind = 'observation'"
+            " THEN num_nonnulls(method, observed_on, observed_who, observed_text) = 4"
+            " AND method IN ('interview','inspection') AND length(observed_text) >= 10"
+            " ELSE num_nonnulls(method, observed_on, observed_who, observed_text) = 0 END",
+            name="observation_complete",
+        ),
+        CheckConstraint("position >= 1", name="position_positive"),
+        UniqueConstraint("assessment_id", "position", name="uq_compliance_sources_position"),
+        UniqueConstraint("assessment_id", "kind", "source_id", name="uq_compliance_sources_once"),
+        Index("ix_compliance_sources_audit", "audit_id"),
+    )
+
+    assessment_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    audit_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    organization_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    # Technical evidence, library share or questionnaire answer of the same audit.
+    source_id: Mapped[uuid.UUID | None] = mapped_column()
+    label: Mapped[str] = mapped_column(String(300), nullable=False)  # frozen when used
+    sha256: Mapped[str | None] = mapped_column(String(64))
+    method: Mapped[str | None] = mapped_column(String(20))
+    observed_on: Mapped[date | None] = mapped_column(Date)
+    observed_who: Mapped[str | None] = mapped_column(String(200))
+    observed_text: Mapped[str | None] = mapped_column(Text)

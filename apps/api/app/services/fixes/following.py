@@ -1,7 +1,9 @@
-"""A client's problems to fix, across audits (Sprint 16).
+"""A client's problems to fix, across audits (Sprints 16 and 17).
 
 What a completed audit left unresolved enters the client's list in the same transaction
-(``bring_in``). Between audits the client plans, records progress and declares a fix;
+(``bring_in``). A non-compliance needs both the completion and a published compliance
+report that contains it, so it enters with whichever comes last (``on_audit_end``,
+``on_report_published``). Between audits the client plans, records progress and declares a fix;
 only an audit team, with evidence, verifies one: the team that found it, or the team of
 a running audit the client showed the entry to. Nothing here changes a finding, a
 vulnerability's conclusions or a report.
@@ -53,11 +55,13 @@ from app.core.client_fixes import (
     Step,
     entry_label,
     replay,
+    requirement_key,
     severity_of_level,
     vulnerability_key,
 )
 from app.core.operations import CLIENT_LIFECYCLE_TRANSITIONS, FileOwnerKind, RemediationLifecycle
 from app.core.rbac import Permission, has_permission
+from app.core.reports import NON_COMPLIANCE, ComplianceStatus
 from app.core.risks import UpdateStatus
 from app.core.technical import EvidenceValidation, Severity
 from app.core.vuln import (
@@ -78,6 +82,8 @@ from app.models import (
     ClientFixUpdate,
     ClientFixVerification,
     ClientRisk,
+    ComplianceAssessment,
+    ComplianceAssessmentSource,
     Membership,
     OperationFile,
     Organization,
@@ -92,6 +98,7 @@ from app.models import (
     VulnerabilityRetest,
 )
 from app.services import notifications
+from app.services.compliance import lists, published
 from app.services.operations.common import check_version, clean_text, err
 from app.services.technical.findings import RULES
 
@@ -184,7 +191,7 @@ def _set_status(
 
 @dataclass
 class Source:
-    """One unresolved finding or vulnerability of an audit."""
+    """One unresolved finding, vulnerability or non-compliance of an audit."""
 
     audit_id: uuid.UUID
     identity: str
@@ -197,6 +204,7 @@ class Source:
     seen_at: datetime  # when the audit last observed or decided it
     finding: TechnicalFinding | None = None
     match: VulnerabilityMatch | None = None
+    assessment: ComplianceAssessment | None = None
     remediation: Remediation | None = None
     accepted_until: date | None = None
     recommendation: str | None = None
@@ -293,8 +301,31 @@ def _match_sources(db: Session, rows: Sequence[VulnerabilityMatch]) -> list[Sour
     return out
 
 
+def _compliance_sources(db: Session, audit_ids: Any) -> list[Source]:
+    return [
+        Source(
+            audit_id=g.assessment.audit_id,
+            identity=g.identity,
+            kind=FixKind.COMPLIANCE,
+            status=FixStatus.OPEN,
+            title=g.title,
+            target=g.target,
+            asset_id=None,
+            severity=None,  # a non-compliance has no severity, and none is invented
+            seen_at=g.assessment.assessed_at,
+            assessment=g.assessment,
+            recommendation=g.assessment.recommendation,
+        )
+        for g in published.gaps(db, audit_ids)
+    ]
+
+
 def unresolved(db: Session, audit_ids: Any) -> list[Source]:
     """Confirmed problems without a verified fix that are not in the list yet, by audit."""
+    return [*_technical_sources(db, audit_ids), *_compliance_sources(db, audit_ids)]
+
+
+def _technical_sources(db: Session, audit_ids: Any) -> list[Source]:
     findings = db.scalars(
         select(TechnicalFinding)
         .where(
@@ -324,13 +355,23 @@ def unresolved(db: Session, audit_ids: Any) -> list[Source]:
     return sorted(out, key=lambda s: _RANK[s.severity] if s.severity else len(_RANK))
 
 
-def bring_in(db: Session, audit: Audit, actor: uuid.UUID | None, *, side: str) -> int:
-    """Take in what the completed audit left. Idempotent: a problem enters once."""
+def bring_in(
+    db: Session,
+    audit: Audit,
+    actor: uuid.UUID | None,
+    *,
+    side: str,
+    report_id: uuid.UUID | None = None,
+) -> int:
+    """Take in what the completed audit left. Idempotent: a problem enters once. With
+    ``report_id``, only the non-compliances that this publication made known: the
+    technical problems of an audit older than the list stay the client's to bring in."""
     assert audit.status == AuditStatus.COMPLETED
     org_id = audit.client_organization_id
     lock_list(db, org_id)
     groups: dict[str, list[Source]] = {}
-    for s in unresolved(db, [audit.id]):
+    found = _compliance_sources if report_id else unresolved
+    for s in found(db, [audit.id]):
         groups.setdefault(s.identity, []).append(s)
     known = {
         e.identity: e
@@ -362,19 +403,22 @@ def bring_in(db: Session, audit: Audit, actor: uuid.UUID | None, *, side: str) -
                 asset_id=first.asset_id,
                 rule_id=first.finding.rule_id if first.finding else None,
                 vulnerability_id=first.match.vulnerability_id if first.match else None,
+                framework=first.assessment.framework if first.assessment else None,
+                control_id=first.assessment.control_id if first.assessment else None,
                 status=FixStatus.OPEN,
                 version=1,
             )
             db.add(e)
             db.flush()
         _conclude(db, audit, e, sources, actor, side, new=new, able=able)
-    _fixed_during(db, audit, set(groups))
+    if report_id is None:
+        _fixed_during(db, audit, set(groups))
     if groups:
         notifications.notify(
             db,
             managers(db, org_id),
             NotificationKind.CLIENT_FIXES_RECEIVED,
-            dedupe_key=f"client_fixes_received:{audit.id}",
+            dedupe_key=f"client_fixes_received:{report_id or audit.id}",
             audit_id=audit.id,
             organization_id=org_id,
             params={"reference": audit.reference, "count": str(len(groups))},
@@ -414,6 +458,8 @@ def _conclude(
                 audit_id=audit.id,
                 finding_id=s.finding.id if s.finding else None,
                 match_id=s.match.id if s.match else None,
+                assessment_id=s.assessment.id if s.assessment else None,
+                conclusion=s.assessment.status if s.assessment else None,
                 severity=s.severity,
                 priority=rem.priority if rem else None,
                 cvss_score=s.cvss,
@@ -451,6 +497,7 @@ def _conclude(
         before=None if new else before,
         audit=audit.reference,
         severity=sources[0].severity.value if sources[0].severity else None,
+        conclusion=sources[0].assessment.status.value if sources[0].assessment else None,
         earlier=past,
     )
 
@@ -524,6 +571,16 @@ def on_audit_end(db: Session, audit: Audit) -> int:
         return 0
     # No name: the client's history does not say which auditor completed the audit.
     return bring_in(db, audit, None, side="provider")
+
+
+def on_report_published(db: Session, audit: Audit, version_id: uuid.UUID) -> int:
+    """Called inside the publication of a compliance report. The request holds the
+    audit's row, so a completion under way has finished or waits, and then sees it."""
+    db.flush()
+    db.refresh(audit)
+    if audit.status != AuditStatus.COMPLETED:
+        return 0
+    return bring_in(db, audit, None, side="provider", report_id=version_id)
 
 
 @dataclass(frozen=True)
@@ -1042,9 +1099,9 @@ def _record(
 
 def _tell_teams(db: Session, e: ClientFix, u: ClientFixUpdate) -> None:
     """The teams that can verify the declared fix: of the audits it is shared with and,
-    for a finding, of the audit that found it last (a vulnerability has its own notice)."""
+    except for a vulnerability, which has its own notice, of the audit that found it last."""
     audits = {s.audit_id for s in _active_shares(db, [e.id])}
-    if e.kind == FixKind.FINDING:
+    if e.kind != FixKind.VULNERABILITY:
         audits.add(newest(db, [e.id])[e.id][0].audit_id)
     for audit_id in audits:
         notifications.notify(
@@ -1312,7 +1369,7 @@ def _update_seen(u: ClientFixUpdate) -> dict[str, Any]:
 
 
 def evidence_count(v: ClientFixVerification) -> int:
-    return len(v.evidence_ids) + len(v.file_ids) + (1 if v.retest_id else 0)
+    return len(v.evidence_ids) + len(v.file_ids) + bool(v.retest_id) + bool(v.assessment_id)
 
 
 def _verification_seen(
@@ -1336,6 +1393,9 @@ def _basis(db: Session, e: ClientFix, last: ClientFixOccurrence) -> dict[str, An
         "kind": e.kind.value,
         "title": e.title,
         "rule_id": e.rule_id,
+        "framework": e.framework,
+        "control_id": e.control_id,
+        "conclusion": last.conclusion.value if last.conclusion else None,
         "cve": vuln.cve_id if vuln else None,
         "kev": bool(vuln and vuln.kev_listed),
         "cvss": str(vuln.cvss_base_score) if vuln and vuln.cvss_base_score is not None else None,
@@ -1371,6 +1431,7 @@ def _seen(db: Session, audit: Audit, e: ClientFix) -> dict[str, Any]:
         "found": [
             {
                 "severity": o.severity.value if o.severity else None,
+                "conclusion": o.conclusion.value if o.conclusion else None,
                 "on": o.concluded_at.date().isoformat(),
                 "audit_reference": refs[o.audit_id][0].reference if own(o.audit_id) else None,
             }
@@ -1451,6 +1512,7 @@ def own_view(db: Session, audit: Audit, e: ClientFix) -> dict[str, Any] | None:
         "found": [
             {
                 "severity": o.severity.value if o.severity else None,
+                "conclusion": o.conclusion.value if o.conclusion else None,
                 "on": o.concluded_at.date().isoformat(),
                 "audit_reference": audit.reference,
             }
@@ -1554,6 +1616,7 @@ def verify(
     note: str,
     evidence_ids: Sequence[uuid.UUID],
     file_ids: Sequence[uuid.UUID],
+    assessment_id: uuid.UUID | None = None,
 ) -> ClientFixVerification:
     e, seen = _verification_target(db, audit, entry_id)
     note = _note(note)
@@ -1562,7 +1625,9 @@ def verify(
     since = last_of(occurrences(db, [e.id])[e.id])[0].concluded_at
     evidence = _evidence(db, audit, evidence_ids, since)
     files = _team_files(db, audit, e, file_ids)
-    if result == FixResult.FIXED and not evidence and not files:
+    if assessment_id is not None:
+        _check_assessment(db, audit, e, assessment_id, result, since)
+    if result == FixResult.FIXED and not evidence and not files and assessment_id is None:
         raise err("client_fix.evidence_required", UNPROCESSABLE)
     if seen.share is not None and seen.share.status == FixShareStatus.SHARED:
         seen.share.status = FixShareStatus.CHECKED
@@ -1576,11 +1641,56 @@ def verify(
         note=note,
         evidence_ids=evidence,
         file_ids=files,
+        assessment_id=assessment_id,
         verified_by_user_id=actor,
         created_at=utcnow(),
     )
     _apply(db, audit, e, row)
     return row
+
+
+def _check_assessment(
+    db: Session,
+    audit: Audit,
+    e: ClientFix,
+    assessment_id: uuid.UUID,
+    result: FixResult,
+    since: datetime,
+) -> None:
+    """The control assessed again by this audit answers for the entry, if it is the
+    current conclusion on the same control, was made after the non-compliance was
+    reported, has a source and says the same as the verification."""
+    a = db.get(ComplianceAssessment, assessment_id)
+    if a is None or a.audit_id != audit.id or e.kind != FixKind.COMPLIANCE:
+        raise err("client_fix.unknown_evidence", UNPROCESSABLE)
+    ref = lists.fixed(db, audit).get(a.framework)
+    owner = ref.owner_id if ref else None
+    if requirement_key(a.framework, a.control_id, owner) != e.identity:
+        raise err("client_fix.unknown_evidence", UNPROCESSABLE)
+    newest_id = db.scalar(
+        select(ComplianceAssessment.id)
+        .where(
+            ComplianceAssessment.audit_id == audit.id,
+            ComplianceAssessment.framework == a.framework,
+            ComplianceAssessment.control_id == a.control_id,
+        )
+        .order_by(ComplianceAssessment.assessed_at.desc(), ComplianceAssessment.id.desc())
+        .limit(1)
+    )
+    has_source = db.scalar(
+        select(ComplianceAssessmentSource.id)
+        .where(ComplianceAssessmentSource.assessment_id == a.id)
+        .limit(1)
+    )
+    expected = {
+        FixResult.FIXED: a.status == ComplianceStatus.COMPLIANT and has_source is not None,
+        FixResult.NOT_FIXED: a.status in NON_COMPLIANCE,
+        FixResult.NOT_VERIFIED: True,
+    }[result]
+    if newest_id != a.id or not expected:
+        raise err("client_fix.assessment_differs", UNPROCESSABLE)
+    if a.assessed_at <= since:
+        raise err("client_fix.evidence_older", UNPROCESSABLE)
 
 
 def _evidence(db: Session, audit: Audit, ids: Sequence[uuid.UUID], since: datetime) -> list[str]:
@@ -1693,7 +1803,8 @@ def before_completion(db: Session, audit: Audit) -> BeforeCompletion:
     if audit.status in TERMINAL_STATUSES:
         return BeforeCompletion()
     return BeforeCompletion(
-        to_fix=unresolved(db, [audit.id]),
+        # Non-compliances have their own list (``compliance.assessments``).
+        to_fix=_technical_sources(db, [audit.id]),
         unverified=[
             v
             for v in shared_with(db, audit)
@@ -1702,10 +1813,15 @@ def before_completion(db: Session, audit: Audit) -> BeforeCompletion:
     )
 
 
-def snapshot_section(db: Session, audit: Audit) -> list[dict[str, Any]]:
-    """For the technical report: earlier problems the client showed to this audit and
-    what this audit verified. No people, no files, no other audit."""
-    shown = shared_with(db, audit)
+def snapshot_section(db: Session, audit: Audit, *, compliance: bool) -> list[dict[str, Any]]:
+    """Earlier problems the client showed to this audit and what this audit verified: the
+    technical ones for the technical report, the non-compliances for the compliance
+    report. No people, no files, no other audit."""
+    shown = [
+        v
+        for v in shared_with(db, audit)
+        if (v.seen["kind"] == FixKind.COMPLIANCE.value) == compliance
+    ]
     checks = verifications(db, [v.entry_id for v in shown])
     out = []
     for v in shown:
@@ -1718,6 +1834,7 @@ def snapshot_section(db: Session, audit: Audit) -> list[dict[str, Any]]:
                 "title": v.seen["title"],
                 "target": v.seen["target"],
                 "severity": v.seen["severity"],
+                **({"conclusion": v.seen.get("conclusion")} if compliance else {}),
                 "result": last.result.value if last else None,
                 "note": last.note if last else None,
                 "checked_at": last.created_at.isoformat() if last else None,

@@ -10,6 +10,9 @@ const entry = (over: Partial<ClientFix> = {}): ClientFix => ({
   rule_id: "tls.cert_expired",
   cve: null,
   kev: false,
+  framework: null,
+  control_id: null,
+  conclusion: null,
   target: "10.0.0.1:443",
   asset: "web",
   status: "OPEN",
@@ -28,6 +31,13 @@ const entry = (over: Partial<ClientFix> = {}): ClientFix => ({
 });
 
 describe("views of the client's list", () => {
+  it("has the non-compliances as one of them, until they are verified", () => {
+    const gap = entry({ kind: "compliance", severity: null, conclusion: "NON_COMPLIANT" });
+    expect(inView(gap, "compliance", "x")).toBe(true);
+    expect(inView(entry(), "compliance", "x")).toBe(false);
+    expect(inView({ ...gap, status: "VERIFIED" }, "compliance", "x")).toBe(false);
+  });
+
   it("keeps a declared fix among the problems to fix: nobody verified it", () => {
     expect(inView(entry({ status: "DECLARED_FIXED" }), "active", "x")).toBe(true);
     expect(inView(entry({ status: "DECLARED_FIXED" }), "declared", "x")).toBe(true);

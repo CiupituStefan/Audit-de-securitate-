@@ -6,12 +6,14 @@ import { Loader2, Send } from "lucide-react";
 import { useRouter } from "@/i18n/navigation";
 import { ApiError, apiFetch } from "@/lib/api";
 import { linesToList } from "@/lib/audits";
-import { FRAMEWORKS, SCOPE_LIST_FIELDS, type Framework, type ScopeListField, type ScopeVersion } from "@/lib/types";
+import type { ScopeFramework } from "@/lib/compliance";
+import { SCOPE_LIST_FIELDS, type ScopeListField, type ScopeVersion } from "@/lib/types";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { WithoutList, useFrameworkName } from "./scope-view";
 
 const HELP: Partial<Record<ScopeListField, "networksHelp" | "domainsHelp" | "exclusionsHelp">> = {
   networks: "networksHelp",
@@ -20,9 +22,8 @@ const HELP: Partial<Record<ScopeListField, "networksHelp" | "domainsHelp" | "exc
 };
 
 /** Editor for a DRAFT scope version (lists are entered one item per line). */
-export function ScopeEditor({ auditId, version }: { auditId: string; version: ScopeVersion }) {
+export function ScopeEditor({ auditId, version, available }: { auditId: string; version: ScopeVersion; available: ScopeFramework[] }) {
   const t = useTranslations("Scope");
-  const tf = useTranslations("Frameworks");
   const tc = useTranslations("Common");
   const locale = useLocale();
   const router = useRouter();
@@ -35,7 +36,8 @@ export function ScopeEditor({ auditId, version }: { auditId: string; version: Sc
   const [lists, setLists] = useState<Record<ScopeListField, string>>(
     Object.fromEntries(SCOPE_LIST_FIELDS.map((f) => [f, version[f].join("\n")])) as Record<ScopeListField, string>,
   );
-  const [frameworks, setFrameworks] = useState<Framework[]>(version.frameworks);
+  const name = useFrameworkName(available);
+  const [frameworks, setFrameworks] = useState<string[]>(version.frameworks);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<{ kind: "error" | "success"; text: string } | null>(null);
   const [busy, setBusy] = useState<"save" | "submit" | null>(null);
@@ -99,7 +101,7 @@ export function ScopeEditor({ auditId, version }: { auditId: string; version: Sc
       <fieldset className="flex flex-col gap-2">
         <legend className="text-sm font-medium">{t("fields.frameworks")}</legend>
         <div className="grid gap-2 pt-1 sm:grid-cols-2 lg:grid-cols-3">
-          {FRAMEWORKS.map((f) => (
+          {available.map(({ key: f }) => (
             <Label key={f} className="flex items-center gap-2 font-normal">
               <input
                 type="checkbox"
@@ -107,10 +109,11 @@ export function ScopeEditor({ auditId, version }: { auditId: string; version: Sc
                 checked={frameworks.includes(f)}
                 onChange={(e) => setFrameworks(e.target.checked ? [...frameworks, f] : frameworks.filter((x) => x !== f))}
               />
-              {tf(f)}
+              {name(f)}
             </Label>
           ))}
         </div>
+        <WithoutList chosen={frameworks} available={available} />
       </fieldset>
       <Field id="methodology" label={t("fields.methodology")} error={errors.methodology}>
         <Textarea rows={3} value={text.methodology} onChange={(e) => setText({ ...text, methodology: e.target.value })} />

@@ -186,6 +186,10 @@ TEXT: dict[str, dict[str, str]] = {
         "ro": "Cadrul {name} este încărcat incomplet în catalogul de controale: {note}",
         "en": "The {name} framework is only partly loaded in the control catalogue: {note}",
     },
+    "lim.compliance_partial": {
+        "ro": "Lista de controale {name} nu a fost declarată completă de cel care a importat-o.",
+        "en": "The list of controls {name} was not declared complete by whoever imported it.",
+    },
     "lim.scope_text": {
         "ro": "Limitări declarate în domeniu: {text}",
         "en": "Limitations stated in the scope: {text}",
@@ -492,6 +496,77 @@ TEXT: dict[str, dict[str, str]] = {
     "earlier.severity.low": {"ro": "scăzută", "en": "low"},
     "earlier.severity.info": {"ro": "informativă", "en": "informational"},
     "earlier.severity.none": {"ro": "neevaluată", "en": "not assessed"},
+    # Sprint 17: compliance with sources, frameworks not assessed, earlier non-compliances
+    "col.list": {"ro": "Lista de controale", "en": "List of controls"},
+    "col.assessed": {"ro": "Evaluate", "en": "Assessed"},
+    "col.reason": {"ro": "Motiv", "en": "Reason"},
+    "col.rests_on": {"ro": "Pe ce se bazează", "en": "What it rests on"},
+    "list.platform": {"ro": "a platformei", "en": "the platform's"},
+    "list.firm": {"ro": "a firmei de audit", "en": "the audit firm's"},
+    "list.client": {"ro": "a clientului", "en": "the client's"},
+    "list.assessed": {"ro": "{n} din {total}", "en": "{n} of {total}"},
+    "frameworks.none_assessed": {
+        "ro": "Niciun cadru de referință nu a fost evaluat.",
+        "en": "No reference framework was assessed.",
+    },
+    "frameworks.not_assessed": {
+        "ro": "Cadre din domeniul aprobat care nu au fost evaluate",
+        "en": "Frameworks of the approved scope that were not assessed",
+    },
+    "frameworks.not_assessed_text": {
+        "ro": "Acest raport nu conține nicio concluzie despre cadrele de mai jos, deși fac parte "
+        "din domeniul aprobat. Lipsa concluziei nu înseamnă conformitate.",
+        "en": "This report contains no conclusion on the frameworks below, although they are part "
+        "of the approved scope. The absence of a conclusion does not mean compliance.",
+    },
+    "frameworks.reason.no_list": {
+        "ro": "Auditul nu a avut o listă de controale pentru acest cadru.",
+        "en": "The audit had no list of controls for this framework.",
+    },
+    "frameworks.reason.not_assessed": {
+        "ro": "Niciun control nu a fost evaluat.",
+        "en": "No control was assessed.",
+    },
+    "sec.control_sources": {
+        "ro": "Pe ce se bazează concluziile",
+        "en": "What the conclusions rest on",
+    },
+    "sources.text": {
+        "ro": "Sursele notate de auditor la fiecare concluzie. O sursă care între timp a fost "
+        "respinsă, retrasă, schimbată sau ștearsă este marcată; concluzia rămâne a auditorului.",
+        "en": "The sources the auditor recorded for each conclusion. A source that has since been "
+        "rejected, withdrawn, changed or deleted is marked; the conclusion stays the auditor's.",
+    },
+    "sources.none": {"ro": "Nicio sursă notată.", "en": "No source recorded."},
+    "source.none": {"ro": "fără sursă notată", "en": "no source recorded"},
+    "source.evidence": {"ro": "Dovadă tehnică", "en": "Technical evidence"},
+    "source.document": {"ro": "Document al clientului", "en": "Client document"},
+    "source.answer": {"ro": "Răspuns al clientului", "en": "Client answer"},
+    "source.observation": {"ro": "Observație a auditorului", "en": "Auditor's observation"},
+    "source.method.interview": {"ro": "interviu", "en": "interview"},
+    "source.method.inspection": {"ro": "inspecție", "en": "inspection"},
+    "source.problem.rejected": {"ro": "respinsă ulterior", "en": "later rejected"},
+    "source.problem.withdrawn": {"ro": "retrasă ulterior", "en": "later withdrawn"},
+    "source.problem.changed": {"ro": "schimbată ulterior", "en": "later changed"},
+    "source.problem.disposed": {
+        "ro": "ștearsă ulterior conform regulilor de păstrare",
+        "en": "later deleted under the retention rules",
+    },
+    "sec.earlier_noncompliances": {
+        "ro": "Neconformități din audituri anterioare",
+        "en": "Non-compliances from earlier audits",
+    },
+    "earlier_nc.disclaimer": {
+        "ro": "Clientul a arătat acestui audit neconformități constatate în audituri anterioare. "
+        "Concluzia este cea de atunci; rezultatul verificării este al acestui audit.",
+        "en": "The client showed this audit non-compliances found in earlier audits. The "
+        "conclusion is the one reached then; the result of the verification is this audit's.",
+    },
+    "earlier_nc.none": {
+        "ro": "Clientul nu a arătat acestui audit nicio neconformitate anterioară.",
+        "en": "The client showed this audit no earlier non-compliance.",
+    },
+    "earlier_nc.col.conclusion": {"ro": "Concluzia anterioară", "en": "Earlier conclusion"},
     # Sprint 11: contestations of findings
     "sec.contestations": {"ro": "Contestații", "en": "Contestations"},
     "contest.disclaimer": {

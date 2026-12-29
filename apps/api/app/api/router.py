@@ -15,6 +15,7 @@ from app.api.routes import (
     client_risks,
     compliance,
     contestations,
+    control_lists,
     conversations,
     dashboards,
     email_events,
@@ -78,6 +79,8 @@ api_router.include_router(asset_software.router)
 api_router.include_router(vulnerabilities.router, dependencies=[FrozenWhenEnded])
 api_router.include_router(vulnerabilities.org_router)
 api_router.include_router(compliance.router, dependencies=[FrozenWhenEnded])
+api_router.include_router(control_lists.router)
+api_router.include_router(control_lists.audit_router, dependencies=[FrozenWhenEnded])
 api_router.include_router(reports.global_router)
 api_router.include_router(reports.router, dependencies=[FrozenWhenEnded])
 api_router.include_router(signing.router)

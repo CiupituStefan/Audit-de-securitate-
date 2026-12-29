@@ -4,6 +4,35 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.17.0] — 2026-12-29 — Sprint 17: compliance that can be proven and followed
+
+### Added
+- Migration `0022`: the list an audit uses for a framework, lists a client offers to an
+  audit, the sources of a conclusion; the kind `compliance` in the client's list `REM-nnn`.
+- Own lists of controls for an audit firm or a client: import from CSV or JSON with a
+  preview, versions, source, licence statement, review, export.
+- Sources of a conclusion: technical evidence, accepted document, reviewed answer, or an
+  observation the auditor writes down (interview or inspection).
+- Web (RO/EN): a page per framework and per control for the team; "Compliance" for the client
+  (published conclusions, audits side by side); "Lists of controls" for administrators.
+- Several controls marked "not applicable" with one reason.
+- Non-compliances enter the client's list once the audit is completed and the compliance
+  report published; a later audit can record its own new assessment as the verification.
+- Compliance report, template version 5: sources of each conclusion, frameworks not assessed,
+  earlier non-compliances.
+- Tests: `test_compliance_following.py`, `test_compliance_concurrency.py` (in CI),
+  `test_import_order.py`, Vitest, E2E `compliance.spec.ts`.
+
+### Changed
+- **"Compliant" and "partially compliant" without a source, and "partially compliant" and
+  "not compliant" without a recommendation, are refused** (422, and in the database).
+- The list of an audit is fixed by its first assessment.
+
+### Fixed
+- A scope with DORA, PCI DSS or SOC 2 was approved and reported without saying that these
+  frameworks could not be assessed (R91).
+- A control could be recorded as compliant without any source (R92).
+
 ## [0.16.0] — 2026-12-29 — Sprint 16: following findings and vulnerabilities after an audit
 
 ### Added

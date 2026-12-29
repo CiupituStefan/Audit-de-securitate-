@@ -5,13 +5,14 @@
  * did. Nothing here verifies anything, and the API checks every call again.
  */
 import type { AuditRef } from "./client-risk";
+import type { ComplianceStatus } from "./reports";
 import type { HistoryEntry, OperationFile } from "./operations";
 import { ruleKey, tx, type Evidence, type Severity } from "./technical";
 import type { UserRef } from "./types";
 
 export const FIX_STATUSES = ["OPEN", "IN_PROGRESS", "DECLARED_FIXED", "ACCEPTED", "VERIFIED"] as const;
 export type FixStatus = (typeof FIX_STATUSES)[number];
-export type FixKind = "finding" | "vulnerability";
+export type FixKind = "finding" | "vulnerability" | "compliance";
 export type FixUpdateKind = "progress" | "due_date" | "done" | "reopen";
 export type FixShareStatus = "SHARED" | "CHECKED" | "WITHDRAWN" | "UNUSED";
 export const FIX_RESULTS = ["FIXED", "NOT_FIXED", "NOT_VERIFIED"] as const;
@@ -35,6 +36,10 @@ export interface ClientFix {
   rule_id: string | null;
   cve: string | null;
   kev: boolean;
+  /** Of a non-compliance (Sprint 17); null for the other kinds. */
+  framework: string | null;
+  control_id: string | null;
+  conclusion: ComplianceStatus | null;
   target: string;
   asset: string | null;
   status: FixStatus;
@@ -72,6 +77,7 @@ export interface ClientFixDetail extends ClientFix {
   occurrences: {
     audit: AuditRef;
     severity: Severity | null;
+    conclusion: ComplianceStatus | null;
     priority: string | null;
     cvss_score: string | null;
     kev_listed: boolean | null;
@@ -107,6 +113,10 @@ export interface SeenFix {
   rule_id: string | null;
   cve: string | null;
   kev: boolean;
+  // Absent from what an audit saw before Sprint 17.
+  framework?: string | null;
+  control_id?: string | null;
+  conclusion?: ComplianceStatus | null;
   cvss: string | null;
   target: string;
   asset: string | null;
@@ -116,7 +126,7 @@ export interface SeenFix {
   plan: string | null;
   owner: string | null;
   due_date: string | null;
-  found: { severity: Severity | null; on: string; audit_reference: string | null }[];
+  found: { severity: Severity | null; conclusion?: ComplianceStatus | null; on: string; audit_reference: string | null }[];
   verifications: { result: FixResult; note: string | null; evidence: number; on: string; audit_reference: string | null }[];
   updates: { kind: FixUpdateKind; body: string; status: UpdateStatus; proposed_due_date: string | null; on: string }[];
   files: { id: string; filename: string; size_bytes: number; scan_status: string; side: string; on: string }[];
@@ -138,7 +148,7 @@ export interface FixesBeforeCompletion {
   unverified: TeamFix[];
 }
 
-export const VIEWS = ["active", "mine", "overdue", "no_owner", "declared", "kev", "accepted", "verified", "all"] as const;
+export const VIEWS = ["active", "mine", "overdue", "no_owner", "declared", "kev", "compliance", "accepted", "verified", "all"] as const;
 export type View = (typeof VIEWS)[number];
 
 /** Whether an entry belongs to a view of the list. */
@@ -159,6 +169,8 @@ export function inView(e: ClientFix, view: View, meId: string): boolean {
       return e.status === "DECLARED_FIXED";
     case "kev":
       return e.kev && e.status !== "VERIFIED";
+    case "compliance":
+      return e.kind === "compliance" && e.status !== "VERIFIED";
     case "accepted":
       return e.status === "ACCEPTED";
     case "verified":

@@ -213,6 +213,7 @@ test.describe.serial("Sprint 09 — risk register", () => {
       control_id: "A.8.13",
       status: "NON_COMPLIANT",
       justification: "Copiile de rezervă nu sunt testate.",
+      recommendation: "Testați o restaurare în fiecare trimestru.",
     });
     await lead.reload();
     const pick = lead.getByTestId("source-pick");

@@ -56,10 +56,10 @@ from app.models import (
     VulnerabilityMatch,
 )
 from app.services import notifications
+from app.services.compliance import lists
 from app.services.engagement_access import AuditAccess, team_role_of
 from app.services.library import documents as lib
 from app.services.operations.common import clean_text, err
-from app.services.questionnaires import templates as qtpl
 
 UNPROCESSABLE = status.HTTP_422_UNPROCESSABLE_CONTENT
 PROVIDER_VISIBLE = (ShareStatus.ACTIVE, ShareStatus.REVOKED)
@@ -230,7 +230,7 @@ def _target_label(
     if kind == LinkKind.COMPLIANCE:
         fw = (framework or "").strip()[:_FRAMEWORK_MAX]
         cid = (control_id or "").strip()[:_CONTROL_MAX]
-        if not fw or not cid or cid not in qtpl.known_controls().get(fw, set()):
+        if not fw or not cid or not lists.known_control(db, audit, fw, cid):
             raise err("library.invalid_target", UNPROCESSABLE)
         return f"{fw}:{cid}", f"{fw} {cid}"
     if target_id is None:

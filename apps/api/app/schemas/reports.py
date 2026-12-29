@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal
 
 from pydantic import Field
 
+from app.core.compliance import ObservationMethod
 from app.core.reports import (
     MAX_JUSTIFICATION,
     MAX_TEXT,
@@ -243,6 +244,15 @@ class Ref(ApiModel):
     id: uuid.UUID
 
 
+class ObservationIn(ApiModel):
+    """What the auditor saw or was told, written down (Sprint 17)."""
+
+    method: ObservationMethod
+    observed_on: date
+    who: str = Field(min_length=2, max_length=200)
+    text: str = Field(min_length=10, max_length=4000)
+
+
 class AssessmentIn(ApiModel):
     framework: str = Field(min_length=2, max_length=32)
     control_id: str = Field(min_length=1, max_length=40)
@@ -252,6 +262,13 @@ class AssessmentIn(ApiModel):
     recommendation: str | None = Field(default=None, max_length=MAX_JUSTIFICATION)
     evidence_refs: list[Ref] = Field(default_factory=list, max_length=50)
     finding_refs: list[Ref] = Field(default_factory=list, max_length=50)
+    # Sprint 17: the other sources, the list of controls when there is more than one, and
+    # the assessment the auditor had in front of them (null: none).
+    document_share_ids: list[uuid.UUID] = Field(default_factory=list, max_length=50)
+    answer_ids: list[uuid.UUID] = Field(default_factory=list, max_length=50)
+    observations: list[ObservationIn] = Field(default_factory=list, max_length=10)
+    list_id: str | None = Field(default=None, max_length=40)
+    previous_id: uuid.UUID | None = None
 
 
 class AssessmentOut(ApiModel):

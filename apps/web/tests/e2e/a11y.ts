@@ -23,15 +23,21 @@ export async function expectAccessible(page: Page): Promise<void> {
 
 /** One kind of page: the address with its identifiers and numbers taken out. */
 const HUB = /^\/ro\/app(\/(auditor|client|audits(\/:id)?))?$/;
-const kind = (path: string) => path.replace(UUID, ":id").replace(/\d+/g, "n");
+const kind = (path: string) =>
+  path
+    .replace(UUID, ":id")
+    // Sprint 17: the pages of a framework and of a control name them in the address.
+    .replace(/\b(framework|control)=[^&]+/g, "$1=:id")
+    .replace(/\d+/g, "n");
 
 /**
  * Every kind of page this signed-in person can reach by following links, in Romanian and
  * then in English. `only` limits it to one module (and the audit pages that lead to it).
  * The tabs share the session of `page`,
- * which is left where it was.
+ * which is left where it was. `first`: pages to start from, when the links alone could lead
+ * to the same page of an audit that has nothing on it.
  */
-export async function crawlAccessible(page: Page, { only = /./, atLeast }: { only?: RegExp; atLeast: number }): Promise<void> {
+export async function crawlAccessible(page: Page, { only = /./, atLeast, first = [] }: { only?: RegExp; atLeast: number; first?: string[] }): Promise<void> {
   const seen = new Set<string>();
   const queue: string[] = [];
   const scanned: string[] = [];
@@ -62,6 +68,7 @@ export async function crawlAccessible(page: Page, { only = /./, atLeast }: { onl
       await Promise.all(batch.map((path, i) => (path ? visit(tabs[i], path, follow) : undefined)));
     }
   };
+  first.forEach(add);
   add("/ro/app");
   await run(() => queue.shift(), true);
   const english = scanned.map((p) => p.replace(/^\/ro/, "/en"));

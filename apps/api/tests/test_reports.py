@@ -790,6 +790,7 @@ def test_compliance_assessment_rules(rep: Rep, db: Session) -> None:
         "control_id": "A.8.24",
         "status": "NON_COMPLIANT",
         "justification": "Weak key and expired certificate on the portal.",
+        "recommendation": "Replace the certificate and the key.",
         "finding_refs": [{"type": "finding", "id": rep.findings["tls.cert_expired"]["id"]}],
     }
     r = rep.e.lead.post(url, json=ok)

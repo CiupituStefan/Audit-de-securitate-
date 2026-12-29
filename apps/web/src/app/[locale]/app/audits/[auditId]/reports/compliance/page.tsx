@@ -3,9 +3,10 @@ import { notFound } from "next/navigation";
 import { getFormatter, getTranslations, setRequestLocale } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { load, loadAudit } from "@/lib/audit-data";
-import type { Assessment, ComplianceCatalog } from "@/lib/reports";
+import { frameworkHref, type FrameworkState } from "@/lib/compliance";
+import { COMPLIANCE_STATUSES, type Assessment, type ComplianceCatalog } from "@/lib/reports";
 import { AuditHeader } from "@/components/audits/audit-header";
-import { AssessmentForm } from "@/components/reports/report-actions";
+import { ConclusionBadge, ListLine } from "@/components/compliance/marks";
 import { LinkedAnswers } from "@/components/questionnaires/linked-answers";
 import type { ControlCount } from "@/lib/questionnaire";
 import { Alert } from "@/components/ui/alert";
@@ -32,6 +33,8 @@ export default async function CompliancePage({ params }: PageProps<"/[locale]/ap
   // The client sees compliance results only through published reports.
   if (audit.viewer_side === "client") notFound();
   const catalog = await load<ComplianceCatalog>("/compliance/catalog", locale);
+  const states = await load<FrameworkState[]>(`/audits/${audit.id}/compliance`, locale);
+  const tc = await getTranslations("Compliance");
   const history = await load<Assessment[]>(`/audits/${audit.id}/compliance/assessments`, locale);
   const counts = await load<ControlCount[]>(`/audits/${audit.id}/questionnaires/control-counts`, locale);
   const tq = await getTranslations("Questionnaires");
@@ -46,6 +49,49 @@ export default async function CompliancePage({ params }: PageProps<"/[locale]/ap
         <p className="text-sm text-muted-foreground">{t("complianceSubtitle")}</p>
       </div>
       {catalog.ok ? <Alert variant="warning">{catalog.data.notice[locale]}</Alert> : null}
+      <Card>
+        <CardHeader>
+          <CardTitle>{tc("frameworksTitle")}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {states.ok ? (
+            <ul className="flex flex-col divide-y text-sm" data-testid="frameworks">
+              {[...states.data]
+                .sort((a, b) => Number(b.in_scope) - Number(a.in_scope))
+                .map((f) => (
+                  <li key={f.key} className="flex flex-col gap-2 py-3 first:pt-0" data-testid={`framework-${f.key}`}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {f.current ? (
+                        <Link href={frameworkHref(audit.id, f.key)} className="font-medium text-primary underline underline-offset-2 hover:no-underline">
+                          {f.name}
+                        </Link>
+                      ) : (
+                        <span className="font-medium">{f.name}</span>
+                      )}
+                      <Badge variant={f.in_scope ? "info" : "neutral"}>{f.in_scope ? tc("inScope") : tc("notInScope")}</Badge>
+                      {f.current ? <span>{tc("progress", { assessed: f.assessed, total: f.total })}</span> : null}
+                      {f.no_source > 0 ? <Badge variant="warning">{tc("noSourceCount", { count: f.no_source })}</Badge> : null}
+                      {f.source_problems > 0 ? <Badge variant="danger">{tc("problemCount", { count: f.source_problems })}</Badge> : null}
+                    </div>
+                    {f.in_scope && f.unassessed ? <p className="text-warning">{tc(`unassessed.${f.unassessed}`)}</p> : null}
+                    {f.assessed > 0 ? (
+                      <span className="flex flex-wrap items-center gap-2">
+                        {COMPLIANCE_STATUSES.filter((x) => x !== "NOT_ASSESSED" && f.counts[x]).map((x) => (
+                          <span key={x} className="inline-flex items-center gap-1">
+                            <ConclusionBadge status={x} /> {f.counts[x]}
+                          </span>
+                        ))}
+                      </span>
+                    ) : null}
+                    {f.current ? <ListLine list={f.current} /> : null}
+                  </li>
+                ))}
+            </ul>
+          ) : (
+            <Alert variant="error">{t("loadError")}</Alert>
+          )}
+        </CardContent>
+      </Card>
       {catalog.ok ? (
         <Card>
           <CardHeader>
@@ -69,17 +115,6 @@ export default async function CompliancePage({ params }: PageProps<"/[locale]/ap
                 </li>
               ))}
             </ul>
-          </CardContent>
-        </Card>
-      ) : null}
-      {catalog.ok && audit.permissions.assess_compliance ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("assessTitle")}</CardTitle>
-            <p className="text-xs text-muted-foreground">{t("assessNote")}</p>
-          </CardHeader>
-          <CardContent>
-            <AssessmentForm auditId={audit.id} frameworks={catalog.data.frameworks} locale={locale} />
           </CardContent>
         </Card>
       ) : null}
@@ -112,7 +147,7 @@ export default async function CompliancePage({ params }: PageProps<"/[locale]/ap
                     <span className="font-mono text-xs">
                       {a.framework} · {a.control_id}
                     </span>
-                    <Badge variant="neutral">{t(`compliance.${a.status}`)}</Badge>
+                    <ConclusionBadge status={a.status} />
                     <span className="text-xs text-muted-foreground">
                       {a.assessed_by?.full_name ?? "—"} · {format.dateTime(new Date(a.assessed_at), { dateStyle: "medium", timeStyle: "short" })}
                     </span>

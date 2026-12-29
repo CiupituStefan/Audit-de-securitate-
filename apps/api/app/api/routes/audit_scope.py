@@ -16,7 +16,7 @@ from sqlalchemy import func, select
 
 from app.api.deps import DB, Ctx, CurrentAuth
 from app.api.ratelimit import WriteLimit
-from app.core.audit_domain import NotificationKind, ScopeStatus, TeamRole
+from app.core.audit_domain import Framework, NotificationKind, ScopeStatus, TeamRole
 from app.core.errors import AppError, not_found
 from app.core.rbac import Permission
 from app.db.base import utcnow
@@ -24,6 +24,7 @@ from app.models import AuditScopeVersion
 from app.schemas.audits import ScopeDecision, ScopeFields, ScopeVersionOut
 from app.services import audits as svc
 from app.services import notifications
+from app.services.compliance import lists
 from app.services.engagement_access import AuditAccess, load_audit_access
 
 router = APIRouter(
@@ -110,6 +111,13 @@ def _get_version(db: DB, access: AuditAccess, version_id: uuid.UUID) -> AuditSco
     return v
 
 
+def _known_frameworks(db: DB, access: AuditAccess, body: ScopeFields, before: list[str]) -> None:
+    """A framework the platform does not know needs a list this audit may use."""
+    new = set(body.frameworks or []) - set(before) - set(Framework)
+    if new and new - {f.key for f in lists.for_scope(db, access.audit) if f.lists}:
+        raise AppError("scope.unknown_framework", status.HTTP_422_UNPROCESSABLE_CONTENT)
+
+
 def _apply_fields(version: AuditScopeVersion, body: ScopeFields) -> list[str]:
     changed: list[str] = []
     for key, value in body.model_dump(exclude_unset=True).items():
@@ -190,6 +198,7 @@ def create_version(
     ):
         if getattr(version, f) is None:
             setattr(version, f, [])
+    _known_frameworks(db, access, body, version.frameworks)
     _apply_fields(version, body)
     db.add(version)
     db.flush()
@@ -221,6 +230,7 @@ def update_version(
     version = _get_version(db, access, version_id)
     if version.status != ScopeStatus.DRAFT:
         raise AppError("scope.not_editable", status.HTTP_409_CONFLICT)
+    _known_frameworks(db, access, body, version.frameworks)
     changed = _apply_fields(version, body)
     if changed:
         svc.log_audit_event(

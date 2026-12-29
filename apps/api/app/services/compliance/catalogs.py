@@ -7,9 +7,10 @@ previous one; a review is an event. Nothing is edited or deleted.
 * The global part comes from the committed bundle ``official_catalogs.json`` (built and
   re-checked by ``infra/compliance/build_official_bundle.py``) and is loaded by
   ``seed_official`` (CLI ``compliance-seed``), never through the API.
-* An organisation administrator imports the organisation's own LICENSED or
-  CLIENT_PROVIDED catalogues; they are visible to that organisation only. A licensed
-  import requires an attestation that the organisation holds the licence.
+* An administrator of an audit firm or of a client imports the organisation's own LICENSED
+  or CLIENT_PROVIDED catalogues; they are visible to that organisation only, and to an
+  audit that uses them (``lists.py``, Sprint 17). A licensed import requires an
+  attestation that the organisation holds the licence.
 * Mappings between controls are INTERNAL_MAPPING (or CLIENT_PROVIDED) and always need
   specialist interpretation: they never make one control "satisfy" another.
 
@@ -138,6 +139,7 @@ def _insert(
     actor: uuid.UUID | None,
     event: str,
     details: dict[str, Any],
+    read_at: datetime | None = None,
 ) -> tuple[ComplianceCatalog, bool]:
     """Insert a catalogue revision unless the same content is already the latest one."""
     _validate(entry)
@@ -157,7 +159,7 @@ def _insert(
     retrieved = entry.get("source_retrieved_at")
     catalog = ComplianceCatalog(
         **{k: entry.get(k) for k in _CATALOG_FIELDS if k != "source_retrieved_at"},
-        source_retrieved_at=_parse_time(retrieved) if retrieved else None,
+        source_retrieved_at=_parse_time(retrieved) if retrieved else read_at,
         organization_id=organization_id,
         revision=(latest.revision + 1) if latest else 1,
         content_sha256=sha,
@@ -215,10 +217,17 @@ def seed_official(db: Session) -> dict[str, int]:
 
 
 def import_org_catalog(
-    db: Session, organization_id: uuid.UUID, actor: uuid.UUID, entry: dict[str, Any]
+    db: Session,
+    organization_id: uuid.UUID,
+    actor: uuid.UUID,
+    entry: dict[str, Any],
+    *,
+    read_at: datetime | None = None,
 ) -> tuple[ComplianceCatalog, bool]:
     """An organisation's own LICENSED or CLIENT_PROVIDED catalogue. Always UNVERIFIED:
-    the platform has not checked it against a source it holds."""
+    the platform has not checked it against a source it holds. ``read_at``: when the file
+    named by ``source_sha256`` was read (not part of the content: the same file imported
+    again adds nothing)."""
     cls = ContentClass(entry["content_class"])
     if cls not in ORG_IMPORT_CLASSES:
         raise CatalogError("compliance.catalog_class_not_allowed", cls.value)
@@ -233,6 +242,7 @@ def import_org_catalog(
         actor=actor,
         event="imported",
         details={"licence_attestation": attestation or None},
+        read_at=read_at,
     )
 
 
@@ -287,19 +297,17 @@ def review(
     return event
 
 
-def latest_for_assessment(
-    db: Session, framework: str, control_id: str, organization_id: uuid.UUID
-) -> ComplianceCatalog | None:
-    """The newest catalogue (global or the organisation's) of a framework that holds the
-    control and has not been rejected: the catalogue an assessment refers to."""
+def latest_official(db: Session, framework: str, control_id: str) -> ComplianceCatalog | None:
+    """The newest global catalogue of a framework that holds the control and was not
+    rejected: what an assessment made with the built-in list refers to. A list that
+    belongs to an organisation is referred to only when the audit uses it (Sprint 17)."""
     rows = db.scalars(
         select(ComplianceCatalog)
         .join(ComplianceCatalogControl, ComplianceCatalogControl.catalog_id == ComplianceCatalog.id)
         .where(
             ComplianceCatalog.framework == framework,
             ComplianceCatalogControl.control_id == control_id,
-            ComplianceCatalog.organization_id.is_(None)
-            | (ComplianceCatalog.organization_id == organization_id),
+            ComplianceCatalog.organization_id.is_(None),
         )
         .order_by(ComplianceCatalog.imported_at.desc(), ComplianceCatalog.revision.desc())
     )

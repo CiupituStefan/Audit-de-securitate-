@@ -16,7 +16,7 @@ A module is marked done only when it works against real data and has automated t
 | 7 | Intelligent questionnaires | ✅ versioned RO/EN templates with a closed condition grammar, frozen publication (SHA-256, DB trigger), client completion with conditional questions and AV-scanned file answers, auditor review with clarification requests, report section (Sprint 08) · ⬜ template import/export, AI assistance | 4 |
 | 8 | Document management | 🟡 validated uploads, ClamAV scanning with quarantine, encrypted tenant-separated S3 storage, integrity checks, retention (Sprint 03); versioned request evidence and message attachments (Sprint 07) · client document library: `DOC-nnn`, immutable scanned versions, sharing a frozen version with an audit, four eyes for restricted documents, revocation, reuse in requests and questionnaires, auditor reviews and links, reminders (Sprint 10) · ⬜ library retention policy, full-text search | 4 |
 | 9 | Technical audit engine | ✅ hybrid engine: gate, signed tasks, cloud scanner + local agent (mTLS), 7 low-impact profiles, evidence, emergency stop (Sprint 04) · ⬜ Greenbone (INCOMPLETE), agent auto-update | 6 |
-| 10 | Compliance assessment engine | 🟡 compliance assessments per control with six statuses, applicability from the approved scope and append-only history; versioned catalogue (Sprint 06, 06.1) · questionnaire answers linked to controls as information for the auditor (Sprint 08) · ⬜ full content of licensed standards (identifiers only) | 5 |
+| 10 | Compliance assessment engine | 🟡 compliance assessments per control with six statuses, applicability from the approved scope and append-only history; versioned catalogue (Sprint 06, 06.1) · questionnaire answers linked to controls as information for the auditor (Sprint 08) · own lists of controls imported by the firm or the client, sources for every conclusion, pages per framework and control, non-compliances followed across audits (Sprint 17) · ⬜ full content of licensed standards (identifiers only; no list for DORA, PCI DSS, SOC 2) | 5 |
 | 11 | Vulnerability management | ✅ rule-based findings with human review (Sprint 04); NVD / KEV / EPSS, CVE–asset correlation with review, risk model, remediation, retest, four-eyes exceptions (Sprint 05); agent software inventory, EPSS import (Sprint 05.1); report integration (Sprint 06); remediation lifecycle (Sprint 07) · formal contestation of findings with an independent decision, evidence, due dates and a report gate (Sprint 11) · findings and vulnerabilities followed after an audit, in the client's list (Sprint 16) · ⬜ de-duplication across audits | 6 |
 | 12 | Risk assessment engine | ✅ explainable versioned risk model for vulnerabilities (Sprint 05, 05.1) · organisational risk register: versioned frozen methodologies (likelihood × impact matrix), one register per audit, inherent and residual ratings by the auditor, sources as evidence only, four-eyes acceptance above the threshold, client owner updates, heat maps and report (Sprint 09) · the client's own list followed across audits, acceptance expiry (Sprint 14) · ⬜ quantitative analysis | 5 |
 | 13 | AI document analysis | ⬜ | 7 |
@@ -127,6 +127,12 @@ rate limit or a page without a policy.
 Confirmed problems left unfixed enter the client's list "To fix" when an audit is completed.
 The client plans, records progress and declares; an audit team verifies, with evidence, the
 original one or that of a later audit. An ended audit no longer changes. Closes R86.
+
+### Sprint 17 — Compliance that can be proven and followed 🟡 awaiting acceptance (see docs/sprints/SPRINT_17.md)
+Organisations import their own lists of controls. A conclusion needs a source, a
+non-compliance a recommendation. Published non-compliances enter the client's list "To fix"
+and are verified by a later audit; the client sees its published conclusions side by side.
+Closes R91 and R92.
 
 ### Remaining work (not started unless stated)
 - **Needs an external resource** (cannot be completed in the repository): a real QTSP

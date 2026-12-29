@@ -5,9 +5,10 @@ A catalogue is one version of one framework, in one language, from one source. I
 
 * ``OFFICIAL``: published by the standard's owner under terms that allow reuse
   (public-domain NIST publications, EU legal acts, OWASP under its CC licence). Global.
-* ``LICENSED``: imported by a client organisation from its own licensed copy (e.g.
-  ISO/IEC 27001, CIS Controls). Visible to that organisation only.
-* ``CLIENT_PROVIDED``: the client's own internal framework or policy. Per organisation.
+* ``LICENSED``: imported by an organisation (a client, since Sprint 17 also an audit firm)
+  from its own licensed copy (e.g. ISO/IEC 27001, CIS Controls). Visible to that
+  organisation only, and to an audit that uses it.
+* ``CLIENT_PROVIDED``: an organisation's own framework or policy. Per organisation.
 * ``INTERNAL_MAPPING``: correspondences between controls written by this platform or
   by an organisation. Never normative; always flagged for specialist interpretation.
 * ``PLATFORM_GENERATED``: recommendations written by this platform. Never normative.
@@ -63,3 +64,51 @@ class MappingRelation(StrEnum):
     RELATED = "RELATED"
     SUBSET = "SUBSET"
     SUPERSET = "SUPERSET"
+
+
+# --- Sprint 17: lists used by an audit, assessments with sources ----------------------------
+
+# The list committed with the platform (``services/reports/compliance_catalog.json``).
+BUILTIN = "builtin"
+# An assessment's control identifier; longer identifiers cannot be assessed.
+CONTROL_ID_MAX = 40
+FRAMEWORK_KEY = r"^[a-z0-9_]{2,32}$"
+
+
+class ListOwner(StrEnum):
+    PLATFORM = "platform"
+    FIRM = "firm"  # the audit firm's own list
+    CLIENT = "client"  # the client's list, offered to the audit
+
+
+class OfferStatus(StrEnum):
+    OFFERED = "OFFERED"
+    WITHDRAWN = "WITHDRAWN"  # by the client, before the audit used the list
+
+
+class AssessmentSourceKind(StrEnum):
+    EVIDENCE = "evidence"  # technical evidence of the audit
+    DOCUMENT = "document"  # a client document version accepted in review
+    ANSWER = "answer"  # a questionnaire answer accepted in review
+    OBSERVATION = "observation"  # what the auditor saw or was told, written down
+
+
+class ObservationMethod(StrEnum):
+    INTERVIEW = "interview"
+    INSPECTION = "inspection"
+
+
+class SourceProblem(StrEnum):
+    """What happened to a source after the assessment relied on it."""
+
+    REJECTED = "rejected"  # the evidence or the review no longer accepts it
+    WITHDRAWN = "withdrawn"  # the client took the document back, the questionnaire ended
+    DISPOSED = "disposed"  # the content was deleted under the retention rules
+    CHANGED = "changed"  # the client's answer is not the one that was relied on
+
+
+class Unassessed(StrEnum):
+    """Why a framework of the approved scope has no conclusion."""
+
+    NO_LIST = "no_list"
+    NOT_ASSESSED = "not_assessed"

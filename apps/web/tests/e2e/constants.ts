@@ -38,6 +38,8 @@ export const SSO_ADMIN_EMAIL = "platform.sso@e2e.example.com";
 export const CLIENT_RISK_ADMIN_EMAIL = "platform.crisk@e2e.example.com";
 /** Sprint 16: administrator of the client-fixes suite (independent MFA enrolment). */
 export const CLIENT_FIX_ADMIN_EMAIL = "platform.cfix@e2e.example.com";
+/** Sprint 17: administrator of the compliance suite (independent MFA enrolment). */
+export const COMPLIANCE_ADMIN_EMAIL = "platform.compliance@e2e.example.com";
 /** Sprint 15: administrator of the accessibility suite (independent MFA enrolment). */
 export const A11Y_ADMIN_EMAIL = "platform.a11y@e2e.example.com";
 /** Sprint 15: the API's log, read at the end for policy violations, and the page of the deliberate one. */

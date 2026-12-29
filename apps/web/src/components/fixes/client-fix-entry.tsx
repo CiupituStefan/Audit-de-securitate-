@@ -45,8 +45,8 @@ export function ClientFixEntry({ orgId, fix }: { orgId: string; fix: ClientFixDe
         </CardHeader>
         <CardContent>
           <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[12rem_1fr]">
-            <dt className="text-muted-foreground">{t("severity")}</dt>
-            <dd data-testid="client-fix-severity"><FixSeverity severity={fix.severity} /></dd>
+            <dt className="text-muted-foreground">{fix.kind === "compliance" ? t("conclusion") : t("severity")}</dt>
+            <dd data-testid="client-fix-severity"><FixSeverity severity={fix.severity} conclusion={fix.conclusion} /></dd>
             <dt className="text-muted-foreground">{t("status")}</dt>
             <dd><FixBadges entry={fix} /></dd>
             <dt className="text-muted-foreground">{t("target")}</dt>
@@ -96,14 +96,20 @@ export function ClientFixEntry({ orgId, fix }: { orgId: string; fix: ClientFixDe
         <CardContent className="flex flex-col gap-4 text-sm">
           <ol className="flex flex-col gap-3">
             {fix.occurrences.map((o) => (
-              <li key={o.match_id ?? o.finding_id} className="flex flex-col gap-1 border-l-2 pl-3">
+              <li key={o.match_id ?? o.finding_id ?? o.audit.id} className="flex flex-col gap-1 border-l-2 pl-3">
                 <span className="flex flex-wrap items-center gap-2">
-                  <strong>{t("found")}</strong> <FixSeverity severity={o.severity} /> {day(o.concluded_at)}
+                  <strong>{t("found")}</strong> <FixSeverity severity={o.severity} conclusion={o.conclusion} /> {day(o.concluded_at)}
                   {o.priority ? <Badge>{tv(`priorityLabel.${o.priority}` as Parameters<typeof tv>[0])}</Badge> : null}
                 </span>
                 <span className="text-xs text-muted-foreground">
                   <Link
-                    href={o.match_id ? `/app/audits/${o.audit.id}/vulnerabilities/${o.match_id}` : `/app/audits/${o.audit.id}/technical/findings`}
+                    href={
+                      o.match_id
+                        ? `/app/audits/${o.audit.id}/vulnerabilities/${o.match_id}`
+                        : o.finding_id
+                          ? `/app/audits/${o.audit.id}/technical/findings`
+                          : `/app/compliance?org=${orgId}`
+                    }
                     className="text-primary underline underline-offset-2 hover:no-underline"
                   >
                     {o.audit.reference}

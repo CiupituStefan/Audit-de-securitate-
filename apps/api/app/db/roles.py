@@ -95,6 +95,9 @@ TABLE_CLASSES: dict[str, str] = {
     "client_fix_occurrences": APPEND_ONLY,
     "client_fix_verifications": APPEND_ONLY,
     "client_fix_events": APPEND_ONLY,
+    # Sprint 17: the list an audit works with, and what each conclusion rests on
+    "audit_control_lists": APPEND_ONLY,
+    "compliance_assessment_sources": APPEND_ONLY,
     # state machines guarded by triggers: updated, never deleted
     "report_versions": NO_DELETE,
     "report_signatures": NO_DELETE,
@@ -146,6 +149,8 @@ TABLE_CLASSES: dict[str, str] = {
     "client_fixes": NO_DELETE,
     "client_fix_updates": NO_DELETE,
     "client_fix_shares": NO_DELETE,
+    # Sprint 17: an offer is withdrawn, never deleted (trigger)
+    "control_list_offers": NO_DELETE,
     # written by migrations only
     "alembic_version": READ_ONLY,
     # R27 watchdog baselines: recorded by the migrator (db-grants), never by the

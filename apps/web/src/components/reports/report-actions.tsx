@@ -5,11 +5,9 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { ActionForm, type FieldSpec } from "@/components/vuln/action-form";
 import {
-  COMPLIANCE_STATUSES,
   ITEM_DECISIONS,
   REPORT_KINDS,
   reportBase,
-  type CatalogFramework,
   type ReviewItem,
   type VersionStatus,
 } from "@/lib/reports";
@@ -186,54 +184,5 @@ export function DecisionForm({ path, item }: { path: string; item: ReviewItem })
       ]}
       build={(v) => ({ item_type: item.item_type, item_id: item.id, decision: v.decision, justification: v.justification })}
     />
-  );
-}
-
-export function AssessmentForm({ auditId, frameworks, locale }: { auditId: string; frameworks: CatalogFramework[]; locale: "ro" | "en" }) {
-  const t = useTranslations("Reports");
-  const [fw, setFw] = useState(frameworks[0]?.key ?? "");
-  const current = frameworks.find((f) => f.key === fw);
-  const title = (c: CatalogFramework["controls"][number]) =>
-    c.title && typeof c.title === "object" ? `${c.id} — ${c.title[locale]}` : c.id;
-  return (
-    <div className="flex flex-col gap-3">
-      <label className="flex flex-col gap-1 text-sm font-medium">
-        {t("framework")}
-        <select className="h-9 rounded-md border bg-background px-2 text-sm" value={fw} onChange={(e) => setFw(e.target.value)} data-testid="framework-select">
-          {frameworks.map((f) => (
-            <option key={f.key} value={f.key}>
-              {f.name} ({f.version})
-            </option>
-          ))}
-        </select>
-      </label>
-      {current ? (
-        <ActionForm
-          key={current.key}
-          testId="assess-control"
-          path={`/audits/${auditId}/compliance/assessments`}
-          submitLabel={t("assess")}
-          fields={[
-            { name: "control_id", label: t("controlField"), kind: "select", options: current.controls.map((c) => ({ value: c.id, label: title(c) })) },
-            { name: "status", label: t("complianceStatusLabel"), kind: "select", options: COMPLIANCE_STATUSES.map((s) => ({ value: s, label: t(`compliance.${s}`) })) },
-            { name: "justification", label: t("justification"), kind: "textarea", required: true, maxLength: 4000 },
-            { name: "recommendation", label: t("recommendation"), kind: "textarea", maxLength: 4000 },
-            { name: "finding_ids", label: t("findingRefs"), help: t("findingRefsHelp") },
-          ]}
-          build={(v) => ({
-            framework: current.key,
-            control_id: v.control_id,
-            status: v.status,
-            applicable: v.status !== "NOT_APPLICABLE",
-            justification: v.justification,
-            recommendation: v.recommendation || null,
-            finding_refs: (v.finding_ids || "")
-              .split(/[\s,]+/)
-              .filter(Boolean)
-              .map((id) => ({ type: "finding", id })),
-          })}
-        />
-      ) : null}
-    </div>
   );
 }

@@ -160,6 +160,7 @@ Long tables are split across PDF pages and the header row repeats. A test checks
 | Template | Version | Sprint | Change |
 |---|---|---|---|
 | technical | 3 | 16 | section "Problems from earlier audits": what the client showed to the audit and whether the team found it fixed, not fixed or did not verify it. Without such problems the section says so |
+| compliance | 5 | 17 | two sections: "What the conclusions rest on" (the sources of each conclusion, or "no source recorded") and "Earlier non-compliances" shown to the audit, with what the team found. Frameworks of the scope that were not assessed are named with the reason; each framework names its list, owner, version, licence and review |
 
 Reports already generated keep the version they were made with.
 

@@ -46,12 +46,20 @@ def render(
             out += f" ({x('until', date=e.accepted_until.isoformat())})"
         return out
 
+    def level(e: ClientFix) -> str:
+        o = svc.last_of(found[e.id])[0]
+        if o.conclusion:  # a non-compliance has no severity
+            return x(f"conclusion.{o.conclusion.value}")
+        return x(f"severity.{o.severity or 'none'}")
+
     def past(e: ClientFix) -> str:
         lines = [
             (
                 o.concluded_at,
                 o.audit_id,
-                x(
+                x(f"conclusion.{o.conclusion.value}")
+                if o.conclusion
+                else x(
                     "found",
                     severity=t(f"client_fix.record.severity.{o.severity or 'none'}", locale),
                 ),
@@ -73,7 +81,7 @@ def render(
     body = "".join(
         "<tr>"
         f"<td><strong>{svc.label(e)}</strong> — {escape(e.title)}<br>{escape(e.target)}</td>"
-        f"<td>{x(f'severity.{svc.last_of(found[e.id])[0].severity or "none"}')}</td>"
+        f"<td>{level(e)}</td>"
         f"<td>{status(e)}</td>"
         f"<td>{escape(e.plan) if e.plan else '—'}</td>"
         f"<td>{owner(e)}</td>"

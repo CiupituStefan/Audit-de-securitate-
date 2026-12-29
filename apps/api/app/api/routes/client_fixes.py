@@ -156,6 +156,9 @@ def _outs(db: Session, org_id: uuid.UUID, rows: Sequence[ClientFix]) -> list[Cli
                 rule_id=e.rule_id,
                 cve=v.cve_id if v else None,
                 kev=bool(v and v.kev_listed),
+                framework=e.framework,
+                control_id=e.control_id,
+                conclusion=o.conclusion,
                 target=e.target,
                 asset=assets.get(e.asset_id) if e.asset_id else None,
                 status=e.status,
@@ -234,6 +237,7 @@ def _detail(db: Session, tenant: TenantContext, e: ClientFix) -> ClientFixDetail
             OccurrenceOut(
                 audit=audits[o.audit_id],
                 severity=o.severity,
+                conclusion=o.conclusion,
                 priority=o.priority.value if o.priority else None,
                 cvss_score=o.cvss_score,
                 kev_listed=o.kev_listed,
@@ -605,6 +609,7 @@ def verify_client_fix(
         note=body.note,
         evidence_ids=body.evidence_ids,
         file_ids=body.file_ids,
+        assessment_id=body.assessment_id,
     )
     _log(
         db,

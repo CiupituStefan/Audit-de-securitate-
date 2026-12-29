@@ -442,6 +442,7 @@ def test_sources_inform_but_never_change_a_risk(reg: Reg, db: Session) -> None:
             "control_id": "A.8.13",
             "status": "NON_COMPLIANT",
             "justification": "No tested backups.",
+            "recommendation": "Test a restore every quarter.",
         },
     )
     assert r.status_code == 201, r.text
@@ -467,6 +468,14 @@ def test_sources_inform_but_never_change_a_risk(reg: Reg, db: Session) -> None:
             "control_id": "A.5.15",
             "status": "COMPLIANT",
             "justification": "Policy reviewed.",
+            "observations": [
+                {
+                    "method": "interview",
+                    "observed_on": "2026-01-15",
+                    "who": "Head of IT",
+                    "text": "The access policy was shown and explained.",
+                }
+            ],
         },
     ).json()["id"]
     r = e.lead.post(src_url, json={"kind": "compliance", "source_id": compliant})
@@ -567,10 +576,15 @@ def test_report_sections_escape_text_and_show_the_frozen_matrix(reg: Reg, db: Se
         html = render_html(doc).decode()
         assert "<script>alert(1)</script>" not in html and "&lt;script&gt;" in html
         assert "critic" in html
-    # Earlier templates are unchanged. Sprint 10 made compliance v4 and risk register v2
-    # current: each is the Sprint 09 template plus the client library documents section.
+    # Earlier templates are unchanged. Sprint 10 added compliance v4 and risk register v2:
+    # each is the Sprint 09 template plus the client library documents section. Sprint 17
+    # made compliance v5 current: v4 plus two sections.
     assert ("compliance", 2) in rtpl.TEMPLATES and ("compliance", 1) in rtpl.TEMPLATES
-    assert rtpl.CURRENT_TEMPLATE[rtpl.ReportKind.COMPLIANCE] == ("compliance", 4)
+    assert rtpl.CURRENT_TEMPLATE[rtpl.ReportKind.COMPLIANCE] == ("compliance", 5)
+    v5 = rtpl.TEMPLATES[("compliance", 5)].section_keys()
+    assert [k for k in v5 if k not in ("control_sources", "earlier_noncompliances")] == (
+        rtpl.TEMPLATES[("compliance", 4)].section_keys()
+    )
     assert rtpl.CURRENT_TEMPLATE[rtpl.ReportKind.RISK_REGISTER] == ("risk_register", 3)
     for new, old in (
         (("compliance", 4), ("compliance", 3)),

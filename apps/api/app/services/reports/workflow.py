@@ -1031,6 +1031,17 @@ def publish(db: Session, v: ReportVersion, actor: User) -> None:
         actor.id,
         details={"signature_id": str(row.id), "revalidated": check.get("result")},
     )
+    _tell_the_client(db, v)
+
+
+def _tell_the_client(db: Session, v: ReportVersion) -> None:
+    """Sprint 17: the non-compliances of a completed audit enter the client's list of
+    problems to fix with the report that shows them, in the same transaction."""
+    from app.services.fixes import following
+
+    report, audit = db.get(Report, v.report_id), db.get(Audit, v.audit_id)
+    if report is not None and audit is not None and report.kind == ReportKind.COMPLIANCE:
+        following.on_report_published(db, audit, v.id)
 
 
 # --- verification ----------------------------------------------------------------------------
