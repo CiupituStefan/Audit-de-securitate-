@@ -91,7 +91,7 @@ Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 |---|---|---|
 | 52621832747 | `85b05e2` | **FAIL**: one API test (see §3), E2E skipped; the other jobs green |
 | 52630655803 | `0c2b709` | **FAIL**: 1136 passed, 8 errors, all in the preparation of `test_data_export.py`: its "infected" file was recognised by the local stand-in and not by the real ClamAV of the CI. It now uses the file of `test_documents_av.py`, which ClamAV recognises. E2E skipped; the other jobs green |
-| running | | |
+| 52634190754 | `8e84e55` | all jobs green: API **PASS** (1144 passed, 56 skipped, coverage 92%; concurrency 46/46), Keycloak **PASS**, E2E **PASS** 137/137 with PDF/A validation, web (Vitest 215/215), agent, Docker builds and release images **PASS** |
 
 ## 5. Still open
 
