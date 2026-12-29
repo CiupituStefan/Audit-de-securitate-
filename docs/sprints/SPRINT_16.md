@@ -66,7 +66,7 @@ Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 | `tests/test_frozen_audits.py` (every write endpoint on a completed and a cancelled audit; exceptions exist and have a reason; outsiders get 404; late results) | **PASS** 6/6 |
 | `tests/test_client_fixes.py` (what enters, identity, roles, no verification by the client, two audits, two firms, KEV, acceptances, files, reminders, report, record, retention, database rules) | **PASS** 27/27 |
 | `tests/test_client_fix_concurrency.py` | **PASS** 2/2 |
-| Full backend suite (four parallel parts, one database each) | **PASS** 1061 passed, 56 skipped (one test expected the earlier template version; corrected and run again) |
+| Full backend suite (four parallel parts, one database each) | **PASS** 1061 passed, 56 skipped (CI, with S3, ClamAV, Vault and nginx: 1069 passed, 48 skipped, coverage 92%) |
 | All concurrency suites (`CA_RUN_CONCURRENCY=1`) | **PASS** 39/39 |
 | ruff, ruff format, mypy | **PASS** |
 | Migration 0021: upgrade, `alembic check`, downgrade 0020, re-upgrade | **PASS** |
@@ -75,6 +75,12 @@ Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 | Vitest | **PASS** 187/187 |
 | E2E `client-fixes.spec.ts` (whole cycle over two audits and two firms, both roles, outsider refused, accessibility of the new pages in both languages) | **PASS** 5/5 |
 | Full E2E suite (local, real stack; PDF/A validation off: veraPDF not installed locally, on in CI) | **PASS** 126/126 |
+
+**CI runs of this sprint**
+
+| Run | Commit | Result |
+|---|---|---|
+| 52526117735 | `7c5d59d` | all jobs green: API **PASS** (1069 passed, 48 skipped, coverage 92%; concurrency 39/39), Keycloak **PASS**, E2E **PASS** 126/126 with PDF/A validation, web, agent, Docker builds and release images **PASS** |
 
 ## 5. Still open
 
