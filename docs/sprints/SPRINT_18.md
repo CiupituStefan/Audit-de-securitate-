@@ -75,20 +75,23 @@ Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 | `tests/test_relationship_ending.py` | **PASS** 5/5 |
 | `tests/test_client_data_concurrency.py` (deactivation against task start, two requests at once, download against expiry and deletion, one instant) | **PASS** 4/4 |
 | Volume (Sprint 15 data set, one client: 200 audits, 28 013 records) | 238 s, 68 MB of memory above the process at rest, 2.7 MB packed: **PASS** |
-| Full backend suite (four parallel parts, one database each) | 1118 passed, 64 skipped, 17 failed, all for one reason in the tests: three files build a production configuration and inherited the test-only value of the new setting, which production rightly refuses. After giving them the real value: **PASS** 71/71 in the files concerned; the whole suite again in CI |
-| All concurrency suites (`CA_RUN_CONCURRENCY=1`) | running |
+| Dashboards at volume (the data set of Sprint 16) | client: median 61 ms, 27 queries: **PASS** |
+| Full backend suite (four parallel parts, one database each) | 1118 passed, 64 skipped, 17 failed, all for one reason in the tests: three files build a production configuration and inherited the test-only value of the new setting, which production rightly refuses. After giving them the real value: the files concerned **PASS** 71/71, and two of the four parts run again, 504 passed, 34 skipped. The whole suite in one run: CI, below |
+| All concurrency suites (`CA_RUN_CONCURRENCY=1`) | **PASS** 46/46 |
 | ruff, ruff format, mypy | **PASS** |
 | Migration 0023: upgrade, `alembic check`, downgrade 0022, re-upgrade | **PASS** |
 | Web tsc, eslint, build | **PASS** |
 | Vitest | **PASS** 215/215 |
 | E2E `data-export.spec.ts` | **PASS** 4/4 |
-| Full E2E suite (local, PDF/A validation off: veraPDF not installed locally, on in CI) | running |
+| Full E2E suite (local, PDF/A validation off: veraPDF not installed locally, on in CI) | **PASS** 137/137 |
 
 **CI runs of this sprint**
 
 | Run | Commit | Result |
 |---|---|---|
 | 52621832747 | `85b05e2` | **FAIL**: one API test (see §3), E2E skipped; the other jobs green |
+| 52630655803 | `0c2b709` | **FAIL**: 1136 passed, 8 errors, all in the preparation of `test_data_export.py`: its "infected" file was recognised by the local stand-in and not by the real ClamAV of the CI. It now uses the file of `test_documents_av.py`, which ClamAV recognises. E2E skipped; the other jobs green |
+| running | | |
 
 ## 5. Still open
 

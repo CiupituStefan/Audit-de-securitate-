@@ -50,6 +50,7 @@ from tests.conftest import API, PASSWORD, LoggedIn, owner_role, totp_now
 from tests.fake_clamd import EICAR
 from tests.test_audits import PDF, Engagement, create_audit, eng, link, privileged  # noqa: F401
 from tests.test_dashboards_volume import fill, methodology  # noqa: F401
+from tests.test_documents_av import INFECTED_PDF
 from tests.test_library import ready as library_document
 from tests.test_library import share
 from tests.test_operations import _conv, new_request
@@ -163,7 +164,7 @@ def rich(  # type: ignore[no-untyped-def]
         upload_answer(e.client_admin, aid, req["id"], data=PDF + bytes([n])).json()["id"]
         for n in range(2)
     ]
-    r = upload_answer(e.client_admin, aid, req["id"], name="bad.pdf", data=PDF + EICAR)
+    r = upload_answer(e.client_admin, aid, req["id"], name="bad.pdf", data=INFECTED_PDF)
     assert r.status_code == 201 and r.json()["scan_status"] == "infected"
     c = e.lead.post(f"/audits/{aid}/conversations", json=_conv("audit", aid))
     assert c.status_code == 201, c.text
