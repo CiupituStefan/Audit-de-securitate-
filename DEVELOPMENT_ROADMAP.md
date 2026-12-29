@@ -128,7 +128,7 @@ Confirmed problems left unfixed enter the client's list "To fix" when an audit i
 The client plans, records progress and declares; an audit team verifies, with evidence, the
 original one or that of a later audit. An ended audit no longer changes. Closes R86.
 
-### Sprint 17 — Compliance that can be proven and followed 🟡 awaiting acceptance (see docs/sprints/SPRINT_17.md)
+### Sprint 17 — Compliance that can be proven and followed ✅ accepted (see docs/sprints/SPRINT_17.md)
 Organisations import their own lists of controls. A conclusion needs a source, a
 non-compliance a recommendation. Published non-compliances enter the client's list "To fix"
 and are verified by a later audit; the client sees its published conclusions side by side.

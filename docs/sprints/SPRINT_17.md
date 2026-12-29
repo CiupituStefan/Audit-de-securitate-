@@ -7,7 +7,8 @@ user ("Aprob Sprint 17") with the default answers Q1–Q6. Branch
 - Vault and the pilot were not touched.
 - The product is **not production-ready**.
 
-**Acceptance:** not accepted yet.
+**Acceptance:** accepted by the user ("Accept Sprint 17") after CI run 52601996650 on
+`a59cf3a` finished with all jobs green. The later commits change documentation only.
 
 Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 
