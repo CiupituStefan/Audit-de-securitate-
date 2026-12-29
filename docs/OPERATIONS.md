@@ -15,7 +15,7 @@ log and listed under *History*. Create the first administrator with
 | Task | How | Safeguards |
 |---|---|---|
 | Create an organisation (audit firm = `provider`, client = `client`) | Administration → Organizations → *New organization* | slug unique; kind is immutable |
-| Deactivate / reactivate an organisation | Organizations → *Deactivate* | members of an inactive organisation lose access to it on the next request. **For a client, revoke its links first** (Organizations → links): deactivation alone does not stop technical tests (R98, open) |
+| Deactivate / reactivate an organisation | Organizations → *Deactivate* | members of an inactive organisation lose access to it on the next request. **For a client, revoke its links first** (Links → *Revoke link*): deactivation alone does not stop technical tests (R98, open) |
 | Link an audit firm to a client | Links → *New link* | only `provider` → `client`; re-creating a revoked link reactivates it (logged as `organization.client_link_reactivate`) |
 | Revoke a link | Links → *Revoke link* (reason required) | all active authorizations between the two organisations are revoked; audits stay visible but **read-only** |
 | Deactivate / reactivate a user | Users → *Deactivate* | all sessions revoked immediately; you cannot deactivate yourself; the last active platform administrator cannot be deactivated |
