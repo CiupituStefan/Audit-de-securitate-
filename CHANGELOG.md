@@ -4,6 +4,32 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.18.0] — 2026-12-29 — Sprint 18: the client's data and the end of a relationship
+
+### Added
+- Migration `0023`: exports, their parts, an append-only history, the planned end of a client's
+  access. Reversible (`python -m app.cli exports-erase` first).
+- "Our data" for client administrators: everything the client's pages show and the files in
+  their original form, as a ZIP with pages to read offline, CSV, JSON, a manifest and SHA-256
+  sums (`docs/DATA_EXPORT.md`). Asking needs the password and a new authenticator code; the
+  other administrators are told; the copy is deleted for good after 7 days.
+- Files that were disposed of, are in quarantine, are missing or were altered are named with the
+  reason.
+- "Ending the relationship" for the platform administrator: announced date, checklist. Nothing
+  is deleted and nothing happens by itself.
+- Deactivating an organisation shows first what it affects.
+- Five notification kinds, the task `data_export_maintenance`, the command `exports-erase`.
+- Tests: `test_inactive_organizations.py`, `test_export_coverage.py`, `test_data_export.py`,
+  `test_relationship_ending.py`, `test_client_data_concurrency.py` (in CI), a volume
+  measurement, Vitest, E2E `data-export.spec.ts`.
+
+### Changed
+- A problem to fix reads only its own risk, not all the client's risks, when it is exported.
+
+### Fixed
+- Technical tests of a deactivated client or audit firm could still be created, handed out and
+  started, and its agent still connected (R98).
+
 ## [0.17.0] — 2026-12-29 — Sprint 17: compliance that can be proven and followed
 
 ### Added

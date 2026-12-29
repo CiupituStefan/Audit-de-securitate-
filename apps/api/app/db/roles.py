@@ -98,6 +98,8 @@ TABLE_CLASSES: dict[str, str] = {
     # Sprint 17: the list an audit works with, and what each conclusion rests on
     "audit_control_lists": APPEND_ONLY,
     "compliance_assessment_sources": APPEND_ONLY,
+    # Sprint 18: every step and every download of a client's data export
+    "data_export_events": APPEND_ONLY,
     # state machines guarded by triggers: updated, never deleted
     "report_versions": NO_DELETE,
     "report_signatures": NO_DELETE,
@@ -151,6 +153,10 @@ TABLE_CLASSES: dict[str, str] = {
     "client_fix_shares": NO_DELETE,
     # Sprint 17: an offer is withdrawn, never deleted (trigger)
     "control_list_offers": NO_DELETE,
+    # Sprint 18: exports end, parts are erased from the store, plans closed (trigger)
+    "data_exports": NO_DELETE,
+    "data_export_parts": NO_DELETE,
+    "relationship_endings": NO_DELETE,
     # written by migrations only
     "alembic_version": READ_ONLY,
     # R27 watchdog baselines: recorded by the migrator (db-grants), never by the

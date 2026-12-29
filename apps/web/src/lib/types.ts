@@ -505,6 +505,12 @@ export const NOTIFICATION_KINDS = [
   "client_fix_ready",
   // Sprint 17 — a client's own list of controls
   "control_list_offered",
+  // Sprint 18 — a client's copy of its data and the planned end of its access
+  "data_export_requested",
+  "data_export_ready",
+  "data_export_failed",
+  "relationship_ending",
+  "relationship_continues",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

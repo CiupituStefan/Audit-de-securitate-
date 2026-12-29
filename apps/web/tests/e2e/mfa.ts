@@ -41,6 +41,15 @@ async function freshCode(page: Page, rec: Rec): Promise<{ code: string; step: nu
   }
 }
 
+/** A code for a page that asks who is there again (Sprint 18). */
+export async function authenticatorCode(page: Page, email: string): Promise<string> {
+  const rec = load()[email];
+  expect(rec, `no authenticator enrolled by this test run for ${email}`).toBeTruthy();
+  const { code, step } = await freshCode(page, rec!);
+  save(email, { secret: rec!.secret, lastStep: step });
+  return code;
+}
+
 /** Call right after submitting the password form. Returns when the user is in /app/. */
 export async function completeMfa(page: Page, email: string): Promise<void> {
   await expect(page).toHaveURL(/\/(app\/.*|mfa(\?sso=confirm)?)$/);

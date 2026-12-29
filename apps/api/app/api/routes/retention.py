@@ -16,6 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import DB, Ctx, Tenant, TenantContext
+from app.api.listing import cap
 from app.api.ratelimit import WriteLimit
 from app.core.config import get_settings
 from app.core.errors import AppError, not_found
@@ -592,7 +593,7 @@ def client_overview(tenant: ClientRead, db: DB) -> ClientRetentionOut:
     active = views.client_holds(db, org.id)
     subjects = views.hold_subjects(db, active)
     upcoming = views.client_upcoming(db, org.id)
-    shown = upcoming[:UPCOMING_LIMIT]
+    shown = upcoming[: cap(UPCOMING_LIMIT)]
     references = dict(
         db.execute(
             select(Audit.id, Audit.reference).where(Audit.id.in_({c.audit_id for _, c in shown}))

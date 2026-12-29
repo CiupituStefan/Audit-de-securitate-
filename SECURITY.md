@@ -1116,3 +1116,30 @@ PASS.
 - **History** (assessments, sources, fixed lists, offers) cannot be edited or deleted by the
   application's role.
 - **Residual risks:** R93–R97.
+
+## Sprint 18 — the client's data export, inactive organisations
+
+- **Nothing is tested for an inactive organisation (R98 repaired).** Creating, handing out,
+  starting and continuing a test need both organisations active. A deactivation stops queued
+  and running tests in the same transaction, and agents of the organisation are refused.
+- **Who may ask.** `client_data:export`, only administrators of the client, checked by the
+  server. A platform administrator and the audit firm can neither ask nor download; the
+  platform administrator learns only that a copy was made and whether it was downloaded.
+- **A stolen session is not enough to ask.** The password (when the account has one) and a new
+  authenticator code are needed; recovery codes are refused; wrong answers count towards the
+  account's lockout. The other administrators are told at once. **Downloading a copy that is
+  ready needs only the session**, like any other file (R100).
+- **The same visibility as the pages.** The export calls the pages' own routes for one
+  organisation, whatever else the person belongs to. Tests look for a second client's data and
+  for every secret stored in the database, in the bytes of the archive.
+- **Read-only.** The transaction that reads is read-only and cannot commit.
+- **The archive is data.** Texts are escaped, pages have no scripts and forbid them, CSV cells
+  cannot start a formula, names cannot leave the folder. Files that did not pass the antivirus
+  scan or whose content changed are named, not included.
+- **Where it is kept.** Encrypted, under the client's own prefix; no public or permanent link;
+  downloads are rate limited, recorded and checked against the sum. All versions are deleted
+  after 7 days, on request, or when a newer copy is ready. While it is prepared, the worker
+  keeps clear text in a temporary folder that only it can read.
+- **History** of exports cannot be edited or deleted by the application's role; an ended export
+  cannot come back (database triggers).
+- **Residual risks:** R100–R104.

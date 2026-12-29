@@ -63,6 +63,11 @@ celery_app.conf.update(
             "task": "app.worker.report_render_maintenance",
             "schedule": crontab(minute="*"),
         },
+        # Sprint 18: exports left behind, waiting, due to expire or to be erased.
+        "data-export-maintenance": {
+            "task": "app.worker.data_export_maintenance",
+            "schedule": crontab(minute="*"),
+        },
         # Sprint 06.2: EU trusted lists (no-op unless CA_TRUST_LISTS_ENABLED); the lists
         # are issued at most every few months, refreshed twice a day.
         "trusted-lists-sync": {
@@ -554,6 +559,32 @@ def render_report_job(self: Any, job_id: str) -> str:
 def report_render_maintenance() -> dict[str, int]:
     from app.db.session import get_sessionmaker
     from app.services.reports.jobs import maintenance
+
+    with get_sessionmaker()() as db:
+        return maintenance(db)
+
+
+@celery_app.task(  # type: ignore[untyped-decorator]
+    name="app.worker.build_data_export",
+    bind=True,
+    acks_late=True,
+    reject_on_worker_lost=False,
+)
+def build_data_export(self: Any, export_id: str) -> str:
+    """Sprint 18: produce one client's data export (services/export/jobs.py). A repeated
+    message does nothing: only a QUEUED export is claimed."""
+    import socket
+    import uuid
+
+    from app.services.export.jobs import run
+
+    return run(uuid.UUID(export_id), worker_ref=f"{socket.gethostname()}:{self.request.id or ''}")
+
+
+@celery_app.task(name="app.worker.data_export_maintenance")  # type: ignore[untyped-decorator]
+def data_export_maintenance() -> dict[str, int]:
+    from app.db.session import get_sessionmaker
+    from app.services.export.jobs import maintenance
 
     with get_sessionmaker()() as db:
         return maintenance(db)

@@ -259,6 +259,12 @@ class NotificationKind(StrEnum):
     CLIENT_FIX_READY = "client_fix_ready"  # to the audit's team: a finding declared fixed
     # Sprint 17 — compliance.
     CONTROL_LIST_OFFERED = "control_list_offered"  # to the lead auditor
+    # Sprint 18 — the client's copy of its data, to the client administrators.
+    DATA_EXPORT_REQUESTED = "data_export_requested"  # the others, so none is a surprise
+    DATA_EXPORT_READY = "data_export_ready"
+    DATA_EXPORT_FAILED = "data_export_failed"  # to the person who asked
+    RELATIONSHIP_ENDING = "relationship_ending"  # the date on which access ends
+    RELATIONSHIP_CONTINUES = "relationship_continues"  # that date was withdrawn
 
 
 class DomainVerificationStatus(StrEnum):

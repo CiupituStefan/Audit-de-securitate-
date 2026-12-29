@@ -339,6 +339,37 @@ Pagina este pentru administratorii furnizorului și pentru administratorul clien
 - **Clientul** vede perioadele, fișierele a căror perioadă se încheie în 90 de zile,
   blocările (fără motiv) și ce s-a șters. Descărcați din timp ce vreți să păstrați.
 
+### Copia datelor (meniul „Datele noastre”)
+
+Pagina este pentru administratorii organizației client. Firma de audit și administratorul
+platformei nu pot cere și nu pot deschide copia.
+
+- **Cererea.** Alegeți limba, introduceți parola contului și un cod nou din aplicația de
+  autentificare. Dacă vă autentificați doar cu contul companiei, se cere numai codul. Codurile de
+  recuperare nu sunt acceptate. Ceilalți administratori sunt anunțați.
+- **Pregătirea** are loc în fundal. Puteți închide pagina; primiți o notificare la final.
+- **Conținutul.** Tot ce vede organizația în platformă, cu fișierele în forma lor originală. Nu
+  conține parole, coduri sau chei. Fișierele care nu au putut fi incluse sunt numite, cu
+  motivul.
+- **Folosirea.** Dezarhivați toate părțile în același dosar și deschideți `index.html`; nu este
+  nevoie de internet. Aceleași date sunt și în tabele CSV și în fișiere JSON. Secțiunea „Cum se
+  verifică” din `index.html` arată cum confirmați că fișierele sunt întregi.
+- **Durata.** Copia poate fi descărcată 7 zile, apoi se șterge definitiv. O puteți șterge și mai
+  devreme. O copie nouă o înlocuiește pe cea veche. Fiecare descărcare apare la „Pașii acestei
+  copii”.
+- **Arhiva nu are parolă.** După descărcare, protejarea ei este în grija dumneavoastră.
+
+Dacă administratorul platformei anunță o dată de încheiere a accesului, primiți o notificare,
+iar data apare pe această pagină. După dezactivarea organizației, copia nu mai poate fi cerută
+sau descărcată.
+
+### Încheierea relației cu un client (administratorul platformei)
+
+În „Administrare”, sub numele clientului, „Încheierea relației” arată ce mai este de făcut: data
+anunțată, copia datelor, auditurile, autorizațiile, agenții, testele și legăturile. Lista nu
+șterge și nu blochează nimic. La data anunțată nu se întâmplă nimic automat: organizația se
+dezactivează de pe aceeași pagină, după ce vedeți ce este afectat.
+
 ## Autentificarea cu contul companiei (SSO)
 
 ### Pentru toți utilizatorii
@@ -431,7 +462,8 @@ Fiecare utilizator vede doar panourile rolului său, calculate de server:
 
 ## Limitări cunoscute
 
-- Datele unei persoane nu pot fi șterse sau anonimizate la cerere, iar datele unui client nu pot fi exportate dintr-o dată.
+- Datele unei persoane nu pot fi șterse sau anonimizate la cerere.
+- Copia datelor este numai pentru organizația client; firma de audit nu are una. O copie nu poate fi importată înapoi în platformă. Forma semnată a unui raport nu este inclusă, ci doar datele semnăturii.
 - Nu există calendar extern și nici notificări push.
 - Șabloanele de chestionare nu pot fi importate sau exportate; răspunsurile nu sunt punctate.
 - Organizația client nu poate adăuga singură probleme de remediat, fără un audit, și nu poate porni scanări. O problemă se închide doar când o echipă de audit verifică remedierea.

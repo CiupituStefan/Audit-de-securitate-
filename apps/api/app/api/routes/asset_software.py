@@ -25,6 +25,7 @@ from fastapi import APIRouter, status
 from sqlalchemy import select
 
 from app.api.deps import DB, Ctx, CurrentAuth
+from app.api.listing import cap
 from app.api.ratelimit import WriteLimit
 from app.core.errors import AppError, not_found
 from app.core.rbac import Permission
@@ -482,6 +483,6 @@ def list_collections(
                 SoftwareInventoryCollection.organization_id == asset.organization_id,
             )
             .order_by(SoftwareInventoryCollection.received_at.desc())
-            .limit(200)
+            .limit(cap(200))
         )
     )

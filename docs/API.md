@@ -1141,3 +1141,37 @@ Changes to existing endpoints:
   assessment of the same control in this audit, with a source, newer than the finding;
 - publishing a compliance report of a completed audit fills the client's list;
 - notification kind `control_list_offered`.
+
+## Sprint 18 — the client's data export, ending a relationship
+
+Full description: `docs/sprints/SPRINT_18.md`. The archive: `docs/DATA_EXPORT.md`.
+
+**The client's administrators** (`client_data:export`; 403 for other members and for a platform
+administrator, 404 for everybody else and for an audit firm's organisation)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/organizations/{org_id}/data-export` | the latest exports with state, progress, figures, parts and steps; `kept_days`; `access_ends_on` |
+| POST | `/organizations/{org_id}/data-export` | `{password, code, lang}`; `password` only for an account that has one, `code` a new authenticator code. 201. 400 `auth.current_password_invalid`, `auth.mfa_invalid_code`; 409 `export.in_progress`; 429 `export.daily_limit` |
+| GET | `/organizations/{org_id}/data-export/{export_id}/parts/{number}` | ZIP, `X-Content-SHA256`; recorded. 409 `export.not_available` when expired, deleted or not ready |
+| DELETE | `/organizations/{org_id}/data-export/{export_id}` | stops it or deletes it for good; 409 when it has already ended |
+
+States: `QUEUED`, `RUNNING`, `READY`, `FAILED` (`error_code`: `timeout`, `too_large`,
+`requester_gone`, `read_error`, `storage_error`, `internal_error`, `lease_expired`), `EXPIRED`,
+`DELETED`.
+
+**Platform administrators** (403 for everybody else, also for an organisation that does not
+exist)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/admin/organizations/{org_id}/impact` | what a deactivation affects: open audits, valid authorisations, active agents, live tests, active links |
+| GET | `/admin/organizations/{org_id}/ending` | the checklist, clients only |
+| PUT | `/admin/organizations/{org_id}/ending` | `{planned_on}`: announces or changes the date; the client's administrators are told. 409 `organization.inactive`, 422 `organization.ending_in_past` |
+| DELETE | `/admin/organizations/{org_id}/ending` | withdraws the date; they are told |
+
+The testing gate has a new check, `organizations_active`: false when the client or the audit
+firm is inactive. Notification kinds: `data_export_requested`, `data_export_ready`,
+`data_export_failed`, `relationship_ending`, `relationship_continues`. Audit events:
+`data_export.*` (requested, ready, downloaded, deleted, replaced, expired, erased, failed),
+`auth.identity_confirm`, `organization.ending_planned`, `organization.ending_withdrawn`.

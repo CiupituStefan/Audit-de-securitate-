@@ -18,6 +18,7 @@ from app.api.routes import (
     control_lists,
     conversations,
     dashboards,
+    data_export,
     email_events,
     health,
     library,
@@ -81,6 +82,7 @@ api_router.include_router(vulnerabilities.org_router)
 api_router.include_router(compliance.router, dependencies=[FrozenWhenEnded])
 api_router.include_router(control_lists.router)
 api_router.include_router(control_lists.audit_router, dependencies=[FrozenWhenEnded])
+api_router.include_router(data_export.router)
 api_router.include_router(reports.global_router)
 api_router.include_router(reports.router, dependencies=[FrozenWhenEnded])
 api_router.include_router(signing.router)

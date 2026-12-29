@@ -19,6 +19,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import DB, Ctx, CurrentAuth
+from app.api.listing import cap, reading_all
 from app.api.ratelimit import DownloadLimit, UploadLimit, WriteLimit
 from app.core.audit_domain import AuditStatus, DocumentScanStatus
 from app.core.errors import AppError, not_found
@@ -198,7 +199,7 @@ def _range(start: datetime | None, end: datetime | None) -> tuple[datetime, date
     end = end or start + timedelta(days=62)
     if start.tzinfo is None or end.tzinfo is None:
         raise AppError("calendar.timezone_required", status.HTTP_422_UNPROCESSABLE_CONTENT)
-    if end <= start or end - start > MAX_RANGE:
+    if end <= start or (end - start > MAX_RANGE and not reading_all()):
         raise AppError("calendar.invalid_range", status.HTTP_422_UNPROCESSABLE_CONTENT)
     return start, end
 
@@ -232,7 +233,7 @@ def list_audit_calendar(
         stmt = stmt.where(CalendarEvent.visibility == CalendarVisibility.ENGAGEMENT)
     if not include_cancelled:
         stmt = stmt.where(CalendarEvent.status == CalendarEventStatus.SCHEDULED)
-    return _events_out(db, list(db.scalars(stmt.order_by(CalendarEvent.starts_at).limit(500))))
+    return _events_out(db, list(db.scalars(stmt.order_by(CalendarEvent.starts_at).limit(cap(500)))))
 
 
 @router.post("/calendar", response_model=CalendarEventOut, status_code=status.HTTP_201_CREATED)
@@ -818,7 +819,7 @@ def client_contacts(audit_id: uuid.UUID, auth: CurrentAuth, db: DB, ctx: Ctx) ->
             User.is_active.is_(True),
         )
         .order_by(User.full_name, User.id)
-        .limit(200)
+        .limit(cap(200))
     ).all()
     return [UserRef(id=u.id, full_name=u.full_name, email=u.email) for u in users]
 
@@ -1237,7 +1238,7 @@ def download_request_file(
 
 
 def _remediation(
-    db: Session, access: AuditAccess, match_id: uuid.UUID
+    db: Session, access: AuditAccess, match_id: uuid.UUID, *, lock: bool = True
 ) -> tuple[VulnerabilityMatch, Remediation]:
     match = db.scalar(
         select(VulnerabilityMatch).where(
@@ -1248,11 +1249,12 @@ def _remediation(
     )
     if match is None or (_client_view(access) and match.status not in CLIENT_VISIBLE):
         raise not_found()
-    if access.audit.status == AuditStatus.COMPLETED:
+    if lock and access.audit.status == AuditStatus.COMPLETED:
         # Sprint 16: the client's list records the same facts; its lock comes first.
         fixes.lock_list(db, access.audit.client_organization_id)
         db.refresh(match)
-    rem = db.scalar(select(Remediation).where(Remediation.match_id == match.id).with_for_update())
+    stmt = select(Remediation).where(Remediation.match_id == match.id)
+    rem = db.scalar(stmt.with_for_update() if lock else stmt)
     if rem is None:
         raise not_found()
     return match, rem
@@ -1293,7 +1295,7 @@ def remediation_lifecycle(
     audit_id: uuid.UUID, match_id: uuid.UUID, auth: CurrentAuth, db: DB
 ) -> RemediationLifecycleOut:
     access = load_audit_access(db, auth, audit_id)
-    _, rem = _remediation(db, access, match_id)
+    _, rem = _remediation(db, access, match_id, lock=False)
     return _rem_out(db, rem)
 
 

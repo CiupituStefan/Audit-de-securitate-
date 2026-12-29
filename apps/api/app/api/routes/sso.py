@@ -15,6 +15,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 
 from app.api.deps import DB, Ctx, CurrentAuth, Tenant, TenantContext
+from app.api.listing import cap
 from app.api.ratelimit import SensitiveLimit, WriteLimit
 from app.api.routes.auth import set_session_cookies
 from app.api.routes.ownership import (
@@ -345,7 +346,7 @@ def _overview(db: DB, tenant: TenantContext) -> SsoOverview:
             select(SsoEvent)
             .where(SsoEvent.organization_id == org.id)
             .order_by(SsoEvent.created_at.desc(), SsoEvent.id)
-            .limit(HISTORY_LIMIT)
+            .limit(cap(HISTORY_LIMIT))
         )
     )
     people = {
@@ -396,7 +397,9 @@ def _overview(db: DB, tenant: TenantContext) -> SsoOverview:
         administrators=sum(m.is_admin for m in members),
         active=out(active) if active else None,
         draft=out(draft) if draft else None,
-        previous=[out(r) for r in rows if r is not active and r is not draft][:PREVIOUS_LIMIT],
+        previous=[out(r) for r in rows if r is not active and r is not draft][
+            : cap(PREVIOUS_LIMIT)
+        ],
         domains=domains_out(db, organization_domains(db, org.id)),
         members=members,
         history=[

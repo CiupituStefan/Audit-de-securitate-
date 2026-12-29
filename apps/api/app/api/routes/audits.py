@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import aliased
 
 from app.api.deps import DB, Ctx, CurrentAuth
+from app.api.listing import cap
 from app.api.ratelimit import WriteLimit
 from app.core.audit_domain import AUDIT_PROGRESS, AUDIT_TRANSITIONS, AuditStatus, NotificationKind
 from app.core.errors import AppError
@@ -332,7 +333,7 @@ def audit_history(
     stmt = select(AuditEvent).where(AuditEvent.details["audit_id"].astext == str(access.audit.id))
     if before_id:
         stmt = stmt.where(AuditEvent.id < before_id)
-    return list(db.scalars(stmt.order_by(AuditEvent.id.desc()).limit(limit)))
+    return list(db.scalars(stmt.order_by(AuditEvent.id.desc()).limit(cap(limit))))
 
 
 @router.get("/{audit_id}/active-testing-eligibility", response_model=GateOut)

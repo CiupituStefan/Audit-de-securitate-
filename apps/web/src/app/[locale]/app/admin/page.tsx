@@ -67,6 +67,11 @@ export default async function AdminPage({ params, searchParams }: PageProps<"/[l
                     <td className="py-2 pr-4">
                       <p className="font-medium">{o.name}</p>
                       <p className="text-xs text-muted-foreground">{o.slug}</p>
+                      {o.kind === "client" ? (
+                        <Link href={`/app/admin/organizations/${o.id}`} className="text-xs text-primary underline underline-offset-2">
+                          {t("ending")}
+                        </Link>
+                      ) : null}
                     </td>
                     <td className="py-2 pr-4">{tk(o.kind)}</td>
                     <td className="py-2 pr-4 tabular-nums">{o.member_count}</td>

@@ -623,6 +623,12 @@ def test_an_sso_session_never_reaches_another_organisation(two_places: Any) -> N
         if r.status_code == 422:  # needs a parameter: the same for everybody
             assert e.lead.get(url).status_code == 422, url
             continue
+        if path.startswith(f"{API}/admin/"):
+            # Refused before the organisation is looked up: one that does not exist gets
+            # the very same answer (Sprint 18, the first such routes).
+            nowhere = s.get(url.replace(names["org_id"], str(uuid.uuid4())))
+            assert (r.status_code, r.content) == (403, nowhere.content), url
+            continue
         if wanted & set(names):
             scoped += 1
             assert r.status_code == 404, (url, r.status_code)

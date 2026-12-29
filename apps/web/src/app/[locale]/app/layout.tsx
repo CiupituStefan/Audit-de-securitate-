@@ -1,5 +1,6 @@
 import { clientFixMemberships } from "@/lib/client-fix";
 import { clientRiskMemberships } from "@/lib/client-risk";
+import { exportMemberships } from "@/lib/data-export";
 import { listMemberships } from "@/lib/compliance";
 import { libraryMemberships } from "@/lib/library";
 import { retentionMemberships } from "@/lib/retention";
@@ -60,6 +61,8 @@ export default async function AppLayout({ children, params }: LayoutProps<"/[loc
     ...(libraryMemberships(user.memberships).length > 0 ? [{ href: "/app/documents", label: "documents" } as const] : []),
     // Sprint 12: retention, holds and disposal (administrators; the API re-checks).
     ...(retentionMemberships(user.memberships).length > 0 ? [{ href: "/app/retention", label: "retention" } as const] : []),
+    // Sprint 18: a copy of the client's own data (its administrators; the API re-checks).
+    ...(exportMemberships(user.memberships).length > 0 ? [{ href: "/app/data-export", label: "dataExport" } as const] : []),
     // Proof of asset control lives on client organisations (own or linked).
     ...(user.memberships.length > 0 ? [{ href: "/app/ownership", label: "ownership" } as const] : []),
     // Sprint 13: single sign-on (the organisation's administrators; the API re-checks).

@@ -14,6 +14,7 @@ from fastapi import APIRouter, status
 from sqlalchemy import select
 
 from app.api.deps import DB, Ctx, CurrentAuth
+from app.api.listing import cap
 from app.api.ratelimit import SensitiveLimit, WriteLimit
 from app.core.audit_domain import (
     AttestationStatus,
@@ -299,7 +300,7 @@ def evidence_documents(org_id: uuid.UUID, auth: CurrentAuth, db: DB) -> list[Doc
             AuthorizationDocument.purged_at.is_(None),
         )
         .order_by(AuthorizationDocument.uploaded_at.desc())
-        .limit(200)
+        .limit(cap(200))
     ).all()
     return [
         DocumentChoice(

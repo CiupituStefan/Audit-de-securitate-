@@ -325,6 +325,37 @@ The page is for the provider's administrators and the client's administrator.
 - **The client** sees the periods, the files whose period ends within 90 days, the holds
   (without the reason) and what was deleted. Download in time what you want to keep.
 
+### A copy of the data (the "Our data" menu)
+
+The page is for the administrators of the client organisation. The audit firm and the platform
+administrator can neither ask for the copy nor open it.
+
+- **Asking.** Choose the language, enter your password and a new code from your authenticator
+  app. If you sign in only with the company account, only the code is asked for. Recovery codes
+  are not accepted. The other administrators are told.
+- **Preparing** happens in the background. You can close the page; you get a notification.
+- **Contents.** Everything your organisation sees in the platform, with the files in their
+  original form. No passwords, codes or keys. Files that could not be included are named, with
+  the reason.
+- **Using it.** Unpack all parts into the same folder and open `index.html`; no internet access
+  is needed. The same data is there as CSV tables and JSON files. Its section "How to check it"
+  shows how to confirm that the files are whole.
+- **How long.** The copy can be downloaded for 7 days, then it is deleted for good. You can
+  delete it earlier. A new copy replaces the old one. Every download appears under "The steps of
+  this copy".
+- **The archive has no password.** Once downloaded, protecting it is up to you.
+
+If the platform administrator announces a date for the end of access, you get a notification and
+the date appears on this page. After the organisation is deactivated, the copy can no longer be
+asked for or downloaded.
+
+### Ending the relationship with a client (platform administrator)
+
+In "Administration", under the client's name, "Ending the relationship" shows what is left to
+do: the announced date, the copy of the data, audits, authorisations, agents, tests and links.
+The list deletes nothing and blocks nothing. Nothing happens by itself on the announced date:
+you deactivate the organisation on the same page, after seeing what is affected.
+
 ## Signing in with the company account (SSO)
 
 ### For everybody
@@ -417,7 +448,8 @@ Each user sees only the dashboards of their role, computed by the server:
 
 ## Known limitations
 
-- A person's data cannot be erased or anonymised on request, and a client's data cannot be exported in one step.
+- A person's data cannot be erased or anonymised on request.
+- The copy of the data is for the client organisation only; the audit firm has none. A copy cannot be imported back into the platform. The signed form of a report is not included, only the details of the signature.
 - There is no external calendar and no push notifications.
 - Questionnaire templates cannot be imported or exported; answers are not scored.
 - The client organisation cannot add problems to fix by itself, without an audit, nor start scans. A problem is closed only when an audit team verifies the fix.

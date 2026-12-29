@@ -22,6 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import DB, Ctx, CurrentAuth
+from app.api.listing import cap
 from app.api.ratelimit import DownloadLimit, UploadLimit, WriteLimit
 from app.api.routes.operations import _client_view, _history_out, _log, _writable, file_response
 from app.core.errors import AppError, not_found
@@ -497,7 +498,7 @@ def list_questionnaires(
     )
     if _client_view(access):
         stmt = stmt.where(AuditQuestionnaire.status.in_(list(CLIENT_VISIBLE_Q)))
-    rows = db.scalars(stmt.order_by(AuditQuestionnaire.number.desc()).limit(200))
+    rows = db.scalars(stmt.order_by(AuditQuestionnaire.number.desc()).limit(cap(200)))
     return [_summary(db, access, q) for q in rows]
 
 

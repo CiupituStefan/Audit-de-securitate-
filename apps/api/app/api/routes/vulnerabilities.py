@@ -23,6 +23,7 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import DB, Ctx, CurrentAuth
+from app.api.listing import cap
 from app.api.ratelimit import DownloadLimit, UploadLimit, WriteLimit
 from app.core.audit_domain import DocumentScanStatus
 from app.core.contestations import TargetKind
@@ -491,7 +492,7 @@ def list_exceptions(
         stmt = stmt.where(VulnerabilityMatch.status.in_(list(CLIENT_VISIBLE)))
     if status_ is not None:
         stmt = stmt.where(VulnerabilityException.status == status_)
-    rows = db.execute(stmt.order_by(VulnerabilityException.created_at.desc()).limit(500)).all()
+    rows = db.execute(stmt.order_by(VulnerabilityException.created_at.desc()).limit(cap(500))).all()
     out = []
     for exc, cve, name in rows:
         item = ExceptionOut.model_validate(exc)

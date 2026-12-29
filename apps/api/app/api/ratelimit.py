@@ -14,6 +14,7 @@ from enum import StrEnum
 from fastapi import Depends, Request, status
 
 from app.api.deps import DB, UNSAFE_METHODS, Auth, AuthPartial, Ctx, CurrentAuth
+from app.api.listing import reading_all
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.rate_limit import get_rate_limiter
@@ -60,6 +61,8 @@ def enforce(
     subject: str | None,
     actor: Auth | None = None,
 ) -> None:
+    if reading_all():
+        return  # the data export reads the pages for a person who asked for it once
     count, window = budget(limit)
     limiter = get_rate_limiter()
     ok = True

@@ -6,7 +6,7 @@ import { defineConfig, devices } from "@playwright/test";
  * Override the database with E2E_DATABASE_URL.
  */
 const DB = process.env.E2E_DATABASE_URL ?? "postgresql+psycopg://cyberaudit:cyberaudit_dev@localhost:5432/cyberaudit_e2e";
-import { A11Y_ADMIN_EMAIL, AGENT_GATEWAY_SECRET, API_PORT, CLIENT_FIX_ADMIN_EMAIL, CLIENT_RISK_ADMIN_EMAIL, COMPLIANCE_ADMIN_EMAIL, CONTEST_ADMIN_EMAIL, CSP_LOG, DOC_ADMIN_EMAIL, E2E_PASSWORD, INTEL_ADMIN_EMAIL, REPORTS_ADMIN_EMAIL, OPS_ADMIN_EMAIL, FLOW_ADMIN_EMAIL, PLATFORM_ADMIN_EMAIL, QST_ADMIN_EMAIL, RETENTION_ADMIN_EMAIL, RISK_ADMIN_EMAIL, SSO_ADMIN_EMAIL, IDP_CLIENT_ID, IDP_CLIENT_SECRET, IDP_ISSUER, IDP_PORT, TECH_ADMIN_EMAIL, VULN_ADMIN_EMAIL, WEB_PORT } from "./tests/e2e/constants";
+import { A11Y_ADMIN_EMAIL, AGENT_GATEWAY_SECRET, API_PORT, CLIENT_FIX_ADMIN_EMAIL, CLIENT_RISK_ADMIN_EMAIL, COMPLIANCE_ADMIN_EMAIL, EXPORT_ADMIN_EMAIL, CONTEST_ADMIN_EMAIL, CSP_LOG, DOC_ADMIN_EMAIL, E2E_PASSWORD, INTEL_ADMIN_EMAIL, REPORTS_ADMIN_EMAIL, OPS_ADMIN_EMAIL, FLOW_ADMIN_EMAIL, PLATFORM_ADMIN_EMAIL, QST_ADMIN_EMAIL, RETENTION_ADMIN_EMAIL, RISK_ADMIN_EMAIL, SSO_ADMIN_EMAIL, IDP_CLIENT_ID, IDP_CLIENT_SECRET, IDP_ISSUER, IDP_PORT, TECH_ADMIN_EMAIL, VULN_ADMIN_EMAIL, WEB_PORT } from "./tests/e2e/constants";
 
 const CLAMD_HOST = process.env.E2E_CLAMD_HOST ?? "127.0.0.1";
 const CLAMD_PORT = Number(process.env.E2E_CLAMD_PORT ?? 13311);
@@ -83,6 +83,8 @@ export default defineConfig({
     },
     {
       command:
+        // Sprint 18: migration 0023 refuses to go down while a data export of an earlier run is stored.
+        "uv run alembic upgrade head && uv run python -m app.cli exports-erase && " +
         "uv run alembic downgrade base && uv run alembic upgrade head && uv run python -m app.cli seed-dev && " +
         `uv run python -m app.cli create-platform-admin --email ${PLATFORM_ADMIN_EMAIL} --name "E2E Platform Admin" && ` +
         `uv run python -m app.cli create-platform-admin --email ${TECH_ADMIN_EMAIL} --name "E2E Technical Admin" && ` +
@@ -100,6 +102,7 @@ export default defineConfig({
         `uv run python -m app.cli create-platform-admin --email ${CLIENT_RISK_ADMIN_EMAIL} --name "E2E Client Risk Admin" && ` +
         `uv run python -m app.cli create-platform-admin --email ${CLIENT_FIX_ADMIN_EMAIL} --name "E2E Client Fix Admin" && ` +
         `uv run python -m app.cli create-platform-admin --email ${COMPLIANCE_ADMIN_EMAIL} --name "E2E Compliance Admin" && ` +
+        `uv run python -m app.cli create-platform-admin --email ${EXPORT_ADMIN_EMAIL} --name "E2E Export Admin" && ` +
         `uv run python -m app.cli create-platform-admin --email ${A11Y_ADMIN_EMAIL} --name "E2E Accessibility Admin" && ` +
         // Sprint 05: real NVD / CISA KEV records (versioned fixtures, see tests/fixtures/vuln/README.md)
         // imported offline exactly like an air-gapped installation; no feed is contacted.

@@ -2294,3 +2294,49 @@ job also checks accessibility (axe) and fails on any violation of the page polic
 - **Import refused.** The page names each row. The usual causes: a file that is not UTF-8,
   an identifier used twice, a parent that is not in the file.
 - **CI.** `tests/test_compliance_concurrency.py` runs with the other concurrency suites.
+
+## 38. Sprint 18 — the client's data export, ending a relationship
+
+- **Migration.** Revision `0023`. Deploy order, unchanged: backup; `alembic upgrade head`
+  (migrator role); `python -m app.cli db-grants`; `db-integrity-baseline`; start the API, the
+  worker and beat, then the web. Rollback: `python -m app.cli exports-erase`, then
+  `alembic downgrade 0022`; the downgrade refuses while an archive is still stored.
+- **What changes at once (R98).** Tests of an audit whose client or firm is inactive are
+  refused, and their agents too. After a reactivation nothing starts by itself: tests are asked
+  for again.
+- **Settings** (defaults in brackets): `CA_DATA_EXPORT_MODE` (`worker`; `inline` is refused
+  outside development and tests), `CA_DATA_EXPORT_PART_MB` (64), `CA_DATA_EXPORT_MAX_MB`
+  (8192), `CA_DATA_EXPORT_TTL_DAYS` (7), `CA_DATA_EXPORT_MAX_PER_DAY` (5, per organisation),
+  `CA_DATA_EXPORT_MAX_RUNNING` (1, all organisations), `CA_DATA_EXPORT_TIMEOUT_SECONDS`
+  (3600), `CA_DATA_EXPORT_MAX_ATTEMPTS` (3), `CA_DATA_EXPORT_WORK_DIR` (empty: the system's
+  temporary folder).
+- **Memory and disk.** A part is encrypted and stored in memory, in the API too when it is
+  downloaded: `CA_DATA_EXPORT_PART_MB` must fit, with room for its encrypted copy. The work
+  folder needs room for the client's text data and two parts. It holds clear text while the
+  export is prepared, and is removed afterwards. After a crash of the machine, delete what is
+  left: folders named `ca-export-*` older than a day.
+- **Measured** (Sprint 15 data set for one client: 200 audits, 28 013 records, no files; one
+  process, development machine): 238 s, 2.7 MB packed (43.7 MB unpacked), 68 MB of memory above
+  the process at rest. The time grows in line with the number of records (12 audits: 16 s;
+  36 audits: 41 s). Files add the time to read them from the store.
+- **"The copy stays on Waiting."** The worker or beat is not running, or another client's
+  export is running (`CA_DATA_EXPORT_MAX_RUNNING`). The task `data_export_maintenance` sends
+  waiting exports again every minute.
+- **"The copy failed."** The page says why. `too_large` and `timeout` need a larger setting.
+  `read_error`: a page answered with an error; the worker's log names it. No incomplete copy is
+  ever offered.
+- **Deletion.** Exports are erased with all their versions. They are written without a retention
+  date; a default retention set on the bucket itself would delay it. When the store refuses,
+  the next minute tries again; a part without `erased_at` whose export has ended for more than
+  an hour needs attention.
+- **Backups** taken while an export exists contain its encrypted parts until the backup itself
+  expires (R101). `backup-verify` does not check export parts.
+- **Ending a relationship** (Administration, "Ending the relationship" under a client): 1. announce
+  the date; 2. the client takes its copy; 3. the audit teams close the audits and revoke
+  authorisations and agents; 4. close the links; 5. deactivate. Nothing happens by itself on
+  the announced date, and no step deletes data: retention goes on as decided.
+- **"The client needs its data after the deactivation."** Reactivate the organisation, let an
+  administrator of the client ask for the copy, deactivate again. Nobody else can ask for it.
+- **CI.** The concurrency tests are in `tests/test_client_data_concurrency.py`. The volume
+  measurement is `CA_RUN_VOLUME=1 pytest tests/test_data_export_volume.py -s --no-cov`
+  (about four minutes; `CA_VOLUME_AUDITS` for a smaller one).

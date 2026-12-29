@@ -25,6 +25,7 @@ from app.api.deps import (
     TenantContext,
     require_permission,
 )
+from app.api.listing import cap
 from app.api.ratelimit import AdminLimit, WriteLimit
 from app.core.audit_domain import TokenPurpose
 from app.core.errors import AppError, not_found
@@ -352,7 +353,7 @@ def list_audit_events(
     stmt = select(AuditEvent).where(tenant_events_filter(tenant.organization.id))
     if before_id:
         stmt = stmt.where(AuditEvent.id < before_id)
-    return list(db.scalars(stmt.order_by(AuditEvent.id.desc()).limit(limit)))
+    return list(db.scalars(stmt.order_by(AuditEvent.id.desc()).limit(cap(limit))))
 
 
 @router.get("/{org_id}/dashboard", response_model=DashboardSummary)

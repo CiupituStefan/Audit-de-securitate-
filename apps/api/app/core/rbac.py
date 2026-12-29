@@ -122,6 +122,9 @@ class Permission(StrEnum):
     CONTROL_LIST_MANAGE = "control_list:manage"  # import, review
     CONTROL_LIST_OFFER = "control_list:offer"  # let one audit use the client's list
     CLIENT_COMPLIANCE_READ = "client_compliance:read"
+    # Sprint 18 — the client's copy of its own data. Client administrators only, with
+    # their identity confirmed again; never the platform administrator or the audit firm.
+    CLIENT_DATA_EXPORT = "client_data:export"
 
 
 ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
@@ -203,6 +206,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.CONTROL_LIST_MANAGE,
             Permission.CONTROL_LIST_OFFER,
             Permission.CLIENT_COMPLIANCE_READ,
+            Permission.CLIENT_DATA_EXPORT,
         }
     ),
     Role.CLIENT_USER: frozenset(
@@ -308,6 +312,7 @@ CLIENT_ONLY_PERMISSIONS: frozenset[Permission] = frozenset(
         Permission.CLIENT_FIX_MANAGE,
         Permission.CONTROL_LIST_OFFER,
         Permission.CLIENT_COMPLIANCE_READ,
+        Permission.CLIENT_DATA_EXPORT,
     }
 )
 

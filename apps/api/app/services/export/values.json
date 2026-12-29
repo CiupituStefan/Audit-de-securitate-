@@ -1,0 +1,1136 @@
+{
+ "AssetEnvironment": {
+  "production": {
+   "ro": "Producție",
+   "en": "Production"
+  },
+  "test": {
+   "ro": "Test",
+   "en": "Test"
+  },
+  "development": {
+   "ro": "Dezvoltare",
+   "en": "Development"
+  }
+ },
+ "AssetType": {
+  "server": {
+   "ro": "Server",
+   "en": "Server"
+  },
+  "workstation": {
+   "ro": "Stație de lucru",
+   "en": "Workstation"
+  },
+  "network_device": {
+   "ro": "Echipament de rețea",
+   "en": "Network device"
+  },
+  "web_application": {
+   "ro": "Aplicație web",
+   "en": "Web application"
+  },
+  "api": {
+   "ro": "API",
+   "en": "API"
+  },
+  "database": {
+   "ro": "Bază de date",
+   "en": "Database"
+  },
+  "cloud_service": {
+   "ro": "Serviciu cloud",
+   "en": "Cloud service"
+  },
+  "domain": {
+   "ro": "Domeniu / subdomeniu",
+   "en": "Domain / subdomain"
+  },
+  "mobile_device": {
+   "ro": "Echipament mobil",
+   "en": "Mobile device"
+  },
+  "other": {
+   "ro": "Alt activ IT",
+   "en": "Other IT asset"
+  }
+ },
+ "AuditStatus": {
+  "DRAFT": {
+   "ro": "Ciornă",
+   "en": "Draft"
+  },
+  "PENDING_APPROVAL": {
+   "ro": "În așteptarea aprobării",
+   "en": "Pending approval"
+  },
+  "APPROVED": {
+   "ro": "Aprobat",
+   "en": "Approved"
+  },
+  "IN_PROGRESS": {
+   "ro": "În desfășurare",
+   "en": "In progress"
+  },
+  "EVIDENCE_COLLECTION": {
+   "ro": "Colectare dovezi",
+   "en": "Evidence collection"
+  },
+  "REVIEW": {
+   "ro": "Revizuire",
+   "en": "Review"
+  },
+  "COMPLETED": {
+   "ro": "Finalizat",
+   "en": "Completed"
+  },
+  "CANCELLED": {
+   "ro": "Anulat",
+   "en": "Cancelled"
+  }
+ },
+ "AuthorizationStatus": {
+  "DRAFT": {
+   "ro": "Ciornă",
+   "en": "Draft"
+  },
+  "NOT_YET_VALID": {
+   "ro": "Încă nevalabilă",
+   "en": "Not yet valid"
+  },
+  "ACTIVE": {
+   "ro": "Activă",
+   "en": "Active"
+  },
+  "EXPIRED": {
+   "ro": "Expirată",
+   "en": "Expired"
+  },
+  "REVOKED": {
+   "ro": "Revocată",
+   "en": "Revoked"
+  }
+ },
+ "ClientFixes.statuses": {
+  "OPEN": {
+   "ro": "deschisă",
+   "en": "open"
+  },
+  "IN_PROGRESS": {
+   "ro": "în lucru",
+   "en": "in progress"
+  },
+  "DECLARED_FIXED": {
+   "ro": "declarată remediată, neverificată",
+   "en": "declared fixed, not verified"
+  },
+  "ACCEPTED": {
+   "ro": "acceptată",
+   "en": "accepted"
+  },
+  "VERIFIED": {
+   "ro": "remediere verificată",
+   "en": "verified as fixed"
+  }
+ },
+ "ClientRisks.statuses": {
+  "OPEN": {
+   "ro": "deschis",
+   "en": "open"
+  },
+  "DECLARED_DONE": {
+   "ro": "tratare declarată încheiată",
+   "en": "treatment declared done"
+  },
+  "ACCEPTED": {
+   "ro": "acceptat",
+   "en": "accepted"
+  },
+  "CLOSED": {
+   "ro": "închis",
+   "en": "closed"
+  }
+ },
+ "Contestations.grounds": {
+  "false_positive": {
+   "ro": "Nu este o problemă reală",
+   "en": "Not a real problem"
+  },
+  "out_of_scope": {
+   "ro": "În afara scopului auditului",
+   "en": "Out of the audit's scope"
+  },
+  "compensating_control": {
+   "ro": "Există un control compensator",
+   "en": "A compensating control exists"
+  },
+  "severity": {
+   "ro": "Severitate sau prioritate prea mare",
+   "en": "Severity or priority too high"
+  },
+  "already_fixed": {
+   "ro": "Remediată înainte de test",
+   "en": "Fixed before the test"
+  },
+  "other": {
+   "ro": "Alt motiv",
+   "en": "Other"
+  }
+ },
+ "Contestations.statuses": {
+  "OPEN": {
+   "ro": "Așteaptă echipa",
+   "en": "Waiting for the team"
+  },
+  "MORE_INFO": {
+   "ro": "Dovezi solicitate",
+   "en": "Evidence requested"
+  },
+  "RESPONDED": {
+   "ro": "Așteaptă decizia",
+   "en": "Waiting for the decision"
+  },
+  "UPHELD": {
+   "ro": "Admisă",
+   "en": "Upheld"
+  },
+  "PARTIALLY_UPHELD": {
+   "ro": "Admisă parțial",
+   "en": "Partially upheld"
+  },
+  "DISMISSED": {
+   "ro": "Respinsă",
+   "en": "Dismissed"
+  },
+  "WITHDRAWN": {
+   "ro": "Retrasă",
+   "en": "Withdrawn"
+  }
+ },
+ "Criticality": {
+  "low": {
+   "ro": "Scăzută",
+   "en": "Low"
+  },
+  "medium": {
+   "ro": "Medie",
+   "en": "Medium"
+  },
+  "high": {
+   "ro": "Ridicată",
+   "en": "High"
+  },
+  "critical": {
+   "ro": "Critică",
+   "en": "Critical"
+  }
+ },
+ "Dashboard.outcomes": {
+  "success": {
+   "ro": "Reușit",
+   "en": "Success"
+  },
+  "failure": {
+   "ro": "Eșuat",
+   "en": "Failure"
+  },
+  "denied": {
+   "ro": "Refuzat",
+   "en": "Denied"
+  }
+ },
+ "Documents.classifications": {
+  "public": {
+   "ro": "Public",
+   "en": "Public"
+  },
+  "internal": {
+   "ro": "Intern",
+   "en": "Internal"
+  },
+  "confidential": {
+   "ro": "Confidențial",
+   "en": "Confidential"
+  },
+  "restricted": {
+   "ro": "Restricționat",
+   "en": "Restricted"
+  }
+ },
+ "Documents.shareStatuses": {
+  "PENDING_APPROVAL": {
+   "ro": "Așteaptă aprobarea",
+   "en": "Waiting for approval"
+  },
+  "ACTIVE": {
+   "ro": "Partajat",
+   "en": "Shared"
+  },
+  "REJECTED": {
+   "ro": "Respins",
+   "en": "Rejected"
+  },
+  "REVOKED": {
+   "ro": "Revocat",
+   "en": "Revoked"
+  }
+ },
+ "Documents.statuses": {
+  "DRAFT": {
+   "ro": "Ciornă",
+   "en": "Draft"
+  },
+  "ACTIVE": {
+   "ro": "Activ",
+   "en": "Active"
+  },
+  "ARCHIVED": {
+   "ro": "Arhivat",
+   "en": "Archived"
+  }
+ },
+ "Documents.types": {
+  "policy": {
+   "ro": "Politică",
+   "en": "Policy"
+  },
+  "procedure": {
+   "ro": "Procedură",
+   "en": "Procedure"
+  },
+  "plan": {
+   "ro": "Plan",
+   "en": "Plan"
+  },
+  "certificate": {
+   "ro": "Certificat",
+   "en": "Certificate"
+  },
+  "contract": {
+   "ro": "Contract",
+   "en": "Contract"
+  },
+  "report": {
+   "ro": "Raport",
+   "en": "Report"
+  },
+  "record": {
+   "ro": "Înregistrare",
+   "en": "Record"
+  },
+  "other": {
+   "ro": "Altul",
+   "en": "Other"
+  }
+ },
+ "Export.eventStatus": {
+  "scheduled": {
+   "ro": "Programat",
+   "en": "Scheduled"
+  },
+  "cancelled": {
+   "ro": "Anulat",
+   "en": "Cancelled"
+  }
+ },
+ "Operations.calendar.kinds": {
+  "opening_meeting": {
+   "ro": "Ședință de deschidere",
+   "en": "Opening meeting"
+  },
+  "technical_meeting": {
+   "ro": "Întâlnire tehnică",
+   "en": "Technical meeting"
+  },
+  "results_meeting": {
+   "ro": "Prezentarea rezultatelor",
+   "en": "Results meeting"
+  },
+  "other_meeting": {
+   "ro": "Întâlnire",
+   "en": "Meeting"
+  },
+  "milestone": {
+   "ro": "Etapă",
+   "en": "Milestone"
+  },
+  "delivery_deadline": {
+   "ro": "Termen de livrare",
+   "en": "Delivery deadline"
+  },
+  "remediation_deadline": {
+   "ro": "Termen de remediere",
+   "en": "Remediation deadline"
+  }
+ },
+ "Operations.requests.kinds": {
+  "document": {
+   "ro": "Document",
+   "en": "Document"
+  },
+  "clarification": {
+   "ro": "Clarificare",
+   "en": "Clarification"
+  },
+  "evidence": {
+   "ro": "Dovadă",
+   "en": "Evidence"
+  }
+ },
+ "Operations.requests.statuses": {
+  "OPEN": {
+   "ro": "Deschisă",
+   "en": "Open"
+  },
+  "CLIENT_RESPONDED": {
+   "ro": "Clientul a răspuns",
+   "en": "Client responded"
+  },
+  "UNDER_REVIEW": {
+   "ro": "În analiză",
+   "en": "Under review"
+  },
+  "ACCEPTED": {
+   "ro": "Acceptată",
+   "en": "Accepted"
+  },
+  "REJECTED": {
+   "ro": "Respinsă",
+   "en": "Rejected"
+  },
+  "EXPIRED": {
+   "ro": "Expirată",
+   "en": "Expired"
+  }
+ },
+ "Operations.tasks.priorities": {
+  "low": {
+   "ro": "Scăzută",
+   "en": "Low"
+  },
+  "medium": {
+   "ro": "Medie",
+   "en": "Medium"
+  },
+  "high": {
+   "ro": "Ridicată",
+   "en": "High"
+  },
+  "critical": {
+   "ro": "Critică",
+   "en": "Critical"
+  }
+ },
+ "Operations.tasks.statuses": {
+  "TODO": {
+   "ro": "De făcut",
+   "en": "To do"
+  },
+  "IN_PROGRESS": {
+   "ro": "În lucru",
+   "en": "In progress"
+  },
+  "BLOCKED": {
+   "ro": "Blocată",
+   "en": "Blocked"
+  },
+  "WAITING_CLIENT": {
+   "ro": "Așteaptă clientul",
+   "en": "Waiting for client"
+  },
+  "WAITING_REVIEW": {
+   "ro": "Așteaptă revizuirea",
+   "en": "Waiting for review"
+  },
+  "DONE": {
+   "ro": "Finalizată",
+   "en": "Done"
+  },
+  "CANCELLED": {
+   "ro": "Anulată",
+   "en": "Cancelled"
+  }
+ },
+ "Ownership.domainStatus": {
+  "pending": {
+   "ro": "Așteaptă înregistrarea",
+   "en": "Awaiting record"
+  },
+  "verified": {
+   "ro": "Verificat",
+   "en": "Verified"
+  },
+  "expired": {
+   "ro": "Expirat",
+   "en": "Expired"
+  },
+  "revoked": {
+   "ro": "Revocat",
+   "en": "Revoked"
+  }
+ },
+ "Ownership.ipStatus": {
+  "pending": {
+   "ro": "Așteaptă confirmarea",
+   "en": "Awaiting confirmation"
+  },
+  "confirmed": {
+   "ro": "Confirmat",
+   "en": "Confirmed"
+  },
+  "rejected": {
+   "ro": "Respins",
+   "en": "Rejected"
+  },
+  "revoked": {
+   "ro": "Revocat",
+   "en": "Revoked"
+  },
+  "expired": {
+   "ro": "Expirat",
+   "en": "Expired"
+  }
+ },
+ "Questionnaires.reviews": {
+  "ACCEPTED": {
+   "ro": "Acceptat",
+   "en": "Accepted"
+  },
+  "CLARIFICATION_NEEDED": {
+   "ro": "Necesită clarificări",
+   "en": "Clarification needed"
+  },
+  "NOT_VERIFIABLE": {
+   "ro": "Neverificabil",
+   "en": "Not verifiable"
+  }
+ },
+ "Questionnaires.statuses": {
+  "DRAFT": {
+   "ro": "Ciornă",
+   "en": "Draft"
+  },
+  "SENT": {
+   "ro": "Trimis",
+   "en": "Sent"
+  },
+  "IN_PROGRESS": {
+   "ro": "În lucru",
+   "en": "In progress"
+  },
+  "SUBMITTED": {
+   "ro": "Transmis",
+   "en": "Submitted"
+  },
+  "UNDER_REVIEW": {
+   "ro": "În revizuire",
+   "en": "Under review"
+  },
+  "RETURNED": {
+   "ro": "Returnat pentru clarificări",
+   "en": "Returned for clarification"
+  },
+  "COMPLETED": {
+   "ro": "Finalizat",
+   "en": "Completed"
+  },
+  "CANCELLED": {
+   "ro": "Anulat",
+   "en": "Cancelled"
+  }
+ },
+ "Reports.compliance": {
+  "COMPLIANT": {
+   "ro": "Conform",
+   "en": "Compliant"
+  },
+  "PARTIALLY_COMPLIANT": {
+   "ro": "Parțial conform",
+   "en": "Partially compliant"
+  },
+  "NON_COMPLIANT": {
+   "ro": "Neconform",
+   "en": "Non-compliant"
+  },
+  "NOT_ASSESSED": {
+   "ro": "Neevaluat",
+   "en": "Not assessed"
+  },
+  "NOT_APPLICABLE": {
+   "ro": "Neaplicabil",
+   "en": "Not applicable"
+  },
+  "INSUFFICIENT_EVIDENCE": {
+   "ro": "Dovezi insuficiente",
+   "en": "Insufficient evidence"
+  }
+ },
+ "Reports.kind": {
+  "executive": {
+   "ro": "Raport executiv",
+   "en": "Executive report"
+  },
+  "technical": {
+   "ro": "Raport tehnic",
+   "en": "Technical report"
+  },
+  "compliance": {
+   "ro": "Raport de conformitate",
+   "en": "Compliance report"
+  },
+  "evidence_annex": {
+   "ro": "Anexa dovezilor",
+   "en": "Evidence annex"
+  },
+  "risk_register": {
+   "ro": "Registrul de riscuri",
+   "en": "Risk register"
+  }
+ },
+ "Reports.status": {
+  "DRAFT": {
+   "ro": "Ciornă",
+   "en": "Draft"
+  },
+  "AUDITOR_REVIEW": {
+   "ro": "Revizia auditorului",
+   "en": "Auditor review"
+  },
+  "REVIEWER_APPROVAL": {
+   "ro": "Aprobare reviewer",
+   "en": "Reviewer approval"
+  },
+  "APPROVED": {
+   "ro": "Aprobată",
+   "en": "Approved"
+  },
+  "SIGNATURE_PENDING": {
+   "ro": "Semnătură în curs",
+   "en": "Signature pending"
+  },
+  "SIGNED": {
+   "ro": "Semnată",
+   "en": "Signed"
+  },
+  "SIGNATURE_FAILED": {
+   "ro": "Semnătură eșuată",
+   "en": "Signature failed"
+  },
+  "PUBLISHED": {
+   "ro": "Publicată",
+   "en": "Published"
+  },
+  "SUPERSEDED": {
+   "ro": "Înlocuită",
+   "en": "Superseded"
+  },
+  "INVALIDATED": {
+   "ro": "Invalidată",
+   "en": "Invalidated"
+  }
+ },
+ "Risks.levels": {
+  "low": {
+   "ro": "scăzut",
+   "en": "low"
+  },
+  "medium": {
+   "ro": "mediu",
+   "en": "medium"
+  },
+  "high": {
+   "ro": "ridicat",
+   "en": "high"
+  },
+  "critical": {
+   "ro": "critic",
+   "en": "critical"
+  }
+ },
+ "Risks.registerStatuses": {
+  "DRAFT": {
+   "ro": "Intern",
+   "en": "Internal"
+  },
+  "SHARED": {
+   "ro": "Partajat cu clientul",
+   "en": "Shared with the client"
+  }
+ },
+ "Risks.statuses": {
+  "IDENTIFIED": {
+   "ro": "identificat",
+   "en": "identified"
+  },
+  "ASSESSED": {
+   "ro": "evaluat",
+   "en": "assessed"
+  },
+  "TREATMENT_PLANNED": {
+   "ro": "tratare planificată",
+   "en": "treatment planned"
+  },
+  "IN_TREATMENT": {
+   "ro": "în tratare",
+   "en": "in treatment"
+  },
+  "MONITORED": {
+   "ro": "monitorizat",
+   "en": "monitored"
+  },
+  "ACCEPTED": {
+   "ro": "acceptat",
+   "en": "accepted"
+  },
+  "CLOSED": {
+   "ro": "închis",
+   "en": "closed"
+  }
+ },
+ "Risks.treatments": {
+  "mitigate": {
+   "ro": "reducere",
+   "en": "mitigate"
+  },
+  "transfer": {
+   "ro": "transfer",
+   "en": "transfer"
+  },
+  "avoid": {
+   "ro": "evitare",
+   "en": "avoid"
+  },
+  "accept": {
+   "ro": "acceptare",
+   "en": "accept"
+  }
+ },
+ "Roles": {
+  "org_admin": {
+   "ro": "Administrator organizație",
+   "en": "Organization administrator"
+  },
+  "lead_auditor": {
+   "ro": "Auditor coordonator",
+   "en": "Lead auditor"
+  },
+  "auditor": {
+   "ro": "Auditor",
+   "en": "Auditor"
+  },
+  "client_admin": {
+   "ro": "Administrator client",
+   "en": "Client administrator"
+  },
+  "client_user": {
+   "ro": "Utilizator client",
+   "en": "Client user"
+  },
+  "viewer": {
+   "ro": "Vizualizator",
+   "en": "Viewer"
+  }
+ },
+ "ScopeStatus": {
+  "DRAFT": {
+   "ro": "Ciornă",
+   "en": "Draft"
+  },
+  "SUBMITTED": {
+   "ro": "Trimisă spre aprobare",
+   "en": "Submitted for approval"
+  },
+  "APPROVED": {
+   "ro": "Aprobată",
+   "en": "Approved"
+  },
+  "REJECTED": {
+   "ro": "Respinsă",
+   "en": "Rejected"
+  },
+  "SUPERSEDED": {
+   "ro": "Înlocuită",
+   "en": "Superseded"
+  }
+ },
+ "Team.actions": {
+  "add": {
+   "ro": "Adăugat",
+   "en": "Added"
+  },
+  "role": {
+   "ro": "Rol schimbat",
+   "en": "Role changed"
+  },
+  "details": {
+   "ro": "Detalii schimbate",
+   "en": "Details changed"
+  },
+  "status": {
+   "ro": "Stare schimbată",
+   "en": "Status changed"
+  },
+  "remove": {
+   "ro": "Eliminat",
+   "en": "Removed"
+  }
+ },
+ "Team.statuses": {
+  "active": {
+   "ro": "Activ",
+   "en": "Active"
+  },
+  "suspended": {
+   "ro": "Suspendat",
+   "en": "Suspended"
+  },
+  "withdrawn": {
+   "ro": "Retras",
+   "en": "Withdrawn"
+  }
+ },
+ "TeamRoles": {
+  "lead_auditor": {
+   "ro": "Auditor principal",
+   "en": "Lead auditor"
+  },
+  "auditor": {
+   "ro": "Auditor",
+   "en": "Auditor"
+  },
+  "technical_specialist": {
+   "ro": "Specialist tehnic",
+   "en": "Technical specialist"
+  },
+  "compliance_specialist": {
+   "ro": "Specialist conformitate",
+   "en": "Compliance specialist"
+  },
+  "reviewer": {
+   "ro": "Reviewer",
+   "en": "Reviewer"
+  },
+  "observer": {
+   "ro": "Observator",
+   "en": "Observer"
+  }
+ },
+ "Technical.agentStatus": {
+  "active": {
+   "ro": "Activ",
+   "en": "Active"
+  },
+  "revoked": {
+   "ro": "Revocat",
+   "en": "Revoked"
+  }
+ },
+ "Technical.findingStatus": {
+  "DETECTED": {
+   "ro": "Detectată",
+   "en": "Detected"
+  },
+  "NEEDS_REVIEW": {
+   "ro": "Necesită analiză",
+   "en": "Needs review"
+  },
+  "CONFIRMED": {
+   "ro": "Confirmată",
+   "en": "Confirmed"
+  },
+  "REJECTED": {
+   "ro": "Respinsă",
+   "en": "Rejected"
+  },
+  "REMEDIATION_IN_PROGRESS": {
+   "ro": "Remediere în curs",
+   "en": "Remediation in progress"
+  },
+  "RESOLVED": {
+   "ro": "Rezolvată",
+   "en": "Resolved"
+  },
+  "REOPENED": {
+   "ro": "Redeschisă",
+   "en": "Reopened"
+  }
+ },
+ "Technical.profileName": {
+  "PASSIVE_RECON": {
+   "ro": "Recunoaștere pasivă",
+   "en": "Passive reconnaissance"
+  },
+  "DNS_SECURITY": {
+   "ro": "Securitate DNS",
+   "en": "DNS security"
+  },
+  "TLS_SECURITY": {
+   "ro": "Securitate TLS",
+   "en": "TLS security"
+  },
+  "HTTP_SECURITY": {
+   "ro": "Securitate HTTP",
+   "en": "HTTP security"
+  },
+  "LIMITED_TCP_CONNECTIVITY": {
+   "ro": "Conectivitate TCP limitată",
+   "en": "Limited TCP connectivity"
+  },
+  "WEB_PASSIVE_ANALYSIS": {
+   "ro": "Analiză web pasivă",
+   "en": "Passive web analysis"
+  },
+  "INTERNAL_ASSET_DISCOVERY": {
+   "ro": "Descoperire active interne",
+   "en": "Internal asset discovery"
+  }
+ },
+ "Technical.severity": {
+  "info": {
+   "ro": "Informativ",
+   "en": "Informational"
+  },
+  "low": {
+   "ro": "Scăzută",
+   "en": "Low"
+  },
+  "medium": {
+   "ro": "Medie",
+   "en": "Medium"
+  },
+  "high": {
+   "ro": "Ridicată",
+   "en": "High"
+  },
+  "critical": {
+   "ro": "Critică",
+   "en": "Critical"
+  }
+ },
+ "Technical.stopScope": {
+  "task": {
+   "ro": "Sarcină",
+   "en": "Task"
+  },
+  "audit": {
+   "ro": "Audit",
+   "en": "Audit"
+  },
+  "agent": {
+   "ro": "Agent",
+   "en": "Agent"
+  },
+  "organization": {
+   "ro": "Organizație",
+   "en": "Organization"
+  },
+  "platform": {
+   "ro": "Platformă",
+   "en": "Platform"
+  }
+ },
+ "Technical.taskStatus": {
+  "QUEUED": {
+   "ro": "În coadă",
+   "en": "Queued"
+  },
+  "CLAIMED": {
+   "ro": "Preluată",
+   "en": "Claimed"
+  },
+  "RUNNING": {
+   "ro": "În execuție",
+   "en": "Running"
+  },
+  "COMPLETED": {
+   "ro": "Finalizată",
+   "en": "Completed"
+  },
+  "PARTIAL": {
+   "ro": "Parțială",
+   "en": "Partial"
+  },
+  "FAILED": {
+   "ro": "Eșuată",
+   "en": "Failed"
+  },
+  "BLOCKED": {
+   "ro": "Blocată",
+   "en": "Blocked"
+  },
+  "STOPPED": {
+   "ro": "Oprită",
+   "en": "Stopped"
+  },
+  "EXPIRED": {
+   "ro": "Expirată",
+   "en": "Expired"
+  }
+ },
+ "VerificationStatus": {
+  "unverified": {
+   "ro": "Neverificat",
+   "en": "Not verified"
+  },
+  "verified": {
+   "ro": "Verificat",
+   "en": "Verified"
+  }
+ },
+ "Vuln.exceptionKindLabel": {
+  "risk_acceptance": {
+   "ro": "Acceptarea riscului",
+   "en": "Risk acceptance"
+  },
+  "compensating_control": {
+   "ro": "Control compensatoriu",
+   "en": "Compensating control"
+  },
+  "temporary_exception": {
+   "ro": "Excepție temporară",
+   "en": "Temporary exception"
+  }
+ },
+ "Vuln.exceptionStatus": {
+  "PENDING": {
+   "ro": "În așteptarea aprobării",
+   "en": "Pending approval"
+  },
+  "ACTIVE": {
+   "ro": "Activă",
+   "en": "Active"
+  },
+  "REJECTED": {
+   "ro": "Respinsă",
+   "en": "Rejected"
+  },
+  "EXPIRED": {
+   "ro": "Expirată",
+   "en": "Expired"
+  },
+  "REVOKED": {
+   "ro": "Revocată",
+   "en": "Revoked"
+  }
+ },
+ "Vuln.invStatus": {
+  "complete": {
+   "ro": "Completă",
+   "en": "Complete"
+  },
+  "partial": {
+   "ro": "Parțială",
+   "en": "Partial"
+  },
+  "unknown": {
+   "ro": "Necunoscută",
+   "en": "Unknown"
+  },
+  "failed": {
+   "ro": "Eșuată",
+   "en": "Failed"
+  },
+  "interrupted": {
+   "ro": "Întreruptă",
+   "en": "Interrupted"
+  }
+ },
+ "Vuln.riskLevel": {
+  "CRITICAL": {
+   "ro": "Critic",
+   "en": "Critical"
+  },
+  "HIGH": {
+   "ro": "Ridicat",
+   "en": "High"
+  },
+  "MEDIUM": {
+   "ro": "Mediu",
+   "en": "Medium"
+  },
+  "LOW": {
+   "ro": "Scăzut",
+   "en": "Low"
+  },
+  "NONE": {
+   "ro": "Niciunul",
+   "en": "None"
+  },
+  "UNKNOWN": {
+   "ro": "Necunoscut",
+   "en": "Unknown"
+  },
+  "INSUFFICIENT_DATA": {
+   "ro": "Date insuficiente",
+   "en": "Insufficient data"
+  }
+ },
+ "Vuln.source": {
+  "client_declared": {
+   "ro": "Declarat de client",
+   "en": "Declared by the client"
+  },
+  "client_document": {
+   "ro": "Document al clientului",
+   "en": "Client document"
+  },
+  "auditor_verified": {
+   "ro": "Verificat de auditor",
+   "en": "Verified by the auditor"
+  },
+  "scanner_banner": {
+   "ro": "Banner de scanner",
+   "en": "Scanner banner"
+  },
+  "agent_collected": {
+   "ro": "Colectat de agent",
+   "en": "Collected by the agent"
+  }
+ },
+ "Vuln.status": {
+  "DETECTED": {
+   "ro": "Detectată",
+   "en": "Detected"
+  },
+  "POTENTIAL_MATCH": {
+   "ro": "Potrivire potențială",
+   "en": "Potential match"
+  },
+  "REQUIRES_REVIEW": {
+   "ro": "Necesită analiză",
+   "en": "Requires review"
+  },
+  "CONFIRMED": {
+   "ro": "Confirmată",
+   "en": "Confirmed"
+  },
+  "FALSE_POSITIVE": {
+   "ro": "Fals pozitiv",
+   "en": "False positive"
+  },
+  "RISK_ASSESSED": {
+   "ro": "Risc evaluat",
+   "en": "Risk assessed"
+  },
+  "REMEDIATION_REQUIRED": {
+   "ro": "Remediere necesară",
+   "en": "Remediation required"
+  },
+  "REMEDIATION_IN_PROGRESS": {
+   "ro": "Remediere în curs",
+   "en": "Remediation in progress"
+  },
+  "READY_FOR_RETEST": {
+   "ro": "Pregătită pentru retestare",
+   "en": "Ready for retest"
+  },
+  "RETESTED": {
+   "ro": "Retestată",
+   "en": "Retested"
+  },
+  "CLOSED": {
+   "ro": "Închisă",
+   "en": "Closed"
+  }
+ }
+}

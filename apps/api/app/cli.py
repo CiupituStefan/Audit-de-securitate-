@@ -7,6 +7,7 @@
     python -m app.cli db-roles-bootstrap --database cyberaudit   # Sprint 06.1, admin once
     python -m app.cli db-grants                # after every migration (as the migrator)
     python -m app.cli db-check-privileges      # the connected role's excess privileges
+    python -m app.cli exports-erase            # Sprint 18, before a downgrade to 0022
 
 Passwords are read interactively or from the CA_BOOTSTRAP_PASSWORD environment
 variable; they are never accepted as command-line arguments (shell history leak).
@@ -534,6 +535,18 @@ def mail_dns(args: argparse.Namespace, *, check: bool) -> None:
         sys.exit(1)
 
 
+def exports_erase() -> None:
+    """Sprint 18: end every data export and erase its archives, before a downgrade to a
+    version without exports (migration 0023 refuses while any is left)."""
+    from app.services.export.jobs import erase_all
+
+    with get_sessionmaker()() as db:
+        left = erase_all(db)
+    if left:
+        sys.exit(f"{left} archives could not be erased; run the command again.")
+    print("No data export is left in the file store.")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -563,6 +576,7 @@ def main(argv: list[str] | None = None) -> None:
     bver.add_argument("--expected-revision")
     sub.add_parser("crypto-status")
     sub.add_parser("crypto-reencrypt")
+    sub.add_parser("exports-erase")
     sub.add_parser("db-integrity-baseline")
     sub.add_parser("db-integrity-check")
     tls = sub.add_parser("trusted-lists-sync")
@@ -607,6 +621,8 @@ def main(argv: list[str] | None = None) -> None:
         backup_verify(args.expected_revision)
     elif args.command in ("crypto-status", "crypto-reencrypt"):
         crypto_keys(replace=args.command == "crypto-reencrypt")
+    elif args.command == "exports-erase":
+        exports_erase()
     elif args.command == "db-integrity-baseline":
         db_integrity_baseline()
     elif args.command == "db-integrity-check":

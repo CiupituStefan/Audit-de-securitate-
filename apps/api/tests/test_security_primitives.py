@@ -75,6 +75,7 @@ def _prod_settings(**overrides: object) -> Settings:
         "report_pdfa_validation": "verapdf",
         "report_render_mode": "worker",
         "disposal_mode": "worker",
+        "data_export_mode": "worker",
         "report_render_isolation": "subprocess",
         "db_owner_role": "cyberaudit_owner",
     }
@@ -112,6 +113,7 @@ def test_production_settings_accept_secure_configuration() -> None:
         {"technical_test_public_cidrs": ["127.0.0.0/8"]},
         # Sprint 12: an approval must not run the deletion in the web process
         {"disposal_mode": "inline"},
+        {"data_export_mode": "inline"},
     ],
 )
 def test_production_settings_refuse_insecure_values(overrides: dict[str, object]) -> None:

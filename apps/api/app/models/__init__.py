@@ -40,6 +40,12 @@ from app.models.contestation import (
     ContestationEvent,
     FindingContestation,
 )
+from app.models.data_export import (
+    DataExport,
+    DataExportEvent,
+    DataExportPart,
+    RelationshipEnding,
+)
 from app.models.email import EmailSuppression
 from app.models.library import (
     LibraryDocument,
@@ -201,6 +207,9 @@ __all__ = [
     "ControlListOffer",
     "Conversation",
     "CvssContextAssessment",
+    "DataExport",
+    "DataExportEvent",
+    "DataExportPart",
     "DbIntegrityBaseline",
     "DisposalItem",
     "DisposalList",
@@ -236,6 +245,7 @@ __all__ = [
     "QuestionnaireTemplate",
     "QuestionnaireTemplateEvent",
     "QuestionnaireTemplateVersion",
+    "RelationshipEnding",
     "Remediation",
     "RemediationEvent",
     "Report",

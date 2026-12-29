@@ -43,6 +43,7 @@ from app.schemas.admin import (
     MfaResetRequest,
     OrganizationImpactOut,
 )
+from app.schemas.data_export import EndingExportOut, EndingOut, EndingPlanIn, EndingPlanOut
 from app.schemas.organizations import AuditEventOut, OrganizationUpdate
 from app.services import audits as audit_svc
 from app.services import notifications, offboarding
@@ -189,6 +190,80 @@ def organization_impact(org_id: uuid.UUID, auth: PlatformAdmin, db: DB) -> Organ
     if org is None:
         raise not_found()
     return OrganizationImpactOut.model_validate(asdict(offboarding.impact(db, org)))
+
+
+def _client(db: DB, org_id: uuid.UUID) -> Organization:
+    org = db.get(Organization, org_id)
+    if org is None or org.kind != OrganizationKind.CLIENT:
+        raise not_found()
+    return org
+
+
+def _ending_out(db: DB, org: Organization) -> EndingOut:
+    plan = offboarding.planned(db, org.id)
+    refs = audit_svc.user_refs(db, [plan.created_by_user_id] if plan else [])
+    return EndingOut(
+        organization_id=org.id,
+        organization_name=org.name,
+        is_active=org.is_active,
+        plan=(
+            EndingPlanOut(
+                planned_on=plan.planned_on,
+                created_at=plan.created_at,
+                created_by=refs.get(plan.created_by_user_id),
+            )
+            if plan
+            else None
+        ),
+        export=EndingExportOut.model_validate(asdict(offboarding.latest_export(db, org.id))),
+        **asdict(offboarding.impact(db, org)),
+    )
+
+
+@router.get("/organizations/{org_id}/ending", response_model=EndingOut)
+def ending(org_id: uuid.UUID, auth: PlatformAdmin, db: DB) -> EndingOut:
+    """The checklist for ending the relationship with a client (Sprint 18)."""
+    return _ending_out(db, _client(db, org_id))
+
+
+@router.put("/organizations/{org_id}/ending", response_model=EndingOut)
+def plan_ending(
+    org_id: uuid.UUID, body: EndingPlanIn, auth: PlatformAdmin, db: DB, ctx: Ctx
+) -> EndingOut:
+    """Plan the date, or change it. The client's administrators are told."""
+    org = _client(db, org_id)
+    row = offboarding.plan(db, org, body.planned_on, auth.user)
+    _log(
+        db,
+        auth,
+        ctx,
+        "organization.ending_planned",
+        organization_id=org.id,
+        target_type="organization",
+        target_id=org.id,
+        details={"planned_on": row.planned_on.isoformat()},
+    )
+    db.commit()
+    return _ending_out(db, org)
+
+
+@router.delete("/organizations/{org_id}/ending", response_model=EndingOut)
+def withdraw_ending(org_id: uuid.UUID, auth: PlatformAdmin, db: DB, ctx: Ctx) -> EndingOut:
+    org = _client(db, org_id)
+    row = offboarding.withdraw(db, org, auth.user)
+    if row is not None:
+        _log(
+            db,
+            auth,
+            ctx,
+            "organization.ending_withdrawn",
+            organization_id=org.id,
+            target_type="organization",
+            target_id=org.id,
+            details={"planned_on": row.planned_on.isoformat()},
+        )
+        db.commit()
+    return _ending_out(db, org)
 
 
 # ---------------------------------------------------------------------------

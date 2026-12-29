@@ -17,10 +17,11 @@ from datetime import date
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile, status
-from sqlalchemy import select
+from sqlalchemy import false, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import DB, Ctx, CurrentAuth, Tenant, TenantContext
+from app.api.listing import reading_all
 from app.api.ratelimit import DownloadLimit, UploadLimit, WriteLimit
 from app.api.routes.client_risks import _audit_ref
 from app.api.routes.operations import (
@@ -209,14 +210,17 @@ def _detail(db: Session, tenant: TenantContext, e: ClientFix) -> ClientFixDetail
         + list(able),
     )
     vuln = db.get(Vulnerability, e.vulnerability_id) if e.vulnerability_id else None
+    # The risks to choose from are for the page's form, not for a data export.
+    choose = manage and not reading_all()
+    offered = ClientRisk.merged_into_id.is_(None) if choose else false()
     risks = (
         db.scalars(
             select(ClientRisk).where(
                 ClientRisk.organization_id == org_id,
-                ClientRisk.merged_into_id.is_(None) | (ClientRisk.id == e.client_risk_id),
+                offered | (ClientRisk.id == e.client_risk_id),
             )
         ).all()
-        if manage or e.client_risk_id
+        if choose or e.client_risk_id
         else []
     )
     # Who works for an audit firm is not shown to the client: a file of a team has no name.
@@ -232,7 +236,7 @@ def _detail(db: Session, tenant: TenantContext, e: ClientFix) -> ClientFixDetail
         or (e.owner_user_id == tenant.auth.user.id and _can(tenant, Permission.CLIENT_FIX_WORK)),
         owners=sorted((refs[i] for i in able if i in refs), key=lambda u: u.full_name),
         risk=next((_risk_ref(r) for r in risks if r.id == e.client_risk_id), None),
-        risks=[_risk_ref(r) for r in sorted(risks, key=lambda r: r.number)] if manage else [],
+        risks=[_risk_ref(r) for r in sorted(risks, key=lambda r: r.number)] if choose else [],
         occurrences=[
             OccurrenceOut(
                 audit=audits[o.audit_id],

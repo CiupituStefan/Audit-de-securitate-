@@ -853,3 +853,25 @@ foreign keys. Record the integrity baseline again after the migration.
 **Downgrade to `0021`** drops the three tables, with the recorded sources and offers, and
 removes the followed non-compliances with what the client wrote on them. Assessments and
 reports stay; a published report keeps its sources in its snapshot.
+
+## Changes in revision `0023` (Sprint 18)
+
+Alembic head: **`0023`**.
+
+| Object | Purpose |
+|---|---|
+| `data_exports` | a client's request for a copy of its data: who, when, state, progress, lease, figures, dates; at most one waiting or running per organisation (unique index); never deleted |
+| `data_export_parts` | one row per ZIP file: attempt, number, place in the store, SHA-256, size, when it was erased; written before its content is stored |
+| `data_export_events` | every step and every download; append-only |
+| `relationship_endings` | the planned end of a client's access; at most one open plan per client; closed as done or cancelled, never deleted |
+
+Triggers: `data_export_guard` (allowed transitions, fixed fields, an ended export stays ended),
+`data_export_part_guard` (parts only while the export runs; only the date of erasure is
+written later, once), `relationship_ending_guard`, `vuln_append_only_guard` on the events, and
+no `TRUNCATE` on any of them.
+
+No existing row is changed. Record the integrity baseline again after the migration.
+
+**Downgrade to `0022`** is refused while an archive is still in the store, because nothing
+would remember to delete it. Run `python -m app.cli exports-erase` first. The history of the
+exports, the planned dates and the notifications of the new kinds are lost.

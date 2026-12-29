@@ -496,3 +496,24 @@ Full description: `docs/sprints/SPRINT_17.md`.
 - **Built-in list.** `app/services/reports/builtin_catalog.py` has no other service among its
   imports. `tests/test_import_order.py` imports every service first, in turn, because the
   command line and the worker load them in an order the API never uses.
+
+## Sprint 18 — the client's data export and the end of a relationship
+
+Full description: `docs/sprints/SPRINT_18.md`; structure of the archive: `docs/DATA_EXPORT.md`.
+
+- **One set of rules.** `app/services/export/reader.py` calls the API's own routes, in the
+  worker's process, as the administrator who asked. What a client may see is decided in one
+  place. The reader is a member of one organisation only, on one read-only instant of the
+  database (`REPEATABLE READ`), where a commit fails.
+- **From pages to an archive.** `collect.py` lists the sections and the pages and tables each
+  one covers; `tables.py` writes JSON, CSV and HTML; `files.py` names every file and why one is
+  missing; `archive.py` packs the parts, the manifest and the sums.
+- **The job** (`jobs.py`) works like the PDF jobs of Sprint 06.1: a claim, a lease that is
+  renewed, attempts, a sweep every minute. The row of a part is written before its content, so
+  nothing in the store is ever without a record that leads to its deletion.
+- **Lists longer than a screen.** `app/api/listing.py` lifts the ceilings of the lists for code
+  that runs inside `all_rows()`. No request can do that.
+- **Inactive organisations (R98).** `app/services/testing_gate.py` needs both organisations of
+  an audit active at every phase; `offboarding.on_deactivated` stops tests in the transaction
+  that deactivates.
+- **Confirming identity again** is one function, `app/services/stepup.py`.

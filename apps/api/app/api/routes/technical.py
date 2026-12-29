@@ -20,6 +20,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import DB, Ctx, CurrentAuth, PlatformAdmin
+from app.api.listing import cap
 from app.api.ratelimit import AdminLimit, DownloadLimit, SensitiveLimit, WriteLimit
 from app.core.audit_domain import TERMINAL_STATUSES
 from app.core.config import get_settings
@@ -323,7 +324,7 @@ def list_tasks(
     if status_filter is not None:
         stmt = stmt.where(TechnicalTask.status == status_filter)
     return _task_out(
-        db, list(db.scalars(stmt.order_by(TechnicalTask.created_at.desc()).limit(limit)))
+        db, list(db.scalars(stmt.order_by(TechnicalTask.created_at.desc()).limit(cap(limit))))
     )
 
 
@@ -347,7 +348,7 @@ def list_inventory_collections(
     if asset_id is not None:
         stmt = stmt.where(SoftwareInventoryCollection.asset_id == asset_id)
     return list(
-        db.scalars(stmt.order_by(SoftwareInventoryCollection.received_at.desc()).limit(200))
+        db.scalars(stmt.order_by(SoftwareInventoryCollection.received_at.desc()).limit(cap(200)))
     )
 
 
@@ -438,7 +439,7 @@ def list_audit_stops(audit_id: uuid.UUID, auth: CurrentAuth, db: DB) -> list[Eme
                 )
             )
             .order_by(EmergencyStop.created_at.desc())
-            .limit(200)
+            .limit(cap(200))
         )
     )
     return _stop_out(db, stops)
@@ -480,7 +481,7 @@ def list_evidence(
     stmt = select(TechnicalEvidence).where(TechnicalEvidence.audit_id == access.audit.id)
     if task_id is not None:
         stmt = stmt.where(TechnicalEvidence.task_id == task_id)
-    rows = db.scalars(stmt.order_by(TechnicalEvidence.collected_at.desc()).limit(limit))
+    rows = db.scalars(stmt.order_by(TechnicalEvidence.collected_at.desc()).limit(cap(limit)))
     return [_evidence_out(e) for e in rows]
 
 
@@ -667,7 +668,7 @@ def list_findings(
         stmt = stmt.where(TechnicalFinding.status.in_(CLIENT_VISIBLE_FINDINGS))
     if status_filter is not None:
         stmt = stmt.where(TechnicalFinding.status == status_filter)
-    rows = list(db.scalars(stmt.order_by(TechnicalFinding.last_seen_at.desc()).limit(limit)))
+    rows = list(db.scalars(stmt.order_by(TechnicalFinding.last_seen_at.desc()).limit(cap(limit))))
     out = _finding_out(db, access, rows)
     if access.provider_role is None:
         for f in out:
@@ -906,7 +907,7 @@ def agent_tasks(org_id: uuid.UUID, agent_id: uuid.UUID, auth: CurrentAuth, db: D
                 TechnicalTask.client_organization_id == access.organization.id,
             )
             .order_by(TechnicalTask.created_at.desc())
-            .limit(100)
+            .limit(cap(100))
         )
     )
     return _task_out(db, rows)
@@ -972,7 +973,7 @@ def list_registration_tokens(
         select(AgentRegistrationToken)
         .where(AgentRegistrationToken.organization_id == access.organization.id)
         .order_by(AgentRegistrationToken.created_at.desc())
-        .limit(100)
+        .limit(cap(100))
     )
     return [RegistrationTokenOut.model_validate(r) for r in rows]
 
@@ -1122,7 +1123,7 @@ def list_org_stops(org_id: uuid.UUID, auth: CurrentAuth, db: DB) -> list[Emergen
                 )
             )
             .order_by(EmergencyStop.created_at.desc())
-            .limit(200)
+            .limit(cap(200))
         )
     )
     return _stop_out(db, stops)

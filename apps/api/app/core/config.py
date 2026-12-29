@@ -161,6 +161,22 @@ class Settings(BaseSettings):
     # request that approves it) is for development and tests.
     disposal_mode: Literal["inline", "worker"] = "worker"
 
+    # Sprint 18: a client's data export. Produced by the worker; ``inline`` (in the request
+    # that asks for it) is for development and tests. The file store works with whole
+    # objects in memory, so a part must fit in the memory of the API and of the worker.
+    data_export_mode: Literal["inline", "worker"] = "worker"
+    data_export_part_mb: int = Field(default=64, ge=1, le=1024)
+    # Above this the export fails and says so; nothing is left out in silence.
+    data_export_max_mb: int = Field(default=8192, ge=1, le=1_048_576)
+    data_export_ttl_days: int = Field(default=7, ge=1, le=30)
+    data_export_max_per_day: int = Field(default=5, ge=1, le=100)  # per organisation
+    data_export_max_running: int = Field(default=1, ge=1, le=20)  # all organisations
+    data_export_timeout_seconds: int = Field(default=3600, ge=60, le=86400)
+    data_export_max_attempts: int = Field(default=3, ge=1, le=10)
+    # Where the worker prepares an export (removed when done); empty: the system's
+    # temporary directory. Needs room for the client's text data and two parts.
+    data_export_work_dir: str = ""
+
     # Sprint 03 — rate limits per operation class (per user and per IP).
     rate_limit_write_per_minute: int = Field(default=120, ge=1)
     rate_limit_upload_per_hour: int = Field(default=60, ge=1)
@@ -422,6 +438,8 @@ class Settings(BaseSettings):
             raise ValueError("CA_REPORT_RENDER_MODE=inline is for development and tests only")
         if self.environment not in ("development", "test") and self.disposal_mode != "worker":
             raise ValueError("CA_DISPOSAL_MODE=inline is for development and tests only")
+        if self.environment not in ("development", "test") and self.data_export_mode != "worker":
+            raise ValueError("CA_DATA_EXPORT_MODE=inline is for development and tests only")
         if self.report_signature_provider == "remote_qes" and not (
             self.report_qes_base_url.startswith("https://")
             and self.report_qes_client_id
