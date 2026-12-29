@@ -18,7 +18,8 @@ Active testing against an asset is allowed only when ALL of the following hold:
 9. (Sprint 03) the client has *proven control* of every identifier of the asset: a
    hostname must be covered by a domain verified through a DNS TXT challenge, an IP
    address must lie in a confirmed IP range attestation (see ``services.ownership``).
-   Declaring an asset or a scope entry is never proof of ownership.
+   Declaring an asset or a scope entry is never proof of ownership;
+10. (Sprint 18, R98) both organisations of the audit are active.
 
 Sprint 04 — technical execution. When an :class:`ExecutionRequest` is supplied (every
 task creation, every executor claim, every start and every progress report), the gate
@@ -70,6 +71,7 @@ from app.models import (
     AuditAuthorization,
     AuditScopeVersion,
     Membership,
+    Organization,
     ProfileConsent,
     TechnicalTask,
     User,
@@ -211,6 +213,22 @@ class ExecutionRequest:
     target_network: str | None = None
 
 
+def organizations_active(db: Session, audit: Audit, *, lock: bool = False) -> bool:
+    """Neither the audit firm nor the client was deactivated (R98), as the database says
+    now, not as this session loaded it earlier. ``lock`` makes a deactivation in progress
+    finish first: a task cannot be created behind its back."""
+    ids = {audit.provider_organization_id, audit.client_organization_id}
+    stmt = (
+        select(Organization.id, Organization.is_active)
+        .where(Organization.id.in_(ids))
+        .order_by(Organization.id)
+    )
+    if lock:
+        stmt = stmt.with_for_update(read=True)
+    rows = db.execute(stmt).all()
+    return len(rows) == len(ids) and all(active for _, active in rows)
+
+
 def evaluate(
     db: Session,
     audit: Audit,
@@ -220,12 +238,16 @@ def evaluate(
 ) -> GateResult:
     on = on or today()
     checks: list[GateCheck] = []
+    # First, because creating a task takes a lock here (see organizations_active).
+    creating = execution is not None and execution.phase == "create"
+    checks.append(GateCheck("organizations_active", organizations_active(db, audit, lock=creating)))
     scope = approved_scope(db, audit.id)
     authorization = active_authorization(db, audit, scope, on)
 
     checks.append(GateCheck("audit_status", audit.status in ACTIVE_TESTING_STATUSES))
     checks.append(GateCheck("scope_approved", scope is not None))
     checks.append(GateCheck("authorization_valid", authorization is not None))
+    checks.append(GateCheck("organizations_active", both_active))
 
     if asset is not None:
         same_org = asset.organization_id == audit.client_organization_id

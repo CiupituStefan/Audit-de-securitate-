@@ -72,7 +72,7 @@ export default async function AdminPage({ params, searchParams }: PageProps<"/[l
                     <td className="py-2 pr-4 tabular-nums">{o.member_count}</td>
                     <td className="py-2 pr-4 tabular-nums">{o.active_link_count}</td>
                     <td className="py-2">
-                      <OrgActiveToggle orgId={o.id} active={o.is_active} />
+                      <OrgActiveToggle orgId={o.id} name={o.name} active={o.is_active} />
                     </td>
                   </tr>
                 ))}

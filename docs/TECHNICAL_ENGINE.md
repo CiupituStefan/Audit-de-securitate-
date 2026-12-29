@@ -49,7 +49,7 @@ with an `ExecutionRequest`, in the phases `eligibility` (dry run for the UI), `c
 
 | Group | Checks |
 |---|---|
-| Engagement (Sprint 02/03) | `audit_status`, `scope_approved`, `authorization_valid`, `asset_same_organization`, `asset_authorized`, `asset_has_identifier`, `asset_in_scope`, `asset_not_excluded`, `asset_control_verified` |
+| Engagement (Sprint 02/03) | `organizations_active` (Sprint 18), `audit_status`, `scope_approved`, `authorization_valid`, `asset_same_organization`, `asset_authorized`, `asset_has_identifier`, `asset_in_scope`, `asset_not_excluded`, `asset_control_verified` |
 | Requester | `requester_active`, `requester_permission` (`technical:execute`), `requester_assigned` (team member of the audit) |
 | Engine / profile | `engine_enabled`, `profile_known`, `profile_enabled` (feature flags), `profile_location`, `profile_target_type`, `profile_needs_hostname`, `profile_client_consent` |
 | Target | `cloud_target_public` (cloud: every address public), `target_not_forbidden` (never loopback, link-local, metadata, multicast, reserved), `network_target_approved` (network profiles: inside the approved scope **and** a confirmed IP attestation) |

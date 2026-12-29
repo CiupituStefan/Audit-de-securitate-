@@ -45,23 +45,69 @@ function ErrorText({ error }: { error: string | null }) {
   ) : null;
 }
 
-export function OrgActiveToggle({ orgId, active }: { orgId: string; active: boolean }) {
+type Impact = Record<"open_audits" | "valid_authorizations" | "active_agents" | "live_tasks" | "active_links", number>;
+const IMPACT = ["open_audits", "valid_authorizations", "active_agents", "live_tasks", "active_links"] as const;
+
+/** Deactivating stops everything at once, so what is affected is shown before confirming. */
+export function OrgActiveToggle({ orgId, name, active }: { orgId: string; name: string; active: boolean }) {
   const t = useTranslations("Admin");
+  const tc = useTranslations("Common");
   const locale = useLocale();
   const { busy, error, run } = useAction();
+  const [asking, setAsking] = useState(false);
+  const [impact, setImpact] = useState<Impact | null>(null);
+  const change = (to: boolean) =>
+    run(() => apiFetch(`/admin/organizations/${orgId}`, { method: "PATCH", locale, body: { is_active: to } }));
+
+  async function ask() {
+    setAsking(true);
+    setImpact(null);
+    await run(async () => setImpact(await apiFetch<Impact>(`/admin/organizations/${orgId}/impact`, { locale })));
+  }
+
   return (
     <div className="flex flex-col items-start gap-1">
       <div className="flex items-center gap-2">
         <Badge variant={active ? "success" : "danger"}>{active ? t("active") : t("inactive")}</Badge>
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={busy}
-          onClick={() => run(() => apiFetch(`/admin/organizations/${orgId}`, { method: "PATCH", locale, body: { is_active: !active } }))}
-        >
-          {active ? t("deactivate") : t("reactivate")}
-        </Button>
+        {!asking || !active ? (
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => (active ? ask() : change(true))}>
+            {active ? t("deactivate") : t("reactivate")}
+          </Button>
+        ) : null}
       </div>
+      {asking && active ? (
+        <div role="group" aria-label={t("deactivateTitle", { name })} className="flex max-w-sm flex-col gap-2 rounded-md border p-3 text-sm">
+          <p className="font-medium">{t("deactivateTitle", { name })}</p>
+          <p className="text-xs text-muted-foreground">{t("deactivateHelp")}</p>
+          {impact ? (
+            <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-xs">
+              {IMPACT.map((k) => (
+                <div key={k} className="contents">
+                  <dt>{t(`impact.${k}`)}</dt>
+                  <dd className="text-right font-medium">{impact[k]}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : error ? null : (
+            <p className="text-xs">{t("impactLoading")}</p>
+          )}
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="destructive"
+              disabled={busy}
+              onClick={async () => {
+                if (await change(false)) setAsking(false);
+              }}
+            >
+              {t("confirmDeactivate")}
+            </Button>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => setAsking(false)}>
+              {tc("cancel")}
+            </Button>
+          </div>
+        </div>
+      ) : null}
       <ErrorText error={error} />
     </div>
   );

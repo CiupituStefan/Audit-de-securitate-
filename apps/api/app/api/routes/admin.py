@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import uuid
+from dataclasses import asdict
 from typing import Annotated
 
 from fastapi import APIRouter, Query, status
@@ -40,10 +41,11 @@ from app.schemas.admin import (
     LinkOut,
     LinkRevoke,
     MfaResetRequest,
+    OrganizationImpactOut,
 )
 from app.schemas.organizations import AuditEventOut, OrganizationUpdate
 from app.services import audits as audit_svc
-from app.services import notifications
+from app.services import notifications, offboarding
 from app.services.audit import record_event
 from app.services.sessions import revoke_all_sessions
 
@@ -163,6 +165,9 @@ def update_organization(
         action = "organization.update"
         if "is_active" in changes:
             action = "organization.activate" if org.is_active else "organization.deactivate"
+        details: dict[str, object] = {"changes": changes}
+        if action == "organization.deactivate":
+            details["stopped_tasks"] = offboarding.on_deactivated(db, org, auth.user.id)
         _log(
             db,
             auth,
@@ -171,10 +176,19 @@ def update_organization(
             organization_id=org.id,
             target_type="organization",
             target_id=org.id,
-            details={"changes": changes},
+            details=details,
         )
         db.commit()
     return _org_out(db, [org])[0]
+
+
+@router.get("/organizations/{org_id}/impact", response_model=OrganizationImpactOut)
+def organization_impact(org_id: uuid.UUID, auth: PlatformAdmin, db: DB) -> OrganizationImpactOut:
+    """What a deactivation would affect, shown before it is confirmed (Sprint 18)."""
+    org = db.get(Organization, org_id)
+    if org is None:
+        raise not_found()
+    return OrganizationImpactOut.model_validate(asdict(offboarding.impact(db, org)))
 
 
 # ---------------------------------------------------------------------------

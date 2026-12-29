@@ -33,7 +33,7 @@ from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.security import constant_time_equals
 from app.core.technical import AgentStatus
-from app.models import Agent, AgentRequestNonce
+from app.models import Agent, AgentRequestNonce, Organization
 from app.services.audit import record_event
 from app.services.technical import pki
 
@@ -74,6 +74,12 @@ def require_gateway(request: Request, db: DB, ctx: Ctx) -> None:
         raise _fail(db, ctx, "gateway_secret")
 
 
+def _organization_active(db: DB, organization_id: uuid.UUID | None) -> bool:
+    if organization_id is None:  # cloud executor of the platform
+        return True
+    return bool(db.scalar(select(Organization.is_active).where(Organization.id == organization_id)))
+
+
 async def get_agent_identity(request: Request, db: DB, ctx: Ctx) -> AgentIdentity:
     require_gateway(request, db, ctx)
     raw_cert = request.headers.get(CERT_HEADER, "")
@@ -88,6 +94,9 @@ async def get_agent_identity(request: Request, db: DB, ctx: Ctx) -> AgentIdentit
         raise _fail(db, ctx, "agent_unknown", cert.agent_id)
     if agent.status != AgentStatus.ACTIVE or agent.revoked_at is not None:
         raise _fail(db, ctx, "agent_revoked", agent.id)
+    if not _organization_active(db, agent.organization_id):
+        # R98: refused for as long as its organisation is deactivated; not revoked.
+        raise _fail(db, ctx, "organization_inactive", agent.id)
     if agent.cert_serial is None or not constant_time_equals(agent.cert_serial, cert.serial):
         raise _fail(db, ctx, "certificate_superseded", agent.id)
 

@@ -36,7 +36,7 @@ from app.core.technical import (
     StopScope,
 )
 from app.db.base import utcnow
-from app.models import Agent, AgentRegistrationToken, AuditEvent
+from app.models import Agent, AgentRegistrationToken, AuditEvent, Organization
 from app.services.audit import record_event
 from app.services.technical import orchestrator, pki
 
@@ -148,6 +148,12 @@ def enroll(
         token_id = row.id
         db.rollback()
         raise _enroll_failure(db, ctx, "token_expired", token_id)
+    if row.organization_id is not None and not db.scalar(
+        select(Organization.is_active).where(Organization.id == row.organization_id)
+    ):
+        token_id = row.id
+        db.rollback()
+        raise _enroll_failure(db, ctx, "organization_inactive", token_id)
     agent = Agent(
         id=uuid.uuid4(),
         kind=row.kind,

@@ -658,6 +658,7 @@ def test_active_testing_gate(eng: Engagement, db: Session, privileged, monkeypat
         "audit_status": False,
         "scope_approved": True,
         "authorization_valid": False,
+        "organizations_active": True,
     }
 
     listed = [in_scope, excluded, outside, excluded_host, wildcard, no_id]

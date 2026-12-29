@@ -462,6 +462,7 @@
     "blocked": "Blocată",
     "noScanners": "Verificările tehnice rulează doar prin motorul autorizat (fila „Audit tehnic”): fiecare sarcină este reverificată de acest control la creare, preluare, pornire și pe parcursul execuției.",
     "checks": {
+      "organizations_active": "Ambele organizații sunt active",
       "audit_status": "Auditul este în execuție (în desfășurare sau colectare dovezi)",
       "scope_approved": "Domeniul este aprobat de client",
       "authorization_valid": "Există o autorizare aprobată, valabilă astăzi, pentru domeniul curent",
@@ -955,6 +956,17 @@
     "active": "Activ",
     "inactive": "Inactiv",
     "deactivate": "Dezactivează",
+    "deactivateTitle": "Dezactivezi {name}?",
+    "deactivateHelp": "Are efect imediat. Membrii pierd accesul, testele din coadă și cele pornite sunt oprite, iar agenții organizației sunt refuzați. Nu se șterge nimic. După reactivare, testele trebuie cerute din nou.",
+    "impactLoading": "Se verifică ce este afectat…",
+    "impact": {
+      "open_audits": "Audituri deschise",
+      "valid_authorizations": "Autorizații valabile",
+      "active_agents": "Agenți activi",
+      "live_tasks": "Teste în coadă sau pornite",
+      "active_links": "Legături active"
+    },
+    "confirmDeactivate": "Dezactivează acum",
     "reactivate": "Reactivează",
     "revokeLink": "Revocă legătura",
     "revokeReason": "Motivul revocării",
@@ -1306,6 +1318,7 @@
       "INTERNAL_ASSET_DISCOVERY": "Descoperire active interne"
     },
     "checks": {
+      "organizations_active": "Ambele organizații sunt active",
       "audit_status": "Auditul este în execuție",
       "scope_approved": "Domeniul este aprobat",
       "authorization_valid": "O autorizare aprobată și valabilă acoperă domeniul",

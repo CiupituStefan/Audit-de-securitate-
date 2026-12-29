@@ -462,6 +462,7 @@
     "blocked": "Blocked",
     "noScanners": "Technical checks run only through the authorized engine (Technical audit tab): each task is re-checked by this gate at creation, claim, start and during execution.",
     "checks": {
+      "organizations_active": "Both organizations are active",
       "audit_status": "The audit is being executed (in progress or evidence collection)",
       "scope_approved": "The scope is approved by the client",
       "authorization_valid": "An approved authorization, valid today, covers the current scope",
@@ -955,6 +956,17 @@
     "active": "Active",
     "inactive": "Inactive",
     "deactivate": "Deactivate",
+    "deactivateTitle": "Deactivate {name}?",
+    "deactivateHelp": "Takes effect at once. Members lose access, queued and running tests are stopped, and the organization's agents are refused. Nothing is deleted. After a reactivation tests have to be requested again.",
+    "impactLoading": "Checking what is affected…",
+    "impact": {
+      "open_audits": "Open audits",
+      "valid_authorizations": "Valid authorizations",
+      "active_agents": "Active agents",
+      "live_tasks": "Tests queued or running",
+      "active_links": "Active links"
+    },
+    "confirmDeactivate": "Deactivate now",
     "reactivate": "Reactivate",
     "revokeLink": "Revoke link",
     "revokeReason": "Reason for revocation",
@@ -1306,6 +1318,7 @@
       "INTERNAL_ASSET_DISCOVERY": "Internal asset discovery"
     },
     "checks": {
+      "organizations_active": "Both organizations are active",
       "audit_status": "The audit is being executed",
       "scope_approved": "The scope is approved",
       "authorization_valid": "A valid approved authorization covers the scope",

@@ -24,6 +24,16 @@ class AdminOrganizationOut(ApiModel):
     active_link_count: int
 
 
+class OrganizationImpactOut(ApiModel):
+    """Sprint 18: what is still going on for an organisation."""
+
+    open_audits: int
+    valid_authorizations: int
+    active_agents: int
+    live_tasks: int
+    active_links: int
+
+
 class LinkCreate(ApiModel):
     provider_organization_id: uuid.UUID
     client_organization_id: uuid.UUID

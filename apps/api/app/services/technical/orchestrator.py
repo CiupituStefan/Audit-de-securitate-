@@ -483,7 +483,7 @@ def report_progress(
         db, audit, asset, _execution(task, "progress", executor), ctx=ctx, raise_on_denial=False
     )
     if not result.allowed:
-        if "no_emergency_stop" in result.failed:
+        if {"no_emergency_stop", "organizations_active"} & set(result.failed):
             task.status = TaskStatus.STOPPED
             task.stopped_at = utcnow()
             task.finished_at = task.stopped_at
@@ -801,6 +801,42 @@ def apply_stop(db: Session, stop: EmergencyStop) -> int:
             )
         )
     return _stop_live(db, list(db.scalars(stmt.with_for_update())), stop)
+
+
+def stop_for_organization(
+    db: Session, organization_id: uuid.UUID, *, actor_user_id: uuid.UUID, reason: str
+) -> int:
+    """Stop every live task of an organisation that is being deactivated (R98). No
+    emergency stop is left behind: the gate refuses its tasks while it is inactive, and
+    after a reactivation tests are requested again, never resumed."""
+    now = utcnow()
+    tasks = db.scalars(
+        select(TechnicalTask)
+        .where(
+            TechnicalTask.status.in_(LIVE_TASK_STATUSES),
+            or_(
+                TechnicalTask.client_organization_id == organization_id,
+                TechnicalTask.provider_organization_id == organization_id,
+            ),
+        )
+        .order_by(TechnicalTask.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).all()
+    for task in tasks:
+        task.status = TaskStatus.STOPPED
+        task.stopped_at = task.finished_at = now
+        task.stopped_by_user_id = actor_user_id
+        task.stop_reason = reason
+        task.lease_expires_at = None
+        _event(
+            task,
+            "stopped",
+            actor_user_id=actor_user_id,
+            cause="organization_deactivated",
+            organization_id=str(organization_id),
+        )
+    return len(tasks)
 
 
 def create_stop(
