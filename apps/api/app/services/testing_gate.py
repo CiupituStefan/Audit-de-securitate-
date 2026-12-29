@@ -240,7 +240,7 @@ def evaluate(
     checks: list[GateCheck] = []
     # First, because creating a task takes a lock here (see organizations_active).
     creating = execution is not None and execution.phase == "create"
-    checks.append(GateCheck("organizations_active", organizations_active(db, audit, lock=creating)))
+    both_active = organizations_active(db, audit, lock=creating)
     scope = approved_scope(db, audit.id)
     authorization = active_authorization(db, audit, scope, on)
 
