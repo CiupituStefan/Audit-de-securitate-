@@ -178,6 +178,37 @@ earlier audits". "Take into this audit" creates an unrated risk, which you rate 
 audit's methodology. Before completion, the audit's page shows which risks stay open and
 which ones you did not take over; the list informs, it does not block.
 
+### To fix: technical problems, from one audit to the next (the "To fix" menu)
+
+For the members of a client organisation.
+
+- **What it holds.** When an audit is completed, the confirmed technical findings and
+  vulnerabilities that are not fixed enter the organisation's list, with a number of their
+  own (`REM-001`). For audits completed earlier, the organisation's administrator uses "Add to
+  the list". The same problem found by two audits appears once.
+- **Owner, plan and due date** are set by the administrator. The owner records progress,
+  proposes a new date, uploads files and declares the problem fixed.
+- **"Declared fixed, not verified"** means that the organisation says so. Only an audit team,
+  with evidence, records "verified as fixed". You cannot change the severity.
+- **For vulnerabilities**, the page in the audit keeps working; what you write there appears in
+  the list, and the other way round. The temporary acceptance of a vulnerability is requested
+  there too. When an acceptance ends, the problem is open again.
+- **Known to be exploited.** When a vulnerability of the list enters the CISA list of exploited
+  vulnerabilities (KEV), the administrators and the owner get a message. The priority and the
+  due date do not change by themselves.
+- **The next audit.** The administrator ticks the problems, chooses the audit and presses
+  "Show problems". The team sees the plan, what you declared and the files. A problem can be
+  withdrawn until the team checks it. An audit that does not find the problem again does not
+  close it.
+- **"Download the list"** saves it as an HTML file.
+
+For the audit team: the problems shown by the client are in the audit under "Technical audit" →
+"From earlier audits". For each one record "Fixed" (with evidence of this audit or a file of
+the team), "Not fixed" or "Could not be verified". After completion the same page shows the
+problems this audit left, which the team may still verify. Before completion, the audit's page
+shows what stays unfixed; the list informs, it does not block. **After completion the findings
+can no longer be changed.**
+
 ### Document library
 
 - **The library** (the "Documents" menu; client administrators and client users): keep
@@ -350,4 +381,6 @@ Each user sees only the dashboards of their role, computed by the server:
 - A person's data cannot be erased or anonymised on request, and a client's data cannot be exported in one step.
 - There is no external calendar and no push notifications.
 - Questionnaire templates cannot be imported or exported; answers are not scored.
+- The client organisation cannot add problems to fix by itself, without an audit, nor start scans. A problem is closed only when an audit team verifies the fix.
+- The same problem is recognised only when it is identical (the same asset and rule, or the same asset, product and CVE). One server registered as two assets gives two entries.
 - The client organisation cannot add risks by itself, without an audit; there is no quantitative risk analysis (monetary loss).

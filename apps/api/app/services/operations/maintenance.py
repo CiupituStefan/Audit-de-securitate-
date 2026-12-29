@@ -50,6 +50,7 @@ from app.models import (
     VulnerabilityMatch,
 )
 from app.services import contestations, notifications
+from app.services.fixes import following as fixes
 from app.services.library import engagement as library_engagement
 from app.services.operations import calendar as cal
 from app.services.operations import requests as req_ops
@@ -252,6 +253,8 @@ def run(db: Session, now: datetime | None = None) -> dict[str, int]:
         audit = db.get(Audit, match.audit_id) if match else None
         if match is not None and match.status == VulnStatus.FALSE_POSITIVE:
             continue  # rejected by an upheld contestation: nothing left to remediate
+        if match is not None and fixes.followed(db, match.id) is not None:
+            continue  # the client's own list reminds its owner (Sprint 16)
         if match is not None and audit is not None:
             notifications.notify(
                 db,

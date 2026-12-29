@@ -27,11 +27,13 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.core.audit_domain import (
+    TERMINAL_STATUSES,
     AuditStatus,
     DocumentScanStatus,
     NotificationKind,
     TeamRole,
 )
+from app.core.client_fixes import FixUpdateKind
 from app.core.contestations import CONTESTED_REJECT_VULN, lower_priority
 from app.core.errors import AppError, not_found
 from app.core.rbac import Permission
@@ -69,8 +71,10 @@ from app.models.vulnerability import (
     match_findings,
 )
 from app.services import notifications
+from app.services.fixes import following as fixes
 from app.services.vuln.matching import RangeView, SoftwareView, classify, normalise_name
 from app.services.vuln.nvd import split_cpe
+from app.services.vuln.review import needs_review
 from app.services.vuln.risk import RiskInputs, RiskResult, compute
 
 FROZEN_AUDIT = frozenset({AuditStatus.CANCELLED})
@@ -156,6 +160,16 @@ def require_open(audit: Audit, *, report_stage: bool = False) -> None:
     frozen = REPORT_FINAL if report_stage else FROZEN_AUDIT
     if audit.status in frozen:
         raise _err("vuln.audit_closed")
+
+
+def _followed(db: Session, audit: Audit, match: VulnerabilityMatch) -> bool:
+    """Sprint 16: after completion the client's list of problems to fix records the same
+    facts. Its lock comes before any change, as for the actions on the list itself."""
+    if audit.status != AuditStatus.COMPLETED:
+        return False
+    fixes.lock_list(db, audit.client_organization_id)
+    db.refresh(match)
+    return True
 
 
 def _labels(db: Session, match: VulnerabilityMatch, audit: Audit) -> dict[str, str]:
@@ -386,9 +400,8 @@ def flag_software_change(
     matches = db.scalars(
         select(VulnerabilityMatch).where(VulnerabilityMatch.software_id == sw.id)
     ).all()
+    needs_review(db, matches, reason)
     for m in matches:
-        m.needs_review = True
-        m.needs_review_reason = reason
         _event(db, m, "software_changed", actor=actor, side="system", details=details)
     return len(matches)
 
@@ -753,6 +766,7 @@ def require_remediation(
     justification: str | None,
 ) -> Remediation:
     require_open(audit)
+    followed = _followed(db, audit, match)
     if match.status != VulnStatus.RISK_ASSESSED:
         raise _err("vuln.not_assessed")
     latest = latest_assessment(db, match.id)
@@ -824,6 +838,8 @@ def require_remediation(
         link=f"/app/audits/{audit.id}/vulnerabilities/{match.id}",
         actor_id=actor,
     )
+    if followed:
+        fixes.from_required(db, rem, match)
     return rem
 
 
@@ -836,9 +852,12 @@ def client_update(
     new_status: RemediationStatus,
     note: str,
     declared_fixed_at: datetime | None,
+    follow: bool = True,
 ) -> Remediation:
-    """Client progress: IN_PROGRESS or DECLARED_FIXED (a declaration, not a verification)."""
+    """Client progress: IN_PROGRESS or DECLARED_FIXED (a declaration, not a verification).
+    ``follow=False`` when the client's list itself is the caller."""
     require_open(audit)
+    followed = follow and _followed(db, audit, match)
     rem = db.scalar(select(Remediation).where(Remediation.match_id == match.id))
     if rem is None:
         raise _err("vuln.no_remediation")
@@ -902,7 +921,30 @@ def client_update(
         )
     else:
         raise _err("vuln.invalid_transition", current=match.status.value, target=new_status.value)
+    if followed:
+        done = new_status == RemediationStatus.DECLARED_FIXED
+        kind = FixUpdateKind.DONE if done else FixUpdateKind.PROGRESS
+        fixes.from_progress(db, match, kind, actor, note, rem.declared_fixed_at if done else None)
     return rem
+
+
+def take_back(
+    db: Session, match: VulnerabilityMatch, rem: Remediation, actor: uuid.UUID, note: str
+) -> None:
+    """Sprint 16: the client says in its list that the fix it declared is not in place."""
+    rem.status = RemediationStatus.IN_PROGRESS
+    rem.declared_fixed_at = None
+    rem.declared_by_user_id = None
+    _move(
+        db,
+        match,
+        VulnStatus.REMEDIATION_IN_PROGRESS,
+        "declaration_withdrawn",
+        actor=actor,
+        side="client",
+        note=note,
+    )
+    _lifecycle(db, match, "IN_PROGRESS", actor, "client", note)
 
 
 def retest(
@@ -918,6 +960,7 @@ def retest(
     document_ids: Sequence[uuid.UUID],
 ) -> VulnerabilityRetest:
     require_open(audit)
+    followed = _followed(db, audit, match)
     if match.status != VulnStatus.READY_FOR_RETEST:
         raise _err("vuln.not_ready_for_retest")
     if not note.strip():
@@ -937,6 +980,9 @@ def retest(
     if result == RetestResult.FIXED and technical_evidence_id is None and not docs:
         # Closing needs proof: a patch "installed" is not a verified fix.
         raise _err("vuln.retest_evidence_required", status.HTTP_422_UNPROCESSABLE_CONTENT)
+    if result == RetestResult.FIXED and followed and not docs:
+        # Sprint 16: what the audit collected before it ended showed the problem.
+        raise _err("client_fix.evidence_older", status.HTTP_422_UNPROCESSABLE_CONTENT)
     row = VulnerabilityRetest(
         organization_id=match.organization_id,
         match_id=match.id,
@@ -983,6 +1029,8 @@ def retest(
         _lifecycle(db, match, "REOPENED", actor, "provider", note, details)
     else:
         _event(db, match, "retest", actor=actor, side="provider", note=note, details=details)
+    if followed:
+        fixes.from_retest(db, audit, match, row)
     return row
 
 
@@ -1124,6 +1172,9 @@ def decide_exception(
     note: str,
 ) -> None:
     require_open(audit)
+    followed = _followed(db, audit, match)
+    if followed:
+        db.refresh(exc)
     if exc.status != ExceptionStatus.PENDING:
         raise _err("vuln.exception_not_pending")
     if exc.requested_by_user_id == actor:
@@ -1159,6 +1210,8 @@ def decide_exception(
             note,
             {"exception_id": str(exc.id), "exception_kind": exc.kind.value},
         )
+        if followed:
+            fixes.from_acceptance(db, match, exc, actor)
 
 
 def revoke_exception(
@@ -1169,15 +1222,20 @@ def revoke_exception(
     side: str,
     note: str,
 ) -> None:
+    audit = db.get(Audit, match.audit_id)
+    assert audit is not None
+    followed = _followed(db, audit, match)
+    if followed:
+        db.refresh(exc)
     if exc.status not in (ExceptionStatus.PENDING, ExceptionStatus.ACTIVE):
         raise _err("vuln.exception_not_active")
+    accepted = exc.kind == ExceptionKind.RISK_ACCEPTANCE and exc.status == ExceptionStatus.ACTIVE
     if not note.strip():
         raise _err("vuln.justification_required", status.HTTP_422_UNPROCESSABLE_CONTENT)
     exc.status = ExceptionStatus.REVOKED
     exc.closed_at = utcnow()
     exc.decision_note = note.strip()
-    match.needs_review = True
-    match.needs_review_reason = "exception_revoked"
+    needs_review(db, [match], "exception_revoked")
     _event(
         db,
         match,
@@ -1188,6 +1246,9 @@ def revoke_exception(
         details={"exception_id": str(exc.id)},
     )
     _reopen_accepted(db, match, actor, side, note, exc)
+    if followed and accepted:
+        # No name when the audit's team revoked it: the client's history names its own people.
+        fixes.from_acceptance_end(db, match, actor if side == "client" else None, side, note)
 
 
 def _reopen_accepted(
@@ -1212,20 +1273,30 @@ def exception_maintenance(db: Session, today: date | None = None) -> dict[str, i
     today = today or utcnow().date()
     expired = reminded = 0
     due = db.scalars(
-        select(VulnerabilityException).where(
+        select(VulnerabilityException)
+        .where(
             VulnerabilityException.status.in_([ExceptionStatus.ACTIVE, ExceptionStatus.PENDING]),
             VulnerabilityException.expires_on < today,
         )
+        .order_by(VulnerabilityException.organization_id, VulnerabilityException.id)
     ).all()
     for exc in due:
         match = db.get(VulnerabilityMatch, exc.match_id)
         assert match is not None
         audit = db.get(Audit, match.audit_id)
         assert audit is not None
+        entry = None
+        if _followed(db, audit, match):
+            db.refresh(exc)
+            if exc.status not in (ExceptionStatus.ACTIVE, ExceptionStatus.PENDING):
+                continue  # revoked or decided meanwhile
+            entry = fixes.followed(db, match.id)
+        accepted = (
+            exc.kind == ExceptionKind.RISK_ACCEPTANCE and exc.status == ExceptionStatus.ACTIVE
+        )
         exc.status = ExceptionStatus.EXPIRED
         exc.closed_at = utcnow()
-        match.needs_review = True
-        match.needs_review_reason = "exception_expired"
+        needs_review(db, [match], "exception_expired")
         _event(
             db,
             match,
@@ -1235,12 +1306,13 @@ def exception_maintenance(db: Session, today: date | None = None) -> dict[str, i
             details={"exception_id": str(exc.id), "expires_on": exc.expires_on.isoformat()},
         )
         _reopen_accepted(db, match, None, "system", "exception expired", exc)
-        recipients: list[User] = [
-            *notifications.org_users_with(
-                db, match.organization_id, Permission.VULN_EXCEPTION_APPROVE
-            ),
-            *notifications.team_users(db, audit.id, [TeamRole.LEAD_AUDITOR]),
-        ]
+        if entry is not None and accepted:
+            fixes.from_acceptance_end(db, match, None, "system", None)
+        recipients: list[User] = notifications.org_users_with(
+            db, match.organization_id, Permission.VULN_EXCEPTION_APPROVE
+        )
+        if audit.status not in TERMINAL_STATUSES:  # afterwards only the client can act
+            recipients += notifications.team_users(db, audit.id, [TeamRole.LEAD_AUDITOR])
         notifications.notify(
             db,
             recipients,
@@ -1248,7 +1320,9 @@ def exception_maintenance(db: Session, today: date | None = None) -> dict[str, i
             dedupe_key=f"vuln_exc_exp:{exc.id}",
             audit_id=audit.id,
             params=_labels(db, match, audit),
-            link=f"/app/audits/{audit.id}/vulnerabilities/{match.id}",
+            link=fixes.link(entry)
+            if entry
+            else f"/app/audits/{audit.id}/vulnerabilities/{match.id}",
         )
         expired += 1
     reviews = db.scalars(
@@ -1271,7 +1345,9 @@ def exception_maintenance(db: Session, today: date | None = None) -> dict[str, i
             dedupe_key=f"vuln_exc_rev:{exc.id}:{exc.next_review_on.isoformat()}",
             audit_id=audit.id,
             params=_labels(db, match, audit),
-            link=f"/app/audits/{audit.id}/vulnerabilities/exceptions",
+            link=fixes.link(entry)
+            if audit.status == AuditStatus.COMPLETED and (entry := fixes.followed(db, match.id))
+            else f"/app/audits/{audit.id}/vulnerabilities/exceptions",
         )
         _event(
             db,

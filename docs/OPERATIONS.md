@@ -2230,3 +2230,37 @@ rolled back. The results of this sprint are in `docs/sprints/SPRINT_15.md` §5.
 
 **CI.** `tests/test_encryption_concurrency.py` runs with the other concurrency suites. The E2E
 job also checks accessibility (axe) and fails on any violation of the page policy.
+
+## 36. Sprint 16 — a client's problems to fix across audits
+
+- **Migration.** Revision `0021`. Deploy order, unchanged: backup; `alembic upgrade head`
+  (migrator role); `python -m app.cli db-grants`; `db-integrity-baseline`; start the API, the
+  worker and beat, then the web. Rollback: `alembic downgrade 0020` drops the list
+  (`docs/DATABASE.md`).
+- **After the upgrade** the lists are empty. Audits completed from now on fill them. For the
+  earlier ones, a client administrator opens "To fix" and uses "Add to the list", audit by
+  audit. Until then, vulnerabilities of those audits work as before.
+- **Tell the audit teams:** a completed or cancelled audit no longer accepts changes, with a
+  few exceptions (`app/api/frozen.py`). Finish the review of findings before completing it.
+  An audit completed by mistake cannot be reopened, as before.
+- **Scheduled work:** `client-fixes-daily`, 05:41 UTC. It reminds the owner 7 days before a
+  due date and once after it, and tells the administrators what is late or has an owner who
+  can no longer act. Without an owner, the administrators get the reminder. Each reminder is
+  sent once.
+- **KEV.** When a CVE enters the list of exploited vulnerabilities, clients with an entry
+  still to fix are told once. Matches of completed audits are no longer marked "needs review".
+- **"A problem is missing from the list."** Check, in this order: the audit is completed, not
+  cancelled; the finding was confirmed (not only detected) or the vulnerability was confirmed;
+  it was not verified as fixed in the audit; for an audit completed before the upgrade,
+  somebody brought it in.
+- **"The same problem appears twice."** It is one entry only for the same asset and rule, or
+  the same asset, product and CVE. The same server registered as two assets gives two
+  entries; the platform does not merge them.
+- **"We fixed it and it is still open."** The client only declares. An audit team has to
+  verify: the original one (audit, "Technical audit", "From earlier audits"; for a vulnerability a
+  retest on its page), or the team of a running audit the entry was shared with.
+- **"The team cannot record Fixed."** It needs evidence of that audit or a scanned file of the
+  team, newer than the last time the problem was found. The client's file is not enough.
+- **Retention.** Files of an entry are kept at least until the problem is verified as fixed;
+  the period starts at the later of the audit's end and the verification.
+- **CI.** `tests/test_client_fix_concurrency.py` runs with the other concurrency suites.

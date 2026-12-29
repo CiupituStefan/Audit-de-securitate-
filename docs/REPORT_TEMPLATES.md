@@ -155,6 +155,14 @@ Long tables are split across PDF pages and the header row repeats. A test checks
   cases (plain PDF → `pdfa.not_compliant`; missing validator →
   `pdfa.validator_unavailable`).
 
+## Versions added since
+
+| Template | Version | Sprint | Change |
+|---|---|---|---|
+| technical | 3 | 16 | section "Problems from earlier audits": what the client showed to the audit and whether the team found it fixed, not fixed or did not verify it. Without such problems the section says so |
+
+Reports already generated keep the version they were made with.
+
 ## Adding or changing a template
 
 1. Add a new `(key, version + 1)` entry. Never edit a released entry.

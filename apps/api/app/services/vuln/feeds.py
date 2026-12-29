@@ -37,6 +37,7 @@ from app.models.vulnerability import (
     VulnerabilityMatch,
     VulnerabilityMatchEvent,
 )
+from app.services.fixes import following as fixes
 from app.services.vuln.cvss import CALCULATOR, select_metric
 from app.services.vuln.http import FeedClient, FeedError
 from app.services.vuln.nvd import (
@@ -47,6 +48,7 @@ from app.services.vuln.nvd import (
     parse_item,
     validate_envelope,
 )
+from app.services.vuln.review import needs_review
 
 logger = logging.getLogger("cyberaudit.vuln.feeds")
 
@@ -205,9 +207,8 @@ def _flag_matches(db: Session, vuln: Vulnerability, reason: str, details: dict[s
     matches = db.scalars(
         select(VulnerabilityMatch).where(VulnerabilityMatch.vulnerability_id == vuln.id)
     ).all()
+    needs_review(db, matches, reason)
     for match in matches:
-        match.needs_review = True
-        match.needs_review_reason = reason
         db.add(
             VulnerabilityMatchEvent(
                 match_id=match.id,
@@ -727,6 +728,7 @@ def _upsert_kev(
         )
         if not created:
             _flag_matches(db, vuln, "source_updated", {"field": "kev", "to": "listed"})
+            fixes.on_kev(db, vuln)
     else:
         _history(
             db, vuln, FeedSource.CISA_KEV, "kev_updated", {}, {"catalog_version": version}, run

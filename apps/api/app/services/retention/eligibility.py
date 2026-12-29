@@ -12,6 +12,8 @@ the single file at the moment it is deleted.
   was shared with must be closed, whoever ran it, and the period of each provider it was
   shared with must have passed. The current version of a document in use, and a version
   never shared, are left alone.
+* Proof of a fix in the client's list (Sprint 16) is kept while the problem is not
+  verified; the period starts when it is.
 """
 
 from __future__ import annotations
@@ -36,6 +38,7 @@ from app.core.retention import (
 from app.core.vuln import CLIENT_VISIBLE
 from app.models import (
     Audit,
+    ClientFix,
     Conversation,
     LibraryDocument,
     LibraryDocumentVersion,
@@ -107,6 +110,23 @@ def closed_on(audit: Audit) -> datetime | None:
     return audit.status_changed_at
 
 
+def _problem_closed(db: Session, rows: list[StoredFile]) -> dict[uuid.UUID, datetime | None]:
+    """For the proof of a fix: when the client's problem was verified, None while it is not."""
+    ids = {
+        r.id: r.owner_id
+        for r in rows
+        if isinstance(r, OperationFile) and r.owner_kind == FileOwnerKind.CLIENT_FIX
+    }
+    if not ids:
+        return {}
+    verified = dict(
+        db.execute(
+            select(ClientFix.id, ClientFix.verified_at).where(ClientFix.id.in_(set(ids.values())))
+        ).all()
+    )
+    return {file_id: verified.get(entry_id) for file_id, entry_id in ids.items()}
+
+
 def _due(base: datetime, period: int, promised: datetime | None) -> datetime:
     due = add_months(base, period)
     return max(due, promised) if promised is not None else due
@@ -148,11 +168,17 @@ def _of_audit(
     pairs = db.execute(stmt).all()
     held = holds.index(db, {a.client_organization_id for _, a in pairs})
     hidden = _hidden_from_client(db, kind, [r for r, _ in pairs]) if pairs else set()
+    problems = _problem_closed(db, [r for r, _ in pairs])
     out = []
     for row, audit in pairs:
         base = closed_on(audit)
         if base is None:
             continue
+        if row.id in problems:
+            verified = problems[row.id]
+            if verified is None:
+                continue
+            base = max(base, verified)
         due = _due(base, period, row.retain_until)
         if due > until:
             continue

@@ -66,6 +66,8 @@ export default async function MatchPage({ params }: PageProps<"/[locale]/app/aud
   const m = res.data;
   const isProvider = audit.viewer_side !== "client";
   const p = m.permissions;
+  // The conclusions of an ended audit are final; remediation continues (Sprint 16).
+  const ended = audit.status === "COMPLETED" || audit.status === "CANCELLED";
   const preview = isProvider && p.review && ["CONFIRMED", "RISK_ASSESSED"].includes(m.status) ? await load<RiskPreview>(`${base}/risk-preview`, locale) : null;
   const dt = (v: string | null) => (v ? format.dateTime(new Date(v), { dateStyle: "medium", timeStyle: "short" }) : "—");
   const d = (v: string | null) => (v ? format.dateTime(new Date(v), { dateStyle: "medium" }) : "—");
@@ -161,7 +163,7 @@ export default async function MatchPage({ params }: PageProps<"/[locale]/app/aud
         </Card>
       </div>
 
-      {isProvider && p.review ? (
+      {isProvider && p.review && !ended ? (
         <Card>
           <CardHeader>
             <CardTitle>{t("reviewTitle")}</CardTitle>
@@ -264,7 +266,7 @@ export default async function MatchPage({ params }: PageProps<"/[locale]/app/aud
                   <li key={i}>{why(j)}</li>
                 ))}
               </ul>
-              {audit.status !== "COMPLETED" ? <AssessAction auditId={audit.id} matchId={m.id} /> : null}
+              {!ended ? <AssessAction auditId={audit.id} matchId={m.id} /> : null}
             </div>
           ) : null}
         </CardContent>

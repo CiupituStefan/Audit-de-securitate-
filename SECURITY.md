@@ -1062,3 +1062,32 @@ PASS.
   without a limit (`DELETE /auth/sso/link`); it has one now. The whole E2E suite runs with
   the enforced policy and fails on any violation.
 - **Residual risks:** R82–R85.
+
+## Sprint 16 — ended audits, a client's problems to fix
+
+- **An ended audit is frozen (R86 repaired).** One dependency on every audit router refuses
+  writes after completion or cancellation. `tests/test_frozen_audits.py` calls every write
+  endpoint of an ended audit and fails for one that is neither refused nor on the reviewed
+  list of exceptions.
+- **The client only declares.** No request of the client's API has a field for a severity, a
+  verification or the status "verified". `client_fix_guard` accepts VERIFIED only when the
+  latest verification says so, and reopening it only after an audit's result.
+- **"Fixed" needs evidence of the team:** technical evidence of that audit, not rejected and
+  not disposed of, or a file uploaded by the team and found clean, newer than the last time
+  the problem was found. A scan that does not see a problem changes nothing.
+- **One audit firm never sees another's work by itself.** A team sees the problems of its own
+  audit and what a client administrator shared with it. It is not told the other firm, audit,
+  note or file, and the original team is not told that another audit found or verified the
+  problem. Its view is rebuilt from the steps it may know, not read from the entry.
+- **After an audit** its team keeps what it saw of the shared entries on that day.
+- **Raw evidence** stays in its audit; the client sees only how many pieces were used.
+- **Files** are scanned before anybody can open them. Another team sees them only while the
+  entry is shared with its running audit.
+- **Permissions** (server side): `client_fix:read`, `client_fix:work`, `client_fix:manage` for
+  the client; verifying takes `finding:review` in that audit. Other tenants and platform
+  administrators do not reach the lists. An SSO session sees only its own organisation.
+- **Isolation.** Composite foreign keys tie entries, occurrences, verifications and shares to
+  one organisation and one audit.
+- **History** is append-only (trigger and database role). The audit log records the action and
+  the entry's number, never the texts.
+- **Residual risks:** R87–R90.

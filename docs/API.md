@@ -1043,3 +1043,57 @@ Other changes:
 
 `DELETE /auth/sso/link` now uses the sensitive rate limit (429 + `Retry-After`). There is no
 endpoint for replacing the encryption key; it is a command on the server.
+
+## Sprint 16 — a client's problems to fix across audits
+
+Full description: `docs/sprints/SPRINT_16.md`.
+
+**The client's list** (`/organizations/{org_id}/client-fixes`; `client_fix:read`: every
+member of the client; `client_fix:work`: `client_admin`, and `client_user` for the entries
+they own; `client_fix:manage`: `client_admin`; 404 for non-members). Writes carry the entry's
+`version`; an outdated one gets 409.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/` | entries, audits to bring in, running audits (the last two for administrators) |
+| GET | `/record?locale=ro\|en` | the list as an HTML file |
+| POST | `/import` | manage; `{audit_id}` → `{count}`; a completed audit of this client |
+| POST | `/share` | manage; `{audit_id, entry_ids}` → `{count}`; a running audit of this client |
+| GET | `/{id}` | the entry with every audit that found it, updates, verifications, files, shares, history |
+| PATCH | `/{id}` | manage; `{version, owner_user_id?, plan?, due_date?, client_risk_id?}`; only the fields sent change |
+| POST | `/{id}/updates` | the owner or manage; `{version, kind, body, proposed_due_date?}`; kinds `progress`, `due_date`, `done`, `reopen` |
+| POST | `/{id}/updates/{update_id}/decision` | manage; `{version, decision: apply\|decline, note?}` |
+| POST | `/{id}/files` | the owner or manage; multipart `file`; scanned |
+| GET | `/{id}/files/{file_id}/download` | clean files only |
+| POST | `/{id}/shares/{share_id}/withdraw` | manage; until the team records a verification |
+
+No field sets a severity, a verification or the status "verified" (unknown fields: 422).
+
+**The audit's team** (404 for the client)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/audits/{id}/client-fixes` | what the client shared and, once completed, this audit's own problems; another firm is not named |
+| GET | `/audits/{id}/client-fixes/before-completion` | problems that stay unfixed, shared ones not verified |
+| POST | `/audits/{id}/client-fixes/{entry_id}/files` | `finding:review`; a file of the team, shown to the client |
+| GET | `/audits/{id}/client-fixes/{entry_id}/files/{file_id}/download` | while the entry is visible to this audit |
+| POST | `/audits/{id}/client-fixes/{entry_id}/verifications` | `finding:review`; `{result: FIXED\|NOT_FIXED\|NOT_VERIFIED, note, evidence_ids, file_ids}`. `FIXED` needs evidence of this audit or a file of the team, newer than the last time the problem was found |
+
+Other changes:
+
+- **every write inside a completed or cancelled audit answers 409 `audit.closed`**, except the
+  short list in `app/api/frozen.py` (remediation, retest and exceptions of vulnerabilities;
+  reports; safety stops; read receipts; integrity check; verifications of this list). Until
+  now a finding could still be reviewed;
+- findings of an ended audit have an empty `allowed_transitions`;
+- in a completed audit a retest with the result `FIXED` needs a scanned document or evidence
+  newer than the audit's end (422 `client_fix.evidence_older`);
+- completing an audit fills the client's list in the same transaction;
+- results sent by an agent after the end of the audit are kept as incomplete evidence and
+  create no finding; the task is blocked with the reason `audit_closed`;
+- dashboards gain `client_fixes_open`, `client_fixes_high`, `client_fixes_overdue` and
+  `client_fixes_declared`. Vulnerabilities in the list are no longer counted among
+  `open_remediations` and `overdue_remediations` of client members;
+- notification kinds `client_fixes_received`, `client_fix_assigned`, `client_fix_due`,
+  `client_fix_update`, `client_fix_owner_missing`, `client_fixes_shared`,
+  `client_fix_checked`, `client_fix_kev` and `client_fix_ready`.

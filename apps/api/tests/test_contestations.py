@@ -636,7 +636,8 @@ def test_report_gate_section_and_closed_window(cts: Cts, db: Session) -> None:
     rid = new_report(rp)
     v = generate(rp, rid)
     vid = v["id"]
-    assert v["template_version"] == 2
+    # Version 3 (Sprint 16) added the problems shared from earlier audits.
+    assert v["template_version"] == 3
     assert act(rp, e.lead, rid, vid, "submit").status_code == 200
     decide_all(rp, rid, vid)
     assert act(rp, e.lead, rid, vid, "complete_review").status_code == 200
@@ -666,7 +667,7 @@ def test_report_gate_section_and_closed_window(cts: Cts, db: Session) -> None:
     assert "INTERNAL" not in row.snapshot
     assert e.lead.user.email not in str(data["contestations"])
     for lang in ("ro", "en"):
-        for key in (("technical", 2), ("executive", 2)):
+        for key in (("technical", 2), ("technical", 3), ("executive", 2)):
             template = rtpl.TEMPLATES[key]
             doc = rtpl.build(template, _ctx(data, lang, True), template.section_keys())
             html = render_html(doc).decode()

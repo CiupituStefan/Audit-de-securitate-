@@ -38,14 +38,17 @@ export function TechnicalNav({ isPlatformAdmin }: { isPlatformAdmin: boolean }) 
 }
 
 /** Sub-navigation inside an audit's technical tab. */
+/* `showEvidence`: the audit team's side, which also has the problems of earlier audits. */
 export function AuditTechnicalNav({ auditId, showEvidence }: { auditId: string; showEvidence: boolean }) {
   const t = useTranslations("Technical");
+  const tf = useTranslations("ClientFixes");
   const pathname = usePathname();
   const base = `/app/audits/${auditId}/technical`;
   const items = [
     { href: base, label: t("tasks") },
     ...(showEvidence ? [{ href: `${base}/evidence`, label: t("evidenceTitle") }] : []),
     { href: `${base}/findings`, label: t("findingsTitle") },
+    ...(showEvidence ? [{ href: `${base}/earlier`, label: tf("earlierNav") }] : []),
     { href: `${base}/inventory`, label: t("inventoryTitle") },
   ];
   return (

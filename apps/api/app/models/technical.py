@@ -311,6 +311,7 @@ class TechnicalFinding(UUIDPrimaryKey, Timestamps, Base):
     __tablename__ = "technical_findings"
     __table_args__ = (
         UniqueConstraint("audit_id", "fingerprint", name="uq_finding_audit_fingerprint"),
+        UniqueConstraint("id", "audit_id", "organization_id", name="uq_finding_id_audit_org"),
         Index("ix_technical_findings_audit_status", "audit_id", "status"),
     )
 

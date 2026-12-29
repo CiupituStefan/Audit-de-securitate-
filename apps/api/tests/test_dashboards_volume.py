@@ -3,7 +3,8 @@
 * Always: the number of queries does not grow with the number of audits, and the figures
   are the right ones.
 * On request: response times at the declared volume (200 audits, 20 000 tasks and
-  findings, 5 000 client risks), all for one lead and one client, which is the worst case.
+  findings, 5 000 client risks, 5 000 problems to fix), all for one lead and one client,
+  which is the worst case.
 
       CA_RUN_VOLUME=1 pytest tests/test_dashboards_volume.py -s --no-cov
 
@@ -26,6 +27,7 @@ from sqlalchemy import Connection, event, insert, text
 from sqlalchemy.orm import Session
 
 from app.core.audit_domain import AssetSource, AssetType, AuditStatus, Criticality, TeamRole
+from app.core.client_fixes import FixKind, FixStatus
 from app.core.contestations import ContestStatus, Grounds, TargetKind
 from app.core.library import Classification, DocStatus, DocType
 from app.core.operations import RemediationLifecycle, RequestKind, TaskPriority, TaskStatus
@@ -47,6 +49,8 @@ from app.models import (
     AuditRisk,
     AuditTask,
     AuditTeamMember,
+    ClientFix,
+    ClientFixOccurrence,
     ClientRisk,
     ClientRiskAssessment,
     DocumentRequest,
@@ -117,10 +121,12 @@ def fill(
             for k in range(per)
         ],
     )
+    findings = [(uuid.uuid4(), a, k) for a in aids for k in range(per)]
     add(
         TechnicalFinding,
         [
             {
+                "id": f,
                 "audit_id": a,
                 "organization_id": client,
                 "target": "10.0.0.1",
@@ -135,8 +141,43 @@ def fill(
                 "first_seen_at": now,
                 "last_seen_at": now,
             }
-            for a in aids
-            for k in range(per)
+            for f, a, k in findings
+        ],
+    )
+    # Sprint 16: every confirmed finding is also an entry of the client's list.
+    severities = [Severity.LOW, Severity.MEDIUM, Severity.HIGH, Severity.CRITICAL]
+    fixes = [(uuid.uuid4(), f, a, k // 2) for f, a, k in findings if k % 2 == 0]
+    add(
+        ClientFix,
+        [
+            {
+                "id": x,
+                "organization_id": client,
+                "number": n.start * len(fixes) // len(n) + i + 1,
+                "kind": FixKind.FINDING,
+                "identity": f"{x.hex}{x.hex}",
+                "title": f"Problem {k}",
+                "rule_id": "synthetic",
+                "target": "10.0.0.1",
+                "status": FixStatus.OPEN,
+                "due_date": today - timedelta(days=1),
+            }
+            for i, (x, _, _, k) in enumerate(fixes)
+        ],
+    )
+    add(
+        ClientFixOccurrence,
+        [
+            {
+                "client_fix_id": x,
+                "organization_id": client,
+                "audit_id": a,
+                "finding_id": f,
+                "severity": severities[k % 4],
+                "left_as": FixStatus.OPEN,
+                "concluded_at": now,
+            }
+            for x, f, a, k in fixes
         ],
     )
     asset, software = uuid.uuid4(), uuid.uuid4()
@@ -415,6 +456,9 @@ def test_the_figures_are_right(  # type: ignore[no-untyped-def]
     assert (client["audits"], client["overdue_remediations"]) == (3, 6)
     assert (client["client_risks_open"], client["client_risks_high"]) == (30, 12)
     assert client["client_risks_overdue"] == 30
+    # 10 problems each: low, medium, high, critical, low, ... = 4 above medium.
+    assert (client["client_fixes_open"], client["client_fixes_high"]) == (30, 12)
+    assert (client["client_fixes_overdue"], client["client_fixes_declared"]) == (30, 0)
     assert client["documents_to_review"] == 3
 
     rows = read(people, "client", db)["items"]["audits"]

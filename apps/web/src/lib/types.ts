@@ -493,6 +493,16 @@ export const NOTIFICATION_KINDS = [
   "client_risks_shared",
   "risk_acceptance_expiring",
   "risk_acceptance_expired",
+  // Sprint 16 — a client's problems to fix across audits
+  "client_fixes_received",
+  "client_fix_assigned",
+  "client_fix_due",
+  "client_fix_update",
+  "client_fix_owner_missing",
+  "client_fixes_shared",
+  "client_fix_checked",
+  "client_fix_kev",
+  "client_fix_ready",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

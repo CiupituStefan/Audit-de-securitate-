@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import DB, Ctx, CurrentAuth
 from app.api.ratelimit import DownloadLimit, UploadLimit, WriteLimit
-from app.core.audit_domain import DocumentScanStatus
+from app.core.audit_domain import AuditStatus, DocumentScanStatus
 from app.core.errors import AppError, not_found
 from app.core.operations import (
     TASK_TERMINAL,
@@ -80,6 +80,7 @@ from app.schemas.operations import (
 from app.services import audits as svc
 from app.services import notifications
 from app.services.engagement_access import AuditAccess, active_role_in, load_audit_access
+from app.services.fixes import following as fixes
 from app.services.operations import calendar as cal
 from app.services.operations import files as op_files
 from app.services.operations import remediation as rem_ops
@@ -1247,6 +1248,10 @@ def _remediation(
     )
     if match is None or (_client_view(access) and match.status not in CLIENT_VISIBLE):
         raise not_found()
+    if access.audit.status == AuditStatus.COMPLETED:
+        # Sprint 16: the client's list records the same facts; its lock comes first.
+        fixes.lock_list(db, access.audit.client_organization_id)
+        db.refresh(match)
     rem = db.scalar(select(Remediation).where(Remediation.match_id == match.id).with_for_update())
     if rem is None:
         raise not_found()

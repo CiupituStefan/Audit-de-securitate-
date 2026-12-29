@@ -789,8 +789,6 @@ declarations and "same risk" marks are lost.
 
 ## Changes in revision `0020` (Sprint 15)
 
-Alembic head: **`0020`**.
-
 No table or column changes. The function `sso_guard` is replaced: a new ciphertext in
 `sso_connections.client_secret_encrypted` is accepted only when the statement runs as the
 table owner, the transaction has set `cyberaudit.reencrypt = 'on'` and nothing else in the
@@ -799,3 +797,32 @@ migration (`python -m app.cli db-integrity-baseline`), as after any change to a 
 
 **Downgrade to `0019`** restores the earlier function. Values already encrypted with a new
 key stay valid with that key.
+
+## Changes in revision `0021` (Sprint 16)
+
+Alembic head: **`0021`**.
+
+| Object | Purpose |
+|---|---|
+| `client_fixes` | the client's list. `number` is unique per organisation (`REM-nnn`); `identity` recognises the same problem; status OPEN, IN_PROGRESS, DECLARED_FIXED, ACCEPTED or VERIFIED; owner, plan, due date; optional link to a `client_risks` row; `version` for optimistic locking |
+| `client_fix_occurrences` | one audit found the problem: the finding or the match, severity, CVSS and KEV then. One per finding and per match; append-only |
+| `client_fix_updates` | progress, proposed dates, declarations; at most one open date proposal per entry |
+| `client_fix_verifications` | what an audit team checked: result, note, the evidence relied on; append-only |
+| `client_fix_shares` | entries shown to an audit. `seen` keeps what the team saw when the audit ended |
+| `client_fix_events` | history; append-only |
+
+`technical_findings` and `vulnerability_matches` gain a unique constraint on
+`(id, audit_id, organization_id)`, so that an occurrence can only point to a row of the same
+audit and client. Files use `operation_files` with the owner kind `client_fix`.
+
+The trigger `client_fix_guard` refuses DELETE and TRUNCATE, freezes the identity of an entry,
+accepts VERIFIED only when the latest verification says FIXED, reopens a verified entry only
+after a NOT_FIXED verification or a newer occurrence, and accepts ACCEPTED only with an
+active approved acceptance. Role classes: occurrences, verifications and events are
+APPEND_ONLY; the other three NO_DELETE. Record the integrity baseline again after the
+migration.
+
+**Downgrade to `0020`** drops the list with its history, and the database rows of its files
+(the stored objects stay until removed by hand). The audits stay complete, and a client
+administrator can bring them in again after an upgrade, but plans, progress, declarations and
+verifications of findings are lost. Retests and remediations of vulnerabilities stay.

@@ -25,6 +25,7 @@ from app.schemas.audits import OrgRef, UserRef
 from app.services import contestations, testing_gate
 from app.services.audit import Outcome, record_event
 from app.services.engagement_access import AuditAccess
+from app.services.fixes import following as fixes
 from app.services.risks import following
 
 # Provider roles that can lead or be responsible for an audit.
@@ -172,6 +173,7 @@ def apply_transition(
         # Sprint 14: the client's list takes in what the audit concluded, or nothing at
         # all: the same transaction.
         following.on_audit_end(db, audit)
+        fixes.on_audit_end(db, audit)  # Sprint 16: and what is still to be fixed
     log_audit_event(
         db,
         access,

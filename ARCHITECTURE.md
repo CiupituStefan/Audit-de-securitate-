@@ -452,3 +452,25 @@ Full description: `docs/sprints/SPRINT_15.md`.
 - **Accessibility.** `tests/e2e/a11y.ts` follows the links a signed-in person can reach and
   runs axe on one page of each kind, in both languages. A new page is checked as soon as
   something links to it.
+
+## Sprint 16 — a client's problems to fix across audits
+
+Full description: `docs/sprints/SPRINT_16.md`.
+
+- **An ended audit does not change.** `app/api/frozen.py` is a dependency on every router
+  with `/audits/{audit_id}` in its paths. It refuses writes to a completed or cancelled audit
+  (409 `audit.closed`), except those on a short list with a reason for each. It holds the
+  audit's row in share mode, so a change either finishes before the completion or sees it.
+- **Core.** `app/core/client_fixes.py`: statuses, what enters the list, the identity of a
+  vulnerability, `replay` (a status rebuilt from chosen steps). The web mirror is
+  `src/lib/client-fix.ts`.
+- **Services.** `app/services/fixes/following.py`: intake, work between audits, sharing,
+  verification, reminders, KEV. `record.py`: the HTML record.
+- **Two records, one truth.** For a vulnerability the remediation row of the audit and the
+  entry are written in the same transaction, whichever page was used (`from_*` hooks and
+  `_mirror`). Findings and their audits are never written.
+- **What a team sees** is not the entry but a view rebuilt from the steps it may know: its
+  own audit's problems until another audit finds them again, and what was shared. It is
+  stored in the share (`seen`) when the audit ends.
+- **Locks.** The client's advisory lock for this list comes first, then audit rows, then
+  entries and matches.

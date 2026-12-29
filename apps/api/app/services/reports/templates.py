@@ -1276,6 +1276,45 @@ def _contest_change(c: Context, change: dict[str, Any] | None) -> str:
     return text
 
 
+def sec_earlier_problems(c: Context) -> list[Block]:
+    """Sprint 16: problems of earlier audits the client asked this one to check (technical
+    v3). The result is this audit's; the severity is the earlier audit's."""
+    items: list[dict[str, Any]] = c.snapshot.get("earlier_problems") or []
+    blocks: list[Block] = [h(1, c.t("sec.earlier_problems")), p(c.t("earlier.disclaimer"))]
+    if not items:
+        return [*blocks, p(c.t("earlier.none"))]
+    head = [
+        c.t("col.id"),
+        c.t("earlier.col.problem"),
+        c.t("earlier.col.severity"),
+        c.t("earlier.col.result"),
+        c.t("earlier.col.on"),
+    ]
+    rows = [
+        [
+            i["reference"],
+            f"{i['title']} — {i['target']}",
+            c.t(f"earlier.severity.{i['severity'] or 'none'}"),
+            c.t(f"earlier.result.{i['result'] or 'none'}"),
+            (i["checked_at"] or "")[:10] or c.t("none"),
+        ]
+        for i in items
+    ]
+    blocks.append(table(head, rows))
+    for i in items:
+        if i["note"]:
+            blocks += [
+                h(2, i["reference"]),
+                kv(
+                    [
+                        (c.t("earlier.note"), i["note"]),
+                        (c.t("earlier.evidence"), str(i["evidence"])),
+                    ]
+                ),
+            ]
+    return blocks
+
+
 def sec_contestation_count(c: Context) -> list[Block]:
     """Sprint 11: the executive summary gives only the number (executive v2)."""
     items: list[dict[str, Any]] = c.snapshot.get("contestations") or []
@@ -1463,13 +1502,16 @@ TEMPLATES[("risk_register", 3)] = _with_section(
 TEMPLATES[("technical", 2)] = _with_section(
     TEMPLATES[("technical", 1)], 2, "remediation", "contestations", sec_contestations
 )
+TEMPLATES[("technical", 3)] = _with_section(
+    TEMPLATES[("technical", 2)], 3, "contestations", "earlier_problems", sec_earlier_problems
+)
 TEMPLATES[("executive", 2)] = _with_section(
     TEMPLATES[("executive", 1)], 2, "deficiencies", "contestations", sec_contestation_count
 )
 
 CURRENT_TEMPLATE: dict[ReportKind, tuple[str, int]] = {
     ReportKind.EXECUTIVE: ("executive", 2),
-    ReportKind.TECHNICAL: ("technical", 2),
+    ReportKind.TECHNICAL: ("technical", 3),
     ReportKind.COMPLIANCE: ("compliance", 4),
     ReportKind.EVIDENCE_ANNEX: ("evidence_annex", 1),
     ReportKind.RISK_REGISTER: ("risk_register", 3),

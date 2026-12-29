@@ -34,6 +34,8 @@ export default async function EvidencePage({ params }: PageProps<"/[locale]/app/
   if (!result.ok) return <Alert variant="error">{ta("loadError")}</Alert>;
   const audit = result.data;
   const isProvider = audit.viewer_side !== "client";
+  // An ended audit does not change (Sprint 16); the API refuses it as well.
+  const ended = audit.status === "COMPLETED" || audit.status === "CANCELLED";
   const res = isProvider ? await load<Evidence[]>(`/audits/${audit.id}/technical/evidence`, locale) : null;
   const when = (v: string) => format.dateTime(new Date(v), { dateStyle: "short", timeStyle: "medium" });
   return (
@@ -86,7 +88,7 @@ export default async function EvidencePage({ params }: PageProps<"/[locale]/app/
                     </Link>
                   </div>
                   <div className="shrink-0 lg:w-80">
-                    <EvidenceActions auditId={audit.id} evidenceId={e.id} disposedAt={e.disposed_at ?? null} canReview={audit.permissions.review_findings} />
+                    <EvidenceActions auditId={audit.id} evidenceId={e.id} disposedAt={e.disposed_at ?? null} canReview={audit.permissions.review_findings && !ended} />
                   </div>
                 </CardContent>
               </Card>

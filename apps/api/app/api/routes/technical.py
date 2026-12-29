@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import DB, Ctx, CurrentAuth, PlatformAdmin
 from app.api.ratelimit import AdminLimit, DownloadLimit, SensitiveLimit, WriteLimit
+from app.core.audit_domain import TERMINAL_STATUSES
 from app.core.config import get_settings
 from app.core.contestations import TargetKind
 from app.core.errors import AppError, not_found
@@ -636,7 +637,10 @@ def _finding_out(
                 reviewed_by=refs.get(f.reviewed_by_user_id) if f.reviewed_by_user_id else None,
                 reviewed_at=f.reviewed_at,
                 review_note=f.review_note,
-                allowed_transitions=sorted(FINDING_TRANSITIONS.get(f.status, frozenset())),
+                # The conclusions of an ended audit are final (Sprint 16).
+                allowed_transitions=[]
+                if access.audit.status in TERMINAL_STATUSES
+                else sorted(FINDING_TRANSITIONS.get(f.status, frozenset())),
                 contestation_id=states[f.id].open_id,
                 contestation_label=states[f.id].open_label,
                 can_contest=states[f.id].can_contest,

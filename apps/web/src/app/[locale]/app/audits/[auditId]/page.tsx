@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations, setRequestLocale } from "next-intl/server";
 import { load, loadAudit } from "@/lib/audit-data";
+import type { FixesBeforeCompletion } from "@/lib/client-fix";
 import type { BeforeCompletion } from "@/lib/client-risk";
 import type { GateResult, HistoryItem } from "@/lib/types";
 import { AuditHeader } from "@/components/audits/audit-header";
@@ -9,6 +10,7 @@ import { AuditProgress } from "@/components/audits/audit-progress";
 import { GatePanel } from "@/components/audits/gate-panel";
 import { HistoryList } from "@/components/audits/history-list";
 import { TransitionActions } from "@/components/audits/transition-actions";
+import { FixesBeforeCompletionList } from "@/components/fixes/earlier-problems";
 import { BeforeCompletionList } from "@/components/risks/carried-risks";
 import { Alert } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,13 +33,13 @@ export default async function AuditOverviewPage({ params }: PageProps<"/[locale]
   if (!result.ok && result.status === 404) notFound();
   if (!result.ok) return <Alert variant="error">{ta("loadError")}</Alert>;
   const audit = result.data;
-  const [history, gate, before] = await Promise.all([
+  const ending = audit.status === "REVIEW" && audit.viewer_side !== "client";
+  const [history, gate, before, fixes] = await Promise.all([
     load<HistoryItem[]>(`/audits/${audit.id}/history?limit=50`, locale),
     load<GateResult>(`/audits/${audit.id}/active-testing-eligibility`, locale),
     // Sprint 14: what stays open, read before the audit is completed.
-    audit.status === "REVIEW" && audit.viewer_side !== "client"
-      ? load<BeforeCompletion>(`/audits/${audit.id}/risk-register/before-completion`, locale)
-      : Promise.resolve(null),
+    ending ? load<BeforeCompletion>(`/audits/${audit.id}/risk-register/before-completion`, locale) : Promise.resolve(null),
+    ending ? load<FixesBeforeCompletion>(`/audits/${audit.id}/client-fixes/before-completion`, locale) : Promise.resolve(null),
   ]);
   const date = (v: string | null) => (v ? format.dateTime(new Date(v), { dateStyle: "medium" }) : "—");
 
@@ -97,6 +99,7 @@ export default async function AuditOverviewPage({ params }: PageProps<"/[locale]
                 {audit.status === "REVIEW" && !audit.permissions.review ? (
                   <Alert variant="info">{t("reviewerRequired")}</Alert>
                 ) : null}
+                {fixes?.ok ? <FixesBeforeCompletionList auditId={audit.id} data={fixes.data} /> : null}
                 {before?.ok ? <BeforeCompletionList auditId={audit.id} data={before.data} /> : null}
                 <TransitionActions auditId={audit.id} allowed={audit.allowed_transitions} />
               </CardContent>

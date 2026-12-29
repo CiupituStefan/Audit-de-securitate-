@@ -4,6 +4,44 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.16.0] — 2026-12-29 — Sprint 16: following findings and vulnerabilities after an audit
+
+### Added
+- Migration `0021`: the client's list of problems to fix (`REM-nnn`), occurrences per audit,
+  updates, verifications, shares, append-only events; the trigger `client_fix_guard`.
+- When an audit is completed, its confirmed problems that are not verified as fixed enter the
+  client's list. A client administrator brings in the audits completed before. The same
+  problem (same asset and rule, or same asset, product and CVE) is one entry.
+- Owner, plan, due date, progress, proposed dates and scanned files for findings and
+  vulnerabilities. The client declares a fix ("not verified"); it cannot verify, close or
+  change a severity.
+- Verification with evidence by the original team after its audit, and by the team of a
+  running audit the client shared the entry with. A later audit that confirms the problem
+  reopens the entry.
+- A client is told once when a CVE it still has to fix enters KEV; the entry shows the CVSS
+  score then and now.
+- Web (RO/EN): the page "To fix" for client members, "From earlier audits" in the technical
+  part of an audit, the problems that stay unfixed shown before an audit is completed.
+- Technical report, template version 3: problems from earlier audits. The client's list as an
+  HTML record.
+- Nine notification kinds, four client dashboard counters, daily reminders
+  (`client-fixes-daily`).
+- Tests: `test_frozen_audits.py`, `test_client_fixes.py`, `test_client_fix_concurrency.py` (in
+  CI), Vitest, E2E `client-fixes.spec.ts`.
+
+### Changed
+- **Every write inside a completed or cancelled audit is refused** (409), except a short,
+  justified list: remediation, retests and exceptions of vulnerabilities, reports, safety
+  stops, read receipts.
+- In a completed audit a retest with the result "fixed" needs evidence newer than the audit.
+- Reminders about an expired exception or a late remediation of a completed audit go to the
+  client, with a link to the page where something can be done.
+
+### Fixed
+- After completion a technical finding could still be rejected or its severity lowered (R86).
+- Matches of completed audits were marked "needs review", although no decision was possible
+  there any more.
+
 ## [0.15.0] — 2026-12-27 — Sprint 15: declared security gaps of the web application
 
 ### Added

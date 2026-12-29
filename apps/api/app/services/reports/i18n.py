@@ -452,6 +452,46 @@ TEXT: dict[str, dict[str, str]] = {
         "{low} scăzute.",
         "en": "Open risks: {critical} critical, {high} high, {medium} medium, {low} low.",
     },
+    # Sprint 16: problems of earlier audits, verified by this one
+    "sec.earlier_problems": {
+        "ro": "Probleme din audituri anterioare",
+        "en": "Problems from earlier audits",
+    },
+    "earlier.disclaimer": {
+        "ro": "Clientul a arătat acestui audit probleme constatate în audituri anterioare. "
+        "Severitatea este cea stabilită atunci; rezultatul verificării este al acestui audit.",
+        "en": "The client showed this audit problems found in earlier audits. The severity is "
+        "the one set then; the result of the verification is this audit's.",
+    },
+    "earlier.none": {
+        "ro": "Clientul nu a arătat acestui audit nicio problemă anterioară.",
+        "en": "The client showed this audit no earlier problem.",
+    },
+    "earlier.col.problem": {"ro": "Problemă", "en": "Problem"},
+    "earlier.col.severity": {"ro": "Severitate la constatare", "en": "Severity when found"},
+    "earlier.col.result": {"ro": "Rezultatul verificării", "en": "Verification result"},
+    "earlier.col.on": {"ro": "Verificată la", "en": "Verified on"},
+    "earlier.note": {"ro": "Observații", "en": "Notes"},
+    "earlier.evidence": {"ro": "Dovezi înregistrate", "en": "Evidence recorded"},
+    "earlier.result.FIXED": {
+        "ro": "remediată, verificat cu dovezi",
+        "en": "fixed, verified with evidence",
+    },
+    "earlier.result.NOT_FIXED": {"ro": "neremediată", "en": "not fixed"},
+    "earlier.result.NOT_VERIFIED": {
+        "ro": "nu a putut fi verificată",
+        "en": "could not be verified",
+    },
+    "earlier.result.none": {
+        "ro": "neverificată în acest audit",
+        "en": "not verified in this audit",
+    },
+    "earlier.severity.critical": {"ro": "critică", "en": "critical"},
+    "earlier.severity.high": {"ro": "ridicată", "en": "high"},
+    "earlier.severity.medium": {"ro": "medie", "en": "medium"},
+    "earlier.severity.low": {"ro": "scăzută", "en": "low"},
+    "earlier.severity.info": {"ro": "informativă", "en": "informational"},
+    "earlier.severity.none": {"ro": "neevaluată", "en": "not assessed"},
     # Sprint 11: contestations of findings
     "sec.contestations": {"ro": "Contestații", "en": "Contestations"},
     "contest.disclaimer": {

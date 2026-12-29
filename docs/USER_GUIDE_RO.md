@@ -183,6 +183,36 @@ anterioare”. „Preia în acest audit” creează un risc neevaluat, pe care �
 metodologia auditului. Înainte de finalizare, pagina auditului arată ce riscuri rămân
 deschise și ce nu ați preluat; lista informează, nu blochează.
 
+### De remediat: problemele tehnice, de la un audit la altul (meniul „De remediat”)
+
+Pentru membrii organizației client.
+
+- **Ce conține.** Când un audit se încheie, constatările tehnice și vulnerabilitățile
+  confirmate și neremediate intră în lista organizației, cu un număr propriu (`REM-001`).
+  Pentru auditurile încheiate mai demult, administratorul organizației folosește „Adaugă în
+  listă”. Aceeași problemă, găsită de două audituri, apare o singură dată.
+- **Responsabil, plan și termen.** Le stabilește administratorul. Responsabilul consemnează
+  progresul, propune un termen nou, încarcă fișiere și declară problema remediată.
+- **„Declarată remediată, neverificată”** înseamnă că organizația spune asta. Doar o echipă
+  de audit, cu dovezi, consemnează „remediere verificată”. Severitatea nu o puteți schimba.
+- **Pentru vulnerabilități**, pagina din audit funcționează în continuare; ce scrieți acolo
+  apare și în listă, și invers. Tot acolo se cere acceptarea temporară a unei vulnerabilități.
+  Când acceptarea expiră, problema redevine deschisă.
+- **Exploatată în practică.** Dacă o vulnerabilitate din listă intră pe lista celor exploatate
+  (CISA KEV), administratorii și responsabilul primesc un mesaj. Prioritatea și termenul nu se
+  schimbă singure.
+- **Următorul audit.** Administratorul bifează problemele, alege auditul și apasă „Arată
+  probleme”. Echipa vede planul, ce ați declarat și fișierele. O problemă poate fi retrasă
+  până când echipa o verifică. Un audit care nu găsește din nou problema nu o închide.
+- **„Descarcă lista”** salvează lista ca fișier HTML.
+
+Pentru echipa de audit: problemele arătate de client apar în audit la „Audit tehnic” → „Din
+audituri anterioare”. Pentru fiecare consemnați „Remediată” (cu dovezi ale acestui audit sau
+un fișier al echipei), „Neremediată” sau „Nu s-a putut verifica”. După încheierea auditului,
+aceeași pagină arată problemele rămase din el, pe care echipa le mai poate verifica. Înainte de
+încheiere, pagina auditului arată ce rămâne neremediat; lista informează, nu blochează.
+**După încheiere, constatările nu mai pot fi modificate.**
+
 ### Biblioteca de documente
 
 - **Biblioteca** (meniul „Documente”; administratorii și utilizatorii clientului):
@@ -363,4 +393,6 @@ Fiecare utilizator vede doar panourile rolului său, calculate de server:
 - Datele unei persoane nu pot fi șterse sau anonimizate la cerere, iar datele unui client nu pot fi exportate dintr-o dată.
 - Nu există calendar extern și nici notificări push.
 - Șabloanele de chestionare nu pot fi importate sau exportate; răspunsurile nu sunt punctate.
+- Organizația client nu poate adăuga singură probleme de remediat, fără un audit, și nu poate porni scanări. O problemă se închide doar când o echipă de audit verifică remedierea.
+- Aceeași problemă este recunoscută doar dacă este identică (același activ și aceeași regulă, sau același activ, produs și CVE). Un server înregistrat ca două active dă două intrări.
 - Organizația client nu poate adăuga singură riscuri, fără un audit; analiza cantitativă a riscurilor (pierderi monetare) nu există.

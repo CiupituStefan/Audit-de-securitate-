@@ -11,6 +11,14 @@ from app.models.audit import (
     ProviderClientLink,
 )
 from app.models.audit_event import AuditEvent
+from app.models.client_fix import (
+    ClientFix,
+    ClientFixEvent,
+    ClientFixOccurrence,
+    ClientFixShare,
+    ClientFixUpdate,
+    ClientFixVerification,
+)
 from app.models.client_risk import (
     ClientRisk,
     ClientRiskAssessment,
@@ -167,6 +175,12 @@ __all__ = [
     "CalendarAttendee",
     "CalendarEvent",
     "CalendarEventHistory",
+    "ClientFix",
+    "ClientFixEvent",
+    "ClientFixOccurrence",
+    "ClientFixShare",
+    "ClientFixUpdate",
+    "ClientFixVerification",
     "ClientRisk",
     "ClientRiskAssessment",
     "ClientRiskEvent",

@@ -43,6 +43,7 @@ _AREA = {
     FileOwnerKind.CONVERSATION: "messages",
     FileOwnerKind.QUESTIONNAIRE_ANSWER: "questionnaires",
     FileOwnerKind.CONTESTATION: "contestations",
+    FileOwnerKind.CLIENT_FIX: "fixes",
 }
 
 
@@ -147,7 +148,12 @@ def scan(
         row.scan_signature = signature
         row.scanned_at = now
         row.purged_at = now
+        link = f"/app/audits/{audit.id}/operations"
         recipients: list[User] = notifications.team_users(db, audit.id, [TeamRole.LEAD_AUDITOR])
+        if row.owner_kind == FileOwnerKind.CLIENT_FIX:
+            link = f"/app/audits/{audit.id}/technical/earlier"
+            if row.uploaded_side == "client":  # between audits: no team is involved
+                link, recipients = f"/app/client-fixes/{row.owner_id}", []
         if row.uploaded_by_user_id and (uploader := db.get(User, row.uploaded_by_user_id)):
             recipients.append(uploader)
         notifications.notify(
@@ -157,7 +163,7 @@ def scan(
             dedupe_key=f"document_infected:{row.id}",
             audit_id=audit.id,
             params={"reference": audit.reference, "filename": row.filename},
-            link=f"/app/audits/{audit.id}/operations",
+            link=link,
         )
     else:
         row.scan_status = DocumentScanStatus.ERROR

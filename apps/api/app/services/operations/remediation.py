@@ -27,7 +27,7 @@ from fastapi import status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.audit_domain import NotificationKind, TeamRole
+from app.core.audit_domain import AuditStatus, NotificationKind, TeamRole
 from app.core.operations import CLIENT_LIFECYCLE_TRANSITIONS, RemediationLifecycle
 from app.db.base import utcnow
 from app.models import Audit, Remediation, RemediationEvent, VulnerabilityMatch
@@ -133,6 +133,12 @@ def plan(
         action="plan",
     )
     db.flush()
+    if audit.status == AuditStatus.COMPLETED:
+        from app.services.fixes import following as fixes
+
+        match = db.get(VulnerabilityMatch, rem.match_id)
+        assert match is not None
+        fixes.from_plan(db, rem, match, actor)
     return rem
 
 

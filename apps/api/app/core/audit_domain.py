@@ -247,6 +247,16 @@ class NotificationKind(StrEnum):
     CLIENT_RISKS_SHARED = "client_risks_shared"  # to the lead auditor
     RISK_ACCEPTANCE_EXPIRING = "risk_acceptance_expiring"
     RISK_ACCEPTANCE_EXPIRED = "risk_acceptance_expired"
+    # Sprint 16 — a client's problems to fix across audits.
+    CLIENT_FIXES_RECEIVED = "client_fixes_received"  # an audit ended with open problems
+    CLIENT_FIX_ASSIGNED = "client_fix_assigned"
+    CLIENT_FIX_DUE = "client_fix_due"
+    CLIENT_FIX_UPDATE = "client_fix_update"  # declared fixed, or a new date to decide
+    CLIENT_FIX_OWNER_MISSING = "client_fix_owner_missing"
+    CLIENT_FIXES_SHARED = "client_fixes_shared"  # to the lead auditor
+    CLIENT_FIX_CHECKED = "client_fix_checked"  # an audit team recorded a verification
+    CLIENT_FIX_KEV = "client_fix_kev"  # the vulnerability is now exploited in practice
+    CLIENT_FIX_READY = "client_fix_ready"  # to the audit's team: a finding declared fixed
 
 
 class DomainVerificationStatus(StrEnum):

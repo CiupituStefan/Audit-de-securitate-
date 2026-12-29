@@ -186,7 +186,7 @@ def test_full_workflow_to_publication(rep: Rep, sandbox: None, db: Session) -> N
     v = generate(rep, rid, language="ro")
     vid = v["id"]
     assert v["status"] == "DRAFT" and v["number"] == 1 and v["previous_version_id"] is None
-    assert v["template_key"] == "technical" and v["template_version"] == 2  # Sprint 11
+    assert v["template_key"] == "technical" and v["template_version"] == 3  # Sprint 16
     assert v["risk_model_version"] is not None
     # Data set: confirmed / unconfirmed / false positive kept apart.
     assert v["dataset"]["findings"] == {"confirmed": 1, "unconfirmed": 1, "false_positive": 1}

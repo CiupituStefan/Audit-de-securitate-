@@ -102,6 +102,10 @@ celery_app.conf.update(
             "task": "app.worker.client_risks_daily",
             "schedule": crontab(hour=5, minute=29),
         },
+        "client-fixes-daily": {
+            "task": "app.worker.client_fixes_daily",
+            "schedule": crontab(hour=5, minute=41),
+        },
         "operations-maintenance": {
             "task": "app.worker.operations_maintenance",
             "schedule": crontab(minute="*/15"),
@@ -286,6 +290,18 @@ def client_risks_daily() -> int:
 
     from app.db.session import get_sessionmaker
     from app.services.risks.following import remind
+
+    with get_sessionmaker()() as db:
+        return remind(db, date.today())
+
+
+@celery_app.task(name="app.worker.client_fixes_daily")  # type: ignore[untyped-decorator]
+def client_fixes_daily() -> int:
+    """Sprint 16: problems to fix that are due or overdue, owners who left."""
+    from datetime import date
+
+    from app.db.session import get_sessionmaker
+    from app.services.fixes.following import remind
 
     with get_sessionmaker()() as db:
         return remind(db, date.today())

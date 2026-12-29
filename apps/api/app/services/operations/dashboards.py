@@ -39,6 +39,7 @@ from app.models import (
     AuditRisk,
     AuditTask,
     AuditTeamMember,
+    ClientFixOccurrence,
     DocumentRequest,
     FeedSyncRun,
     Membership,
@@ -55,6 +56,7 @@ from app.models import (
     VulnerabilityMatch,
 )
 from app.services import contestations
+from app.services.fixes import following as fixes
 from app.services.library import engagement as lib_eng
 from app.services.retention import views as retention_views
 from app.services.risks import following
@@ -454,6 +456,10 @@ def client(db: Session, auth: Auth) -> tuple[dict[str, int], dict[str, list[dict
             VulnerabilityMatch.audit_id.in_(audits),
             Remediation.organization_id.in_(orgs),
             VulnerabilityMatch.status.in_(list(CLIENT_VISIBLE)),
+            # Sprint 16: after completion they are counted in the client's own list.
+            ~select(ClientFixOccurrence.id)
+            .where(ClientFixOccurrence.match_id == VulnerabilityMatch.id)
+            .exists(),
         )
     )
     published = list(
@@ -519,6 +525,8 @@ def client(db: Session, auth: Auth) -> tuple[dict[str, int], dict[str, list[dict
         **sso.dashboard_counters(db, _orgs(auth, {Role.CLIENT_ADMIN}), auth.user.id),
         # Sprint 14: the organisation's risks across audits.
         **following.dashboard_counters(db, orgs),
+        # Sprint 16: its problems to fix across audits.
+        **fixes.dashboard_counters(db, orgs),
     }
     items = {
         "audits": [

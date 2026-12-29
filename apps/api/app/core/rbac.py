@@ -112,6 +112,11 @@ class Permission(StrEnum):
     # organisations; the owner of a risk records progress with risk:respond.
     CLIENT_RISK_READ = "client_risk:read"
     CLIENT_RISK_MANAGE = "client_risk:manage"  # owner, plan, dates; share with an audit
+    # Sprint 16 — the client's problems to fix across audits. Organisation-level rights in
+    # client organisations; verifying a fix stays the audit team's (finding:review).
+    CLIENT_FIX_READ = "client_fix:read"
+    CLIENT_FIX_WORK = "client_fix:work"  # the owner: progress, dates, declare fixed, files
+    CLIENT_FIX_MANAGE = "client_fix:manage"  # owner, plan, dates; share with an audit
 
 
 ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
@@ -187,6 +192,9 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.SSO_APPROVE,
             Permission.CLIENT_RISK_READ,
             Permission.CLIENT_RISK_MANAGE,
+            Permission.CLIENT_FIX_READ,
+            Permission.CLIENT_FIX_WORK,
+            Permission.CLIENT_FIX_MANAGE,
         }
     ),
     Role.CLIENT_USER: frozenset(
@@ -203,6 +211,8 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.RISK_RESPOND,
             Permission.DOCUMENT_MANAGE,
             Permission.CLIENT_RISK_READ,
+            Permission.CLIENT_FIX_READ,
+            Permission.CLIENT_FIX_WORK,
         }
     ),
     Role.VIEWER: frozenset(
@@ -211,6 +221,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.AUDIT_READ,
             Permission.ASSET_READ,
             Permission.CLIENT_RISK_READ,
+            Permission.CLIENT_FIX_READ,
         }
     ),
 }
@@ -282,6 +293,9 @@ CLIENT_ONLY_PERMISSIONS: frozenset[Permission] = frozenset(
         Permission.RETENTION_READ,
         Permission.CLIENT_RISK_READ,
         Permission.CLIENT_RISK_MANAGE,
+        Permission.CLIENT_FIX_READ,
+        Permission.CLIENT_FIX_WORK,
+        Permission.CLIENT_FIX_MANAGE,
     }
 )
 

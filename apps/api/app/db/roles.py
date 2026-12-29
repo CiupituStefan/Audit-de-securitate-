@@ -91,6 +91,10 @@ TABLE_CLASSES: dict[str, str] = {
     # Sprint 14: what each audit concluded, and every step of a followed risk
     "client_risk_assessments": APPEND_ONLY,
     "client_risk_events": APPEND_ONLY,
+    # Sprint 16: what each audit left to fix, what a team verified, every step of an entry
+    "client_fix_occurrences": APPEND_ONLY,
+    "client_fix_verifications": APPEND_ONLY,
+    "client_fix_events": APPEND_ONLY,
     # state machines guarded by triggers: updated, never deleted
     "report_versions": NO_DELETE,
     "report_signatures": NO_DELETE,
@@ -138,6 +142,10 @@ TABLE_CLASSES: dict[str, str] = {
     "client_risks": NO_DELETE,
     "client_risk_updates": NO_DELETE,
     "client_risk_shares": NO_DELETE,
+    # Sprint 16: entries verified, shares ended, notes frozen (trigger)
+    "client_fixes": NO_DELETE,
+    "client_fix_updates": NO_DELETE,
+    "client_fix_shares": NO_DELETE,
     # written by migrations only
     "alembic_version": READ_ONLY,
     # R27 watchdog baselines: recorded by the migrator (db-grants), never by the

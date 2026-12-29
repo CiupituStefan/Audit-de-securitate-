@@ -27,6 +27,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.core import task_signing
+from app.core.audit_domain import TERMINAL_STATUSES
 from app.core.config import get_settings
 from app.core.context import RequestContext
 from app.core.errors import AppError, not_found
@@ -586,6 +587,17 @@ def submit_results(
         if task_signing.sha256_hex(canonical) != r.raw_sha256:
             raise AppError("technical.result_integrity", status.HTTP_422_UNPROCESSABLE_CONTENT)
 
+    # The audit may have ended while the executor worked. The evidence is kept, but it no
+    # longer changes the audit: like a stopped task, it creates and reopens no finding.
+    audit = db.scalar(
+        select(Audit)
+        .where(Audit.id == task.audit_id)
+        .with_for_update(read=True)
+        .execution_options(populate_existing=True)
+    )
+    assert audit is not None
+    if audit.status in TERMINAL_STATUSES and task.status == TaskStatus.RUNNING:
+        _block(task, ["audit_closed"], executor, "results")
     executor_cancelled = bool(termination and termination.get("cancel_requested"))
     interrupted = task.status != TaskStatus.RUNNING or executor_cancelled
     store = get_document_store()
