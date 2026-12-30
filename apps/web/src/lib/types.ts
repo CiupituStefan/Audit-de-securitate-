@@ -226,7 +226,10 @@ export interface HistoryItem {
   what: string;
   outcome: "success" | "failure" | "denied";
   actor_kind: "person" | "platform_admin" | "other" | "nobody";
+  /** As it was at that moment; the other one is today's, when it changed since. */
   actor_name: string | null;
+  actor_name_now?: string | null;
+  actor_name_unsure?: boolean;
   actor_organization: string | null;
   /** Only of the reader's own organisation. */
   actor_email: string | null;

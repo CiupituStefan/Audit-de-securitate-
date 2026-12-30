@@ -134,6 +134,15 @@ describe("the list", () => {
     expect(html).toContain("Firma");
   });
 
+  it("shows the name of that moment, and today's beside it when it is another", async () => {
+    const html = await wrap(await EventList({ events: [event({ actor_name: "Ana Marin", actor_name_now: "Dan <Lupu>", target_name: "Ion A", target_name_now: "Ion B" })] }));
+    expect(html).toContain("Ana Marin");
+    expect(html).toContain("astăzi Dan &lt;Lupu&gt;");
+    expect(html).toContain("astăzi Ion B");
+    expect(html).not.toContain(ro.SecurityLog.nameUnsure);
+    expect(await wrap(await EventList({ events: [event({ actor_name_unsure: true })] }))).toContain(ro.SecurityLog.nameUnsure);
+  });
+
   it("names nobody where the server names nobody, and links nothing for the platform", async () => {
     const html = await wrap(await EventList({ events: [event({ actor_kind: "platform_admin", actor_name: null, organization: { id: ID, name: "Client SRL" } })], platform: true }));
     expect(html).toContain(ro.SecurityLog.actors.platform_admin);

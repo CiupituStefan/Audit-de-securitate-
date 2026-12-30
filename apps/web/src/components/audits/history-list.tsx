@@ -14,7 +14,8 @@ export async function HistoryList({ items }: { items: HistoryItem[] | null }) {
   const tl = await getTranslations("SecurityLog");
   const who = (h: HistoryItem) => {
     const name = h.actor_kind === "person" ? (h.actor_name ?? h.actor_email ?? tl("actors.other")) : tl(`actors.${h.actor_kind}`);
-    return h.actor_organization ? `${name} (${h.actor_organization})` : name;
+    const more = [h.actor_organization, h.actor_name_now ? tl("nameNow", { name: h.actor_name_now }) : null, h.actor_name_unsure ? tl("nameUnsure") : null].filter(Boolean);
+    return more.length ? `${name} (${more.join("; ")})` : name;
   };
   const statusLabel = (v: unknown) => (typeof v === "string" && ts.has(v as Parameters<typeof ts>[0]) ? ts(v as Parameters<typeof ts>[0]) : String(v));
   return (

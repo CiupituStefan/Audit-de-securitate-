@@ -36,7 +36,7 @@ from app.schemas.auth import (
 )
 from app.services import account_protection, account_tokens
 from app.services.audit import record_event
-from app.services.notifications import notify_mfa_changed, notify_mfa_enabled
+from app.services.notifications import notify_account, notify_mfa_changed, notify_mfa_enabled
 from app.services.sessions import (
     IssuedSession,
     issue_session,
@@ -45,7 +45,7 @@ from app.services.sessions import (
     visible_memberships,
 )
 from app.services.sso.flow import note_recovery_sign_in
-from app.services.users import get_user_by_email, normalize_email, requires_mfa
+from app.services.users import get_user_by_email, lock_user, normalize_email, requires_mfa
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -485,7 +485,8 @@ def mfa_replace_start(
 def change_password(
     body: PasswordChangeRequest, auth: CurrentAuth, response: Response, db: DB, ctx: Ctx
 ) -> Response:
-    user = auth.user
+    account_tokens.hold_unused(db, auth.user.id)
+    user = lock_user(db, auth.user.id)
     if not verify_password(body.current_password, user.password_hash):
         record_event(
             db,
@@ -498,6 +499,7 @@ def change_password(
         )
         raise AppError("auth.current_password_invalid", status.HTTP_400_BAD_REQUEST)
     user.password_hash = hash_password(body.new_password)
+    account_tokens.void_unused(db, user.id)
     revoked = revoke_all_sessions(db, user.id, except_id=auth.session.id)
     record_event(
         db,
@@ -509,6 +511,7 @@ def change_password(
         details={"other_sessions_revoked": revoked},
     )
     db.commit()
+    notify_account(user, "password_changed")
     response.status_code = status.HTTP_204_NO_CONTENT
     return response
 
@@ -567,7 +570,10 @@ def _set_password_with_token(
             commit=True,
         )
         raise AppError("auth.token_invalid", status.HTTP_400_BAD_REQUEST)
+    # Somebody who accepts an invitation chooses their first password: nothing to tell them.
+    first = purpose == TokenPurpose.INVITATION and user.last_login_at is None
     user.password_hash = hash_password(body.new_password)
+    account_tokens.void_unused(db, user.id)
     user.failed_login_count = 0
     user.locked_until = None
     revoked = revoke_all_sessions(db, user.id)
@@ -585,6 +591,8 @@ def _set_password_with_token(
         details={"sessions_revoked": revoked},
     )
     db.commit()
+    if not first:
+        notify_account(user, "password_reset_done")
 
 
 @router.post("/password/reset", status_code=status.HTTP_204_NO_CONTENT)

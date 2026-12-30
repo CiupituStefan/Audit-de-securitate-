@@ -108,6 +108,7 @@ COLUMNS = (
     "target_type",
     "target_id",
     "details",
+    "actor_now",
 )
 
 
@@ -134,6 +135,7 @@ def _row(e: AuditEventOut) -> list[str]:
         e.target_type or "",
         e.target_id or "",
         json.dumps(e.details, ensure_ascii=False, sort_keys=True) if e.details else "",
+        e.actor_name_now or "",
     ]
 
 

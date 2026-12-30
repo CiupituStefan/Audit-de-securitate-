@@ -34,7 +34,7 @@ export async function EventList({ events, clientId = null, platform = false, bri
                 <td className={`${td} min-w-64`}>
                   <span className="font-medium">{e.what}</span>
                   {e.target_name && e.target_id !== e.audit_id ? (
-                    <span className="block break-words text-xs">{href ? <Link href={href} className="inline-block min-h-6 leading-6 text-primary underline underline-offset-2">{e.target_name}</Link> : e.target_name}</span>
+                    <span className="block break-words text-xs">{href ? <Link href={href} className="inline-block min-h-6 leading-6 text-primary underline underline-offset-2">{e.target_name}</Link> : e.target_name}{e.target_name_now ? <span className="block text-muted-foreground">{t("nameNow", { name: e.target_name_now })}</span> : null}</span>
                   ) : null}
                   {e.audit_id && e.audit_reference ? (
                     <span className="block text-xs">
@@ -74,6 +74,8 @@ export async function EventList({ events, clientId = null, platform = false, bri
                 </td>
                 <td className={`${td} break-words`}>
                   {e.actor_kind === "person" ? (e.actor_name ?? e.actor_email ?? t("actors.other")) : t(`actors.${e.actor_kind}`)}
+                  {e.actor_name_now ? <span className="block text-xs text-muted-foreground">{t("nameNow", { name: e.actor_name_now })}</span> : null}
+                  {e.actor_name_unsure ? <span className="block text-xs text-muted-foreground">{t("nameUnsure")}</span> : null}
                   {e.actor_kind === "platform_admin" && e.actor_name ? <span className="block text-xs text-muted-foreground">{e.actor_name}</span> : null}
                   {e.actor_organization ? <span className="block text-xs text-muted-foreground">{e.actor_organization}</span> : null}
                   {e.actor_email && e.actor_name ? <span className="block break-all text-xs text-muted-foreground">{e.actor_email}</span> : null}

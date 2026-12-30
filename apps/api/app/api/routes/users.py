@@ -16,6 +16,7 @@ from app.schemas.sso import MyIdentityOut, MySessionOut, RevokedOut
 from app.services.audit import record_event
 from app.services.sessions import open_sessions, revoke_all_sessions
 from app.services.sso import identities
+from app.services.users import lock_user
 
 router = APIRouter(prefix="/users", tags=["users"], dependencies=[WriteLimit])
 
@@ -27,10 +28,24 @@ def get_me(auth: CurrentAuth) -> UserOut:
 
 @router.patch("/me", response_model=UserOut)
 def update_me(body: UserUpdateRequest, auth: CurrentAuth, db: DB, ctx: Ctx) -> UserOut:
-    changes = body.model_dump(exclude_none=True)
+    user = lock_user(db, auth.user.id)
+    changes = {k: v for k, v in body.model_dump(exclude_none=True).items() if getattr(user, k) != v}
+    before = user.full_name
     for field, value in changes.items():
-        setattr(auth.user, field, value)
-    if changes:
+        setattr(user, field, value)
+    if "full_name" in changes:
+        record_event(
+            db,
+            action="user.name_change",
+            outcome="success",
+            ctx=ctx,
+            actor_user_id=user.id,
+            actor_email=user.email,
+            target_type="user",
+            target_id=user.id,
+            details={"from": before, "to": user.full_name},
+        )
+    if changes.keys() - {"full_name"}:
         record_event(
             db,
             action="user.profile_update",
@@ -40,10 +55,10 @@ def update_me(body: UserUpdateRequest, auth: CurrentAuth, db: DB, ctx: Ctx) -> U
             actor_email=auth.user.email,
             target_type="user",
             target_id=auth.user.id,
-            details={"fields": sorted(changes)},
+            details={"fields": sorted(changes.keys() - {"full_name"})},
         )
-        db.commit()
-    return user_out(auth.user, auth.memberships)
+    db.commit()
+    return user_out(user, auth.memberships)
 
 
 # ---------------------------------------------------------------------------

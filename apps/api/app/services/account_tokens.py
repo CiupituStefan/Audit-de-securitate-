@@ -62,8 +62,33 @@ def issue(
     return token
 
 
+def hold_unused(db: Session, user_id: uuid.UUID) -> None:
+    """Whoever is using one of these links now is waited for. Before the account's own row
+    is locked: a link that is used locks in the same order."""
+    db.execute(
+        select(UserToken.id)
+        .where(UserToken.user_id == user_id, UserToken.used_at.is_(None))
+        .order_by(UserToken.id)
+        .with_for_update()
+    )
+
+
+def void_unused(db: Session, user_id: uuid.UUID) -> int:
+    """No link sent before works any more (R123): the password was just changed, perhaps
+    because somebody else reads that mailbox."""
+    result = db.execute(
+        update(UserToken)
+        .where(UserToken.user_id == user_id, UserToken.used_at.is_(None))
+        .values(used_at=utcnow())
+    )
+    return int(getattr(result, "rowcount", 0) or 0)
+
+
 def consume(db: Session, token: str, purpose: TokenPurpose) -> UserToken | None:
     """Return the token row and mark it used, or None if unknown/used/expired."""
+    owner = db.scalar(select(UserToken.user_id).where(UserToken.token_hash == hash_token(token)))
+    if owner is not None:
+        hold_unused(db, owner)
     row = db.scalar(
         select(UserToken)
         .where(UserToken.token_hash == hash_token(token), UserToken.purpose == purpose.value)

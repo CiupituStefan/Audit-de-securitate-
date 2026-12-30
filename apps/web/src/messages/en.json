@@ -4585,6 +4585,8 @@
     "details": "Details",
     "eventNumber": "number",
     "kind": "kind",
+    "nameNow": "today {name}",
+    "nameUnsure": "the name changed later; the one of that time was not kept",
     "columns": {
       "when": "When",
       "what": "What happened",

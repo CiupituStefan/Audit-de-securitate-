@@ -137,6 +137,9 @@ _add(
     platform=True,
 )
 _add(LogCategory.PEOPLE, {"user.profile_update": "fields"}, private=True)
+# Names are how the readers of a log know people: those who read about this person see that
+# the name changed, from what to what (R125).
+_add(LogCategory.PEOPLE, {"user.name_change": "from to"}, about=About.ACTOR)
 
 # --- the organisation ---------------------------------------------------------------------
 

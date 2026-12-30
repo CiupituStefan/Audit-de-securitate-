@@ -20,13 +20,19 @@ export interface LogEvent {
   what: string;
   outcome: LogOutcome;
   actor_kind: LogActor;
+  /** As it was at that moment. */
   actor_name: string | null;
+  /** When it is another one today. */
+  actor_name_now?: string | null;
+  /** It changed since, before the log kept the old one. */
+  actor_name_unsure?: boolean;
   actor_email: string | null;
   actor_organization: string | null;
   organization: { id: string; name: string } | null;
   target_type: string | null;
   target_id: string | null;
   target_name: string | null;
+  target_name_now?: string | null;
   audit_id: string | null;
   audit_reference: string | null;
   ip_address: string | null;

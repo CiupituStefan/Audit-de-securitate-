@@ -28,7 +28,11 @@ class AuditEventOut(ApiModel):
     what: str  # the same in the reader's language
     outcome: str
     actor_kind: LogActorKind
+    # As it was at that moment. ``actor_name_now``: when it is another one today.
     actor_name: str | None
+    actor_name_now: str | None = None
+    # The name changed since, before the log kept the old one: the one of today is shown.
+    actor_name_unsure: bool = False
     # Only of the organisation's own people, like the address and the browser.
     actor_email: str | None
     actor_organization: str | None  # when it is another one
@@ -36,6 +40,7 @@ class AuditEventOut(ApiModel):
     target_type: str | None
     target_id: str | None
     target_name: str | None
+    target_name_now: str | None = None
     audit_id: uuid.UUID | None
     audit_reference: str | None
     ip_address: str | None

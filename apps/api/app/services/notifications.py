@@ -107,6 +107,13 @@ def notify_mfa_changed(user: User, template: str) -> None:
     _enqueue_email(user.email, email.subject, email.body, template=template)
 
 
+def notify_account(to: User | Mailbox, template: str, **context: Any) -> None:
+    """Sprint 21: something about the person's own account changed (``password_changed``,
+    ``password_reset_done``…). Always sent, whatever the preferences."""
+    email = render_email(template, to.locale, to.full_name, when=utcnow(), **context)
+    _enqueue_email(to.email, email.subject, email.body, template=template)
+
+
 @dataclass(frozen=True)
 class Mailbox:
     """Where to write to somebody whose account may no longer say it."""

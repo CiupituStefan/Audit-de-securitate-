@@ -209,7 +209,9 @@ class HistoryItem(ApiModel):
     what: str  # the same in the reader's language
     outcome: str
     actor_kind: LogActorKind
-    actor_name: str | None
+    actor_name: str | None  # as it was at that moment
+    actor_name_now: str | None = None  # when it is another one today
+    actor_name_unsure: bool = False  # it changed since, and the old one was not kept
     actor_organization: str | None  # when it is another one than the reader's
     actor_email: str | None  # only of the reader's own organisation
     details: dict[str, Any]

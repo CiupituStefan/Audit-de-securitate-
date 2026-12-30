@@ -330,6 +330,7 @@ class Presenter:
         self.users: dict[uuid.UUID, User] = {
             u.id: u for u in db.scalars(select(User).where(User.id.in_(people)))
         }
+        self.renames = self._renames(people, min((e.id for e in events), default=0))
         self.memberships: dict[uuid.UUID, dict[uuid.UUID, str]] = {}
         for user_id, org_id, name in db.execute(
             select(Membership.user_id, Organization.id, Organization.name)
@@ -365,6 +366,43 @@ class Presenter:
             ):
                 self.names["technical_task", i] = n
 
+    def _renames(
+        self, people: set[uuid.UUID], first: int
+    ) -> dict[uuid.UUID, list[tuple[int, str | None]]]:
+        """When each person changed their name since the first of these events, and what it
+        was before: read from the log itself, where nobody can change it (R125)."""
+        out: dict[uuid.UUID, list[tuple[int, str | None]]] = {}
+        for i, user_id, before in self.db.execute(
+            select(E.id, E.actor_user_id, E.details["from"].astext)
+            .where(
+                E.actor_user_id.in_(people),
+                E.id >= first,
+                or_(
+                    E.action == "user.name_change",
+                    # Until Sprint 21: that it changed, but not from what.
+                    and_(
+                        E.action == "user.profile_update",
+                        E.details["fields"].contains(["full_name"]),
+                    ),
+                ),
+            )
+            .order_by(E.id)
+        ):
+            out.setdefault(user_id, []).append((i, before))
+        return out
+
+    def _name(self, user: User, e: AuditEvent) -> tuple[str, str | None, bool]:
+        """What the person was called when it happened, today's name if it is another, and
+        whether that cannot be told. A removed person has no other name than the code."""
+        changes = [] if user.removed_at else self.renames.get(user.id, [])
+        for i, before in changes:
+            if i < e.id:
+                continue
+            if before is None:
+                return user.full_name, None, True
+            return before, user.full_name if user.full_name != before else None, False
+        return user.full_name, None, False
+
     def _partners(self) -> set[uuid.UUID]:
         """The other side of this organisation's relationships, ended ones included."""
         if self.org is None:
@@ -393,16 +431,23 @@ class Presenter:
             return theirs.get(e.organization_id)
         return next((n for i, n in sorted(theirs.items()) if i in self.partners), None)
 
-    def _target_name(self, e: AuditEvent) -> str | None:
+    def _target_name(self, e: AuditEvent) -> tuple[str | None, str | None]:
+        """With today's name, if it is a person who has another one now."""
+        target = as_uuid(e.target_id)
+        if e.target_type == "user" and target is not None:
+            user = self.users.get(target)
+            if user is None:
+                return None, None
+            ours = self.org is None or self.org.id in self.memberships.get(target, {})
+            if not ours and not e.action.startswith("team."):
+                return None, None
+            return self._name(user, e)[:2]
+        return self._thing_name(e), None
+
+    def _thing_name(self, e: AuditEvent) -> str | None:
         target = as_uuid(e.target_id)
         if target is None or e.target_type is None:
             return None
-        if e.target_type == "user":
-            user = self.users.get(target)
-            if user is None:
-                return None
-            ours = self.org is None or self.org.id in self.memberships.get(target, {})
-            return user.full_name if ours or e.action.startswith("team.") else None
         if e.target_type == "organization":
             return self.organizations.get(target)
         if e.target_type == "audit":
@@ -415,6 +460,9 @@ class Presenter:
         audit_id = as_uuid(e.details.get("audit_id")) or (
             as_uuid(e.target_id) if e.target_type == "audit" else None
         )
+        name, name_now, unsure = self._name(user, e) if user else (None, None, False)
+        named = {"actor_name": name, "actor_name_now": name_now, "actor_name_unsure": unsure}
+        target_name, target_now = self._target_name(e)
         shown = AuditEventOut(
             id=e.id,
             occurred_at=e.occurred_at,
@@ -428,21 +476,24 @@ class Presenter:
             actor_organization=None,
             target_type=e.target_type,
             target_id=e.target_id,
-            target_name=self._target_name(e),
+            target_name=target_name,
+            target_name_now=target_now,
             audit_id=audit_id if audit_id in self.audits else None,
             audit_reference=self.audits.get(audit_id) if audit_id else None,
             ip_address=None,
             browser=None,
             details=e.details,
         )
+        if e.action == "user.name_change" and user is not None and user.removed_at:
+            shown.details = {}  # the names of somebody who was removed
         open_ = {"ip_address": e.ip_address, "browser": e.user_agent}
         if self.org is None:
             who = LogActorKind.PLATFORM_ADMIN if self._platform(e) else LogActorKind.PERSON
             return shown.model_copy(
                 update={
                     **open_,
+                    **named,
                     "actor_kind": who if user or e.actor_email else LogActorKind.NOBODY,
-                    "actor_name": user.full_name if user else None,
                     "actor_email": e.actor_email,
                     "organization": OrgRef(
                         id=e.organization_id, name=self.organizations[e.organization_id]
@@ -454,7 +505,7 @@ class Presenter:
         recorded_here = e.organization_id == self.org.id
         of_others = e.organization_id is not None and not recorded_here
         allowed = kinds.shown_details(e.action, of_others=of_others)
-        shown.details = {k: v for k, v in e.details.items() if k in allowed}
+        shown.details = {k: v for k, v in shown.details.items() if k in allowed}
         if self._platform(e):
             shown.actor_kind = LogActorKind.PLATFORM_ADMIN
         elif e.actor_user_id is None:
@@ -463,13 +514,12 @@ class Presenter:
                 shown = shown.model_copy(update=open_)
         elif self.org.id in self.memberships.get(e.actor_user_id, {}):
             shown.actor_kind = LogActorKind.PERSON
-            shown.actor_name = user.full_name if user else None
             shown.actor_email = e.actor_email
-            shown = shown.model_copy(update=open_)
+            shown = shown.model_copy(update={**open_, **named})
         elif user is not None and (firm := self._elsewhere(e)):
             shown.actor_kind = LogActorKind.PERSON
-            shown.actor_name = user.full_name
             shown.actor_organization = firm
+            shown = shown.model_copy(update=named)
         else:
             shown.actor_kind = LogActorKind.OTHER
         return shown

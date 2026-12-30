@@ -4585,6 +4585,8 @@
     "details": "Detalii",
     "eventNumber": "număr",
     "kind": "fel",
+    "nameNow": "astăzi {name}",
+    "nameUnsure": "numele a fost schimbat ulterior; cel de atunci nu a fost păstrat",
     "columns": {
       "when": "Când",
       "what": "Ce s-a întâmplat",

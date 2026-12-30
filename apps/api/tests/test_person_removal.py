@@ -702,7 +702,7 @@ def test_my_copy_holds_my_account_and_nobody_else(
     data = {n[5:-5]: json.loads(v) for n, v in files.items() if n.startswith("data/")}
     assert data["account"][0]["email"] == s.user.email
     assert [m["organization"] for m in data["memberships"]] == [eng.client.name]
-    assert data["sessions"] and {"user.profile_update", "person.copy"} <= {
+    assert data["sessions"] and {"user.name_change", "person.copy"} <= {
         a["action"] for a in data["actions"]
     }
     for key, records in data.items():
