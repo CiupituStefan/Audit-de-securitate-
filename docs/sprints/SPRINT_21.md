@@ -67,7 +67,31 @@ Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 
 ## 4. Tests
 
-Results are added with the last commit of the sprint.
+| Check | Result |
+|---|---|
+| `tests/test_account_changes.py` (R123, R124, R125) | **PASS** 8/8 |
+| `tests/test_own_account.py` (address, codes, own events) | **PASS** 20/20 |
+| `tests/test_platform_admins.py` | **PASS** 16/16 |
+| `tests/test_own_account_concurrency.py` (same address asked by two; two administrators leaving; one code used twice) | **PASS** 7/7 |
+| Full backend suite (four parallel parts, one database each) | first run: 1254 passed, 80 skipped, **7 failed**, all in `test_access_after_leaving.py`: the new notices did not say that they concern no organisation. The code was corrected, not the test; that file and those of every part changed later were run again: **PASS**. The full suite then passed in CI |
+| All concurrency suites (`CA_RUN_CONCURRENCY=1`) | **PASS** 61/61 |
+| ruff, ruff format, mypy | **PASS** |
+| Migration 0026 on a database with 20 administrators: upgrade, `alembic check`, downgrade to 0025, re-upgrade | **PASS** |
+| Web tsc, eslint, build | **PASS** |
+| Vitest | **PASS** 255/255 |
+| E2E `account.spec.ts` (with accessibility in RO and EN) | **PASS** 4/4 |
+| Full E2E suite (local, PDF/A validation off: veraPDF not installed locally, on in CI) | **PASS** 155/155 |
+| The log with one million events (`CA_RUN_VOLUME=1`) | **PASS**: a page 16–310 ms, a file of 19 429 events 2.3 s |
+
+**CI runs of this sprint**
+
+| Run | Commit | Result |
+|---|---|---|
+| 52848902435 | `3424eb2` (R123–R125) | cancelled by the next push, **INCOMPLETE** |
+| 52853928100 | `61f7d03` (everything else) | cancelled by the next push, **INCOMPLETE** |
+| 52854540835 | `1a4d8a1` (new password ends a waiting change) | cancelled by the next push, **INCOMPLETE** |
+| 52855167363 | `9fd08b6` (search by a person) | **FAIL**: 7 errors in the preparation of `test_own_account_concurrency.py`, which tried to change people removed by an earlier test; the database rightly refused. The preparation now touches only administrators. The full backend suite of this run **PASS** (1272 passed, 72 skipped, coverage 93%); E2E not run |
+| the next one | this correction | in progress when this was written |
 
 ## 5. Still open
 

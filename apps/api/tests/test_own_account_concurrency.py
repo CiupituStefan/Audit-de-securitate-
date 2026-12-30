@@ -55,10 +55,15 @@ def roomy(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(get_settings(), name, 100_000)
 
 
+def nobody(db: Session) -> None:  # noqa: F811
+    """Only those who have the right: somebody removed by another test cannot be changed."""
+    db.execute(update(User).where(User.is_platform_admin.is_(True)).values(is_platform_admin=False))
+
+
 @pytest.fixture(autouse=True)
 def alone(db: Session) -> None:  # noqa: F811
     """Administrators of other tests would make "the last one" impossible to reach."""
-    db.execute(update(User).values(is_platform_admin=False))
+    nobody(db)
     db.commit()
 
 
@@ -176,7 +181,7 @@ def test_two_administrators_leave_at_once(
     before = deadlocks(db)
 
     def once() -> None:
-        db.execute(update(User).values(is_platform_admin=False))
+        nobody(db)
         a, b = (privileged(None, None, platform_admin=True) for _ in "ab")
         db.commit()
         bodies = [proof(db, s, reason=WHY) for s in (a, b)]
@@ -204,7 +209,7 @@ def test_each_takes_the_right_of_the_other(
     before = deadlocks(db)
 
     def once() -> None:
-        db.execute(update(User).values(is_platform_admin=False))
+        nobody(db)
         a, b = (privileged(None, None, platform_admin=True) for _ in "ab")
         bodies = [proof(db, s, reason=WHY) for s in (a, b)]
         db.commit()
