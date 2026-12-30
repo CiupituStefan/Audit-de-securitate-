@@ -59,6 +59,8 @@ Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 - **A new password also ends a change of address that waits**, and so does an authenticator reset by an
   administrator. The first version left that link working for 24 hours; found when the code was read
   again, repaired in a later commit, with tests.
+- **Searching the log by a person became slow with one million events** (1.9 s) in the first version,
+  because the period of a platform administrator was looked up for every event. Repaired: 0.3 s.
 - **Defects found by this sprint's own tests and fixed:** notices that concern no organisation were
   not listed for the person; two administrators acting at once could wait for each other; two
   sign-ins at the same moment could both use one recovery code (from before this sprint).

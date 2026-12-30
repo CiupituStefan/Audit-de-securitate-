@@ -86,20 +86,24 @@ def state(db: Session) -> SecurityLogState:
 def _by_platform() -> ColumnElement[bool]:
     """Recorded with the event; for an earlier one, whether the account had the right then,
     or has it now and nothing says since when."""
-    grant = and_(Grant.user_id == E.actor_user_id, Grant.accepted_at.is_not(None))
+    # Whether anything is known at all is asked first: the two lists are short and read
+    # once, the period is looked up only for the few events of somebody in them.
+    known = select(Grant.user_id).where(Grant.user_id.is_not(None), Grant.accepted_at.is_not(None))
+    now = select(User.id).where(User.is_platform_admin.is_(True))
     return func.coalesce(
         E.by_platform_admin,
         or_(
-            exists().where(
-                grant,
-                Grant.accepted_at <= E.occurred_at,
-                or_(Grant.closed_at.is_(None), Grant.closed_at > E.occurred_at),
-            ),
             and_(
-                exists().where(User.id == E.actor_user_id, User.is_platform_admin.is_(True)),
-                not_(exists().where(grant)),
+                E.actor_user_id.in_(known),
+                exists().where(
+                    Grant.user_id == E.actor_user_id,
+                    Grant.accepted_at <= E.occurred_at,
+                    or_(Grant.closed_at.is_(None), Grant.closed_at > E.occurred_at),
+                ),
             ),
+            and_(E.actor_user_id.in_(now), E.actor_user_id.not_in(known)),
         ),
+        False,
     )
 
 
