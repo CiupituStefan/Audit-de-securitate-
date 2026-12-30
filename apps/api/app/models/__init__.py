@@ -10,7 +10,7 @@ from app.models.audit import (
     AuthorizationDocument,
     ProviderClientLink,
 )
-from app.models.audit_event import AuditEvent
+from app.models.audit_event import AuditEvent, AuditEventOrganization, SecurityLogState
 from app.models.client_fix import (
     ClientFix,
     ClientFixEvent,
@@ -174,6 +174,7 @@ __all__ = [
     "AuditAuthorization",
     "AuditControlList",
     "AuditEvent",
+    "AuditEventOrganization",
     "AuditQuestionnaire",
     "AuditRisk",
     "AuditScopeVersion",
@@ -275,6 +276,7 @@ __all__ = [
     "RiskRating",
     "RiskRegister",
     "RiskSource",
+    "SecurityLogState",
     "SoftwareInventoryCollection",
     "SsoActiveDomain",
     "SsoAttempt",

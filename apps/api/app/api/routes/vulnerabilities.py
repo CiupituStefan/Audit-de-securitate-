@@ -128,6 +128,7 @@ def _log(
     target_id: uuid.UUID,
     details: dict[str, Any] | None = None,
     outcome: Any = "success",
+    client_may_see: bool = False,
 ) -> None:
     record_event(
         db,
@@ -140,6 +141,7 @@ def _log(
         target_type=target_type,
         target_id=target_id,
         details={"audit_id": str(access.audit.id), **(details or {})},
+        about=[access.audit.client_organization_id] if client_may_see else (),
     )
 
 
@@ -1147,6 +1149,7 @@ def download_document(
             doc.id,
             {"scan_status": doc.scan_status.value},
             outcome="denied",
+            client_may_see=match.status in CLIENT_VISIBLE,
         )
         db.commit()
         raise AppError("document.scan_pending", status.HTTP_409_CONFLICT)
@@ -1165,7 +1168,15 @@ def download_document(
         )
         db.commit()
         raise AppError("document.unavailable", status.HTTP_409_CONFLICT) from None
-    _log(db, access, ctx, "vuln.document_download", "vulnerability_document", doc.id)
+    _log(
+        db,
+        access,
+        ctx,
+        "vuln.document_download",
+        "vulnerability_document",
+        doc.id,
+        client_may_see=match.status in CLIENT_VISIBLE,
+    )
     db.commit()
     return Response(
         content=data,

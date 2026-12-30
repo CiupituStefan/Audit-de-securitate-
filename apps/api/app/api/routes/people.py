@@ -300,10 +300,16 @@ def ask_for_member(
     user = _member(db, tenant, user_id)
     if user.id == tenant.auth.user.id:
         raise AppError("membership.self_change", status.HTTP_403_FORBIDDEN)
-    stepup.confirm_identity(
-        db, tenant.auth, ctx, password=body.password, code=body.code, action="person.removal"
-    )
     org_id = tenant.organization.id
+    stepup.confirm_identity(
+        db,
+        tenant.auth,
+        ctx,
+        password=body.password,
+        code=body.code,
+        action="person.removal",
+        organization_id=org_id,
+    )
     row = removal.request(db, user, tenant.auth.user, body.reason, organization_id=org_id)
     _record(db, tenant.auth, ctx, "person.removal_request", row, org_id, by="organization")
     db.commit()

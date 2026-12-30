@@ -839,6 +839,23 @@ def stop_for_organization(
     return len(tasks)
 
 
+def stopped_organizations(db: Session, stop: EmergencyStop) -> set[uuid.UUID]:
+    """Whose tests a stop stops. A platform-wide one names nobody: it is about all."""
+    if stop.target_id is None:
+        return set()
+    if stop.scope == StopScope.ORGANIZATION:
+        return {stop.target_id}
+    if stop.scope == StopScope.AGENT:
+        agent = db.get(Agent, stop.target_id)
+        return {agent.organization_id} if agent and agent.organization_id else set()
+    audit_id: uuid.UUID | None = stop.target_id
+    if stop.scope == StopScope.TASK:
+        task = db.get(TechnicalTask, stop.target_id)
+        audit_id = task.audit_id if task else None
+    audit = db.get(Audit, audit_id) if audit_id else None
+    return {audit.client_organization_id, audit.provider_organization_id} if audit else set()
+
+
 def create_stop(
     db: Session,
     ctx: RequestContext,
@@ -877,6 +894,7 @@ def create_stop(
             "stopped_tasks": stopped,
             "audit_id": str(audit_id) if audit_id else None,
         },
+        about=stopped_organizations(db, stop),
     )
     return stop, stopped
 

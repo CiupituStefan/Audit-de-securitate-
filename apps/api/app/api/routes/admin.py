@@ -18,6 +18,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import selectinload
 
 from app.api.deps import DB, Ctx, PlatformAdmin
+from app.api.log_filters import LogFilters
 from app.api.ratelimit import AdminLimit, MfaResetLimit
 from app.core.audit_domain import AuthorizationStatus, NotificationKind
 from app.core.errors import AppError, not_found
@@ -26,7 +27,6 @@ from app.db.base import utcnow
 from app.models import (
     Audit,
     AuditAuthorization,
-    AuditEvent,
     Membership,
     MfaRecoveryCode,
     Organization,
@@ -46,24 +46,17 @@ from app.schemas.admin import (
     UserImpactOut,
 )
 from app.schemas.data_export import EndingExportOut, EndingOut, EndingPlanIn, EndingPlanOut
-from app.schemas.organizations import AuditEventOut, OrganizationUpdate
+from app.schemas.organizations import OrganizationUpdate
+from app.schemas.security_log import AuditEventOut
 from app.services import administrators, notifications, offboarding
 from app.services import audits as audit_svc
 from app.services.audit import record_event
+from app.services.security_log import reading
 from app.services.sessions import revoke_all_sessions
 
 logger = logging.getLogger("cyberaudit.admin")
 
 router = APIRouter(prefix="/admin", tags=["platform administration"], dependencies=[AdminLimit])
-
-# Actions shown in the administration history.
-ADMIN_ACTION_PREFIXES = (
-    "admin.",
-    "organization.",
-    "membership.",
-    "invitation.",
-    "authz.denied",
-)
 
 
 def _log(
@@ -627,20 +620,12 @@ def reset_user_mfa(
 def admin_history(
     auth: PlatformAdmin,
     db: DB,
+    filters: LogFilters,
     action: Annotated[str | None, Query(max_length=64, pattern=r"^[a-z_.]+$")] = None,
     organization_id: uuid.UUID | None = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
-    before_id: Annotated[int | None, Query(ge=1)] = None,
-) -> list[AuditEvent]:
+) -> list[AuditEventOut]:
     """Administrative operations: organisations, links, memberships, invitations, user
-    (de)activation and denied authorization attempts."""
-    stmt = select(AuditEvent).where(
-        or_(*(AuditEvent.action.startswith(p) for p in ADMIN_ACTION_PREFIXES))
-    )
-    if action:
-        stmt = stmt.where(AuditEvent.action.startswith(action))
-    if organization_id:
-        stmt = stmt.where(AuditEvent.organization_id == organization_id)
-    if before_id:
-        stmt = stmt.where(AuditEvent.id < before_id)
-    return list(db.scalars(stmt.order_by(AuditEvent.id.desc()).limit(limit)))
+    (de)activation, removals of people and denied authorization attempts. What happens in
+    a client's audits is not here."""
+    return reading.platform_page(db, organization_id, filters, limit, action)

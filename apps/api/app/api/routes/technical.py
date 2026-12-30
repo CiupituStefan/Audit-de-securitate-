@@ -1165,6 +1165,7 @@ def lift_stop(
         target_type=f"stop_{stop.scope.value}",
         target_id=stop.target_id,
         details={"stop_id": str(stop.id), "reason": body.reason},
+        about=orchestrator.stopped_organizations(db, stop),
     )
     db.commit()
     return _stop_out(db, [stop])[0]

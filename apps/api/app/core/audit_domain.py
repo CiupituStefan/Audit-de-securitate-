@@ -271,6 +271,11 @@ class NotificationKind(StrEnum):
     PERSON_REMOVAL_REQUESTED = "person_removal_requested"
     PERSON_REMOVAL_PREPARED = "person_removal_prepared"  # waits for a second person
     PERSON_REMOVAL_BLOCKED = "person_removal_blocked"  # its day came, something stands in the way
+    # Sprint 20 — events of the security log that deserve a look, to those who read it.
+    ADMIN_ADDED = "admin_added"
+    MEMBER_MFA_RESET = "member_mfa_reset"  # by a platform administrator
+    MEMBER_ACCOUNT_LOCKED = "member_account_locked"
+    MANY_DOWNLOADS = "many_downloads"  # by one person in a short time
 
 
 class DomainVerificationStatus(StrEnum):

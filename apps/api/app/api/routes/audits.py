@@ -47,6 +47,7 @@ from app.services.engagement_access import (
     team_role_of,
 )
 from app.services.retention import holds
+from app.services.security_log import reading
 
 router = APIRouter(prefix="/audits", tags=["audits"], dependencies=[WriteLimit])
 
@@ -328,12 +329,26 @@ def audit_history(
     db: DB,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     before_id: Annotated[int | None, Query(ge=1)] = None,
-) -> list[AuditEvent]:
+) -> list[HistoryItem]:
+    """The audit's history. The audit team reads all of it; the client what it did itself,
+    what was addressed to it and what touched its data (Sprint 20, R118)."""
     access = load_audit_access(db, auth, audit_id)
-    stmt = select(AuditEvent).where(AuditEvent.details["audit_id"].astext == str(access.audit.id))
+    as_client = access.provider_role is None
+    stmt = select(AuditEvent).where(reading.history_filter(access.audit, as_client=as_client))
     if before_id:
         stmt = stmt.where(AuditEvent.id < before_id)
-    return list(db.scalars(stmt.order_by(AuditEvent.id.desc()).limit(cap(limit))))
+    events = db.scalars(stmt.order_by(AuditEvent.id.desc()).limit(cap(limit))).all()
+    reader = (
+        None if auth.user.is_platform_admin else db.get(Organization, access.acting_organization_id)
+    )
+    presenter = reading.Presenter(db, reader, events)
+    items = []
+    for e in events:
+        shown = presenter.out(e)
+        if not as_client:
+            shown.details = e.details  # the team's own work
+        items.append(HistoryItem.model_validate(shown, from_attributes=True))
+    return items
 
 
 @router.get("/{audit_id}/active-testing-eligibility", response_model=GateOut)

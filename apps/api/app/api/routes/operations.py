@@ -119,6 +119,7 @@ def _log(
     target_id: uuid.UUID,
     details: dict[str, Any] | None = None,
     outcome: Literal["success", "failure", "denied"] = "success",
+    client_may_see: bool = False,
 ) -> None:
     svc.log_audit_event(
         db,
@@ -129,6 +130,7 @@ def _log(
         target_type=target_type,
         target_id=target_id,
         details=details or {},
+        client_may_see=client_may_see,
     )
 
 
@@ -1161,7 +1163,13 @@ def request_history(
 
 
 def file_response(
-    db: Session, access: AuditAccess, ctx: Ctx, row: OperationFile, action: str
+    db: Session,
+    access: AuditAccess,
+    ctx: Ctx,
+    row: OperationFile,
+    action: str,
+    *,
+    client_may_see: bool = False,
 ) -> Response:
     """Download of an operation file: CLEAN only, integrity checked, audited."""
     if row.scan_status == DocumentScanStatus.INFECTED:
@@ -1178,6 +1186,7 @@ def file_response(
             row.id,
             {"scan_status": row.scan_status.value},
             "denied",
+            client_may_see,
         )
         db.commit()
         raise AppError("document.scan_pending", status.HTTP_409_CONFLICT)
@@ -1198,7 +1207,7 @@ def file_response(
         )
         db.commit()
         raise AppError("document.unavailable", status.HTTP_409_CONFLICT) from None
-    _log(db, access, ctx, action, "operation_file", row.id)
+    _log(db, access, ctx, action, "operation_file", row.id, client_may_see=client_may_see)
     db.commit()
     return Response(
         content=data,

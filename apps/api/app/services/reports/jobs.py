@@ -588,7 +588,8 @@ def _audit(
         action=action,
         outcome=outcome,
         actor_user_id=job.requested_by_user_id,
-        organization_id=job.organization_id,
+        # The team's work on a version that may not be published (Sprint 20).
+        organization_id=wf.firm_of(db, job.version_id),
         target_type="report_render_job",
         target_id=job.id,
         details={"version_id": str(job.version_id), "kind": job.kind, **details},

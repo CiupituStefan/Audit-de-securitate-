@@ -47,6 +47,7 @@ CLASS_PRIVILEGES: dict[str, tuple[str, ...]] = {
 TABLE_CLASSES: dict[str, str] = {
     # history and evidence of decisions
     "audit_events": APPEND_ONLY,
+    "audit_event_organizations": APPEND_ONLY,
     "risk_assessments": APPEND_ONLY,
     "vulnerability_match_events": APPEND_ONLY,
     "vulnerability_epss_scores": APPEND_ONLY,
@@ -167,6 +168,7 @@ TABLE_CLASSES: dict[str, str] = {
     # R27 watchdog baselines: recorded by the migrator (db-grants), never by the
     # application, so application credentials cannot rewrite what is compared against.
     "db_integrity_baselines": READ_ONLY,
+    "security_log_state": READ_ONLY,
     "risk_models": NO_DELETE,  # created and activated by platform admins; trigger-frozen
     # ordinary application data
     "agent_log_receipts": DML,  # Sprint 06.4: dedup of agent logs, purged after 30 days

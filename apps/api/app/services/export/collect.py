@@ -1078,6 +1078,7 @@ ROUTES_LEFT_OUT: dict[str, str] = {
     "/notifications/email-delivery": PERSONAL,
     "/notifications/preferences": PERSONAL,
     "/notifications/unread-count": PERSONAL,
+    "/organizations/{org_id}/audit-events/filters": CHOICES,
     "/calendar": SAME,
     "/calendar/filters": CHOICES,
     "/tasks/mine": SAME,
@@ -1163,6 +1164,7 @@ TABLES_LEFT_OUT: dict[str, str] = {
     "agent_log_receipts": TECHNICAL,
     "agent_request_nonces": SECRET,
     "audit_control_lists": FIRM,
+    "audit_event_organizations": SAME,  # decides which events the audit log holds
     "audit_task_events": FIRM,
     "compliance_assessment_sources": FIRM,
     "compliance_mappings": PUBLIC,
@@ -1192,6 +1194,7 @@ TABLES_LEFT_OUT: dict[str, str] = {
     "risk_events": FIRM,
     "risk_methodology_events": FIRM,
     "risk_models": TECHNICAL,
+    "security_log_state": TECHNICAL,
     "sso_attempts": SECRET,
     "technical_evidence": FIRM,
     "trusted_list_services": PUBLIC,

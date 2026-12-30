@@ -741,6 +741,15 @@ def refresh_signature(
     return row
 
 
+def firm_of(db: Session, version_id: uuid.UUID) -> uuid.UUID | None:
+    """The audit firm that writes the report of this version."""
+    return db.scalar(
+        select(Report.provider_organization_id)
+        .join(ReportVersion, ReportVersion.report_id == Report.id)
+        .where(ReportVersion.id == version_id)
+    )
+
+
 def poll_signature(db: Session, row: ReportSignature) -> str:
     """Ask the provider about a pending request (maintenance or callback). A provider
     outage or a refused credential never fails the request: it is recorded on the
@@ -762,7 +771,7 @@ def poll_signature(db: Session, row: ReportSignature) -> str:
             db,
             action="report.signature_provider_error",
             outcome="failure",
-            organization_id=row.organization_id,
+            organization_id=firm_of(db, row.version_id),
             target_type="report_signature",
             target_id=row.id,
             details={"kind": kind, "error": type(exc).__name__, "provider": row.provider},

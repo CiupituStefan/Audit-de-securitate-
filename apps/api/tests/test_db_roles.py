@@ -25,6 +25,7 @@ from sqlalchemy import Connection, Engine, create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError
 
+from app.db.base import Base
 from app.db.roles import (
     APPEND_ONLY,
     CLASS_PRIVILEGES,
@@ -157,8 +158,9 @@ def test_runtime_owns_nothing(runtime: Connection) -> None:
 
 @pytest.mark.parametrize("table", sorted(t for t, c in TABLE_CLASSES.items() if c == APPEND_ONLY))
 def test_append_only_history_cannot_be_changed(runtime: Connection, table: str) -> None:
+    column = next(iter(Base.metadata.tables[table].primary_key)).name
     for sql in (
-        f"UPDATE {table} SET id = id",
+        f"UPDATE {table} SET {column} = {column}",
         f"DELETE FROM {table}",
         f"TRUNCATE {table}",
     ):

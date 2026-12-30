@@ -172,7 +172,8 @@ def scan(
         action="document.scan",
         outcome="success" if result_status != ScanStatus.ERROR else "failure",
         ctx=ctx,
-        organization_id=org,
+        # For whoever gave the file: a firm's file may belong to an internal conversation.
+        organization_id=org if row.uploaded_side == "client" else audit.provider_organization_id,
         target_type="operation_file",
         target_id=row.id,
         details={

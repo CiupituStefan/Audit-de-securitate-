@@ -193,8 +193,10 @@ def log_audit_event(
     target_type: str = "audit",
     target_id: uuid.UUID | None = None,
     details: dict[str, Any] | None = None,
+    client_may_see: bool = False,
 ) -> None:
-    """Record an event in the engagement history (``details.audit_id``)."""
+    """Record an event in the engagement history (``details.audit_id``).
+    ``client_may_see``: for the kinds that depend on what the event is about."""
     record_event(
         db,
         action=action,
@@ -206,6 +208,7 @@ def log_audit_event(
         target_type=target_type,
         target_id=target_id or access.audit.id,
         details={"audit_id": str(access.audit.id), **(details or {})},
+        about=[access.audit.client_organization_id] if client_may_see else (),
     )
 
 

@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.core.audit_domain import DocumentScanStatus, NotificationKind, TeamRole
 from app.core.config import get_settings
 from app.core.context import RequestContext
+from app.core.vuln import CLIENT_VISIBLE
 from app.db.base import utcnow
 from app.models import Audit, User
 from app.models.vulnerability import VulnerabilityDocument, VulnerabilityMatch
@@ -122,7 +123,8 @@ def scan(
         action="document.scan",
         outcome="success" if result_status != ScanStatus.ERROR else "failure",
         ctx=ctx,
-        organization_id=org,
+        # A match that is not confirmed is the audit team's work (Sprint 20).
+        organization_id=org if match.status in CLIENT_VISIBLE else audit.provider_organization_id,
         target_type="vulnerability_document",
         target_id=doc.id,
         details={

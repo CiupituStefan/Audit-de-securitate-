@@ -1332,7 +1332,7 @@ def _handle_callback(
         db,
         action="report.signature_callback",
         outcome="success",
-        organization_id=row.organization_id,
+        organization_id=wf.firm_of(db, row.version_id),
         target_type="report_signature",
         target_id=row.id,
         details={"state": event.state, "status": row.status.value},

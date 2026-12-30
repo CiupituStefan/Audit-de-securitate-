@@ -341,7 +341,9 @@ def download_attachment(
         or (row.attached_message_id is None and row.uploaded_by_user_id != auth.user.id)
     ):
         raise not_found()
-    return file_response(db, access, ctx, row, "conversation.download")
+    return file_response(
+        db, access, ctx, row, "conversation.download", client_may_see=not conv.internal
+    )
 
 
 @router.post(

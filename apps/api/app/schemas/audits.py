@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
+from enum import StrEnum
 from typing import Annotated, Any, Literal
 
 from pydantic import EmailStr, Field, StringConstraints, field_validator, model_validator
@@ -27,6 +28,15 @@ from app.schemas.validators import (
 )
 
 Text = Field(default=None, max_length=10_000)
+
+
+class LogActorKind(StrEnum):
+    """Who did something, as the reader of the log or of a history may know it."""
+
+    PERSON = "person"
+    PLATFORM_ADMIN = "platform_admin"  # never by name to an organisation
+    OTHER = "other"  # somebody who is not of this organisation or of its audit firms
+    NOBODY = "nobody"  # the platform by itself, an agent, or an unknown visitor
 
 
 class OrgRef(ApiModel):
@@ -196,8 +206,12 @@ class HistoryItem(ApiModel):
     id: int
     occurred_at: datetime
     action: str
+    what: str  # the same in the reader's language
     outcome: str
-    actor_email: str | None
+    actor_kind: LogActorKind
+    actor_name: str | None
+    actor_organization: str | None  # when it is another one than the reader's
+    actor_email: str | None  # only of the reader's own organisation
     details: dict[str, Any]
 
 

@@ -427,7 +427,7 @@ def trusted_lists_services(territory: str, service_type: str | None) -> None:
 def audit_export(after_id: int, prev_hash: str, out: str | None) -> None:
     """Hash-chained JSONL export of the audit trail (R10); the last line's hash is
     printed on stderr to continue the chain next time."""
-    from app.services.audit_export import export
+    from app.services.audit_export import StillWritingError, export
 
     db = get_sessionmaker()()
     last = prev_hash
@@ -436,6 +436,8 @@ def audit_export(after_id: int, prev_hash: str, out: str | None) -> None:
         for line in export(db, after_id=after_id, prev_hash=prev_hash):
             fh.write(line + "\n")
             last = line
+    except StillWritingError as exc:
+        sys.exit(str(exc))
     finally:
         db.close()
         if out:

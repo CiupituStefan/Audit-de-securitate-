@@ -165,7 +165,13 @@ def list_exports(tenant: Exporter, db: DB) -> DataExportsOut:
 def ask(body: ExportRequestIn, tenant: Exporter, db: DB, ctx: Ctx) -> ExportOut:
     jobs.check_can_ask(db, tenant.organization.id)
     stepup.confirm_identity(
-        db, tenant.auth, ctx, password=body.password, code=body.code, action="data_export"
+        db,
+        tenant.auth,
+        ctx,
+        password=body.password,
+        code=body.code,
+        action="data_export",
+        organization_id=tenant.organization.id,
     )
     export = jobs.request(db, tenant.organization, tenant.auth.user, body.lang)
     _record(db, tenant, ctx, "requested", export.id, lang=body.lang)

@@ -159,7 +159,10 @@ def preferences_for(db: Session, user_id: uuid.UUID) -> dict[NotificationKind, t
 
 
 def render_notification(kind: NotificationKind, locale: str, params: dict[str, Any]) -> str:
-    return t(f"notification.{kind.value}", normalize_locale(locale) or "ro", **params)
+    lang = normalize_locale(locale) or "ro"
+    if params.get("by") == "platform_admin":  # an organisation is not told which one
+        params = {**params, "name": t("notification.by_platform_admin", lang)}
+    return t(f"notification.{kind.value}", lang, **params)
 
 
 def with_access(

@@ -6,6 +6,10 @@ carries the SHA-256 of the previous line, so removing, reordering or editing a l
 breaks the chain from that point. An export continues the chain of the previous one
 (``--after-id`` + ``--prev-hash``), so consecutive exports form one chain.
 
+Numbers are given when an event is written, not when it is saved, so a later number can be
+saved first. An export therefore ends at a number below which nothing is still being
+written (:func:`settled_id`): every event is in exactly one export (R117).
+
 Lines are canonical JSON (sorted keys, no spaces). Secrets never reach the audit
 details; the redaction used for logs is applied again as a safeguard.
 """
@@ -14,10 +18,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import time
 from collections.abc import Iterable, Iterator
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app.core.logs import _redact_value
@@ -46,9 +51,47 @@ def _event(e: AuditEvent) -> dict[str, Any]:
     }
 
 
-def export(db: Session, *, after_id: int = 0, prev_hash: str = GENESIS) -> Iterator[str]:
+class StillWritingError(RuntimeError):
+    """A transaction that wrote an event did not end in time: nothing was exported."""
+
+
+# Whoever writes an event holds this lock on the table until the transaction ends. Reading
+# who holds it blocks nobody, unlike asking for a lock that excludes them.
+_WRITERS = text(
+    "SELECT virtualtransaction FROM pg_locks WHERE locktype = 'relation' "
+    "AND database = (SELECT oid FROM pg_database WHERE datname = current_database()) "
+    "AND relation = 'audit_events'::regclass AND mode = 'RowExclusiveLock' "
+    "AND pid IS DISTINCT FROM pg_backend_pid()"
+)
+
+
+def settled_id(db: Session, *, wait_seconds: float = 30) -> int:
+    """The highest number so far, once everybody who was writing then has finished.
+
+    Read committed, as everywhere here: what they saved is seen by the next statement."""
+    high = db.scalar(select(func.max(AuditEvent.id))) or 0
+    writers = set(db.scalars(_WRITERS))
+    deadline = time.monotonic() + wait_seconds
+    while writers:
+        if time.monotonic() > deadline:
+            raise StillWritingError(
+                "events are still being written; nothing was exported, try again"
+            )
+        time.sleep(0.1)
+        writers &= set(db.scalars(_WRITERS))
+    return high
+
+
+def export(
+    db: Session, *, after_id: int = 0, prev_hash: str = GENESIS, wait_seconds: float = 30
+) -> Iterator[str]:
     """Lines of the chained export of the events with ``id > after_id``."""
-    q = select(AuditEvent).where(AuditEvent.id > after_id).order_by(AuditEvent.id)
+    high = settled_id(db, wait_seconds=wait_seconds)
+    q = (
+        select(AuditEvent)
+        .where(AuditEvent.id > after_id, AuditEvent.id <= high)
+        .order_by(AuditEvent.id)
+    )
     prev = prev_hash
     for event in db.scalars(q).yield_per(500):
         body = {"event": _event(event), "prev": prev}

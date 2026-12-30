@@ -13,7 +13,7 @@ from datetime import timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, status
-from sqlalchemy import ColumnElement, and_, func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import (
@@ -26,16 +26,18 @@ from app.api.deps import (
     require_permission,
 )
 from app.api.listing import cap
+from app.api.log_filters import LogFilters
 from app.api.ratelimit import AdminLimit, WriteLimit
 from app.core.audit_domain import TokenPurpose
+from app.core.config import get_settings
 from app.core.errors import AppError, not_found
 from app.core.rbac import ROLES_BY_KIND, OrganizationKind, Permission, Role
 from app.core.security import hash_password, new_token
+from app.core.security_log import ABOUT_ORGANIZATION, KINDS, OWN_CLIENT, OWN_FIRM, LogCategory
 from app.db.base import utcnow
 from app.models import AuditEvent, Membership, Organization, ProviderClientLink, User
 from app.schemas.audits import ClientLinkCreate, OrgRef
 from app.schemas.organizations import (
-    AuditEventOut,
     DashboardSummary,
     InvitationCreate,
     MemberCreate,
@@ -52,11 +54,13 @@ from app.schemas.people import (
     WorkItemOut,
     WorkKindOut,
 )
+from app.schemas.security_log import AuditEventOut, LogAuditOut, LogFiltersOut, LogPersonOut
 from app.services import account_tokens, administrators
 from app.services import audits as audit_svc
 from app.services.audit import record_event
 from app.services.people import leaving as leaving_svc
 from app.services.people import open_work, terms
+from app.services.security_log import reading
 from app.services.users import get_user_by_email, normalize_email
 
 router = APIRouter(prefix="/organizations", tags=["organizations"], dependencies=[WriteLimit])
@@ -67,26 +71,6 @@ MembersRead = Annotated[TenantContext, Depends(require_permission(Permission.MEM
 MembersManage = Annotated[TenantContext, Depends(require_permission(Permission.MEMBERS_MANAGE))]
 AuditLogRead = Annotated[TenantContext, Depends(require_permission(Permission.AUDIT_LOG_READ))]
 AuditRead = Annotated[TenantContext, Depends(require_permission(Permission.AUDIT_READ))]
-
-
-def tenant_events_filter(org_id: object) -> ColumnElement[bool]:
-    """Events visible in a tenant's security log.
-
-    * events recorded against the organisation itself, and
-    * account-level authentication events (``organization_id IS NULL``, ``auth.*``)
-      of the organisation's current members.
-
-    Org-scoped events of *other* tenants are never included, even for shared users.
-    """
-    member_ids = select(Membership.user_id).where(Membership.organization_id == org_id)
-    return or_(
-        AuditEvent.organization_id == org_id,
-        and_(
-            AuditEvent.organization_id.is_(None),
-            AuditEvent.action.like("auth.%"),
-            AuditEvent.actor_user_id.in_(member_ids),
-        ),
-    )
 
 
 @router.get("", response_model=list[OrganizationOut])
@@ -540,13 +524,32 @@ def invite_member(body: InvitationCreate, tenant: MembersManage, db: DB, ctx: Ct
 def list_audit_events(
     tenant: AuditLogRead,
     db: DB,
+    filters: LogFilters,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
-    before_id: Annotated[int | None, Query(ge=1)] = None,
-) -> list[AuditEvent]:
-    stmt = select(AuditEvent).where(tenant_events_filter(tenant.organization.id))
-    if before_id:
-        stmt = stmt.where(AuditEvent.id < before_id)
-    return list(db.scalars(stmt.order_by(AuditEvent.id.desc()).limit(cap(limit))))
+) -> list[AuditEventOut]:
+    """The organisation's security log, newest first: what was recorded for it, and what
+    others did that is about it (Sprint 20)."""
+    return reading.page(db, tenant.organization, filters, cap(limit))
+
+
+@router.get("/{org_id}/audit-events/filters", response_model=LogFiltersOut)
+def audit_event_filters(tenant: AuditLogRead, db: DB) -> LogFiltersOut:
+    org = tenant.organization
+    shown = OWN_CLIENT if org.kind == OrganizationKind.CLIENT else OWN_FIRM
+    used = {KINDS[a].category for a in shown | ABOUT_ORGANIZATION}
+    return LogFiltersOut(
+        people=[
+            LogPersonOut(id=i, full_name=name, organization=firm)
+            for i, name, firm in reading.people(db, org)
+        ],
+        audits=[
+            LogAuditOut(id=a.id, reference=a.reference, title=a.title)
+            for a in reading.audits(db, org)
+        ],
+        categories=[c for c in LogCategory if c in used],
+        complete_since=reading.state(db).since,
+        file_max_days=get_settings().security_log_file_max_days,
+    )
 
 
 @router.get("/{org_id}/dashboard", response_model=DashboardSummary)
@@ -559,27 +562,14 @@ def dashboard(tenant: OrgRead, db: DB) -> DashboardSummary:
         .join(User, User.id == Membership.user_id)
         .where(Membership.organization_id == org_id, User.is_active.is_(True))
     ).all()
-    member_ids = select(Membership.user_id).where(Membership.organization_id == org_id)
-    events_24h = (
-        db.scalar(
-            select(func.count())
-            .select_from(AuditEvent)
-            .where(tenant_events_filter(org_id), AuditEvent.occurred_at >= since)
-        )
-        or 0
-    )
-    failed_24h = (
-        db.scalar(
-            select(func.count())
-            .select_from(AuditEvent)
-            .where(
-                AuditEvent.action == "auth.login",
-                AuditEvent.outcome == "failure",
-                AuditEvent.occurred_at >= since,
-                AuditEvent.actor_user_id.in_(member_ids),
-            )
-        )
-        or 0
+    recent = reading.Filters(since=since)
+    events_24h = reading.count(db, reading.of_organization(db, tenant.organization, recent))
+    failed_24h = reading.count(
+        db,
+        [
+            q.where(AuditEvent.action == "auth.login", AuditEvent.outcome == "failure")
+            for q in reading.of_organization(db, tenant.organization, recent)
+        ],
     )
     return DashboardSummary(
         organization=OrganizationOut.model_validate(tenant.organization),

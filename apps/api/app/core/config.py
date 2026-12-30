@@ -161,6 +161,12 @@ class Settings(BaseSettings):
     # request that approves it) is for development and tests.
     disposal_mode: Literal["inline", "worker"] = "worker"
 
+    # Sprint 20: the security log. A file covers at most so many days; how many files one
+    # person may take in how many minutes before the administrators are told.
+    security_log_file_max_days: int = Field(default=366, ge=1, le=3660)
+    many_downloads_files: int = Field(default=30, ge=2, le=10_000)
+    many_downloads_minutes: int = Field(default=60, ge=5, le=1440)
+
     # Sprint 18: a client's data export. Produced by the worker; ``inline`` (in the request
     # that asks for it) is for development and tests. The file store works with whole
     # objects in memory, so a part must fit in the memory of the API and of the worker.

@@ -3,7 +3,6 @@ from __future__ import annotations
 import re
 import uuid
 from datetime import datetime
-from typing import Any
 
 from pydantic import EmailStr, Field, field_validator
 
@@ -67,18 +66,6 @@ class MemberOut(ApiModel):
     joined_at: datetime
     membership_active: bool = True
     invitation_pending: bool = False
-
-
-class AuditEventOut(ApiModel):
-    id: int
-    occurred_at: datetime
-    action: str
-    outcome: str
-    actor_email: str | None
-    target_type: str | None
-    target_id: str | None
-    ip_address: str | None
-    details: dict[str, Any]
 
 
 class DashboardSummary(ApiModel):
