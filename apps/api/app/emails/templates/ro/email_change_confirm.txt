@@ -1,0 +1,11 @@
+{{ greeting }}
+
+Ați cerut ca aceasta să fie noua adresă a contului dumneavoastră CYBERAUDIT PRO. Pentru confirmare, deschideți linkul de mai jos în cel mult {{ hours }} ore:
+
+{{ link }}
+
+După confirmare, toate sesiunile se închid și vă autentificați din nou, cu adresa nouă și aceeași parolă.
+
+Dacă nu ați cerut acest lucru, ignorați mesajul: fără confirmare, nu se schimbă nimic.
+
+— Echipa de securitate CYBERAUDIT PRO

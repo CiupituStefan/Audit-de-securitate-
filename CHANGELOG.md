@@ -4,6 +4,32 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.21.0] — 2026-12-30 — Sprint 21: a person's own account
+
+### Added
+- Migration `0026`: changes of address, and who has the right of platform administrator by whose
+  decision. Reversible; no existing event or account is changed.
+- A person changes the e-mail address of the account: identity confirmed again, a link to the new
+  address, a link that stops it to the old one (R126).
+- Platform administrators from the application: proposed, approved by another, accepted; taken back or
+  given up, never the last one (R127). All are told, also when the command line is used.
+- Recovery codes: how many are left, new ones, a message when one is used, a warning at two.
+- "Account security" in Settings, with the latest security events of the own account.
+- Settings `CA_EMAIL_CHANGE_HOURS`, `CA_PLATFORM_ADMIN_OFFER_DAYS`.
+- Tests: `test_account_changes.py`, `test_own_account.py`, `test_platform_admins.py`,
+  `test_own_account_concurrency.py` (in CI), Vitest, E2E `account.spec.ts` with a test mailbox.
+
+### Changed
+- An organisation cannot give access to a platform administrator.
+- A change of name is an event of its own, `user.name_change`, with both names, and the
+  administrators of the person's organisations are told.
+
+### Fixed
+- An unused reset or invitation link still set a password after the password was changed (R123).
+- Nobody was told about a changed or reset password (R124).
+- The log showed earlier events under the new name of a person (R125).
+- Two sign-ins at the same moment could use the same recovery code.
+
 ## [0.20.0] — 2026-12-30 — Sprint 20: the security log
 
 ### Added

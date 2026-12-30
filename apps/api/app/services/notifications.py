@@ -22,7 +22,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.core.audit_domain import NotificationKind, TeamRole
+from app.core.audit_domain import IN_APPLICATION_ONLY, NotificationKind, TeamRole
 from app.core.config import get_settings
 from app.core.i18n import normalize_locale, t
 from app.core.rbac import Permission, has_permission
@@ -159,7 +159,7 @@ def preferences_for(db: Session, user_id: uuid.UUID) -> dict[NotificationKind, t
     rows = db.scalars(
         select(NotificationPreference).where(NotificationPreference.user_id == user_id)
     )
-    prefs = {kind: (True, True) for kind in NotificationKind}
+    prefs = {kind: (True, kind not in IN_APPLICATION_ONLY) for kind in NotificationKind}
     for row in rows:
         prefs[row.kind] = (row.in_app, row.email)
     return prefs
@@ -169,6 +169,8 @@ def render_notification(kind: NotificationKind, locale: str, params: dict[str, A
     lang = normalize_locale(locale) or "ro"
     if params.get("by") == "platform_admin":  # an organisation is not told which one
         params = {**params, "name": t("notification.by_platform_admin", lang)}
+    if kind == NotificationKind.PLATFORM_ADMIN_CHANGED and "change" in params:
+        return t(f"notification.{kind.value}.{params['change']}", lang, **params)
     return t(f"notification.{kind.value}", lang, **params)
 
 

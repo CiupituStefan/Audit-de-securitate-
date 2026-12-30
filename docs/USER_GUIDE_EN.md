@@ -372,6 +372,35 @@ emergency a platform administrator can, with a reason.
 "Withdraw the invitation…" takes back an invitation nobody accepted. The account is deleted
 completely if the person was invited nowhere else and is named nowhere.
 
+### Account security (the "Settings" menu)
+
+One place for everything about your account.
+
+- **E-mail address.** "Change the address…": write the new address and confirm with the password and a
+  code. A link goes to the new address, valid for 24 hours. Until you open it and press "Confirm the
+  address", nothing changes. Then you sign in again with the new address and the same password. The old
+  address does not have to work any more.
+- **A notice about a change you did not ask for?** Open the link in the message and press "Stop the
+  change". All sessions are closed. Then choose a new password, because somebody knows the old one.
+- **Recovery codes.** You see how many are left and can make new ones; the old ones stop working. They
+  are shown once. When one is used, you get an e-mail.
+- **What happened to the account.** Sign-ins, failed attempts and changes, with the time and the device.
+- **Your name.** You can change it at any time. The organisation's administrators are told, and the log
+  keeps the name of the moment of each event.
+
+### Platform administrators (Administration, "Administrators")
+
+1. An administrator presses "Propose an administrator…" and writes the reason. The address must not have
+   access to any organisation.
+2. **Another** administrator presses "Approve…". If there is no account, the person gets an invitation.
+3. The person accepts in Settings, with the password and the authenticator. Only then do they have the
+   right.
+
+Each step waits at most 7 days. "Take the role back…" and "Give up the role…" leave the account, without
+administration rights. The last active administrator cannot be removed. All administrators are told of
+every change. If you are the only administrator, the second one is created on the server
+(`docs/OPERATIONS.md` §41).
+
 ### My data (Settings, "My data")
 
 For every user signed in with their own password:
@@ -517,6 +546,7 @@ Each user sees only the dashboards of their role, computed by the server:
 
 ## Known limitations
 
+- Only the person can change their e-mail address, not an administrator. Two accounts of one person cannot be joined. Signing in with a security key does not exist yet.
 - The log is not sent by itself to a monitoring system, does not record every page opened, and its events are never deleted.
 - Removing a person is not a complete erasure: reports, the log, texts and files keep the name
   where it is written.

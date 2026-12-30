@@ -51,9 +51,6 @@ export function ProfileForm({ user }: { user: User }) {
       <Field id="full_name" label={t("fullName")} error={errors.full_name}>
         <Input name="full_name" autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} />
       </Field>
-      <Field id="email" label={t("email")}>
-        <Input name="email" value={user.email} readOnly disabled />
-      </Field>
       <fieldset className="flex flex-col gap-2">
         <legend className="text-sm font-medium">{t("preferredLanguage")}</legend>
         <div className="flex gap-4 pt-1">

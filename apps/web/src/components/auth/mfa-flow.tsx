@@ -3,11 +3,12 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import QRCode from "qrcode";
-import { Check, Copy, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useRouter } from "@/i18n/navigation";
 import { ApiError, apiFetch } from "@/lib/api";
 import { homePathFor } from "@/lib/roles";
 import type { AuthStatus, SessionInfo, User } from "@/lib/types";
+import { CodesList } from "@/components/settings/recovery-codes";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -99,7 +100,6 @@ export function MfaFlow({
   const [enrollment, setEnrollment] = useState<{ secret: string; uri: string; qr: string } | null>(null);
   const [recovery, setRecovery] = useState<string[] | null>(null);
   const [acknowledged, setAcknowledged] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
 
@@ -140,21 +140,7 @@ export function MfaFlow({
           <Heading embedded={embedded}>{t("recoveryTitle")}</Heading>
           <p className="text-sm text-muted-foreground">{t("recoverySubtitle")}</p>
         </div>
-        <ul data-testid="recovery-codes" className="grid grid-cols-2 gap-2 rounded-md border bg-muted p-4 font-mono text-sm">
-          {recovery.map((c) => (
-            <li key={c}>{c}</li>
-          ))}
-        </ul>
-        <Button
-          variant="outline"
-          onClick={async () => {
-            await navigator.clipboard?.writeText(recovery.join("\n"));
-            setCopied(true);
-          }}
-        >
-          {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
-          {copied ? tc("copied") : tc("copy")}
-        </Button>
+        <CodesList codes={recovery} />
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={acknowledged} onChange={(e) => setAcknowledged(e.target.checked)} className="size-4 accent-[var(--primary)]" />
           {t("recoveryAck")}

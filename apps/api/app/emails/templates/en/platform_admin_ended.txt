@@ -1,0 +1,7 @@
+{{ greeting }}
+
+On {{ when }} your role of platform administrator of CYBERAUDIT PRO ended. The account stays, but all its sessions were closed.
+
+If you did not know of this change, ask a platform administrator.
+
+— CYBERAUDIT PRO Security

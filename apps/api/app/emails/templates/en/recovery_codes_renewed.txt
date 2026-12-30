@@ -1,0 +1,7 @@
+{{ greeting }}
+
+On {{ when }} new recovery codes were made for your CYBERAUDIT PRO account. The earlier ones no longer work.
+
+If you did not make this change, contact your administrator immediately.
+
+— CYBERAUDIT PRO Security

@@ -33,7 +33,11 @@ PLATFORM_KINDS = (
     NotificationKind.PERSON_REMOVAL_REQUESTED,
     NotificationKind.PERSON_REMOVAL_PREPARED,
     NotificationKind.PERSON_REMOVAL_BLOCKED,
+    NotificationKind.PLATFORM_ADMIN_PROPOSED,
+    NotificationKind.PLATFORM_ADMIN_CHANGED,
 )
+# About the person's own account (Sprint 21); no organisation is involved.
+OWN_KINDS = (NotificationKind.RECOVERY_CODES_LOW, NotificationKind.PLATFORM_ADMIN_OFFERED)
 
 
 def _own(auth: Auth) -> ColumnElement[bool]:
@@ -49,6 +53,7 @@ def _own(auth: Auth) -> ColumnElement[bool]:
         or_(
             Notification.organization_id.in_(orgs),
             and_(Notification.organization_id.is_(None), Notification.audit_id.in_(audits)),
+            Notification.kind.in_(OWN_KINDS),
             # About the platform itself (Sprint 19), for its administrators.
             and_(
                 Notification.kind.in_(PLATFORM_KINDS),

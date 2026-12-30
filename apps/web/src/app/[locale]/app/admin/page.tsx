@@ -249,6 +249,9 @@ export default async function AdminPage({ params, searchParams }: PageProps<"/[l
         <Link href="/app/admin/people" className="whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground">
           {t("tabs.people")}
         </Link>
+        <Link href="/app/admin/administrators" className="whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground">
+          {t("tabs.administrators")}
+        </Link>
       </nav>
       {body}
     </div>

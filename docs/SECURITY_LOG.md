@@ -29,6 +29,16 @@ Rules that the server applies to every event, on the page and in the file:
   `app/core/security_log.py`; a new one without a rule, or without words in both languages, fails
   `tests/test_security_log_kinds.py`.
 
+## Names
+
+An event is shown with the name the person had **then**, and today's name beside it when it is
+another. Changes of name and of address are themselves events of the person's organisations, with the
+old and the new value. Where the name changed before the log kept such changes (Sprint 21), only
+today's name is known, and the page says so. For somebody removed from the platform no earlier name is
+shown.
+
+A person sees the events of their own account in Settings, "What happened to the account".
+
 ## From when it is complete
 
 From the upgrade to revision `0025` on, each event also says which organisations it is about. The
@@ -48,6 +58,7 @@ to know.
 | Authenticator reset | a platform administrator reset a member's authenticator |
 | Account locked | too many wrong attempts; once a day for each person |
 | Many downloads | 30 files in 60 minutes by one person (settings); once a day for each person |
+| New name, new e-mail address | a member changed theirs; in the application only, unless e-mail was chosen (Sprint 21) |
 | Company sign-in turned on or off | since Sprint 13 |
 
 ## The log as a file

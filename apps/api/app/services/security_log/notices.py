@@ -35,6 +35,11 @@ def tell(db: Session, event: AuditEvent) -> None:
         _about_person(db, event, as_uuid(event.target_id), NotificationKind.MEMBER_MFA_RESET)
     elif event.action == "auth.account_locked":
         _about_person(db, event, event.actor_user_id, NotificationKind.MEMBER_ACCOUNT_LOCKED)
+    elif event.action == "user.name_change":
+        changed = {k: event.details.get(k) for k in ("from", "to")}
+        _about_person(db, event, event.actor_user_id, NotificationKind.MEMBER_NAME_CHANGED, changed)
+    elif event.action == "user.email_change":
+        _about_person(db, event, event.actor_user_id, NotificationKind.MEMBER_EMAIL_CHANGED)
     elif event.action in DOWNLOADS:
         _downloads(db, event)
     elif _makes_administrator(db, event):
@@ -108,7 +113,11 @@ def _tell(
 
 
 def _about_person(
-    db: Session, event: AuditEvent, user_id: uuid.UUID | None, kind: NotificationKind
+    db: Session,
+    event: AuditEvent,
+    user_id: uuid.UUID | None,
+    kind: NotificationKind,
+    params: dict[str, object] | None = None,
 ) -> None:
     with db.no_autoflush:
         person = db.get(User, user_id) if user_id else None
@@ -119,7 +128,7 @@ def _about_person(
         now = utcnow()
         key = now.date().isoformat() if locked else now.isoformat()
         for org_id in _organizations(event):
-            _tell(db, org_id, kind, person, key, but=person.id)
+            _tell(db, org_id, kind, person, key, but=person.id, params=params)
 
 
 def _downloads(db: Session, event: AuditEvent) -> None:

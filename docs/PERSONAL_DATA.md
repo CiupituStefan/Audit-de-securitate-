@@ -16,10 +16,12 @@ a complete erasure**, and the pages say so.
 | Sign-in | password hash, authenticator secret, recovery codes, last sign-in, failed attempts | to sign in | deleted |
 | Sessions | IP address, browser, times | to show and end them | deleted |
 | Links | invitations, password resets (only a hash of the link) | single use | deleted |
+| Changes of address | the old and the new address, hashes of the two links | to carry out or stop the change | deleted; otherwise after `CA_TECHNICAL_DATA_DAYS` |
+| Proposal of a platform administrator | name and address, only until there is an account; a reason | to decide | name and address emptied; who decided and when stay |
 | Company accounts | address and identifier at the company's sign-in service | to recognise the person | address and identifier emptied; that a link existed stays |
 | Notifications and preferences | what the person was told | to inform | deleted. In others' notifications that name the person, the name is replaced |
 | Records that point to the account | tasks, decisions, reviews, histories, signatures | proof of who did what, and when | stay; the name is read from the account, so the code appears |
-| Audit log | the address used, the actions | proof; the database lets nobody change it | **stays**, name and address included where they are written |
+| Audit log | the address used, the actions | proof; the database lets nobody change it | **stays**, name and address included where they are written. Earlier names and addresses are not shown any more |
 | Published reports, their snapshots and signatures | names as they were signed and sent | proof | **stay** |
 | Fields made for a person | owners of assets and fixes, signatories, people interviewed | contact, proof | **stay**; changed on their own page where that is still possible |
 | Texts written by people | messages, descriptions, notes, reasons | content of the audit | **stay**, not searched |

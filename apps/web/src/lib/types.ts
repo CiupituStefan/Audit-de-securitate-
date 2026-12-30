@@ -519,6 +519,13 @@ export const NOTIFICATION_KINDS = [
   "member_mfa_reset",
   "member_account_locked",
   "many_downloads",
+  // Sprint 21 — a person's own account and platform administrators
+  "member_name_changed",
+  "member_email_changed",
+  "recovery_codes_low",
+  "platform_admin_proposed",
+  "platform_admin_offered",
+  "platform_admin_changed",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

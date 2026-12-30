@@ -917,3 +917,23 @@ the integrity baseline again after the migration.
 
 **Downgrade to `0024`** drops all of these. The events stay as they were; the notifications of the
 new kinds are lost.
+
+## Changes in revision `0026` (Sprint 21)
+
+Alembic head: **`0026`**.
+
+| Object | Purpose |
+|---|---|
+| `email_changes` | a request to change the address of an account: old and new address, SHA-256 of the two links, until when, how it ended (`done`, `stopped`, `withdrawn`, `replaced`, `taken`, `expired`). At most one open for each account (partial unique index). Deleted with the account's data or after `CA_TECHNICAL_DATA_DAYS` |
+| `platform_admin_grants` | who has, had or is proposed for the right of platform administrator: proposed by, decided by, accepted, ended, reasons, and from where (`application`, `command_line`, `earlier`). Never deleted. Name and address only while there is no account |
+
+Constraints of `platform_admin_grants`: whoever decides is not whoever proposed (`two_people`);
+from the application nothing is accepted without both (`accepted_after_two`); one open grant for
+each account and for each address.
+
+The migration writes a row `earlier` for every platform administrator there is. It changes no event
+and no account. The runtime role may not delete from `platform_admin_grants`; for `email_changes`
+it has the same rights as for `user_tokens`. Record the integrity baseline again after it.
+
+**Downgrade to `0025`** drops both tables and the notifications of the new kinds. Addresses that
+were changed and rights that were given stay as they are then.

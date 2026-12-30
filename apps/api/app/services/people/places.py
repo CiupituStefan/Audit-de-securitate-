@@ -20,6 +20,7 @@ from app.core.personal_data import AREA_OF, AREAS, Held, columns_of
 from app.db.base import Base
 from app.models import (
     AuditEvent,
+    EmailChange,
     MfaRecoveryCode,
     Notification,
     NotificationPreference,
@@ -29,6 +30,7 @@ from app.models import (
     UserSession,
     UserToken,
 )
+from app.services.people import earlier_names
 
 
 class Outcome(StrEnum):
@@ -74,15 +76,15 @@ def person_fields() -> dict[str, list[str]]:
     return out
 
 
-def _is(column: ColumnElement[str], user: User) -> ColumnElement[bool]:
-    return func.lower(column).in_([user.email.lower(), user.full_name.lower()])
+def _is(column: ColumnElement[str], names: list[str]) -> ColumnElement[bool]:
+    return func.lower(column).in_([n.lower() for n in names])
 
 
-def _in_fields(db: Session, user: User) -> int:
+def _in_fields(db: Session, names: list[str]) -> int:
     total = 0
     for name, columns in person_fields().items():
         t = table(name)
-        named = or_(*[_is(t.c[c], user) for c in columns])
+        named = or_(*[_is(t.c[c], names) for c in columns])
         total += db.scalar(select(func.count()).select_from(t).where(named)) or 0
     return total
 
@@ -96,12 +98,13 @@ def of(db: Session, user: User) -> list[Place]:
     def rows(column: Any) -> int:
         return db.scalar(select(func.count()).where(column == user.id)) or 0
 
+    names = earlier_names.values(db, user)  # also those of before
     sign_in = sum(1 for v in (user.password_hash, user.mfa_secret_encrypted) if v)
     out = [
         Place("account", Outcome.REPLACED, 1),
         Place("sign_in", Outcome.DELETED, sign_in + rows(MfaRecoveryCode.user_id)),
         Place("sessions", Outcome.DELETED, rows(UserSession.user_id)),
-        Place("links", Outcome.DELETED, rows(UserToken.user_id)),
+        Place("links", Outcome.DELETED, rows(UserToken.user_id) + rows(EmailChange.user_id)),
         Place("company_accounts", Outcome.DELETED, rows(SsoIdentity.user_id)),
         Place(
             "notifications",
@@ -119,7 +122,7 @@ def of(db: Session, user: User) -> list[Place]:
         .where(
             or_(
                 AuditEvent.actor_user_id == user.id,
-                AuditEvent.actor_email == user.email,
+                AuditEvent.actor_email.in_(names),
                 AuditEvent.target_id == str(user.id),
             )
         )
@@ -129,8 +132,7 @@ def of(db: Session, user: User) -> list[Place]:
         .select_from(ReportVersion)
         .where(
             or_(
-                func.strpos(ReportVersion.snapshot, in_text(user.full_name)) > 0,
-                func.strpos(ReportVersion.snapshot, in_text(user.email)) > 0,
+                *(func.strpos(ReportVersion.snapshot, in_text(n)) > 0 for n in names),
             )
         )
     )
@@ -138,7 +140,7 @@ def of(db: Session, user: User) -> list[Place]:
         *out,
         Place("log", Outcome.KEPT, log or 0),
         Place("reports", Outcome.KEPT, reports or 0),
-        Place("fields", Outcome.KEPT, _in_fields(db, user)),
+        Place("fields", Outcome.KEPT, _in_fields(db, names)),
         Place("texts", Outcome.KEPT, None),
         Place("files", Outcome.KEPT, None),
         Place("backups", Outcome.KEPT, None),

@@ -12,6 +12,8 @@ import { PasswordForm } from "@/components/settings/password-form";
 import { IdentitiesSection, SessionsSection } from "@/components/settings/sessions-section";
 import { Alert } from "@/components/ui/alert";
 import { ProfileForm } from "@/components/settings/profile-form";
+import { EmailSection, OwnEvents, PlatformAdminOffer, RecoverySection } from "@/components/settings/account-security";
+import type { AccountSecurity, OwnEvent } from "@/lib/account";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/app/settings">): Promise<Metadata> {
   const { locale } = await params;
@@ -26,17 +28,34 @@ export default async function SettingsPage({ params }: PageProps<"/[locale]/app/
   const t = await getTranslations("Settings");
   const session = await getSession(locale);
   if (!session) return null; // layout already redirects
-  const [prefs, sessions, identities] = await Promise.all([
+  const [prefs, sessions, identities, security, events] = await Promise.all([
     load<NotificationPreference[]>("/notifications/preferences", locale),
     load<MySession[]>("/users/me/sessions", locale),
     load<MyIdentity[]>("/users/me/identities", locale),
+    load<AccountSecurity>("/users/me/security", locale),
+    load<OwnEvent[]>("/users/me/security/events?limit=20", locale),
   ]);
   const hasPassword = session.user.has_password;
   const tn = await getTranslations("Notifications");
+  const te = await getTranslations("EmailChange");
+  const tp = await getTranslations("PlatformAdmins");
+  const offer = security.ok ? security.data.platform_admin_offer : null;
+  // A session through the company's sign-in service does not decide about the whole account.
+  const bySso = session.auth_method === "sso";
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6">
       <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
+      {offer ? (
+        <Card id="platform-admin">
+          <CardHeader>
+            <CardTitle>{tp("offerTitle")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <PlatformAdminOffer until={offer.expires_at} hasPassword={hasPassword} />
+          </CardContent>
+        </Card>
+      ) : null}
       <Card>
         <CardHeader>
           <CardTitle>{t("profile")}</CardTitle>
@@ -45,12 +64,29 @@ export default async function SettingsPage({ params }: PageProps<"/[locale]/app/
           <ProfileForm user={session.user} />
         </CardContent>
       </Card>
-      <Card>
+      <Card id="security">
         <CardHeader>
           <CardTitle>{t("security")}</CardTitle>
+          <p className="text-sm text-muted-foreground">{t("securityHelp")}</p>
         </CardHeader>
         <CardContent className="flex flex-col gap-8">
-          <MfaSection enabled={session.user.mfa_enabled} hasPassword={hasPassword} />
+          {security.ok ? (
+            <div id="email">
+              <h3 className="mb-4 text-sm font-semibold">{te("title")}</h3>
+              <EmailSection email={session.user.email} change={security.data.email_change} canChange={hasPassword && !bySso} />
+            </div>
+          ) : (
+            <Alert variant="error">{t("securityError")}</Alert>
+          )}
+          <div className="border-t pt-6">
+            <MfaSection enabled={session.user.mfa_enabled} hasPassword={hasPassword} />
+          </div>
+          {security.ok && session.user.mfa_enabled ? (
+            <div id="recovery-codes" className="border-t pt-6">
+              <h3 className="mb-4 text-sm font-semibold">{t("codes")}</h3>
+              <RecoverySection state={security.data} />
+            </div>
+          ) : null}
           <div className="border-t pt-6">
             <h3 className="mb-4 text-sm font-semibold">{t("changePassword")}</h3>
             {hasPassword ? (
@@ -79,6 +115,12 @@ export default async function SettingsPage({ params }: PageProps<"/[locale]/app/
           </CardContent>
         </Card>
       ) : null}
+      <Card id="events">
+        <CardHeader>
+          <CardTitle>{t("events")}</CardTitle>
+        </CardHeader>
+        <CardContent>{events.ok ? <OwnEvents initial={events.data} /> : <p className="text-sm text-muted-foreground">{t("securityError")}</p>}</CardContent>
+      </Card>
       <Card id="data">
         <CardHeader>
           <CardTitle>{t("myData")}</CardTitle>

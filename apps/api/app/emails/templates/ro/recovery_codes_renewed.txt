@@ -1,0 +1,7 @@
+{{ greeting }}
+
+La data de {{ when }} s-au făcut coduri de recuperare noi pentru contul dumneavoastră CYBERAUDIT PRO. Cele de dinainte nu mai sunt valabile.
+
+Dacă nu ați făcut această schimbare, contactați imediat administratorul.
+
+— Echipa de securitate CYBERAUDIT PRO

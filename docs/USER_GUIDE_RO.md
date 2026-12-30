@@ -386,6 +386,36 @@ caz de urgență o poate face un administrator de platformă, cu un motiv.
 „Retrage invitația…” anulează o invitație neacceptată. Contul se șterge complet dacă persoana nu a
 mai fost invitată în altă parte și nu este numită nicăieri.
 
+### Securitatea contului (meniul „Setări”)
+
+Un singur loc pentru tot ce ține de contul dumneavoastră.
+
+- **Adresa de email.** „Schimbă adresa…”: scrieți adresa nouă și confirmați cu parola și un cod.
+  Primiți un link la adresa nouă, valabil 24 de ore. Până nu îl deschideți și nu apăsați „Confirmă
+  adresa”, nu se schimbă nimic. După aceea vă autentificați din nou, cu adresa nouă și aceeași parolă.
+  Adresa veche nu trebuie să mai funcționeze.
+- **Ați primit un anunț despre o schimbare pe care nu ați cerut-o?** Deschideți linkul din mesaj și
+  apăsați „Oprește schimbarea”. Se închid toate sesiunile. Alegeți apoi o parolă nouă, pentru că cineva
+  o cunoaște pe cea veche.
+- **Coduri de recuperare.** Vedeți câte au mai rămas și puteți crea altele; cele vechi nu mai
+  funcționează. Sunt afișate o singură dată. Când se folosește unul, primiți un e-mail.
+- **Ce s-a întâmplat cu contul.** Autentificări, încercări nereușite și schimbări, cu data și
+  dispozitivul.
+- **Numele.** Îl puteți schimba oricând. Administratorii organizației sunt anunțați, iar jurnalul
+  păstrează numele de la momentul fiecărui eveniment.
+
+### Administratorii platformei (Administrare, „Administratori”)
+
+1. Un administrator apasă „Propune un administrator…” și scrie motivul. Adresa nu trebuie să aibă acces
+   la nicio organizație.
+2. **Alt** administrator apasă „Aprobă…”. Dacă nu există un cont, persoana primește o invitație.
+3. Persoana acceptă din Setări, cu parola și aplicația de autentificare. Abia atunci are dreptul.
+
+Fiecare pas așteaptă cel mult 7 zile. „Retrage rolul…” și „Renunță la rol…” lasă contul, fără drepturi
+de administrare. Ultimul administrator activ nu poate fi scos. Toți administratorii sunt anunțați la
+fiecare schimbare. Dacă sunteți singurul administrator, al doilea se creează de pe server
+(`docs/OPERATIONS.md` §41).
+
 ### Datele mele (Setări, „Datele mele”)
 
 Pentru orice utilizator autentificat cu parola proprie:
@@ -531,6 +561,7 @@ Fiecare utilizator vede doar panourile rolului său, calculate de server:
 
 ## Limitări cunoscute
 
+- Adresa de e-mail o poate schimba doar persoana, nu și un administrator. Două conturi ale aceleiași persoane nu pot fi unite. Nu există încă autentificare cu cheie de securitate.
 - Jurnalul nu se trimite singur către un sistem de monitorizare, nu înregistrează fiecare pagină deschisă, iar evenimentele nu se șterg niciodată.
 - Eliminarea unei persoane nu este o ștergere completă: rapoartele, jurnalul, textele și fișierele
   păstrează numele acolo unde este scris.

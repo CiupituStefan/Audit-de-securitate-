@@ -598,10 +598,13 @@ def data_export_maintenance() -> dict[str, int]:
 @celery_app.task(name="app.worker.people_maintenance")  # type: ignore[untyped-decorator]
 def people_maintenance() -> dict[str, int]:
     from app.db.session import get_sessionmaker
+    from app.services import platform_admins
     from app.services.people import removal, terms
 
     with get_sessionmaker()() as db:
-        return {**terms.purge(db), **removal.run_due(db)}
+        offers = len(platform_admins.expire(db))
+        db.commit()
+        return {"offers_expired": offers, **terms.purge(db), **removal.run_due(db)}
 
 
 @celery_app.task(name="app.worker.trusted_lists_sync")  # type: ignore[untyped-decorator]

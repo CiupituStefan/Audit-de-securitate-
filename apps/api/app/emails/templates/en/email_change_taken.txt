@@ -1,0 +1,7 @@
+{{ greeting }}
+
+On {{ when }} somebody asked to use this address for another CYBERAUDIT PRO account. It is already the address of your account, so nothing changed and there is nothing to do.
+
+If you made the request yourself and have two accounts, talk to your administrator.
+
+— CYBERAUDIT PRO Security

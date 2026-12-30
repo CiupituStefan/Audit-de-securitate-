@@ -41,6 +41,11 @@ async function freshCode(page: Page, rec: Rec): Promise<{ code: string; step: nu
   }
 }
 
+/** After a change of address (Sprint 21) the authenticator is still the same. */
+export function sameAuthenticator(before: string, after: string): void {
+  save(after, load()[before]!);
+}
+
 /** A code for a page that asks who is there again (Sprint 18). */
 export async function authenticatorCode(page: Page, email: string): Promise<string> {
   const rec = load()[email];

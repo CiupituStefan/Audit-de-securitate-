@@ -89,6 +89,7 @@ _add(
         "auth.mfa_enabled": "",
         "auth.mfa_replace_start": "",
         "auth.mfa_replaced": "other_sessions_revoked",
+        "auth.recovery_codes_renew": "",
         "auth.password_change": "other_sessions_revoked",
         "auth.password_reset_request": "",
         "auth.password_reset": "sessions_revoked",
@@ -139,7 +140,21 @@ _add(
 _add(LogCategory.PEOPLE, {"user.profile_update": "fields"}, private=True)
 # Names are how the readers of a log know people: those who read about this person see that
 # the name changed, from what to what (R125).
-_add(LogCategory.PEOPLE, {"user.name_change": "from to"}, about=About.ACTOR)
+_add(
+    LogCategory.PEOPLE,
+    {"user.name_change": "from to", "user.email_change": "from to"},
+    about=About.ACTOR,
+)
+# Until the new address is proven nothing changed; no organisation is told.
+_add(
+    LogCategory.PEOPLE,
+    {
+        "user.email_change_request": "reason",
+        "user.email_change_stop": "reason sessions_revoked",
+        "user.email_change_withdraw": "",
+    },
+    private=True,
+)
 
 # --- the organisation ---------------------------------------------------------------------
 
@@ -537,8 +552,8 @@ _add(
         "person.removal_prepare": "",
         "person.removal_approve": "",
         "person.removal_refuse": "",
-        "person.removed": "code company_accounts links named_in_notifications notifications "
-        "preferences recovery_codes sessions sign_in",
+        "person.removed": "address_changes code company_accounts links "
+        "named_in_notifications notifications preferences recovery_codes sessions sign_in",
     },
     private=True,
     platform=True,
@@ -560,6 +575,14 @@ _add(
     {
         "admin.email_suppression_lifted": "reason suppression_reason recipient_domain",
         "user.platform_admin_created": "via",
+        "platform_admin.propose": "reason",
+        "platform_admin.approve": "new_account",
+        "platform_admin.refuse": "reason",
+        "platform_admin.withdraw": "reason",
+        "platform_admin.accept": "",
+        "platform_admin.decline": "",
+        "platform_admin.expire": "",
+        "platform_admin.end": "reason own_wish sessions_revoked",
         "agent.auth": "reason",
         "rate_limit.exceeded": "category",
         "email.webhook_rejected": "bytes",
@@ -604,4 +627,19 @@ EARLIER_OF_PERSONS = frozenset(a for a, k in KINDS.items() if k.about == About.P
 OF_ACCOUNTS = frozenset(a for a, k in KINDS.items() if k.about == About.ACTOR)
 CLIENT_HISTORY = frozenset(a for a, k in KINDS.items() if k.client != ClientView.NOTHING)
 PLATFORM = frozenset(a for a, k in KINDS.items() if k.platform)
+# What a person is shown of the log about their own account: what they did with it…
+OWN_ACCOUNT = frozenset(a for a, k in KINDS.items() if k.category == LogCategory.SIGN_IN) | {
+    "user.name_change",
+    "user.email_change",
+    "user.email_change_request",
+    "user.email_change_stop",
+    "user.email_change_withdraw",
+    "user.profile_update",
+    "auth.invitation_accept",
+    "person.copy",
+    "platform_admin.accept",
+    "platform_admin.decline",
+}
+# …and what was done to it.
+DONE_TO_ACCOUNT = EARLIER_OF_PERSONS | {"platform_admin.end"}
 DOWNLOADS = frozenset(a for a, k in KINDS.items() if k.download)

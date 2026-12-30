@@ -6,7 +6,6 @@ from __future__ import annotations
 from datetime import timedelta
 
 from fastapi import APIRouter, Response, status
-from sqlalchemy import select
 
 from app.api.deps import DB, Auth, AuthPartial, Ctx, CurrentAuth
 from app.api.ratelimit import Limit, SensitiveLimit, SensitivePartialLimit, enforce
@@ -18,7 +17,7 @@ from app.core.rate_limit import get_rate_limiter
 from app.core.security import hash_password, hash_token, needs_rehash, verify_password
 from app.core.sso import AuthMethod
 from app.db.base import utcnow
-from app.models import Membership, MfaRecoveryCode, User
+from app.models import Membership, User
 from app.schemas.auth import (
     AuthStatus,
     LoginRequest,
@@ -34,7 +33,7 @@ from app.schemas.auth import (
     TokenPasswordRequest,
     UserOut,
 )
-from app.services import account_protection, account_tokens
+from app.services import account_protection, account_tokens, recovery_codes
 from app.services.audit import record_event
 from app.services.notifications import notify_account, notify_mfa_changed, notify_mfa_enabled
 from app.services.sessions import (
@@ -274,21 +273,6 @@ def current_session(auth: AuthPartial) -> SessionOut:
     return _session_out(auth.user, auth)
 
 
-def _consume_recovery_code(db: DB, user: User, code: str) -> bool:
-    normalized = mfa.normalize_recovery_code(code)
-    record = db.scalar(
-        select(MfaRecoveryCode).where(
-            MfaRecoveryCode.user_id == user.id,
-            MfaRecoveryCode.code_hash == hash_token(normalized),
-            MfaRecoveryCode.used_at.is_(None),
-        )
-    )
-    if record is None:
-        return False
-    record.used_at = utcnow()
-    return True
-
-
 def _mfa_rate_limit(db: DB, auth: Auth, ctx: Ctx) -> None:
     s = get_settings()
     limiter = get_rate_limiter()
@@ -313,17 +297,20 @@ def _mfa_rate_limit(db: DB, auth: Auth, ctx: Ctx) -> None:
 def mfa_verify(
     body: MfaCodeRequest, auth: AuthPartial, response: Response, db: DB, ctx: Ctx
 ) -> SessionOut:
-    user = auth.user
-    if not user.mfa_enabled or not user.mfa_secret_encrypted:
+    if not auth.user.mfa_enabled or not auth.user.mfa_secret_encrypted:
         raise AppError("auth.mfa_enrollment_required", status.HTTP_400_BAD_REQUEST)
     _mfa_rate_limit(db, auth, ctx)
+    # Held: of two sign-ins with one code at the same moment, the second is refused.
+    user = lock_user(db, auth.user.id)
+    if not user.mfa_enabled or not user.mfa_secret_encrypted:  # reset meanwhile
+        raise AppError("auth.mfa_enrollment_required", status.HTTP_400_BAD_REQUEST)
     step = mfa.verify_totp(
         crypto.decrypt(user.mfa_secret_encrypted), body.code, user.mfa_last_used_step
     )
     method = "totp"
     if step is not None:
         user.mfa_last_used_step = step
-    elif _consume_recovery_code(db, user, body.code):
+    elif recovery_codes.consume(db, user.id, body.code):
         method = "recovery_code"
     else:
         record_event(
@@ -352,7 +339,10 @@ def mfa_verify(
         actor_email=user.email,
         details={"method": method},
     )
+    codes_left = recovery_codes.warn_if_few(db, user) if method == "recovery_code" else None
     db.commit()
+    if codes_left is not None:
+        notify_account(user, "recovery_code_used", left=codes_left)
     set_session_cookies(response, issued)
     return _session_out(user, issued)
 
@@ -412,12 +402,7 @@ def mfa_enroll_confirm(
     user.mfa_pending_secret_encrypted = None
     user.mfa_enabled = True
     user.mfa_last_used_step = step
-    codes = mfa.generate_recovery_codes()
-    db.query(MfaRecoveryCode).filter(MfaRecoveryCode.user_id == user.id).delete()
-    db.add_all(
-        MfaRecoveryCode(user_id=user.id, code_hash=hash_token(mfa.normalize_recovery_code(c)))
-        for c in codes
-    )
+    codes = recovery_codes.renew(db, user.id)
     issued = rotate_session(db, auth.session, ctx, mfa_verified=True)
     account_protection.remember_source(user.id, ctx.ip_address)  # R42: known source
     revoked = 0

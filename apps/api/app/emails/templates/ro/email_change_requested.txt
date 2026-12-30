@@ -1,0 +1,13 @@
+{{ greeting }}
+
+La data de {{ when }} s-a cerut ca adresa contului dumneavoastră CYBERAUDIT PRO să devină {{ address }}. Schimbarea are loc doar după deschiderea linkului trimis la adresa nouă, în cel mult {{ hours }} ore.
+
+Dacă dumneavoastră ați cerut schimbarea, nu trebuie să faceți nimic.
+
+Dacă nu ați cerut-o, opriți-o acum. Vor fi închise și toate sesiunile contului:
+
+{{ link }}
+
+Apoi schimbați parola, pentru că cineva o cunoaște, și anunțați administratorul.
+
+— Echipa de securitate CYBERAUDIT PRO

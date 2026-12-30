@@ -1,0 +1,79 @@
+# Sprint 21 — A person's own account, when something about it changes (R123–R127)
+
+**Starting point:** commit `c5ac32f` (proposal `SPRINT_21_PROPOSAL.md`), approved by the user
+("Aprob Sprint 21") with the default answers Q1–Q6. Branch `claude/awesome-feynman-8tq4ej`.
+
+- Vault and the pilot were not touched.
+- The product is **not production-ready**.
+- No real e-mail was sent: messages were read from a test mailbox.
+
+Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
+
+## 1. Decisions applied (proposal §4)
+
+| # | Question | Applied |
+|---|---|---|
+| Q1 | When the new address takes effect | As soon as the link sent to it is confirmed |
+| Q2 | Who is told of a new address or name | The administrators of the person's organisations, in the application |
+| Q3 | Changing one's own name | Free; the old name stays in the log |
+| Q4 | Who can become platform administrator | Only an account without access to an organisation |
+| Q5 | Who approves | Another platform administrator; with a single one, only the command line |
+| Q6 | Taking the right back | One administrator, with a reason; all are told; never the last one |
+
+## 2. What was built
+
+| Area | Delivered | Status |
+|---|---|---|
+| Defects first | R123, R124 and R125, in commit `3424eb2` of their own | **PASS** |
+| E-mail address (R126) | Asked with password and code; link to the new address, link that stops it to the old one; 24 hours; sessions and links end; organisations told | **PASS** |
+| Platform administrators (R127) | A page: who, since when, by whom; proposed, approved, accepted; taken back or given up; never the last one; the command line tells the others | **PASS** |
+| Recovery codes | How many are left, new ones, a message when one is used, a warning at two | **PASS** |
+| "Account security" | One place in Settings, with the latest security events of the own account | **PASS** |
+| DB / API | Migration `0026`; endpoints in `docs/API.md` | **PASS** |
+| Docs | this file; `ARCHITECTURE.md`, `SECURITY.md`, `docs/API.md`, `docs/DATABASE.md`, `docs/OPERATIONS.md` §41, `docs/SECURITY_LOG.md`, `docs/PERSONAL_DATA.md`, user guides RO/EN, `docs/RISK_REGISTER.md` (R123–R127 closed, R128–R131), `DEVELOPMENT_ROADMAP.md`, `CHANGELOG.md` [0.21.0] | **PASS** |
+
+## 3. Deviations from the proposal and things to know
+
+- **The name is not copied onto each event.** The proposal said the name would be kept with each new
+  event. The log already has the changes of name, now with both names, and the name of the moment is
+  worked out from them. The result asked for is the same, and no name is written in more places.
+- **Where a name changed before this sprint**, the old one was never recorded. The page shows
+  today's name and says that it may have been another.
+- **The links are confirmed with a click.** Programs that check messages open links by themselves;
+  opening alone changes nothing.
+- **The link to the old address also closes every session**, because whoever asked for the change
+  knew the password and a code.
+- **Whoever opens the link to the new address is told if it was taken meanwhile.** They read that
+  mailbox. Whoever only asks is never told.
+- **An organisation cannot give access to a platform administrator** (`invitation.account_unavailable`).
+  It follows from Q4: otherwise the roles could be mixed the other way round. Accounts that
+  already have both keep them (R131).
+- **After a removal from the platform** the earlier names and addresses are not shown in the log.
+  The address used at each sign-in stays in it, as before (`docs/PERSONAL_DATA.md`).
+- **Events from before revision `0025`:** somebody is shown as platform administrator for the time
+  they had the right. Otherwise giving it up would have named them to organisations.
+- **Which PostgreSQL roles changed:** none. The two new tables got their rights;
+  `platform_admin_grants` cannot be deleted from by the application.
+- **One existing test was changed.** One line of `test_person_removal.py` looked for
+  `user.profile_update` after a change of name; that event is now `user.name_change`.
+- **Defects found by this sprint's own tests and fixed:** notices that concern no organisation were
+  not listed for the person; two administrators acting at once could wait for each other; two
+  sign-ins at the same moment could both use one recovery code (from before this sprint).
+
+## 4. Tests
+
+Results are added with the last commit of the sprint.
+
+## 5. Still open
+
+| Item | Status | Reason |
+|---|---|---|
+| Passkeys and security keys (R34) | **NOT IMPLEMENTED** | proposed as the next sprint |
+| An administrator changing somebody's address or name; joining two accounts; codes by SMS | **NOT IMPLEMENTED** | out of scope (proposal §3) |
+| Messages through a real mail server | **NOT EXECUTED** | needs an SMTP provider (R32) |
+| Accounts that are both platform administrator and member (R131) | to be checked at each installation | query in `docs/OPERATIONS.md` §41 |
+| Upgrade of the pilot to `0026` | **NOT EXECUTED** | the pilot was not started or changed |
+| Docker image builds | **NOT EXECUTED** locally | dockerd is not started in this environment; CI builds them |
+| Sign-in with Entra ID, Google Workspace, Okta (R75) | **NOT EXECUTED** | needs a real tenant of each |
+| R50, R55, R57, R69 | unchanged | product decisions |
+| Vault custody stage C ceremony; pilot certificates that expire on 2027-02-11 and 2027-03-12 (R37) | **NOT EXECUTED** | needs the people who hold the keys |

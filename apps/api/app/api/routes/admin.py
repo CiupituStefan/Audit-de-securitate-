@@ -2,8 +2,8 @@
 
 Only platform administrators (``users.is_platform_admin``) reach these endpoints; the
 check is server-side (``PlatformAdmin``) and every change is written to the audit log.
-Platform administrator status itself cannot be granted through the API (it is set with
-the ``create-admin`` CLI), so nobody can raise their own privileges here.
+Platform administrator status itself is given in ``routes/platform_admins.py`` (Sprint 21),
+never by one person alone, so nobody can raise their own privileges here.
 """
 
 from __future__ import annotations
@@ -50,7 +50,7 @@ from app.schemas.admin import (
 from app.schemas.data_export import EndingExportOut, EndingOut, EndingPlanIn, EndingPlanOut
 from app.schemas.organizations import OrganizationUpdate
 from app.schemas.security_log import AuditEventOut, LogFileIn
-from app.services import administrators, notifications, offboarding
+from app.services import administrators, notifications, offboarding, platform_admins
 from app.services import audits as audit_svc
 from app.services.audit import record_event
 from app.services.security_log import reading
@@ -503,15 +503,7 @@ def _set_user_active(
         raise AppError("admin.self_change", status.HTTP_403_FORBIDDEN)
     if user.is_active != active:
         if not active and user.is_platform_admin:
-            # Locked: two administrators deactivating each other wait for one another.
-            remaining = db.scalars(
-                select(User.id)
-                .where(User.is_platform_admin.is_(True), User.is_active.is_(True))
-                .order_by(User.id)
-                .with_for_update(key_share=True)
-            ).all()
-            if len(remaining) <= 1:
-                raise AppError("admin.last_platform_admin", status.HTTP_409_CONFLICT)
+            platform_admins.refuse_last(db, user.id)
         details: dict[str, object] = {"email": user.email}
         if not active and (alone := administrators.last_in(db, user.id, lock=True)):
             # Nobody there could approve anything or invite a replacement (R106).

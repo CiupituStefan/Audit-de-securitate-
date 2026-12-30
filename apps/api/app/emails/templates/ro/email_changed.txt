@@ -1,0 +1,7 @@
+{{ greeting }}
+
+La data de {{ when }}, adresa contului dumneavoastră CYBERAUDIT PRO a devenit {{ address }}. Toate sesiunile au fost închise. La această adresă nu mai trimitem mesaje despre cont.
+
+Dacă nu ați cerut această schimbare, contactați imediat administratorul.
+
+— Echipa de securitate CYBERAUDIT PRO

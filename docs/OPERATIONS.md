@@ -2407,3 +2407,30 @@ job also checks accessibility (axe) and fails on any violation of the page polic
   (R117). To be sure, export once more from the beginning and compare the identifiers.
 - **Speed.** Measured with one million events: a page 15 to 300 ms, the dashboard's number 20 ms.
   Measure again with `CA_RUN_VOLUME=1 pytest tests/test_security_log_volume.py`.
+
+## 41. Sprint 21 — a person's own account, platform administrators
+
+- **Migration.** Revision `0026`, two new tables, nothing else changed. Deploy order, unchanged:
+  backup; `alembic upgrade head` (migrator role); `python -m app.cli db-grants`;
+  `db-integrity-baseline`; start the API, the worker and beat, then the web. Rollback:
+  `alembic downgrade 0025`. Addresses already changed and rights already given stay.
+- **Have two platform administrators.** With one, nobody can be proposed from the application.
+  Create the second with `python -m app.cli create-platform-admin --email … --name …`. Every other
+  administrator is told that the command was used. If you did not expect such a message, somebody has
+  access to the server: treat it as an incident.
+- **Settings** (defaults in brackets): `CA_EMAIL_CHANGE_HOURS` (24), `CA_PLATFORM_ADMIN_OFFER_DAYS`
+  (7). They wait for beat only to be marked as expired: a late link is refused at once.
+- **E-mail has to work.** A change of address needs both messages. Without a mail server
+  (`CA_SMTP_HOST` empty) the link never arrives and nothing changes.
+- **"I did not ask for this change."** The link in the message to the old address stops it and
+  closes every session. Then: a new password, and look at "What happened to the account" in the
+  person's Settings. If the change was already confirmed, deactivate the account (Administration,
+  "Users") and invite the person again; the old and the new address are in the security log.
+- **A person lost the mailbox.** With the password and the authenticator they change the address
+  themselves. Without them: end the access and invite the new address. An administrator cannot
+  change somebody else's address.
+- **A person who has access to an organisation should administer the platform.** They need a second
+  address: an account cannot have both. An account that already had both before this sprint keeps
+  them; look for such accounts with
+  `SELECT u.email FROM users u JOIN memberships m ON m.user_id = u.id WHERE u.is_platform_admin AND m.is_active`
+  and end one of the two.

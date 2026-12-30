@@ -19,6 +19,7 @@ from app.core.errors import AppError, not_found
 from app.core.personal_data import DELETED_ROWS
 from app.db.base import Base, utcnow
 from app.models import Membership, User, UserSession, UserToken
+from app.services import email_change
 
 _INVITATION = UserToken.purpose == TokenPurpose.INVITATION.value
 
@@ -38,8 +39,10 @@ def purge(db: Session, now: datetime | None = None) -> dict[str, int]:
             or_(UserToken.used_at < before, and_(UserToken.expires_at < before, ~_INVITATION))
         )
     )
+    addresses = email_change.purge(db, before)
     db.commit()
     return {
+        "address_changes": addresses,
         "sessions": int(getattr(sessions, "rowcount", 0) or 0),
         "links": int(getattr(tokens, "rowcount", 0) or 0),
     }

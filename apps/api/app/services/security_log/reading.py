@@ -53,6 +53,7 @@ from app.models import (
     TechnicalTask,
     User,
 )
+from app.models import PlatformAdminGrant as Grant
 from app.schemas.audits import LogActorKind, OrgRef
 from app.schemas.security_log import AuditEventOut
 from app.services.security_log.about import as_uuid
@@ -83,10 +84,22 @@ def state(db: Session) -> SecurityLogState:
 
 
 def _by_platform() -> ColumnElement[bool]:
-    """Recorded with the event; for an earlier one, what the account is now."""
+    """Recorded with the event; for an earlier one, whether the account had the right then,
+    or has it now and nothing says since when."""
+    grant = and_(Grant.user_id == E.actor_user_id, Grant.accepted_at.is_not(None))
     return func.coalesce(
         E.by_platform_admin,
-        exists().where(User.id == E.actor_user_id, User.is_platform_admin.is_(True)),
+        or_(
+            exists().where(
+                grant,
+                Grant.accepted_at <= E.occurred_at,
+                or_(Grant.closed_at.is_(None), Grant.closed_at > E.occurred_at),
+            ),
+            and_(
+                exists().where(User.id == E.actor_user_id, User.is_platform_admin.is_(True)),
+                not_(exists().where(grant)),
+            ),
+        ),
     )
 
 
@@ -330,6 +343,15 @@ class Presenter:
         self.users: dict[uuid.UUID, User] = {
             u.id: u for u in db.scalars(select(User).where(User.id.in_(people)))
         }
+        # Since when, and until when, somebody was a platform administrator.
+        self.grants: dict[uuid.UUID, list[tuple[datetime, datetime | None]]] = {}
+        for user_id, start, stop in db.execute(
+            select(Grant.user_id, Grant.accepted_at, Grant.closed_at).where(
+                Grant.user_id.in_(people), Grant.accepted_at.is_not(None)
+            )
+        ):
+            if user_id is not None and start is not None:
+                self.grants.setdefault(user_id, []).append((start, stop))
         self.renames = self._renames(people, min((e.id for e in events), default=0))
         self.memberships: dict[uuid.UUID, dict[uuid.UUID, str]] = {}
         for user_id, org_id, name in db.execute(
@@ -421,7 +443,11 @@ class Presenter:
         if e.by_platform_admin is not None:
             return e.by_platform_admin
         user = self.users.get(e.actor_user_id) if e.actor_user_id else None
-        return bool(user and user.is_platform_admin)
+        if user is None:
+            return False
+        if had := self.grants.get(user.id):
+            return any(a <= e.occurred_at and (b is None or b > e.occurred_at) for a, b in had)
+        return user.is_platform_admin
 
     def _elsewhere(self, e: AuditEvent) -> str | None:
         """The other organisation somebody who acted belongs to, if this one may know it."""
@@ -484,7 +510,11 @@ class Presenter:
             browser=None,
             details=e.details,
         )
-        if e.action == "user.name_change" and user is not None and user.removed_at:
+        if (
+            e.action in ("user.name_change", "user.email_change")
+            and user is not None
+            and user.removed_at
+        ):
             shown.details = {}  # the names of somebody who was removed
         open_ = {"ip_address": e.ip_address, "browser": e.user_agent}
         if self.org is None:

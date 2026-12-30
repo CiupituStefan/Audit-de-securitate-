@@ -1,0 +1,13 @@
+{{ greeting }}
+
+On {{ when }} somebody asked for the address of your CYBERAUDIT PRO account to become {{ address }}. The change happens only when the link sent to the new address is opened, within {{ hours }} hours.
+
+If you asked for it, there is nothing to do.
+
+If you did not, stop it now. All sessions of the account are closed as well:
+
+{{ link }}
+
+Then change your password, because somebody knows it, and tell your administrator.
+
+— CYBERAUDIT PRO Security

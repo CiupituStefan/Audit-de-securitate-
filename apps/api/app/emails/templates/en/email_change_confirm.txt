@@ -1,0 +1,11 @@
+{{ greeting }}
+
+You asked for this to be the new address of your CYBERAUDIT PRO account. To confirm, open the link below within {{ hours }} hours:
+
+{{ link }}
+
+After that all sessions are closed and you sign in again, with the new address and the same password.
+
+If you did not ask for this, ignore this message: without the confirmation nothing changes.
+
+— CYBERAUDIT PRO Security

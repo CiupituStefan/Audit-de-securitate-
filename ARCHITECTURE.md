@@ -562,3 +562,23 @@ Full description: `docs/sprints/SPRINT_20.md`; who reads what: `docs/SECURITY_LO
 - **Notices** (`notices.py`) are decided inside `record_event()`, so no caller can forget them.
 - **The file** (`files.py`) and `audit-export` share the chain (`audit_export.link`) and
   `settled_id`, which waits for open writers, so an event saved late is never jumped over.
+
+## Sprint 21 — a person's own account, platform administrators
+
+Full description: `docs/sprints/SPRINT_21.md`.
+
+- **A change of address is a request, not an edit** (`services/email_change.py`, `email_changes`).
+  Asked with the password and a code, it holds two single-use links as SHA-256 sums: the one to the
+  new address carries it out, the one to the old address stops it. The unique index of
+  `users.email` decides between two accounts; the loser's request ends as `taken`.
+- **The right of platform administrator is still `users.is_platform_admin`**; nothing that checks
+  it changed. `platform_admin_grants` records how it came to be so. Constraints refuse a grant
+  decided by whoever proposed it, or accepted without two people.
+- **One order of locks.** Every active administrator, by identifier, then the person's own row, then
+  the grant. For an address: unused links, then the account, then the request.
+- **Names of the past come from the log.** `user.name_change` keeps the old and the new name;
+  `Presenter` works back from today's name. Nothing is added to other events.
+- **Who was a platform administrator then:** for events from before revision `0025` the period of
+  the grant decides, so somebody who gave the right up is not named to an organisation afterwards.
+- **What a person sees of their own account** (`services/own_account.py`) is a list of kinds of
+  events in `core/security_log.py`, not a second log.

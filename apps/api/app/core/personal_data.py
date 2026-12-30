@@ -49,6 +49,13 @@ COLUMNS: dict[str, dict[Held, str]] = {
     "user_sessions": {D: "token_hash csrf_token_hash ip_address user_agent"},
     "user_tokens": {D: "token_hash", N: "purpose"},
     "mfa_recovery_codes": {D: "code_hash"},
+    "email_changes": {D: "old_email new_email confirm_hash stop_hash", N: "outcome"},
+    # the address and the name only while there is no account to point to
+    "platform_admin_grants": {
+        D: "email full_name",
+        T: "reason end_reason",
+        N: "locale via outcome",
+    },
     "notifications": {D: "params link dedupe_key email_error", N: "email_status"},
     "sso_identities": {D: "email subject", N: "issuer"},
     "sso_attempts": {
@@ -340,6 +347,7 @@ DELETED_ROWS: dict[str, str] = {
     "notifications": "user_id",
     "notification_preferences": "user_id",
     "sso_attempts": "user_id",
+    "email_changes": "user_id",
 }
 
 # Every other reference to an account stays, and shows the name of the account: once that
@@ -378,7 +386,7 @@ AREAS: dict[str, str] = {
     "contestations": "finding_contestations contestation_events",
     "administration": "retention_policies legal_holds disposal_lists retention_events "
     "data_exports data_export_events relationship_endings sso_connections sso_events "
-    "email_suppressions person_removals person_removal_events",
+    "email_suppressions person_removals person_removal_events platform_admin_grants",
 }
 AREA_OF: dict[str, str] = {t: area for area, tables in AREAS.items() for t in tables.split()}
 

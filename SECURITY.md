@@ -1194,3 +1194,27 @@ PASS.
 - **Not weakened:** the triggers of `audit_events` and the PostgreSQL roles are the same; the new
   tables are append-only, or read-only for the application.
 - **Residual risks:** R119–R122.
+
+## Sprint 21 — a person's own account, platform administrators
+
+- **A changed or reset password ends every unused link** of the account (R123 repaired), and the
+  person is told by e-mail whatever their preferences (R124 repaired).
+- **The log keeps the name of the moment (R125 repaired).** Today's name is shown beside it. For
+  events from before a change that the log did not yet keep, the page says it does not know.
+- **A change of address** asks for the password and a new code, and not in a session opened with a
+  company account. The old address is told at once and can stop it, which also closes every
+  session. The page asks for a click: programs that open the links of a message change nothing. At
+  the change every session and every unused link ends.
+- **Nobody learns that an address is in use by asking.** The answer is the same and the owner of the
+  address gets a message. Whoever can open the link, and so reads that mailbox, is told.
+- **Platform administrators:** one proposes, another approves, the person accepts, each with
+  password and code. The database refuses one person deciding twice. The last active one cannot
+  leave, also when two act at the same moment. Everybody who has the right is told of every change,
+  the command line included.
+- **Roles are not mixed:** an account with access to an organisation cannot become a platform
+  administrator, and an organisation cannot give access to one. The refusal does not say why.
+- **Recovery codes** are shown once, kept as sums, and one works once, also for two sign-ins at the
+  same moment. A used one is told by e-mail.
+- **Not weakened:** PostgreSQL roles, triggers and rate limits of before are the same. The new
+  endpoints have limits; the two public ones count per link and per IP address.
+- **Residual risks:** R128–R131.

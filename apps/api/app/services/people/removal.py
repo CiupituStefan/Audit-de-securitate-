@@ -19,6 +19,7 @@ import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import timedelta
+from itertools import product
 from typing import Any
 
 from fastapi import status
@@ -44,6 +45,7 @@ from app.db.base import utcnow
 from app.models import (
     Audit,
     AuditTeamMember,
+    EmailChange,
     LegalHold,
     Membership,
     MfaRecoveryCode,
@@ -58,9 +60,9 @@ from app.models import (
     UserSession,
     UserToken,
 )
-from app.services import notifications
+from app.services import notifications, platform_admins
 from app.services.audit import record_event
-from app.services.people import open_work
+from app.services.people import earlier_names, open_work
 
 log = logging.getLogger(__name__)
 
@@ -317,13 +319,22 @@ def _in_notifications(db: Session, user: User, name: str) -> int:
         select(Membership.organization_id).where(Membership.user_id == user.id)
     ).all()
     changed = 0
-    for key in ("person", "name"):
+    # An earlier name counts only for the time the person had it: it may be a colleague's.
+    names: list[tuple[str, list[Any]]] = [(user.full_name, [])]
+    for e in earlier_names.of(db, user):
+        if e.kind == "name":
+            limits = [Notification.created_at <= e.until]
+            if e.since is not None:
+                limits.append(Notification.created_at >= e.since)
+            names.append((e.value, limits))
+    for key, (written, limits) in product(("person", "name", "from", "to"), names):
         changed += _count(
             db.execute(
                 update(Notification)
                 .where(
                     Notification.organization_id.in_(orgs),
-                    Notification.params[key].astext == user.full_name,
+                    Notification.params[key].astext == written,
+                    *(limits if key in ("person", "name") else []),
                 )
                 .values(
                     params=func.jsonb_set(
@@ -349,15 +360,20 @@ def carry_out(db: Session, row: PersonRemoval, user: User) -> dict[str, int]:
         "recovery_codes": MfaRecoveryCode,
         "notifications": Notification,
         "preferences": NotificationPreference,
+        "address_changes": EmailChange,
     }
     for key, model in own.items():
         done[key] = _count(db.execute(delete(model).where(model.user_id == user.id)))
     db.execute(
         delete(SsoAttempt).where(
-            or_(SsoAttempt.user_id == user.id, SsoAttempt.link_email == user.email)
+            or_(
+                SsoAttempt.user_id == user.id,
+                SsoAttempt.link_email.in_(earlier_names.values(db, user)),
+            )
         )
     )
     done["named_in_notifications"] = _in_notifications(db, user, name)
+    platform_admins.person_removed(db, user)
     db.execute(
         update(SsoIdentity)
         .where(SsoIdentity.user_id == user.id, SsoIdentity.removed_at.is_(None))

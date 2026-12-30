@@ -1,5 +1,6 @@
 """ORM models. Importing this package registers every table on ``Base.metadata``."""
 
+from app.models.account import EmailChange, PlatformAdminGrant
 from app.models.asset import Asset
 from app.models.audit import (
     Audit,
@@ -219,6 +220,7 @@ __all__ = [
     "DocumentRequestEvent",
     "DomainVerification",
     "DomainVerificationCheck",
+    "EmailChange",
     "EmailSuppression",
     "EmergencyStop",
     "FeedSyncRun",
@@ -242,6 +244,7 @@ __all__ = [
     "Organization",
     "PersonRemoval",
     "PersonRemovalEvent",
+    "PlatformAdminGrant",
     "ProfileConsent",
     "ProviderClientLink",
     "QuestionnaireAnswer",

@@ -1,0 +1,12 @@
+{{ greeting }}
+
+Doi administratori ai platformei CYBERAUDIT PRO au decis să vă propună același rol. Este cel mai înalt drept din platformă: administrează organizațiile și conturile.
+
+{% if new_account %}Mai întâi alegeți o parolă, în cel mult {{ hours }} ore, apoi vă autentificați și configurați aplicația de autentificare:
+{% else %}Puteți accepta sau refuza din Setări, după autentificare:
+{% endif %}
+{{ link }}
+
+{% if new_account %}Apoi acceptați sau refuzați din Setări. {% endif %}Propunerea este valabilă {{ days }} zile. Până nu acceptați, nu aveți niciun drept nou.
+
+— Echipa de securitate CYBERAUDIT PRO

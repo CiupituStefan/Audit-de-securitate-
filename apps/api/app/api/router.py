@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.api.frozen import FrozenWhenEnded
 from app.api.routes import (
+    account,
     admin,
     agent_api,
     asset_software,
@@ -27,6 +28,7 @@ from app.api.routes import (
     organizations,
     ownership,
     people,
+    platform_admins,
     questionnaires,
     reports,
     retention,
@@ -46,11 +48,14 @@ api_router.include_router(security.router)
 api_router.include_router(auth.router)
 api_router.include_router(sso.auth_router)
 api_router.include_router(users.router)
+api_router.include_router(account.link_router)
+api_router.include_router(account.me_router)
 api_router.include_router(people.me_router)
 api_router.include_router(people.org_router)
 api_router.include_router(people.admin_router)
 api_router.include_router(organizations.router)
 api_router.include_router(admin.router)
+api_router.include_router(platform_admins.router)
 api_router.include_router(audits.router, dependencies=[FrozenWhenEnded])
 api_router.include_router(audit_scope.router, dependencies=[FrozenWhenEnded])
 api_router.include_router(audit_authorizations.router, dependencies=[FrozenWhenEnded])

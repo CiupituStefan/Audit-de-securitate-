@@ -1,0 +1,9 @@
+{{ greeting }}
+
+On {{ when }} somebody signed in to your CYBERAUDIT PRO account with the password and a recovery code instead of the authenticator app. Codes left: {{ left }}.
+
+If it was you and you no longer have the app, set up another one in Settings. You then get new codes as well.
+
+If it was not you, contact your administrator immediately.
+
+— CYBERAUDIT PRO Security

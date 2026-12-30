@@ -25,6 +25,7 @@ from app.core.rbac import OrganizationKind, Role
 from app.core.security import hash_password, password_policy_violations
 from app.db.session import get_sessionmaker
 from app.models import Membership, Organization, ProviderClientLink, User
+from app.services import platform_admins
 from app.services.audit import record_event
 from app.services.users import get_user_by_email, normalize_email
 
@@ -66,6 +67,7 @@ def create_platform_admin(email: str, name: str) -> None:
             target_id=user.id,
             details={"via": "cli"},
         )
+        platform_admins.from_command_line(db, user)  # the others are told
         db.commit()
         print(
             f"Platform administrator created: {user.email} (MFA enrollment required at first login)"

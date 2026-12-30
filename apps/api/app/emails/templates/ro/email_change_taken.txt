@@ -1,0 +1,7 @@
+{{ greeting }}
+
+La data de {{ when }} cineva a cerut ca această adresă să fie folosită pentru un alt cont CYBERAUDIT PRO. Adresa este deja a contului dumneavoastră, așa că nu s-a schimbat nimic și nu trebuie să faceți nimic.
+
+Dacă dumneavoastră ați făcut cererea și aveți două conturi, vorbiți cu administratorul.
+
+— Echipa de securitate CYBERAUDIT PRO

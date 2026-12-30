@@ -1257,3 +1257,41 @@ Categories: `sign_in`, `people`, `settings`, `assets`, `audits`, `tests`, `files
 `actor_organization` too, and `actor_email` only for the reader's own organisation. Notification
 kinds: `admin_added`, `member_mfa_reset`, `member_account_locked`, `many_downloads`. Audit event:
 `security_log.file`.
+
+## Own account and platform administrators (Sprint 21)
+
+`{password, code}` is the identity confirmed again, as in Sprint 19.
+
+**The person**
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/users/me/security` | `has_password`, `recovery_codes_left`, `recovery_codes_made_at`, `recovery_codes_few` (2 or fewer), `email_change`, `platform_admin_offer` |
+| GET | `/users/me/security/events` | latest security events of the own account; `limit` (up to 100), `before_id`. What an administrator did has no IP address and no name |
+| POST | `/users/me/email-change` | `{email, password, code}`. 201, the same answer whether or not the address is in use. 422 `email_change.same`, 403 `person.password_session`. 5 an hour |
+| DELETE | `/users/me/email-change` | withdraws it. 404 when nothing waits |
+| POST | `/auth/email-change/confirm` | public, `{token}` from the link sent to the new address; answers `{email}`. 400 `auth.token_invalid`, 409 `email_change.taken` |
+| POST | `/auth/email-change/stop` | public, `{token}` from the link sent to the old address. Closes every session |
+| POST | `/users/me/recovery-codes` | `{password, code}`: ten new codes, shown once |
+| POST | `/users/me/platform-admin/accept` | `{password, code}`. 404 without an offer, 409 `platform_admin.has_access` |
+| POST | `/users/me/platform-admin/decline` | |
+
+**Platform administrators** (403 for everybody else)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/admin/platform-admins` | `administrators`, `proposals`, `past`, `can_propose`, `offer_days` |
+| POST | `/admin/platform-admins` | `{email, full_name, locale, reason, password, code}`. 409 `platform_admin.only_one`, `.already`, `.already_proposed`, `.has_access`, `.account_closed` |
+| POST | `/admin/platform-admins/{id}/approve` | `{password, code}`; not by whoever proposed: 409 `platform_admin.second_person`, `.proposer_left`, `.closed`. Creates the account if there is none |
+| POST | `/admin/platform-admins/{id}/refuse` | `{reason?}`; by whoever proposed it, or once approved, it is recorded as withdrawn |
+| POST | `/admin/platform-admins/users/{user_id}/end` | `{reason, password, code}`; also one's own. 409 `admin.last_platform_admin` |
+
+Adding, inviting or reactivating a platform administrator in an organisation answers 409
+`invitation.account_unavailable`.
+
+Events of the log have `actor_name_now`, `actor_name_unsure` and `target_name_now`. Audit events:
+`user.name_change`, `user.email_change`, `user.email_change_request`, `user.email_change_stop`,
+`user.email_change_withdraw`, `auth.recovery_codes_renew`, `platform_admin.propose`, `.approve`,
+`.refuse`, `.withdraw`, `.accept`, `.decline`, `.expire`, `.end`. Notification kinds:
+`member_name_changed`, `member_email_changed`, `recovery_codes_low`, `platform_admin_proposed`,
+`platform_admin_offered`, `platform_admin_changed`.

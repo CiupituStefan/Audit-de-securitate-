@@ -1,0 +1,12 @@
+{{ greeting }}
+
+Two platform administrators of CYBERAUDIT PRO decided to propose you for the same role. It is the highest right on the platform: it administers organisations and accounts.
+
+{% if new_account %}First choose a password, within {{ hours }} hours, then sign in and set up the authenticator app:
+{% else %}You can accept or decline in Settings, after signing in:
+{% endif %}
+{{ link }}
+
+{% if new_account %}Then accept or decline in Settings. {% endif %}The proposal is valid for {{ days }} days. Until you accept, you have no new right.
+
+— CYBERAUDIT PRO Security

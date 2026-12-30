@@ -31,6 +31,8 @@ LIMITED_INSIDE = {
     ("POST", "/auth/password/reset"),
     ("POST", "/auth/invitations/accept"),
     ("POST", "/auth/sso/start"),
+    ("POST", "/auth/email-change/confirm"),
+    ("POST", "/auth/email-change/stop"),
     ("POST", "/agent/enroll"),
     ("POST", "/email/events"),
     ("POST", "/reports/signature-callbacks/{provider_name}"),
@@ -89,6 +91,8 @@ def test_the_limit_inside_the_endpoint_works(
         "/auth/password/forgot": {"email": "a@example.com"},
         "/auth/password/reset": {"token": "t" * 40, "new_password": "Correct-Horse-9-Battery"},
         "/auth/invitations/accept": {"token": "t" * 40, "new_password": "Correct-Horse-9-Battery"},
+        "/auth/email-change/confirm": {"token": "t" * 40},
+        "/auth/email-change/stop": {"token": "t" * 40},
         "/auth/sso/start": {"email": "a@example.com", "locale": "en"},
         "/agent/enroll": {"token": "t" * 40, "csr_pem": "c" * 200},
     }.get(path, {})

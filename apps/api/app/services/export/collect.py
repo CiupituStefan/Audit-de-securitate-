@@ -1069,6 +1069,8 @@ PREFIXES_LEFT_OUT: dict[str, str] = {
 
 ROUTES_LEFT_OUT: dict[str, str] = {
     "/users/me": PERSONAL,
+    "/users/me/security": PERSONAL,
+    "/users/me/security/events": PERSONAL,
     "/users/me/identities": PERSONAL,
     "/users/me/sessions": PERSONAL,
     "/users/me/personal-data": PERSONAL,
@@ -1180,6 +1182,7 @@ TABLES_LEFT_OUT: dict[str, str] = {
     "membership_departures": COMPUTED,
     "person_removal_events": PERSONAL,
     "person_removals": PERSONAL,
+    "platform_admin_grants": PERSONAL,
     "provider_client_links": PLATFORM,
     "questionnaire_control_links": FIRM,
     "questionnaire_events": FIRM,
@@ -1201,6 +1204,7 @@ TABLES_LEFT_OUT: dict[str, str] = {
     "trusted_list_snapshots": PUBLIC,
     "user_sessions": SECRET,
     "user_tokens": SECRET,
+    "email_changes": SECRET,
     "vulnerability_cpe_ranges": PUBLIC,
     "vulnerability_cvss_metrics": PUBLIC,
     "vulnerability_epss_scores": PUBLIC,

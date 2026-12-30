@@ -1,0 +1,7 @@
+{{ greeting }}
+
+On {{ when }} the address of your CYBERAUDIT PRO account became {{ address }}. All sessions were closed. No more messages about the account are sent to this address.
+
+If you did not ask for this change, contact your administrator immediately.
+
+— CYBERAUDIT PRO Security

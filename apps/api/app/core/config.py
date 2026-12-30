@@ -190,6 +190,11 @@ class Settings(BaseSettings):
     technical_data_days: int = Field(default=90, ge=7, le=1095)
     person_removal_wait_days: int = Field(default=14, ge=1, le=90)
 
+    # Sprint 21: how long the link to a new address works, and how long a proposed platform
+    # administrator waits for the decision, then for the person to accept.
+    email_change_hours: int = Field(default=24, ge=1, le=168)
+    platform_admin_offer_days: int = Field(default=7, ge=1, le=30)
+
     # Sprint 03 — rate limits per operation class (per user and per IP).
     rate_limit_write_per_minute: int = Field(default=120, ge=1)
     rate_limit_upload_per_hour: int = Field(default=60, ge=1)

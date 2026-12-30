@@ -1,0 +1,7 @@
+{{ greeting }}
+
+La data de {{ when }}, rolul dumneavoastră de administrator al platformei CYBERAUDIT PRO a încetat. Contul rămâne, dar toate sesiunile au fost închise.
+
+Dacă nu știați de această schimbare, întrebați un administrator al platformei.
+
+— Echipa de securitate CYBERAUDIT PRO

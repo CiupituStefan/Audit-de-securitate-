@@ -1,0 +1,9 @@
+{{ greeting }}
+
+La data de {{ when }}, cineva s-a autentificat în contul dumneavoastră CYBERAUDIT PRO cu parola și un cod de recuperare, în locul aplicației de autentificare. Coduri rămase: {{ left }}.
+
+Dacă ați fost dumneavoastră și nu mai aveți aplicația, configurați alta din Setări. Primiți atunci și coduri noi.
+
+Dacă nu ați fost dumneavoastră, contactați imediat administratorul.
+
+— Echipa de securitate CYBERAUDIT PRO

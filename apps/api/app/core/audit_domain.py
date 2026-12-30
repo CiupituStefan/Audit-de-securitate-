@@ -276,6 +276,13 @@ class NotificationKind(StrEnum):
     MEMBER_MFA_RESET = "member_mfa_reset"  # by a platform administrator
     MEMBER_ACCOUNT_LOCKED = "member_account_locked"
     MANY_DOWNLOADS = "many_downloads"  # by one person in a short time
+    # Sprint 21 — a person's own account.
+    MEMBER_NAME_CHANGED = "member_name_changed"  # to the organisation's administrators
+    MEMBER_EMAIL_CHANGED = "member_email_changed"
+    RECOVERY_CODES_LOW = "recovery_codes_low"  # to the person
+    PLATFORM_ADMIN_PROPOSED = "platform_admin_proposed"  # the others: one has to decide
+    PLATFORM_ADMIN_OFFERED = "platform_admin_offered"  # to the person, to accept
+    PLATFORM_ADMIN_CHANGED = "platform_admin_changed"  # somebody has the right, or no longer
 
 
 class DomainVerificationStatus(StrEnum):
@@ -303,3 +310,13 @@ class AttestationStatus(StrEnum):
 class TokenPurpose(StrEnum):
     PASSWORD_RESET = "password_reset"  # noqa: S105 (a purpose name, not a secret)
     INVITATION = "invitation"
+
+
+# Sprint 21: told in the application; by e-mail only to those who choose it.
+IN_APPLICATION_ONLY: frozenset[NotificationKind] = frozenset(
+    {
+        NotificationKind.MEMBER_NAME_CHANGED,
+        NotificationKind.MEMBER_EMAIL_CHANGED,
+        NotificationKind.RECOVERY_CODES_LOW,
+    }
+)

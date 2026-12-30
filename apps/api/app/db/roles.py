@@ -163,6 +163,8 @@ TABLE_CLASSES: dict[str, str] = {
     "relationship_endings": NO_DELETE,
     # Sprint 19: a removal is asked, prepared, approved and done once (trigger)
     "person_removals": NO_DELETE,
+    # Sprint 21: who had the right of platform administrator, and by whose decision
+    "platform_admin_grants": NO_DELETE,
     # written by migrations only
     "alembic_version": READ_ONLY,
     # R27 watchdog baselines: recorded by the migrator (db-grants), never by the
@@ -187,6 +189,7 @@ TABLE_CLASSES: dict[str, str] = {
     "authorization_documents": DML,
     "domain_verification_checks": DML,
     "domain_verifications": DML,
+    "email_changes": DML,  # Sprint 21: requests to change an address, purged after a term
     "email_suppressions": DML,  # Sprint 06.4: bounces/complaints (lifted, never deleted)
     "emergency_stops": DML,
     "feed_sync_runs": DML,

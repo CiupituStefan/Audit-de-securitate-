@@ -69,7 +69,7 @@ from app.services.audit import record_event
 from app.services.people import leaving as leaving_svc
 from app.services.people import open_work, terms
 from app.services.security_log import reading
-from app.services.users import get_user_by_email, normalize_email
+from app.services.users import get_user_by_email, lock_user, normalize_email
 
 router = APIRouter(prefix="/organizations", tags=["organizations"], dependencies=[WriteLimit])
 
@@ -159,6 +159,14 @@ def _check_role_grant(tenant: TenantContext, role: Role) -> None:
         raise AppError("auth.forbidden", status.HTTP_403_FORBIDDEN)
 
 
+def _refuse_platform_admin(db: DB, user: User) -> None:
+    """A platform administrator is not also one of an organisation's people (Sprint 21).
+    Held, so that the right is not accepted at this very moment. The answer does not say
+    why: it is not for the organisation to know."""
+    if lock_user(db, user.id).is_platform_admin:
+        raise AppError("invitation.account_unavailable", status.HTTP_409_CONFLICT)
+
+
 @router.post(
     "/{org_id}/members",
     response_model=MemberOut,
@@ -182,6 +190,7 @@ def add_member(body: MemberCreate, tenant: MembersManage, db: DB, ctx: Ctx) -> M
         db.flush()
     elif any(m.organization_id == org.id for m in user.memberships):
         raise AppError("resource.conflict", status.HTTP_409_CONFLICT)
+    _refuse_platform_admin(db, user)
     membership = Membership(user_id=user.id, organization_id=org.id, role=body.role)
     db.add(membership)
     db.flush()
@@ -320,6 +329,7 @@ def update_member(
         membership.role = body.role
     if "is_active" in changes and body.is_active is not None:
         if body.is_active:
+            _refuse_platform_admin(db, user)
             membership.is_active = True
             membership.deactivated_at = membership.deactivated_by_user_id = None
         else:
@@ -508,6 +518,7 @@ def invite_member(body: InvitationCreate, tenant: MembersManage, db: DB, ctx: Ct
         raise AppError("invitation.account_disabled", status.HTTP_409_CONFLICT)
     elif any(m.organization_id == org.id for m in user.memberships):
         raise AppError("resource.conflict", status.HTTP_409_CONFLICT)
+    _refuse_platform_admin(db, user)
     membership = Membership(user_id=user.id, organization_id=org.id, role=body.role)
     db.add(membership)
     db.flush()
