@@ -7,6 +7,9 @@
 - The product is **not production-ready**.
 - Nothing here is legal advice, and a removal is **not** a complete erasure.
 
+**Acceptance:** accepted by the user ("Accept Sprint 19") after CI run 52767226487 on
+`f3a1609` finished with all jobs green. The later commits change documentation only.
+
 Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 
 ## 1. Decisions applied (proposal §4)

@@ -139,7 +139,7 @@ A client administrator takes a full copy of what the client sees, with the files
 The platform administrator announces the end of a relationship and follows a checklist. Nothing
 is tested any more for an inactive organisation. Closes R98 and R99.
 
-### Sprint 19 — People who leave, and their data ✅ implemented, waiting for acceptance (see docs/sprints/SPRINT_19.md)
+### Sprint 19 — People who leave, and their data ✅ accepted (see docs/sprints/SPRINT_19.md)
 Nobody is told about an audit they can no longer open, and an organisation is not left without an
 administrator by accident. Leaving an organisation hands the open work over. Technical data has a
 term. A person sees where they appear, takes a copy and can be removed by two administrators
