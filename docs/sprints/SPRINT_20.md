@@ -76,7 +76,7 @@ Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 | Web tsc, eslint, build | **PASS** |
 | Vitest | **PASS** 242/242 |
 | E2E `security-log.spec.ts` (with accessibility in RO and EN) | **PASS** 7/7 |
-| Full E2E suite (local, PDF/A validation off: veraPDF not installed locally, on in CI) | 148 passed, 2 failed, 1 not run, of 151. Both failures looked for the technical name of an event (`auth.mfa_enabled`, `organization.…`), which the pages now show in words; the tests were adapted (section 3) and the three files run again: **PASS** 22/22. The full suite is run by CI |
+| Full E2E suite (local, PDF/A validation off: veraPDF not installed locally, on in CI) | 148 passed, 2 failed, 1 not run, of 151. Both failures looked for the technical name of an event (`auth.mfa_enabled`, `organization.…`), which the pages now show in words; the tests were adapted (section 3) and the three files run again: **PASS** 22/22. The full suite then passed in CI, 151/151 |
 
 **Measured with one million events** (`CA_RUN_VOLUME=1`, `tests/test_security_log_volume.py`):
 
@@ -89,7 +89,11 @@ Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 
 **CI runs of this sprint**
 
-_To be completed after the run._
+| Run | Commit | Result |
+|---|---|---|
+| 52818111748 | `3bd1cdc` (R114, R115, R117, R118) | cancelled by the next push, **INCOMPLETE**; its full backend suite was run locally: 1205 passed, 72 skipped, 0 failed |
+| 52822051914 | `6d2c647` (page, file, notices) | cancelled by the next push, **INCOMPLETE** |
+| 52827941901 | `426a053` (everything) | all jobs green: API **PASS** (1226 passed, 65 skipped, coverage 93%; concurrency 54/54), Keycloak **PASS**, E2E **PASS** 151/151 with PDF/A validation, web (Vitest 242/242), agent, Docker builds and release images **PASS** |
 
 ## 5. Still open
 
