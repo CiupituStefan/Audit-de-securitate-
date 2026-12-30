@@ -1,0 +1,9 @@
+{{ greeting }}
+
+On {{ when }} the removal of your CYBERAUDIT PRO account and its data was requested.
+
+Nothing has changed yet. Two platform administrators have to check the request, and after they approve it there is a waiting period. Until then you can stop it from the page "My data".
+
+If you did not expect this request, stop it and tell the administrator of your organisation.
+
+— CYBERAUDIT PRO Security

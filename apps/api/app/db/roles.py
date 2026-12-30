@@ -100,6 +100,9 @@ TABLE_CLASSES: dict[str, str] = {
     "compliance_assessment_sources": APPEND_ONLY,
     # Sprint 18: every step and every download of a client's data export
     "data_export_events": APPEND_ONLY,
+    # Sprint 19: what a person who left handed over, every step of a removal
+    "membership_departures": APPEND_ONLY,
+    "person_removal_events": APPEND_ONLY,
     # state machines guarded by triggers: updated, never deleted
     "report_versions": NO_DELETE,
     "report_signatures": NO_DELETE,
@@ -157,6 +160,8 @@ TABLE_CLASSES: dict[str, str] = {
     "data_exports": NO_DELETE,
     "data_export_parts": NO_DELETE,
     "relationship_endings": NO_DELETE,
+    # Sprint 19: a removal is asked, prepared, approved and done once (trigger)
+    "person_removals": NO_DELETE,
     # written by migrations only
     "alembic_version": READ_ONLY,
     # R27 watchdog baselines: recorded by the migrator (db-grants), never by the

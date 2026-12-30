@@ -406,6 +406,17 @@ def update_risk(
     _withdraw_pending(db, reg, r, actor, "update")
 
 
+def hand_over(
+    db: Session, reg: RiskRegister, r: AuditRisk, to: uuid.UUID | None, actor: uuid.UUID
+) -> None:
+    """The assignee left (Sprint 19): the item goes to a colleague, or to nobody."""
+    details = {"from": str(r.owner_user_id), "to": str(to) if to else None}
+    r.owner_user_id = to
+    r.version += 1
+    log_event(db, reg, "handover", actor, "client", risk=r, details=details)
+    db.flush()
+
+
 def _latest_rating(db: Session, r: AuditRisk, kind: str) -> RiskRating | None:
     return db.scalar(
         select(RiskRating)

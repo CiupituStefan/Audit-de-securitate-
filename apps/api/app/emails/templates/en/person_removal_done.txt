@@ -1,0 +1,7 @@
+{{ greeting }}
+
+Your CYBERAUDIT PRO account was removed on {{ when }}. This is the last message about it sent to this address.
+
+Your name stays in published reports, signed documents, the security log, uploaded files and texts written by people; backups expire at their own term.
+
+— CYBERAUDIT PRO Security

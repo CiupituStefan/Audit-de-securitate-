@@ -31,6 +31,12 @@ class User(UUIDPrimaryKey, Timestamps, Base):
     __table_args__ = (
         CheckConstraint("email = lower(email)", name="email_lowercase"),
         CheckConstraint("locale IN ('ro', 'en')", name="locale_supported"),
+        CheckConstraint(
+            "removed_at IS NULL OR (NOT is_active AND NOT is_platform_admin AND "
+            "NOT mfa_enabled AND password_hash IS NULL AND mfa_secret_encrypted IS NULL AND "
+            "mfa_pending_secret_encrypted IS NULL)",
+            name="removed_closed",
+        ),
     )
 
     # Stored lower-cased; uniqueness enforced by a unique index.
@@ -50,6 +56,9 @@ class User(UUIDPrimaryKey, Timestamps, Base):
     failed_login_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Sprint 19: the person was removed. The row stays, because histories point to it, with
+    # "Former user <code>" for a name; it can never be used again.
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     memberships: Mapped[list[Membership]] = relationship(
         back_populates="user",

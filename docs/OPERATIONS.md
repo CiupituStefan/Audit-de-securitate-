@@ -2340,3 +2340,41 @@ job also checks accessibility (axe) and fails on any violation of the page polic
 - **CI.** The concurrency tests are in `tests/test_client_data_concurrency.py`. The volume
   measurement is `CA_RUN_VOLUME=1 pytest tests/test_data_export_volume.py -s --no-cov`
   (about four minutes; `CA_VOLUME_AUDITS` for a smaller one).
+
+## 39. Sprint 19 — people who leave, personal data
+
+- **Migration.** Revision `0024`. Deploy order, unchanged: backup; `alembic upgrade head`
+  (migrator role); `python -m app.cli db-grants`; `db-integrity-baseline`; start the API, the
+  worker and beat, then the web. Rollback: `alembic downgrade 0023`. It loses the requests and
+  the departures, and **does not bring back a person who was removed**.
+- **What changes at once.** People without access to an audit no longer receive or see its
+  notifications (R105). Within an hour of the first start, ended sessions and used links older
+  than 90 days are deleted: on an old installation the first run deletes many rows. Take the
+  backup first.
+- **Settings** (defaults in brackets): `CA_TECHNICAL_DATA_DAYS` (90; 7 to 1095),
+  `CA_PERSON_REMOVAL_WAIT_DAYS` (14; 1 to 90). A change of the second counts for approvals made
+  from then on.
+- **The job.** `people_maintenance`, every hour at minute 23, needs the worker and beat. Each
+  person is one transaction; after a failure the others go on and the next run tries again. The
+  worker's log then says `removal <id> failed` with the reason, and the task answers `failed: 1`.
+- **Two platform administrators are needed.** With one, a request can be received and refused, not
+  carried out, and the page says why. Create the second with `python -m app.cli
+  create-platform-admin`. Nobody decides a request about themselves.
+- **Somebody leaves an organisation.** "Members", "End access…": the list of what is open, one
+  successor for everything or one for each kind. The rules on who may own what stay, so something
+  can remain without an owner; the page then says so and the people responsible are told. What
+  stays in the person's name is listed later under "Open work…".
+- **A request for removal.** 1. End the person's access in every organisation, with hand-over.
+  2. Look at "Where the person appears" and tell the person what stays. 3. One administrator
+  prepares, another approves. 4. After the waiting period the job carries it out and writes to the
+  person's last address. Everybody concerned can stop it until then.
+- **"The removal did not happen on its day."** The page of requests shows what stands in the way:
+  new access, open work, a legal hold, or the last platform administrator. Settle it; the next run
+  carries it out. If nothing is shown, the worker or beat is not running.
+- **A restored backup brings back people who were removed after it was taken.** Before the backup is
+  used, compare `person_removals` with the list kept outside the database, and ask for those
+  removals again. Keep that list: the code, the date and the account's identifier are enough
+  (R108).
+- **Names outside the database.** Backups, the central archive of logs and the client's own copies
+  of its data are not touched by a removal.
+- **CI.** The concurrency tests are in `tests/test_people_concurrency.py`.

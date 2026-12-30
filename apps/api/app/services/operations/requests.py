@@ -342,6 +342,15 @@ def decide(
     return req
 
 
+def hand_over(db: Session, req: DocumentRequest, to: uuid.UUID | None, actor: uuid.UUID) -> None:
+    """The assignee left (Sprint 19): the item goes to a colleague, or to nobody."""
+    details = {"from": str(req.assignee_user_id), "to": str(to) if to else None}
+    req.assignee_user_id = to
+    req.version += 1
+    _event(db, req, "handover", actor, "client", details=details)
+    db.flush()
+
+
 def reopen(
     db: Session,
     audit: Audit,

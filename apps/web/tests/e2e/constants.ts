@@ -42,6 +42,9 @@ export const CLIENT_FIX_ADMIN_EMAIL = "platform.cfix@e2e.example.com";
 export const COMPLIANCE_ADMIN_EMAIL = "platform.compliance@e2e.example.com";
 /** Sprint 18: administrator of the data-export suite (independent MFA enrolment). */
 export const EXPORT_ADMIN_EMAIL = "platform.export@e2e.example.com";
+/** Sprint 19: the two administrators a removal needs (independent MFA enrolment). */
+export const PEOPLE_ADMIN_EMAIL = "platform.people@e2e.example.com";
+export const PEOPLE_ADMIN2_EMAIL = "platform.people2@e2e.example.com";
 /** Sprint 15: administrator of the accessibility suite (independent MFA enrolment). */
 export const A11Y_ADMIN_EMAIL = "platform.a11y@e2e.example.com";
 /** Sprint 15: the API's log, read at the end for policy violations, and the page of the deliberate one. */

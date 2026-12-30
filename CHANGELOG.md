@@ -4,6 +4,34 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.19.0] — 2026-12-30 — Sprint 19: people who leave, and their data
+
+### Added
+- Migration `0024`: requests for removal with an append-only history, departures, the date an
+  account was removed. Reversible; a removal that was carried out is not undone.
+- "End access…" under "Members": what is open in somebody's name, and who takes it, for eleven
+  kinds of work. Invitations nobody accepted can be taken back.
+- "My data" in the settings: where the person appears, a copy (JSON and CSV), a request for
+  removal.
+- "People's data" for platform administrators: requests prepared by one and approved by another,
+  a waiting period of 14 days in which they can be stopped, what stands in the way, the result.
+- A search for people without an account, in the fields made for a person.
+- `docs/PERSONAL_DATA.md` and a map of every text and JSON column; a new column without a class
+  fails a test.
+- Ended sessions and used links are deleted after 90 days (`CA_TECHNICAL_DATA_DAYS`). The task
+  `people_maintenance`, five notification kinds, `CA_PERSON_REMOVAL_WAIT_DAYS`.
+- Tests: `test_access_after_leaving.py`, `test_personal_data_map.py`, `test_people_leaving.py`,
+  `test_person_removal.py`, `test_people_concurrency.py` (in CI), Vitest, E2E `people.spec.ts`.
+
+### Changed
+- Work without a responsible person reminds the people who can choose one.
+- "Deactivate" under "Members" is now "End access…", after a look at what is open.
+
+### Fixed
+- A person without access to an audit still received its reminders and read earlier
+  notifications (R105).
+- The only administrator of a client could be deactivated without a warning (R106).
+
 ## [0.18.0] — 2026-12-29 — Sprint 18: the client's data and the end of a relationship
 
 ### Added

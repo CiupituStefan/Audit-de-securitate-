@@ -1,11 +1,14 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Loader2, Send } from "lucide-react";
 import { useRouter } from "@/i18n/navigation";
 import { ApiError, apiFetch } from "@/lib/api";
+import type { Departure } from "@/lib/people";
 import type { Member, Role } from "@/lib/types";
+import { DepartureResult, LeavePanel, RemovalPanel } from "@/components/people/leave";
+import { PeopleSearch } from "@/components/people/search";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,7 +17,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 
-/** Members of one organisation: invite, change role, deactivate/reactivate. */
+/** Members of one organisation: invite, change role, end access with hand-over, reactivate. */
 export function MemberManager({
   orgId,
   orgName,
@@ -22,6 +25,7 @@ export function MemberManager({
   canManage,
   grantableRoles,
   currentUserId,
+  hasPassword,
 }: {
   orgId: string;
   orgName: string;
@@ -29,6 +33,7 @@ export function MemberManager({
   canManage: boolean;
   grantableRoles: Role[];
   currentUserId: string;
+  hasPassword: boolean;
 }) {
   const t = useTranslations("Members");
   const tr = useTranslations("Roles");
@@ -40,11 +45,15 @@ export function MemberManager({
   const [notice, setNotice] = useState<string | null>(null);
   const [invite, setInvite] = useState({ email: "", full_name: "", role: grantableRoles[grantableRoles.length - 1] ?? "viewer" });
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [panel, setPanel] = useState<{ user: string; what: "leave" | "remove" | "withdraw" } | null>(null);
+  const [departure, setDeparture] = useState<{ name: string; result: Departure } | null>(null);
+  const base = `/organizations/${orgId}`;
 
   async function run(key: string, fn: () => Promise<unknown>, success?: string) {
     setBusy(key);
     setError(null);
     setNotice(null);
+    setDeparture(null);
     try {
       await fn();
       if (success) setNotice(success);
@@ -68,6 +77,7 @@ export function MemberManager({
     <div className="flex flex-col gap-4">
       {error ? <Alert variant="error">{error}</Alert> : null}
       {notice ? <Alert variant="success">{notice}</Alert> : null}
+      <div role="status">{departure ? <DepartureResult name={departure.name} departure={departure.result} /> : null}</div>
       <Card>
         <CardHeader>
           <CardTitle>{orgName}</CardTitle>
@@ -87,8 +97,11 @@ export function MemberManager({
               {members.map((m) => {
                 const self = m.user_id === currentUserId;
                 const editable = canManage && !self && (m.role !== "org_admin" || grantableRoles.includes("org_admin"));
+                const open = panel?.user === m.user_id ? panel.what : null;
+                const pending = m.invitation_pending && m.is_active;
                 return (
-                  <tr key={m.user_id} className="border-b last:border-0" data-testid={`member-${m.email}`}>
+                  <Fragment key={m.user_id}>
+                  <tr className="border-b last:border-0" data-testid={`member-${m.email}`}>
                     <td className="py-2 pr-4">
                       <p className="font-medium">{m.full_name}</p>
                       <p className="text-xs text-muted-foreground break-all">{m.email}</p>
@@ -134,20 +147,77 @@ export function MemberManager({
                     {canManage ? (
                       <td className="py-2">
                         {editable ? (
-                          <Button
-                            size="sm"
-                            variant={m.membership_active ? "outline" : "secondary"}
-                            disabled={busy !== null}
-                            onClick={() => run(`active-${m.user_id}`, () => patch(m.user_id, { is_active: !m.membership_active }), tc("saved"))}
-                          >
-                            {m.membership_active ? t("deactivate") : t("reactivate")}
-                          </Button>
+                          <div className="flex flex-wrap gap-2">
+                            {pending ? (
+                              <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => setPanel({ user: m.user_id, what: "withdraw" })}>
+                                {t("withdrawInvitation")}
+                              </Button>
+                            ) : (
+                              <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => setPanel({ user: m.user_id, what: "leave" })}>
+                                {m.membership_active ? t("endAccess") : t("openWork")}
+                              </Button>
+                            )}
+                            {!m.membership_active && m.is_active ? (
+                              <Button size="sm" variant="secondary" disabled={busy !== null} onClick={() => run(`active-${m.user_id}`, () => patch(m.user_id, { is_active: true }), tc("saved"))}>
+                                {t("reactivate")}
+                              </Button>
+                            ) : null}
+                            {pending ? null : (
+                              <Button size="sm" variant="ghost" disabled={busy !== null} onClick={() => setPanel({ user: m.user_id, what: "remove" })}>
+                                {t("removeFromPlatform")}
+                              </Button>
+                            )}
+                          </div>
                         ) : self ? (
                           <span className="text-xs text-muted-foreground">{t("you")}</span>
                         ) : null}
                       </td>
                     ) : null}
                   </tr>
+                  {open ? (
+                    <tr>
+                      <td colSpan={4}>
+                        {open === "leave" ? (
+                          <LeavePanel
+                            base={base}
+                            member={m}
+                            others={members.filter((x) => x.user_id !== m.user_id && x.is_active && x.membership_active && !x.invitation_pending)}
+                            onCancel={() => setPanel(null)}
+                            onDone={(result) => {
+                              setPanel(null);
+                              setError(null);
+                              setNotice(null);
+                              setDeparture({ name: m.full_name, result });
+                              router.refresh();
+                            }}
+                          />
+                        ) : open === "remove" ? (
+                          <RemovalPanel base={base} member={m} hasPassword={hasPassword} onClose={() => setPanel(null)} />
+                        ) : (
+                          <div role="group" aria-label={t("withdrawInvitation")} className="my-2 flex max-w-md flex-col gap-2 rounded-md border p-3">
+                            <p>{t("withdrawHelp")}</p>
+                            <div className="flex gap-2">
+                              <Button
+                                size="sm"
+                                variant="destructive"
+                                disabled={busy !== null}
+                                onClick={async () => {
+                                  await run(`withdraw-${m.user_id}`, () => apiFetch(`${base}/invitations/${m.user_id}`, { method: "DELETE", locale }), t("withdrawn"));
+                                  setPanel(null);
+                                }}
+                              >
+                                {t("confirmWithdraw")}
+                              </Button>
+                              <Button size="sm" variant="ghost" disabled={busy !== null} onClick={() => setPanel(null)}>
+                                {tc("cancel")}
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  ) : null}
+                  </Fragment>
                 );
               })}
             </tbody>
@@ -201,6 +271,7 @@ export function MemberManager({
           </CardContent>
         </Card>
       ) : null}
+      {canManage ? <PeopleSearch path={`${base}/people/search`} /> : null}
     </div>
   );
 }

@@ -561,13 +561,12 @@ def due_reminders(db: Session, today: date) -> int:
         )
     ).all()
     for d in docs:
-        if d.owner_user_id is None:
-            continue
-        able = notifications.with_access(
-            db, [d.owner_user_id], audit_id=None, organization_id=d.organization_id
-        )
-        owner = db.get(User, d.owner_user_id) if able else None
-        # The owner left (R105): those who manage the library are told instead.
+        owner = db.get(User, d.owner_user_id) if d.owner_user_id else None
+        if owner is not None and not notifications.with_access(
+            db, [owner.id], audit_id=None, organization_id=d.organization_id
+        ):
+            owner = None
+        # Nobody owns it, or the owner left (R105): those who manage the library are told.
         to = [owner] if owner else lib.admins(db, d.organization_id)
         for kind, when in (
             (NotificationKind.DOCUMENT_REVIEW_DUE, d.review_date),

@@ -1175,3 +1175,61 @@ firm is inactive. Notification kinds: `data_export_requested`, `data_export_read
 `data_export_failed`, `relationship_ending`, `relationship_continues`. Audit events:
 `data_export.*` (requested, ready, downloaded, deleted, replaced, expired, erased, failed),
 `auth.identity_confirm`, `organization.ending_planned`, `organization.ending_withdrawn`.
+
+## Sprint 19 — people who leave, personal data
+
+Full description: `docs/sprints/SPRINT_19.md`. What is held: `docs/PERSONAL_DATA.md`.
+`{password, code}` below is the identity confirmed again: `password` only for an account that has
+one, `code` a new authenticator code (400 `auth.current_password_invalid`,
+`auth.mfa_invalid_code`).
+
+**Leaving an organisation** (`members:manage`; 404 outside the organisation)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/organizations/{org_id}/members/{user_id}/open-work` | `{total, kinds: [{kind, count, items}], last_admin}`; also for somebody who has left |
+| POST | `/organizations/{org_id}/members/{user_id}/leave` | `{successors: {kind: user_id or null}, reason}`; answers what was given to whom. 409 `membership.last_admin` (a platform administrator goes on with `reason`), 422 `departure.invalid_successor` |
+| DELETE | `/organizations/{org_id}/invitations/{user_id}` | takes back an invitation nobody accepted. 409 `invitation.already_accepted`, `invitation.person_named` |
+
+Kinds: `lead`, `places`, `tasks` (audit firm); `requests`, `questionnaires`, `risks`,
+`followed_risks`, `remediations`, `followed_fixes`, `documents` (client); `meetings` (both).
+`PATCH …/members/{user_id}` with `is_active: false` still ends access for a while: nothing is
+handed over, the people responsible are told.
+
+**The person** (any signed-in account; 403 `person.password_session` in a session opened with a
+company account)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/users/me/personal-data` | places, own request, what stands in the way, `wait_days` |
+| POST | `/users/me/personal-data/copy` | `{password, code}`: ZIP |
+| POST | `/users/me/personal-data/removal` | `{password, code, reason}`. 201. 409 `removal.already_open`, 422 `removal.names_person` |
+| POST | `/users/me/personal-data/removal/cancel` | until the day |
+
+**An organisation's administrators** (`person_data:manage`: `org_admin`, `client_admin`)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/organizations/{org_id}/people/{user_id}/removal` | the organisation's own request and what stands in the way here |
+| POST | `/organizations/{org_id}/people/{user_id}/removal`, `…/cancel` | ask for a member or former member; stop one's own request |
+| POST | `/organizations/{org_id}/people/search` | `{q}`: people named in fields made for a person |
+
+**Platform administrators** (403 for everybody else)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/admin/people/removals` | open requests first; `administrators`, `wait_days` |
+| POST | `/admin/people/removals/{id}/prepare`, `…/approve` | `{password, code}`. 409 `removal.blocked`, `removal.state`; 403 `removal.own`, `removal.second_person` |
+| POST | `/admin/people/removals/{id}/refuse`, `…/cancel` | `{note}` to refuse |
+| GET | `/admin/people/users/{user_id}/places` | where the person appears |
+| POST | `/admin/people/users/{user_id}/removal` | a request that came another way |
+| POST | `/admin/people/search` | `{q}`, in all organisations |
+
+States: `REQUESTED`, `PREPARED`, `SCHEDULED`, `DONE`, `REFUSED`, `CANCELLED`. Blockers:
+`membership`, `open_work`, `legal_hold`, `platform_admin`. `POST /admin/users/{id}/deactivate`
+takes `{reason}` when the person is the last administrator of an organisation (409
+`admin.last_org_admin`; `GET /admin/users/{id}/impact` names them). Notification kinds:
+`work_handed_over`, `work_without_owner`, `person_removal_requested`, `person_removal_prepared`,
+`person_removal_blocked`. Audit events: `membership.leave`, `invitation.cancel`, `person.copy`,
+`person.search`, `person.removal_*`, `person.removed`. A request that arrives while its person is
+being removed is answered 404.

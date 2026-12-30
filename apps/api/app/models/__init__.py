@@ -72,6 +72,7 @@ from app.models.operations import (
     RemediationEvent,
 )
 from app.models.organization import Membership, Organization
+from app.models.person import MembershipDeparture, PersonRemoval, PersonRemovalEvent
 from app.models.questionnaire import (
     AuditQuestionnaire,
     QuestionnaireAnswer,
@@ -230,6 +231,7 @@ __all__ = [
     "LibraryReview",
     "LibraryShare",
     "Membership",
+    "MembershipDeparture",
     "Message",
     "MessageReceipt",
     "MfaRecoveryCode",
@@ -237,6 +239,8 @@ __all__ = [
     "NotificationPreference",
     "OperationFile",
     "Organization",
+    "PersonRemoval",
+    "PersonRemovalEvent",
     "ProfileConsent",
     "ProviderClientLink",
     "QuestionnaireAnswer",

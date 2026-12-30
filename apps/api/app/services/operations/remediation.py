@@ -142,6 +142,25 @@ def plan(
     return rem
 
 
+def hand_over(
+    db: Session, rem: Remediation, to: uuid.UUID | None, actor: uuid.UUID, *, audit_id: uuid.UUID
+) -> None:
+    """The assignee left (Sprint 19): the item goes to a colleague, or to nobody."""
+    details = {"from": str(rem.owner_user_id), "to": str(to) if to else None}
+    rem.owner_user_id = to
+    db.add(
+        RemediationEvent(
+            remediation_id=rem.id,
+            audit_id=audit_id,
+            action="handover",
+            actor_user_id=actor,
+            actor_side="client",
+            details=details,
+        )
+    )
+    db.flush()
+
+
 def request_retest(
     db: Session,
     audit: Audit,

@@ -13,12 +13,15 @@ from typing import Any
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import OperationalError, ProgrammingError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.i18n import t
 
 logger = logging.getLogger("cyberaudit.errors")
+
+# The words of the trigger, migration 0024.
+REMOVED_PERSON = "nothing can be added to a removed person"
 
 
 class AppError(Exception):
@@ -120,6 +123,15 @@ def install_error_handlers(app: FastAPI) -> None:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             headers={"Retry-After": "5"},
         )
+
+    # Sprint 19: a person can be removed between the reading and the writing of a request.
+    # The database refuses the write (``removed_person_guard``); for the caller they are gone.
+    @app.exception_handler(ProgrammingError)
+    async def _database_refused(request: Request, exc: ProgrammingError) -> JSONResponse:
+        if REMOVED_PERSON in str(exc.orig):
+            return JSONResponse(_body("resource.not_found"), status_code=404)
+        logger.error("Unhandled error on %s %s", request.method, request.url.path, exc_info=exc)
+        return JSONResponse(_body("server.internal_error"), status_code=500)
 
     @app.exception_handler(Exception)
     async def _unhandled(request: Request, exc: Exception) -> JSONResponse:

@@ -480,8 +480,10 @@ def list_users(
     q: Annotated[str | None, Query(max_length=100)] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 100,
 ) -> list[AdminUserOut]:
-    stmt = select(User).options(
-        selectinload(User.memberships).selectinload(Membership.organization)
+    stmt = (
+        select(User)
+        .options(selectinload(User.memberships).selectinload(Membership.organization))
+        .where(User.removed_at.is_(None))
     )
     if q and q.strip():
         pattern = f"%{q.strip().replace('%', r'\%').replace('_', r'\_')}%"
@@ -500,7 +502,7 @@ def _set_user_active(
     reason: str | None = None,
 ) -> AdminUserOut:
     user = db.get(User, user_id)
-    if user is None:
+    if user is None or user.removed_at is not None:
         raise not_found()
     if user.id == auth.user.id:
         raise AppError("admin.self_change", status.HTTP_403_FORBIDDEN)
@@ -580,7 +582,7 @@ def reset_user_mfa(
     nothing but enroll a new authenticator at the next sign-in. Never on oneself;
     audited with the reason, logged at WARNING for alerting, and the user is told."""
     user = db.get(User, user_id)
-    if user is None:
+    if user is None or user.removed_at is not None:
         raise not_found()
     if user.id == auth.user.id:
         raise AppError("admin.self_change", status.HTTP_403_FORBIDDEN)

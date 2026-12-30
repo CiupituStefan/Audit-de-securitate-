@@ -289,6 +289,18 @@ def update(
     return doc
 
 
+def hand_over(db: Session, doc: LibraryDocument, to: uuid.UUID | None, actor: uuid.UUID) -> None:
+    """The assignee left (Sprint 19): the item goes to a colleague, or to nobody."""
+    details = {
+        "fields": ["owner_user_id"],
+        "owner_user_id": {"from": _plain(doc.owner_user_id), "to": _plain(to)},
+    }
+    doc.owner_user_id = to
+    doc.version += 1
+    event(db, doc.organization_id, "handover", actor, "client", doc=doc, details=details)
+    db.flush()
+
+
 def _plain(v: Any) -> Any:
     if isinstance(v, (uuid.UUID, date)):
         return str(v)

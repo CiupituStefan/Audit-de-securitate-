@@ -1,0 +1,9 @@
+{{ greeting }}
+
+La data de {{ when }} s-a cerut eliminarea contului dumneavoastră CYBERAUDIT PRO și a datelor lui.
+
+Încă nu s-a schimbat nimic. Cererea trebuie verificată de doi administratori ai platformei, iar după aprobare mai trece o perioadă de așteptare. Până atunci o puteți opri din pagina „Datele mele”.
+
+Dacă nu vă așteptați la această cerere, opriți-o și anunțați administratorul organizației dumneavoastră.
+
+— Echipa de securitate CYBERAUDIT PRO

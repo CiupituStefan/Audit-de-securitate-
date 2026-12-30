@@ -207,6 +207,20 @@ def update(
     return task
 
 
+def hand_over(db: Session, task: AuditTask, to: uuid.UUID | None, actor: uuid.UUID) -> None:
+    """The assignee left (Sprint 19): the item goes to a colleague, or to nobody."""
+    details = {
+        "assignee_user_id": {
+            "from": str(task.assignee_user_id),
+            "to": str(to) if to else None,
+        }
+    }
+    task.assignee_user_id = to
+    task.version += 1
+    _event(db, task, "handover", actor, details=details)
+    db.flush()
+
+
 def transition(
     db: Session,
     audit: Audit,

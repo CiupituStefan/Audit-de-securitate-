@@ -1143,3 +1143,34 @@ PASS.
 - **History** of exports cannot be edited or deleted by the application's role; an ended export
   cannot come back (database triggers).
 - **Residual risks:** R100–R104.
+
+## Sprint 19 — people who leave
+
+- **Nothing about an audit or an organisation reaches somebody without access to it (R105
+  repaired),** in the application or by e-mail, for every kind of notification and every way of
+  losing access. Earlier notifications disappear with the access.
+- **The last administrator (R106 repaired).** An organisation is not left without an active
+  administrator by accident. A platform administrator can go on with a reason, which is recorded,
+  and the list of organisations then shows that there is none. Two administrators cannot
+  deactivate each other at the same moment.
+- **Who may ask for a removal:** the person; an administrator of an organisation they belong or
+  belonged to (`person_data:manage`); a platform administrator. **Who decides:** two different
+  platform administrators, neither of them the person. The rule of two is also a constraint of
+  the database.
+- **Identity confirmed again** (password and a new authenticator code) for asking, preparing,
+  approving and downloading one's copy. Refusing and stopping need only the session: they leave
+  everything as it was.
+- **A session opened with a company account** sees one organisation. It cannot open "My data",
+  because whoever runs the company's sign-in service could then read about the person's other
+  organisations.
+- **Nothing about other organisations.** An organisation's administrator sees what stands in the
+  way in their own organisation only, and only their own requests. They can learn one thing: that a
+  request for the same person is already open, not whose it is (R109).
+- **No name on the way.** Reasons that contain the person's name or address are refused; the log
+  names the request by its identifier; a search is recorded without its words, which are sent in
+  the body and are therefore in no address or access log.
+- **After a removal** the account cannot be used, changed or given access again (database
+  trigger). The address is free and starts empty.
+- **Not weakened:** the trigger of the audit log is unchanged and no PostgreSQL role has new
+  rights. The guard of company accounts has one more exception, only for a person who was removed.
+- **Residual risks:** R108–R113.

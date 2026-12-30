@@ -177,6 +177,11 @@ class Settings(BaseSettings):
     # temporary directory. Needs room for the client's text data and two parts.
     data_export_work_dir: str = ""
 
+    # Sprint 19: ended sessions and used links are of no use after a while; a removal
+    # waits, so that a mistake can still be stopped.
+    technical_data_days: int = Field(default=90, ge=7, le=1095)
+    person_removal_wait_days: int = Field(default=14, ge=1, le=90)
+
     # Sprint 03 — rate limits per operation class (per user and per IP).
     rate_limit_write_per_minute: int = Field(default=120, ge=1)
     rate_limit_upload_per_hour: int = Field(default=60, ge=1)

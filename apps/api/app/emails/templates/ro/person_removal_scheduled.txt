@@ -1,0 +1,9 @@
+{{ greeting }}
+
+Eliminarea contului dumneavoastră CYBERAUDIT PRO a fost aprobată la data de {{ when }}. Se va face după {{ day }}.
+
+Atunci se șterg parola, aplicația de autentificare, sesiunile și notificările, iar numele și adresa se înlocuiesc cu „Former user” și un cod. Rămân cu numele dumneavoastră rapoartele publicate, documentele semnate, jurnalul de securitate, fișierele încărcate și textele scrise de oameni; copiile de siguranță expiră la termenul lor.
+
+Până la acea dată o puteți opri din pagina „Datele mele”; tot acolo puteți descărca o copie a datelor contului.
+
+— Echipa de securitate CYBERAUDIT PRO

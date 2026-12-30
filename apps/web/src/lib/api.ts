@@ -81,3 +81,26 @@ export async function apiUpload<T>(path: string, form: FormData, locale: string)
   }
   return data as T;
 }
+
+/** A file made for this request (POST): kept by the browser, never put in an address. */
+export async function apiDownload(path: string, body: unknown, filename: string, locale: string): Promise<void> {
+  const headers: Record<string, string> = { "Accept-Language": locale, "Content-Type": "application/json" };
+  const csrf = readCookie("ca_csrf");
+  if (csrf) headers["X-CSRF-Token"] = csrf;
+  let response: Response;
+  try {
+    response = await fetch(`/api/v1${path}`, { method: "POST", headers, body: JSON.stringify(body), credentials: "same-origin", cache: "no-store" });
+  } catch {
+    throw new ApiError(0, "network", "network");
+  }
+  if (!response.ok) {
+    const err = ((await response.json().catch(() => null)) as ApiErrorBody | null)?.error;
+    throw new ApiError(response.status, err?.code ?? "unknown", err?.message ?? response.statusText);
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}

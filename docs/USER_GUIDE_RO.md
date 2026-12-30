@@ -370,6 +370,53 @@ anunțată, copia datelor, auditurile, autorizațiile, agenții, testele și leg
 șterge și nu blochează nimic. La data anunțată nu se întâmplă nimic automat: organizația se
 dezactivează de pe aceeași pagină, după ce vedeți ce este afectat.
 
+### Cineva pleacă din organizație („Membri”)
+
+„Încheie accesul…” de lângă o persoană arată ce este deschis pe numele ei: sarcini, solicitări,
+chestionare, riscuri, probleme de remediat, documente, întâlniri, locuri în echipe de audit.
+
+1. Alegeți cine preia: o persoană pentru toate, câte una pentru fiecare fel sau nimeni.
+2. Apăsați „Încheie accesul”. Accesul se încheie imediat. Pagina arată ce a preluat fiecare.
+3. Regulile obișnuite rămân, deci ceva poate rămâne fără responsabil. Persoanele responsabile sunt
+   anunțate și aleg pe cineva. Ce rămâne pe numele persoanei este la „Lucrări deschise…”.
+
+Istoricele păstrează cine ce a făcut. Singurul administrator al unei organizații nu poate fi scos; în
+caz de urgență o poate face un administrator de platformă, cu un motiv.
+
+„Retrage invitația…” anulează o invitație neacceptată. Contul se șterge complet dacă persoana nu a
+mai fost invitată în altă parte și nu este numită nicăieri.
+
+### Datele mele (Setări, „Datele mele”)
+
+Pentru orice utilizator autentificat cu parola proprie:
+
+- **Unde apar:** fiecare loc, de câte ori și dacă s-ar șterge, s-ar înlocui sau ar rămâne în cazul
+  unei eliminări.
+- **Copia datelor mele:** o arhivă cu profilul, organizațiile, sesiunile și acțiunile dumneavoastră.
+  Cere parola și un cod nou. Nu conține texte din audituri.
+- **Eliminarea de pe platformă:** scrieți motivul, fără nume sau adresă. Doi administratori de
+  platformă verifică cererea. După aprobare trec 14 zile; până atunci o puteți opri din aceeași
+  pagină. Primiți un e-mail la fiecare pas.
+
+**Nu este o ștergere completă.** Rapoartele publicate, semnăturile, autorizările semnate, istoricele,
+jurnalul de audit, textele, fișierele și copiile de rezervă păstrează ce este scris în ele.
+
+### Cererile de eliminare și persoanele fără cont
+
+**Administratorul unei organizații:** în „Membri”, „Eliminare de pe platformă…” face cererea pentru un
+membru sau un fost membru. Pentru cineva care doar pleacă ajunge încheierea accesului. „Persoane fără
+cont” caută un nume sau o adresă în câmpurile făcute pentru o persoană și spune unde se poate
+schimba.
+
+**Administratorul platformei:** Administrare, „Datele persoanelor”.
+
+1. Cererea arată ce o împiedică: acces, lucrări deschise, o păstrare obligatorie a datelor, ultimul
+   administrator al platformei. Rezolvați-le mai întâi.
+2. Un administrator apasă „Pregătește”, **altul** „Aprobă eliminarea”. Fiecare confirmă cu parola și
+   un cod nou. Nimeni nu decide despre sine.
+3. După perioada de așteptare eliminarea se face. În locul numelui apare „Former user” și un cod. Nu
+   se poate anula.
+
 ## Autentificarea cu contul companiei (SSO)
 
 ### Pentru toți utilizatorii
@@ -414,7 +461,7 @@ dezactivează de pe aceeași pagină, după ce vedeți ce este afectat.
 - **Dezactivarea** o face un singur administrator, are efect imediat și închide sesiunile
   deschise prin conexiune.
 - Platforma nu creează conturi și nu preia roluri de la furnizor: invitați oamenii ca până
-  acum. **Când cineva pleacă**, dezactivați-l și din „Membri”.
+  acum. **Când cineva pleacă**, încheiați-i accesul și din „Membri”.
 - Invitați oamenii cu puțin timp înainte să înceapă lucrul: cine administrează furnizorul
   companiei ar putea completa o invitație încă nefolosită.
 
@@ -462,7 +509,8 @@ Fiecare utilizator vede doar panourile rolului său, calculate de server:
 
 ## Limitări cunoscute
 
-- Datele unei persoane nu pot fi șterse sau anonimizate la cerere.
+- Eliminarea unei persoane nu este o ștergere completă: rapoartele, jurnalul, textele și fișierele
+  păstrează numele acolo unde este scris.
 - Copia datelor este numai pentru organizația client; firma de audit nu are una. O copie nu poate fi importată înapoi în platformă. Forma semnată a unui raport nu este inclusă, ci doar datele semnăturii.
 - Nu există calendar extern și nici notificări push.
 - Șabloanele de chestionare nu pot fi importate sau exportate; răspunsurile nu sunt punctate.

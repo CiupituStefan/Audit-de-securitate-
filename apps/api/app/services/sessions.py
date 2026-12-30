@@ -56,6 +56,15 @@ def issue_session(
     sso_organization_id: uuid.UUID | None = None,
 ) -> IssuedSession:
     settings = get_settings()
+    # A removal under way is waited for (Sprint 19); after it the account is nobody's.
+    with db.no_autoflush:
+        gone = db.scalar(
+            select(User.removed_at)
+            .where(User.id == user.id)
+            .with_for_update(read=True, key_share=True)
+        )
+    if gone is not None:
+        raise AppError("auth.invalid_credentials", status.HTTP_401_UNAUTHORIZED)
     token, csrf = new_token(), new_token()
     now = utcnow()
     record = UserSession(

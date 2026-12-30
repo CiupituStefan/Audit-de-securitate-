@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { Link } from "@/i18n/navigation";
 import { getSession } from "@/lib/server-api";
 import { load } from "@/lib/audit-data";
 import type { MyIdentity, MySession } from "@/lib/sso";
@@ -78,6 +79,17 @@ export default async function SettingsPage({ params }: PageProps<"/[locale]/app/
           </CardContent>
         </Card>
       ) : null}
+      <Card id="data">
+        <CardHeader>
+          <CardTitle>{t("myData")}</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-2 text-sm">
+          <p>{t("myDataHelp")}</p>
+          <Link href="/app/settings/data" className="w-fit font-medium text-primary underline underline-offset-2">
+            {t("myDataLink")}
+          </Link>
+        </CardContent>
+      </Card>
       <Card id="notifications">
         <CardHeader>
           <CardTitle>{tn("preferences")}</CardTitle>

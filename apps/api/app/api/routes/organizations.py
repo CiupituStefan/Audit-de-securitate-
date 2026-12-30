@@ -44,8 +44,19 @@ from app.schemas.organizations import (
     OrganizationCreate,
     OrganizationOut,
 )
+from app.schemas.people import (
+    DepartureOut,
+    HandedOverOut,
+    LeaveIn,
+    OpenWorkOut,
+    WorkItemOut,
+    WorkKindOut,
+)
 from app.services import account_tokens, administrators
+from app.services import audits as audit_svc
 from app.services.audit import record_event
+from app.services.people import leaving as leaving_svc
+from app.services.people import open_work, terms
 from app.services.users import get_user_by_email, normalize_email
 
 router = APIRouter(prefix="/organizations", tags=["organizations"], dependencies=[WriteLimit])
@@ -125,7 +136,7 @@ def list_members(tenant: MembersRead, db: DB) -> list[MemberOut]:
     rows = db.execute(
         select(Membership, User)
         .join(User, User.id == Membership.user_id)
-        .where(Membership.organization_id == tenant.organization.id)
+        .where(Membership.organization_id == tenant.organization.id, User.removed_at.is_(None))
         .order_by(User.full_name)
     ).all()
     pending = account_tokens.pending_invitation_user_ids(db, [u.id for _, u in rows])
@@ -206,10 +217,10 @@ def add_member(body: MemberCreate, tenant: MembersManage, db: DB, ctx: Ctx) -> M
     )
 
 
-@router.patch("/{org_id}/members/{user_id}", response_model=MemberOut, dependencies=[AdminLimit])
-def update_member(
-    user_id: uuid.UUID, body: MemberUpdate, tenant: MembersManage, db: DB, ctx: Ctx
-) -> MemberOut:
+def _locked_member(
+    db: DB, tenant: TenantContext, ctx: Ctx, user_id: uuid.UUID
+) -> tuple[Membership, User]:
+    """Somebody else's membership, held until the change is done."""
     org = tenant.organization
     if user_id == tenant.auth.user.id:
         record_event(
@@ -236,19 +247,26 @@ def update_member(
     if row is None:
         raise not_found()
     membership, user = row
+    if user.removed_at is not None:
+        raise not_found()
     # Changing an org_admin's membership is reserved to org/platform admins.
     if membership.role == Role.ORG_ADMIN:
         _check_role_grant(tenant, Role.ORG_ADMIN)
-    changes: dict[str, dict[str, object]] = {}
-    if body.role is not None and body.role != membership.role:
-        _check_role_grant(tenant, body.role)
-        changes["role"] = {"from": membership.role.value, "to": body.role.value}
-    if body.is_active is not None and body.is_active != membership.is_active:
-        changes["is_active"] = {"from": membership.is_active, "to": body.is_active}
-    if not changes:
-        return _member_out(membership, user)
-    leaving = membership.is_active and body.is_active is False
-    new_role = body.role or membership.role
+    return membership, user
+
+
+def _ends_last_admin(
+    db: DB,
+    tenant: TenantContext,
+    membership: Membership,
+    user: User,
+    *,
+    leaving: bool,
+    new_role: Role,
+    reason: str | None,
+) -> str | None:
+    """The reason to record when this takes the last administrator away; refused without."""
+    org = tenant.organization
     last_admin = (
         user.is_active
         and membership.is_active
@@ -272,19 +290,48 @@ def update_member(
             )
         )
         last_admin = (admins or 0) <= 1
-    reason = None
-    if last_admin:
-        reason = administrators.emergency(
-            body.reason,
-            platform_admin=tenant.auth.user.is_platform_admin,
-            code="membership.last_admin",
-        )
+    if not last_admin:
+        return None
+    return administrators.emergency(
+        reason,
+        platform_admin=tenant.auth.user.is_platform_admin,
+        code="membership.last_admin",
+    )
+
+
+def _end(membership: Membership, actor: User) -> None:
+    membership.is_active = False
+    membership.deactivated_at = utcnow()
+    membership.deactivated_by_user_id = actor.id
+
+
+@router.patch("/{org_id}/members/{user_id}", response_model=MemberOut, dependencies=[AdminLimit])
+def update_member(
+    user_id: uuid.UUID, body: MemberUpdate, tenant: MembersManage, db: DB, ctx: Ctx
+) -> MemberOut:
+    org = tenant.organization
+    membership, user = _locked_member(db, tenant, ctx, user_id)
+    changes: dict[str, dict[str, object]] = {}
+    if body.role is not None and body.role != membership.role:
+        _check_role_grant(tenant, body.role)
+        changes["role"] = {"from": membership.role.value, "to": body.role.value}
+    if body.is_active is not None and body.is_active != membership.is_active:
+        changes["is_active"] = {"from": membership.is_active, "to": body.is_active}
+    if not changes:
+        return _member_out(membership, user)
+    leaving = membership.is_active and body.is_active is False
+    new_role = body.role or membership.role
+    reason = _ends_last_admin(
+        db, tenant, membership, user, leaving=leaving, new_role=new_role, reason=body.reason
+    )
     if "role" in changes and body.role is not None:
         membership.role = body.role
     if "is_active" in changes and body.is_active is not None:
-        membership.is_active = body.is_active
-        membership.deactivated_at = None if body.is_active else utcnow()
-        membership.deactivated_by_user_id = None if body.is_active else tenant.auth.user.id
+        if body.is_active:
+            membership.is_active = True
+            membership.deactivated_at = membership.deactivated_by_user_id = None
+        else:
+            _end(membership, tenant.auth.user)
     action = "membership.update"
     if list(changes) == ["is_active"]:
         action = "membership.reactivate" if membership.is_active else "membership.deactivate"
@@ -300,8 +347,138 @@ def update_member(
         target_id=user.id,
         details={"changes": changes, **({"last_admin": True, "reason": reason} if reason else {})},
     )
+    if leaving:
+        db.flush()
+        leaving_svc.tell_open(db, org, user.id, tenant.auth.user.id, utcnow().date().isoformat())
     db.commit()
     return _member_out(membership, user)
+
+
+# ---------------------------------------------------------------------------
+# Leaving, with the open work handed over (Sprint 19)
+# ---------------------------------------------------------------------------
+
+SHOWN_ITEMS = 50
+
+
+@router.get("/{org_id}/members/{user_id}/open-work", response_model=OpenWorkOut)
+def member_open_work(user_id: uuid.UUID, tenant: MembersManage, db: DB) -> OpenWorkOut:
+    """What is open in this member's name, before they leave; also after, for whoever
+    left without handing it over."""
+    org = tenant.organization
+    known = db.scalar(
+        select(Membership.id)
+        .join(User, User.id == Membership.user_id)
+        .where(
+            Membership.organization_id == org.id,
+            Membership.user_id == user_id,
+            User.removed_at.is_(None),
+        )
+    )
+    if known is None:
+        raise not_found()
+    work = open_work.of(db, org, user_id)
+    return OpenWorkOut(
+        total=sum(len(items) for items in work.values()),
+        kinds=[
+            WorkKindOut(
+                kind=kind,
+                count=len(items),
+                items=[
+                    WorkItemOut.model_validate(i, from_attributes=True) for i in items[:SHOWN_ITEMS]
+                ],
+            )
+            for kind, items in work.items()
+        ],
+        last_admin=any(o.id == org.id for o in administrators.last_in(db, user_id)),
+    )
+
+
+@router.post(
+    "/{org_id}/members/{user_id}/leave",
+    response_model=DepartureOut,
+    dependencies=[AdminLimit],
+)
+def leave(
+    user_id: uuid.UUID, body: LeaveIn, tenant: MembersManage, db: DB, ctx: Ctx
+) -> DepartureOut:
+    """Access ends and the open work goes to the successors, in one transaction."""
+    org = tenant.organization
+    membership, user = _locked_member(db, tenant, ctx, user_id)
+    leaving_svc.check_successors(db, org, user_id, body.successors)
+    was_active = membership.is_active
+    reason = _ends_last_admin(
+        db,
+        tenant,
+        membership,
+        user,
+        leaving=was_active,
+        new_role=membership.role,
+        reason=body.reason,
+    )
+    if was_active:
+        _end(membership, tenant.auth.user)
+        db.flush()
+    departure = leaving_svc.hand_over(db, org, user.id, tenant.auth.user.id, body.successors)
+    record_event(
+        db,
+        action="membership.leave",
+        outcome="success",
+        ctx=ctx,
+        actor_user_id=tenant.auth.user.id,
+        actor_email=tenant.auth.user.email,
+        organization_id=org.id,
+        target_type="user",
+        target_id=user.id,
+        details={
+            "departure_id": str(departure.id),
+            "was_active": was_active,
+            "handed_over": departure.items,
+            **({"last_admin": True, "reason": reason} if reason else {}),
+        },
+    )
+    db.commit()
+    refs = audit_svc.user_refs(
+        db, [uuid.UUID(i["successor_id"]) for i in departure.items if i["successor_id"]]
+    )
+    return DepartureOut(
+        items=[
+            HandedOverOut(
+                kind=i["kind"],
+                count=i["count"],
+                given=i["given"],
+                successor=refs.get(uuid.UUID(i["successor_id"])) if i["successor_id"] else None,
+            )
+            for i in departure.items
+        ]
+    )
+
+
+@router.delete(
+    "/{org_id}/invitations/{user_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[AdminLimit],
+)
+def cancel_invitation(user_id: uuid.UUID, tenant: MembersManage, db: DB, ctx: Ctx) -> None:
+    """An invitation nobody accepted is taken back. An account made only for it goes too;
+    the answer is the same when the account stays because it is needed elsewhere."""
+    membership, _user = _locked_member(db, tenant, ctx, user_id)
+    role = membership.role.value
+    terms.cancel_invitation(db, tenant.organization.id, user_id)
+    record_event(
+        db,
+        action="invitation.cancel",
+        outcome="success",
+        ctx=ctx,
+        actor_user_id=tenant.auth.user.id,
+        actor_email=tenant.auth.user.email,
+        organization_id=tenant.organization.id,
+        target_type="user",
+        target_id=user_id,
+        # Not whether the account stayed: this log is the organisation's own.
+        details={"role": role},
+    )
+    db.commit()
 
 
 @router.post(

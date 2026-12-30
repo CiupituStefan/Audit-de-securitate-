@@ -24,13 +24,21 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.audit_domain import NotificationKind
+from app.core.errors import AppError
 from app.core.operations import (
     MEETING_KINDS,
     CalendarEventKind,
     CalendarEventStatus,
     CalendarVisibility,
 )
-from app.models import Audit, CalendarAttendee, CalendarEvent, CalendarEventHistory, User
+from app.models import (
+    Audit,
+    CalendarAttendee,
+    CalendarEvent,
+    CalendarEventHistory,
+    Membership,
+    User,
+)
 from app.services import notifications
 from app.services.operations import team as team_ops
 from app.services.operations.common import client_member, err, lock_idempotency
@@ -337,6 +345,50 @@ def update(
             f"v{event.version}",
         )
     return event
+
+
+def hand_over(
+    db: Session,
+    audit: Audit,
+    event: CalendarEvent,
+    place: CalendarAttendee,
+    to: uuid.UUID | None,
+    actor: uuid.UUID,
+) -> bool:
+    """The person left (Sprint 19): a colleague takes the place if invited nowhere else at
+    that time and allowed to be there; otherwise the meeting goes on without."""
+    before = attendee_ids(db, event.id)
+    db.delete(place)
+    db.flush()
+    after = [u for u in before if u != place.user_id]
+    given = False
+    if to is not None and to not in after:
+        try:
+            _attendees(db, audit, event.visibility, [to])
+            _ensure_free(db, event.kind, [to], event.starts_at, event.ends_at, exclude=event.id)
+        except AppError:
+            pass
+        else:
+            db.add(CalendarAttendee(event_id=event.id, user_id=to))
+            after.append(to)
+            given = True
+    event.version += 1
+    event.updated_by_user_id = actor
+    firm = db.scalar(
+        select(Membership.id).where(
+            Membership.organization_id == audit.provider_organization_id,
+            Membership.user_id == place.user_id,
+        )
+    )
+    changes = {
+        "attendees": {
+            "from": sorted(str(u) for u in before),
+            "to": sorted(str(u) for u in after),
+        }
+    }
+    _history(db, event, "handover", actor, "provider" if firm else "client", details=changes)
+    db.flush()
+    return given
 
 
 def cancel(

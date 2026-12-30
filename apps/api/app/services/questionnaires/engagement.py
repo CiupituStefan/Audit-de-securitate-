@@ -373,6 +373,15 @@ def update_draft(
         _event(db, q, "update", actor, "provider", details=changed)
 
 
+def hand_over(db: Session, q: AuditQuestionnaire, to: uuid.UUID | None, actor: uuid.UUID) -> None:
+    """The assignee left (Sprint 19): the item goes to a colleague, or to nobody."""
+    details = {"from": str(q.assignee_user_id), "to": str(to) if to else None}
+    q.assignee_user_id = to
+    q.version += 1
+    _event(db, q, "handover", actor, "client", details=details)
+    db.flush()
+
+
 def send(
     db: Session, audit: Audit, q: AuditQuestionnaire, actor: uuid.UUID, expected: int | None
 ) -> None:

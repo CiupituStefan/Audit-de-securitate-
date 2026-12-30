@@ -1,0 +1,7 @@
+{{ greeting }}
+
+The request to remove your CYBERAUDIT PRO account was {% if refused %}refused{% else %}stopped{% endif %} on {{ when }}. The account stays as it was.
+
+For the reason, ask the administrator of your organisation.
+
+— CYBERAUDIT PRO Security

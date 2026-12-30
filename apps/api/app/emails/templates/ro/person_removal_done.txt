@@ -1,0 +1,7 @@
+{{ greeting }}
+
+Contul dumneavoastră CYBERAUDIT PRO a fost eliminat la data de {{ when }}. Acesta este ultimul mesaj trimis la această adresă despre cont.
+
+Numele dumneavoastră rămâne în rapoartele publicate, documentele semnate, jurnalul de securitate, fișierele încărcate și textele scrise de oameni; copiile de siguranță expiră la termenul lor.
+
+— Echipa de securitate CYBERAUDIT PRO

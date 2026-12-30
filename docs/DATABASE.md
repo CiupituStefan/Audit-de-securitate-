@@ -875,3 +875,26 @@ No existing row is changed. Record the integrity baseline again after the migrat
 **Downgrade to `0022`** is refused while an archive is still in the store, because nothing
 would remember to delete it. Run `python -m app.cli exports-erase` first. The history of the
 exports, the planned dates and the notifications of the new kinds are lost.
+
+## Changes in revision `0024` (Sprint 19)
+
+Alembic head: **`0024`**.
+
+| Object | Purpose |
+|---|---|
+| `users.removed_at` | when the person was removed; a removed account is inactive and has no password (constraint) |
+| `person_removals` | a request for removal: code, state, reason, who asked and for which organisation, who prepared and approved (two people, constraint), day, result in numbers; at most one open per person; never deleted; no name or address |
+| `person_removal_events` | every step; append-only |
+| `membership_departures` | who left which organisation, and what was handed over to whom, in numbers; append-only |
+
+Triggers: `person_removal_guard` (allowed transitions, what was asked is fixed, not carried out
+before its day), `removed_person_guard` (a removed account is never changed; no membership,
+session, link, recovery code or company account is added to it), `sso_guard` with one more
+exception (the address and identifier of a removed person's company account can be emptied),
+`vuln_append_only_guard` on the two histories. The trigger of `audit_events` is unchanged.
+
+No existing row is changed. Record the integrity baseline again after the migration.
+
+**Downgrade to `0023`** gives the schema of `0023` exactly. The requests, their history, the
+departures and the notifications of the new kinds are lost. **A removal that was carried out is not
+undone:** the name and the address that were replaced exist nowhere any more in the database.

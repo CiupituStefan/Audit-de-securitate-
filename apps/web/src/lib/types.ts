@@ -511,6 +511,12 @@ export const NOTIFICATION_KINDS = [
   "data_export_failed",
   "relationship_ending",
   "relationship_continues",
+  // Sprint 19 — people who leave
+  "work_handed_over",
+  "work_without_owner",
+  "person_removal_requested",
+  "person_removal_prepared",
+  "person_removal_blocked",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

@@ -1,0 +1,9 @@
+{{ greeting }}
+
+The removal of your CYBERAUDIT PRO account was approved on {{ when }}. It will be carried out after {{ day }}.
+
+Your password, authenticator, sessions and notifications are then deleted, and your name and address are replaced with "Former user" and a code. Your name stays in published reports, signed documents, the security log, uploaded files and texts written by people; backups expire at their own term.
+
+Until that date you can stop it from the page "My data"; there you can also download a copy of the data of your account.
+
+— CYBERAUDIT PRO Security

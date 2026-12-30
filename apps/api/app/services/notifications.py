@@ -15,6 +15,7 @@ from __future__ import annotations
 import logging
 import uuid
 from collections.abc import Iterable
+from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import or_, select
@@ -104,6 +105,22 @@ def notify_mfa_changed(user: User, template: str) -> None:
     administrator). Security notices: always sent, whatever the preferences."""
     email = render_email(template, user.locale, user.full_name, when=utcnow())
     _enqueue_email(user.email, email.subject, email.body, template=template)
+
+
+@dataclass(frozen=True)
+class Mailbox:
+    """Where to write to somebody whose account may no longer say it."""
+
+    email: str
+    full_name: str
+    locale: str
+
+
+def notify_removal(to: User | Mailbox, template: str, **context: Any) -> None:
+    """Sprint 19: ``person_removal_requested``, ``_scheduled``, ``_stopped`` or ``_done``.
+    Always sent, whatever the preferences: it is about the account itself."""
+    email = render_email(template, to.locale, to.full_name, when=utcnow(), **context)
+    _enqueue_email(to.email, email.subject, email.body, template=template)
 
 
 def notify_account_locked(user: User, *, minutes: int) -> None:

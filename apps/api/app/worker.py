@@ -68,6 +68,11 @@ celery_app.conf.update(
             "task": "app.worker.data_export_maintenance",
             "schedule": crontab(minute="*"),
         },
+        # Sprint 19: removals whose waiting period is over; ended sessions, used links.
+        "people-maintenance": {
+            "task": "app.worker.people_maintenance",
+            "schedule": crontab(minute=23),
+        },
         # Sprint 06.2: EU trusted lists (no-op unless CA_TRUST_LISTS_ENABLED); the lists
         # are issued at most every few months, refreshed twice a day.
         "trusted-lists-sync": {
@@ -588,6 +593,15 @@ def data_export_maintenance() -> dict[str, int]:
 
     with get_sessionmaker()() as db:
         return maintenance(db)
+
+
+@celery_app.task(name="app.worker.people_maintenance")  # type: ignore[untyped-decorator]
+def people_maintenance() -> dict[str, int]:
+    from app.db.session import get_sessionmaker
+    from app.services.people import removal, terms
+
+    with get_sessionmaker()() as db:
+        return {**terms.purge(db), **removal.run_due(db)}
 
 
 @celery_app.task(name="app.worker.trusted_lists_sync")  # type: ignore[untyped-decorator]

@@ -1,0 +1,7 @@
+{{ greeting }}
+
+Cererea de eliminare a contului dumneavoastră CYBERAUDIT PRO a fost {% if refused %}refuzată{% else %}oprită{% endif %} la data de {{ when }}. Contul rămâne așa cum era.
+
+Pentru motiv, întrebați administratorul organizației dumneavoastră.
+
+— Echipa de securitate CYBERAUDIT PRO

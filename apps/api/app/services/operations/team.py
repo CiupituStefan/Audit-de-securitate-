@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from app.core.audit_domain import TeamRole
 from app.core.operations import TEAM_MEMBER_TRANSITIONS, TeamMemberStatus
 from app.db.base import utcnow
-from app.models import AuditTeamEvent, AuditTeamMember
+from app.models import Audit, AuditTeamEvent, AuditTeamMember, Membership
 from app.services.operations.common import err
 
 # Display names used by the Sprint 07 specification.
@@ -138,11 +138,20 @@ def history(db: Session, audit_id: uuid.UUID) -> list[AuditTeamEvent]:
 
 
 def active_members(db: Session, audit_id: uuid.UUID) -> list[AuditTeamMember]:
+    """Those who can work today; somebody who left the firm has a place, but no access."""
     today = date.today()
     rows = db.scalars(
-        select(AuditTeamMember).where(
+        select(AuditTeamMember)
+        .join(Audit, Audit.id == AuditTeamMember.audit_id)
+        .join(
+            Membership,
+            (Membership.user_id == AuditTeamMember.user_id)
+            & (Membership.organization_id == Audit.provider_organization_id),
+        )
+        .where(
             AuditTeamMember.audit_id == audit_id,
             AuditTeamMember.status == TeamMemberStatus.ACTIVE,
+            Membership.is_active.is_(True),
         )
     )
     return [

@@ -34,6 +34,8 @@ class Permission(StrEnum):
     ORG_MANAGE = "org:manage"
     MEMBERS_READ = "members:read"
     MEMBERS_MANAGE = "members:manage"
+    # Sprint 19: ask for the removal of a person, look for people without an account.
+    PERSON_DATA_MANAGE = "person_data:manage"
     AUDIT_LOG_READ = "audit_log:read"
     DASHBOARD_AUDITOR = "dashboard:auditor"
     DASHBOARD_CLIENT = "dashboard:client"
@@ -174,6 +176,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.ORG_READ,
             Permission.MEMBERS_READ,
             Permission.MEMBERS_MANAGE,
+            Permission.PERSON_DATA_MANAGE,
             Permission.AUDIT_LOG_READ,
             Permission.DASHBOARD_CLIENT,
             Permission.AUDIT_READ,

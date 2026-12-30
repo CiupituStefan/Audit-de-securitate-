@@ -614,7 +614,13 @@ def decide_date(
 
 
 def edit(
-    db: Session, e: ClientRisk, actor: uuid.UUID, fields: dict[str, Any], expected: int | None
+    db: Session,
+    e: ClientRisk,
+    actor: uuid.UUID,
+    fields: dict[str, Any],
+    expected: int | None,
+    *,
+    tell: bool = True,
 ) -> None:
     """Owner, plan and due date, by a client administrator."""
     check_version(e.version, expected)
@@ -648,7 +654,7 @@ def edit(
         before=before,
         after={k: shown(v) for k, v in changed.items()},
     )
-    if owner is not None:
+    if owner is not None and tell:
         user = db.get(User, owner)
         notifications.notify(
             db,

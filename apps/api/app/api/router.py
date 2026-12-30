@@ -26,6 +26,7 @@ from app.api.routes import (
     operations,
     organizations,
     ownership,
+    people,
     questionnaires,
     reports,
     retention,
@@ -45,6 +46,9 @@ api_router.include_router(security.router)
 api_router.include_router(auth.router)
 api_router.include_router(sso.auth_router)
 api_router.include_router(users.router)
+api_router.include_router(people.me_router)
+api_router.include_router(people.org_router)
+api_router.include_router(people.admin_router)
 api_router.include_router(organizations.router)
 api_router.include_router(admin.router)
 api_router.include_router(audits.router, dependencies=[FrozenWhenEnded])

@@ -356,6 +356,53 @@ do: the announced date, the copy of the data, audits, authorisations, agents, te
 The list deletes nothing and blocks nothing. Nothing happens by itself on the announced date:
 you deactivate the organisation on the same page, after seeing what is affected.
 
+### Somebody leaves the organisation ("Members")
+
+"End access…" next to a person shows what is open in their name: tasks, requests, questionnaires,
+risks, problems to fix, documents, meetings, places in audit teams.
+
+1. Choose who takes over: one person for everything, one for each kind, or nobody.
+2. Press "End access". The access ends at once. The page shows what went to whom.
+3. The usual rules stay, so something may be left without an owner. The people responsible are told
+   and choose somebody. What stays in the person's name is under "Open work…".
+
+The histories keep who did what. The only administrator of an organisation cannot be removed; in an
+emergency a platform administrator can, with a reason.
+
+"Withdraw the invitation…" takes back an invitation nobody accepted. The account is deleted
+completely if the person was invited nowhere else and is named nowhere.
+
+### My data (Settings, "My data")
+
+For every user signed in with their own password:
+
+- **Where I appear:** each place, how often, and whether it would be deleted, replaced or kept if you
+  were removed.
+- **A copy of my data:** an archive with your profile, organisations, sessions and actions. It asks
+  for the password and a new code. It holds no text from audits.
+- **Removal from the platform:** give a reason, without your name or address. Two platform
+  administrators check the request. After the approval 14 days pass; until then you can stop it on
+  the same page. You are told by e-mail at each step.
+
+**It is not a complete erasure.** Published reports, signatures, signed authorisations, histories, the
+audit log, texts, files and backups keep what is written in them.
+
+### Requests for removal, and people without an account
+
+**An administrator of an organisation:** under "Members", "Removal from the platform…" asks for a
+member or former member. For somebody who only leaves, ending the access is enough. "People without
+an account" searches a name or an address in the fields made for a person and says where it can be
+changed.
+
+**A platform administrator:** Administration, "People's data".
+
+1. The request shows what stands in the way: access, open work, a legal hold, the last platform
+   administrator. Settle these first.
+2. One administrator presses "Prepare", **another** "Approve the removal". Each confirms with the
+   password and a new code. Nobody decides about themselves.
+3. After the waiting period the removal is carried out. "Former user" and a code stand in place of
+   the name. It cannot be undone.
+
 ## Signing in with the company account (SSO)
 
 ### For everybody
@@ -401,7 +448,7 @@ you deactivate the organisation on the same page, after seeing what is affected.
 - **Disabling** takes one administrator, applies at once and closes the sessions the
   connection opened.
 - The platform creates no accounts and takes no roles from the provider: invite people as
-  before. **When somebody leaves**, deactivate them under "Members" too.
+  before. **When somebody leaves**, end their access under "Members" too.
 - Invite people shortly before they start: whoever administers the company's provider could
   complete an invitation nobody has used yet.
 
@@ -448,7 +495,8 @@ Each user sees only the dashboards of their role, computed by the server:
 
 ## Known limitations
 
-- A person's data cannot be erased or anonymised on request.
+- Removing a person is not a complete erasure: reports, the log, texts and files keep the name
+  where it is written.
 - The copy of the data is for the client organisation only; the audit firm has none. A copy cannot be imported back into the platform. The signed form of a report is not included, only the details of the signature.
 - There is no external calendar and no push notifications.
 - Questionnaire templates cannot be imported or exported; answers are not scored.

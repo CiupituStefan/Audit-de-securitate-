@@ -196,7 +196,7 @@ def flat(record: Record, prefix: str = "", depth: int = 0) -> Iterator[tuple[str
             yield name, value
 
 
-def _csv_cell(value: Any) -> Any:
+def csv_cell(value: Any) -> Any:
     if value is None:
         return ""
     if isinstance(value, bool):
@@ -246,7 +246,7 @@ def write_section(
         writer.writerow(safe_cell(n) for n in names)
         for r in records():
             values = dict(flat(r))
-            writer.writerow(_csv_cell(values.get(n)) for n in names)
+            writer.writerow(csv_cell(values.get(n)) for n in names)
 
     paths += _pages(root, section, records(), count, look)
     return Written(section.key, count, paths)

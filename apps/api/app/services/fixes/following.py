@@ -1160,7 +1160,13 @@ def decide_date(
 
 
 def edit(
-    db: Session, e: ClientFix, actor: uuid.UUID, fields: dict[str, Any], expected: int | None
+    db: Session,
+    e: ClientFix,
+    actor: uuid.UUID,
+    fields: dict[str, Any],
+    expected: int | None,
+    *,
+    tell: bool = True,
 ) -> None:
     """Owner, plan, due date and the linked risk, by a client administrator."""
     check_version(e.version, expected)
@@ -1203,7 +1209,7 @@ def edit(
     )
     if changed.keys() - {"client_risk_id"}:
         _mirror_plan(db, e, actor)
-    if owner is not None:
+    if owner is not None and tell:
         user = db.get(User, owner)
         notifications.notify(
             db,

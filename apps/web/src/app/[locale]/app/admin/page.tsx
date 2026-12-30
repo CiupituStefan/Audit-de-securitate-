@@ -186,6 +186,9 @@ export default async function AdminPage({ params, searchParams }: PageProps<"/[l
                         <div className="flex flex-col items-start gap-1">
                           <UserActiveToggle userId={u.id} active={u.is_active} />
                           {u.mfa_enabled ? <MfaResetButton userId={u.id} /> : null}
+                          <Link href={`/app/admin/people/${u.id}`} className="text-xs text-primary underline underline-offset-2">
+                            {t("personData")}
+                          </Link>
                         </div>
                       )}
                     </td>
@@ -260,6 +263,9 @@ export default async function AdminPage({ params, searchParams }: PageProps<"/[l
             {t(`tabs.${x}`)}
           </Link>
         ))}
+        <Link href="/app/admin/people" className="whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground">
+          {t("tabs.people")}
+        </Link>
       </nav>
       {body}
     </div>

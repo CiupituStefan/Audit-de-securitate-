@@ -265,6 +265,12 @@ class NotificationKind(StrEnum):
     DATA_EXPORT_FAILED = "data_export_failed"  # to the person who asked
     RELATIONSHIP_ENDING = "relationship_ending"  # the date on which access ends
     RELATIONSHIP_CONTINUES = "relationship_continues"  # that date was withdrawn
+    # Sprint 19 — people who leave. The last three go to the platform administrators.
+    WORK_HANDED_OVER = "work_handed_over"  # to the successor
+    WORK_WITHOUT_OWNER = "work_without_owner"  # to the people responsible
+    PERSON_REMOVAL_REQUESTED = "person_removal_requested"
+    PERSON_REMOVAL_PREPARED = "person_removal_prepared"  # waits for a second person
+    PERSON_REMOVAL_BLOCKED = "person_removal_blocked"  # its day came, something stands in the way
 
 
 class DomainVerificationStatus(StrEnum):

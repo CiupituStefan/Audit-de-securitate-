@@ -517,3 +517,27 @@ Full description: `docs/sprints/SPRINT_18.md`; structure of the archive: `docs/D
   an audit active at every phase; `offboarding.on_deactivated` stops tests in the transaction
   that deactivates.
 - **Confirming identity again** is one function, `app/services/stepup.py`.
+
+## Sprint 19 — people who leave, and what is held about a person
+
+Full description: `docs/sprints/SPRINT_19.md`; what is held and why: `docs/PERSONAL_DATA.md`.
+
+- **Who is told.** `notifications.notify()` keeps only the people who still have access to the
+  audit or organisation a notification is about, whoever the caller names. `with_access` is the
+  only place that decides it, for the page and for e-mail; a test checks that every call names an
+  audit or an organisation.
+- **One map of personal data.** `app/core/personal_data.py` gives every text and JSON column a
+  class (deleted, replaced, history, text, published, file, person, none). The list shown to a
+  person, the removal and the search are read from it; a column without a class fails a test.
+- **Open work** (`app/services/people/open_work.py`) names eleven kinds of record somebody can be
+  responsible for. Leaving uses it to list and hand over, the removal to refuse. Each module keeps
+  its own rule about who may own what: the hand-over calls the module's `hand_over()`, which
+  writes the module's own history.
+- **Removal** (`removal.py`) is a small state machine: requested, prepared, scheduled, done, or
+  refused / cancelled. The job runs every hour, one transaction for each person, with the request
+  and the account locked. What stands in the way is looked at when preparing, when approving and
+  on the day.
+- **A removed person stays out by the database's rule.** `removed_person_guard` refuses a
+  membership, a session, a link, a recovery code or a company account for them, under a lock that
+  also covers a request that began before the removal. The API answers such a request with 404.
+- **The account's row stays** because histories point to it. Nothing is rewritten in them.

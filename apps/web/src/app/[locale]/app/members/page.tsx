@@ -67,6 +67,8 @@ export default async function MembersPage({ params, searchParams }: PageProps<"/
           canManage={canManage}
           grantableRoles={[...grantable]}
           currentUserId={session?.user.id ?? ""}
+          hasPassword={session?.user.has_password ?? true}
+          key={current.organization_id}
         />
       ) : (
         <Alert variant="error">{t("loadError")}</Alert>
