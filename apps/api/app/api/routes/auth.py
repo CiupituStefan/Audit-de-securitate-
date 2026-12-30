@@ -33,7 +33,7 @@ from app.schemas.auth import (
     TokenPasswordRequest,
     UserOut,
 )
-from app.services import account_protection, account_tokens, recovery_codes
+from app.services import account_protection, account_tokens, email_change, recovery_codes
 from app.services.audit import record_event
 from app.services.notifications import notify_account, notify_mfa_changed, notify_mfa_enabled
 from app.services.sessions import (
@@ -464,6 +464,22 @@ def mfa_replace_start(
     return MfaEnrollmentStart(secret=secret, otpauth_uri=mfa.provisioning_uri(secret, user.email))
 
 
+def _end_address_change(db: DB, ctx: Ctx, user: User) -> None:
+    """Sprint 21: no link sent before a new password works, that one included."""
+    if email_change.end_waiting(db, user.id):
+        record_event(
+            db,
+            action="user.email_change_withdraw",
+            outcome="success",
+            ctx=ctx,
+            actor_user_id=user.id,
+            actor_email=user.email,
+            target_type="user",
+            target_id=user.id,
+            details={"reason": "password_changed"},
+        )
+
+
 @router.post(
     "/password/change", status_code=status.HTTP_204_NO_CONTENT, dependencies=[SensitiveLimit]
 )
@@ -485,6 +501,7 @@ def change_password(
         raise AppError("auth.current_password_invalid", status.HTTP_400_BAD_REQUEST)
     user.password_hash = hash_password(body.new_password)
     account_tokens.void_unused(db, user.id)
+    _end_address_change(db, ctx, user)
     revoked = revoke_all_sessions(db, user.id, except_id=auth.session.id)
     record_event(
         db,
@@ -557,8 +574,10 @@ def _set_password_with_token(
         raise AppError("auth.token_invalid", status.HTTP_400_BAD_REQUEST)
     # Somebody who accepts an invitation chooses their first password: nothing to tell them.
     first = purpose == TokenPurpose.INVITATION and user.last_login_at is None
+    user = lock_user(db, user.id)
     user.password_hash = hash_password(body.new_password)
     account_tokens.void_unused(db, user.id)
+    _end_address_change(db, ctx, user)
     user.failed_login_count = 0
     user.locked_until = None
     revoked = revoke_all_sessions(db, user.id)

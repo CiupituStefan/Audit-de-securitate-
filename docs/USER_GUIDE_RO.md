@@ -395,7 +395,8 @@ Un singur loc pentru tot ce ține de contul dumneavoastră.
   adresa”, nu se schimbă nimic. După aceea vă autentificați din nou, cu adresa nouă și aceeași parolă.
   Adresa veche nu trebuie să mai funcționeze.
 - **Ați primit un anunț despre o schimbare pe care nu ați cerut-o?** Deschideți linkul din mesaj și
-  apăsați „Oprește schimbarea”. Se închid toate sesiunile. Alegeți apoi o parolă nouă, pentru că cineva
+  apăsați „Oprește schimbarea”. Se închid toate sesiunile. Și o parolă nouă oprește o schimbare care
+  așteaptă. Alegeți apoi o parolă nouă, pentru că cineva
   o cunoaște pe cea veche.
 - **Coduri de recuperare.** Vedeți câte au mai rămas și puteți crea altele; cele vechi nu mai
   funcționează. Sunt afișate o singură dată. Când se folosește unul, primiți un e-mail.

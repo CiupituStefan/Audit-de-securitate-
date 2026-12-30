@@ -381,7 +381,7 @@ One place for everything about your account.
   address", nothing changes. Then you sign in again with the new address and the same password. The old
   address does not have to work any more.
 - **A notice about a change you did not ask for?** Open the link in the message and press "Stop the
-  change". All sessions are closed. Then choose a new password, because somebody knows the old one.
+  change". All sessions are closed. A new password also stops a change that waits. Then choose a new password, because somebody knows the old one.
 - **Recovery codes.** You see how many are left and can make new ones; the old ones stop working. They
   are shown once. When one is used, you get an e-mail.
 - **What happened to the account.** Sign-ins, failed attempts and changes, with the time and the device.

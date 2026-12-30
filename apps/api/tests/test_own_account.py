@@ -194,6 +194,39 @@ def test_the_old_address_stops_it(
     assert db.scalars(select(EmailChange.outcome)).all() == [EmailChangeOutcome.STOPPED]
 
 
+@pytest.mark.parametrize("how", ["change", "reset", "authenticator"])
+def test_a_new_password_or_authenticator_ends_what_waits(
+    eng: Engagement,  # noqa: F811
+    db: Session,
+    client: TestClient,
+    session_for: Any,
+    make_user: Any,
+    mails: Mails,  # noqa: F811
+    how: str,
+) -> None:
+    """Whoever asked knew the password: when the owner replaces it, their link ends too."""
+    me, old, new = eng.client_user, eng.client_user.user.email, "Other-Horse-77!"
+    assert ask(db, me).status_code == 201
+    confirm = token_in(mails, "email_change_confirm")
+    if how == "change":
+        body = {"current_password": PASSWORD, "new_password": new}
+        assert me.post("/auth/password/change", json=body).status_code == 204
+    elif how == "reset":
+        reset = account_tokens.issue(db, me.user, TokenPurpose.PASSWORD_RESET)
+        db.commit()
+        r = client.post(f"{API}/auth/password/reset", json={"token": reset, "new_password": new})
+        assert r.status_code == 204, r.text
+    else:
+        r = session_for(make_user(platform_admin=True)).post(
+            f"/admin/users/{me.user.id}/mfa-reset", json={"reason": "Checked on the phone"}
+        )
+        assert r.status_code == 200, r.text
+    assert refusal(follow(client, "confirm", confirm)) == (400, "auth.token_invalid")
+    db.refresh(me.user)
+    assert me.user.email == old
+    assert db.scalars(select(EmailChange)).one().outcome == "withdrawn"
+
+
 def test_an_address_in_use_is_never_said_to_be(
     eng: Engagement,  # noqa: F811
     db: Session,

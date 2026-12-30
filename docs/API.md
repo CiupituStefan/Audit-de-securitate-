@@ -1271,6 +1271,7 @@ kinds: `admin_added`, `member_mfa_reset`, `member_account_locked`, `many_downloa
 | POST | `/users/me/email-change` | `{email, password, code}`. 201, the same answer whether or not the address is in use. 422 `email_change.same`, 403 `person.password_session`. 5 an hour |
 | DELETE | `/users/me/email-change` | withdraws it. 404 when nothing waits |
 | POST | `/auth/email-change/confirm` | public, `{token}` from the link sent to the new address; answers `{email}`. 400 `auth.token_invalid`, 409 `email_change.taken` |
+| | | A changed or reset password and `/admin/users/{id}/mfa-reset` also end a change that waits |
 | POST | `/auth/email-change/stop` | public, `{token}` from the link sent to the old address. Closes every session |
 | POST | `/users/me/recovery-codes` | `{password, code}`: ten new codes, shown once |
 | POST | `/users/me/platform-admin/accept` | `{password, code}`. 404 without an offer, 409 `platform_admin.has_access` |

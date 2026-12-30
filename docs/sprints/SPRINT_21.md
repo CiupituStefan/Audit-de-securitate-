@@ -56,6 +56,9 @@ Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
   `platform_admin_grants` cannot be deleted from by the application.
 - **One existing test was changed.** One line of `test_person_removal.py` looked for
   `user.profile_update` after a change of name; that event is now `user.name_change`.
+- **A new password also ends a change of address that waits**, and so does an authenticator reset by an
+  administrator. The first version left that link working for 24 hours; found when the code was read
+  again, repaired in a later commit, with tests.
 - **Defects found by this sprint's own tests and fixed:** notices that concern no organisation were
   not listed for the person; two administrators acting at once could wait for each other; two
   sign-ins at the same moment could both use one recovery code (from before this sprint).

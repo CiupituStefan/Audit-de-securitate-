@@ -98,6 +98,12 @@ def withdraw(db: Session, user_id: uuid.UUID) -> bool:
     return _close_open(db, user_id, EmailChangeOutcome.WITHDRAWN)
 
 
+def end_waiting(db: Session, user_id: uuid.UUID) -> bool:
+    """With the account locked. The password or the authenticator changed, perhaps because
+    somebody else had them: what they asked for ends too, link included."""
+    return _close_open(db, user_id, EmailChangeOutcome.WITHDRAWN)
+
+
 def _open(
     db: Session, column: InstrumentedAttribute[str], token: str
 ) -> tuple[EmailChange, User] | None:

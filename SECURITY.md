@@ -1204,7 +1204,8 @@ PASS.
 - **A change of address** asks for the password and a new code, and not in a session opened with a
   company account. The old address is told at once and can stop it, which also closes every
   session. The page asks for a click: programs that open the links of a message change nothing. At
-  the change every session and every unused link ends.
+  the change every session and every unused link ends. A new password, or an authenticator reset by
+  an administrator, ends a change that waits.
 - **Nobody learns that an address is in use by asking.** The answer is the same and the owner of the
   address gets a message. Whoever can open the link, and so reads that mailbox, is told.
 - **Platform administrators:** one proposes, another approves, the person accepts, each with

@@ -50,11 +50,12 @@ from app.schemas.admin import (
 from app.schemas.data_export import EndingExportOut, EndingOut, EndingPlanIn, EndingPlanOut
 from app.schemas.organizations import OrganizationUpdate
 from app.schemas.security_log import AuditEventOut, LogFileIn
-from app.services import administrators, notifications, offboarding, platform_admins
+from app.services import administrators, email_change, notifications, offboarding, platform_admins
 from app.services import audits as audit_svc
 from app.services.audit import record_event
 from app.services.security_log import reading
 from app.services.sessions import revoke_all_sessions
+from app.services.users import lock_user
 
 logger = logging.getLogger("cyberaudit.admin")
 
@@ -575,6 +576,8 @@ def reset_user_mfa(
         raise AppError("admin.self_change", status.HTTP_403_FORBIDDEN)
     if not user.mfa_enabled and not user.mfa_pending_secret_encrypted:
         raise AppError("admin.mfa_not_enabled", status.HTTP_409_CONFLICT)
+    user = lock_user(db, user.id)
+    email_change.end_waiting(db, user.id)  # perhaps asked with the lost authenticator
     user.mfa_enabled = False
     user.mfa_secret_encrypted = None
     user.mfa_pending_secret_encrypted = None
