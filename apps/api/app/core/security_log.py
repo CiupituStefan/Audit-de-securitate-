@@ -542,6 +542,14 @@ _add(
 )
 _add(LogCategory.DATA, {"person.copy": ""}, private=True)
 
+# Who took the log along. A platform administrator who takes theirs is recorded for no
+# organisation.
+_add(
+    LogCategory.DATA,
+    {"security_log.file": "format since until events sha256 last_hash"},
+    platform=True,
+)
+
 # --- the platform -------------------------------------------------------------------------
 
 _add(

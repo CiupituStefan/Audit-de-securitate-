@@ -65,18 +65,6 @@ export interface DashboardSummary {
   failed_logins_24h: number;
 }
 
-export interface AuditEvent {
-  id: number;
-  occurred_at: string;
-  action: string;
-  outcome: "success" | "failure" | "denied";
-  actor_email: string | null;
-  target_type: string | null;
-  target_id: string | null;
-  ip_address: string | null;
-  details: Record<string, unknown>;
-}
-
 export interface ApiErrorBody {
   error: {
     code: string;
@@ -234,7 +222,13 @@ export interface HistoryItem {
   id: number;
   occurred_at: string;
   action: string;
+  /** What happened, in the reader's language. */
+  what: string;
   outcome: "success" | "failure" | "denied";
+  actor_kind: "person" | "platform_admin" | "other" | "nobody";
+  actor_name: string | null;
+  actor_organization: string | null;
+  /** Only of the reader's own organisation. */
   actor_email: string | null;
   details: Record<string, unknown>;
 }
@@ -517,6 +511,11 @@ export const NOTIFICATION_KINDS = [
   "person_removal_requested",
   "person_removal_prepared",
   "person_removal_blocked",
+  // Sprint 20 — what an organisation's administrators are told about its accounts
+  "admin_added",
+  "member_mfa_reset",
+  "member_account_locked",
+  "many_downloads",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

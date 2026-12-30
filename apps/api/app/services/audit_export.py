@@ -82,6 +82,13 @@ def settled_id(db: Session, *, wait_seconds: float = 30) -> int:
     return high
 
 
+def link(event: dict[str, Any], prev: str) -> tuple[str, str]:
+    """One line of the chain, and its hash for the next one."""
+    body = {"event": event, "prev": prev}
+    line_hash = hashlib.sha256(_canonical(body).encode()).hexdigest()
+    return _canonical({**body, "hash": line_hash}), line_hash
+
+
 def export(
     db: Session, *, after_id: int = 0, prev_hash: str = GENESIS, wait_seconds: float = 30
 ) -> Iterator[str]:
@@ -94,10 +101,8 @@ def export(
     )
     prev = prev_hash
     for event in db.scalars(q).yield_per(500):
-        body = {"event": _event(event), "prev": prev}
-        line_hash = hashlib.sha256(_canonical(body).encode()).hexdigest()
-        yield _canonical({**body, "hash": line_hash})
-        prev = line_hash
+        line, prev = link(_event(event), prev)
+        yield line
 
 
 def verify(lines: Iterable[str], *, prev_hash: str = GENESIS) -> tuple[bool, int, str]:

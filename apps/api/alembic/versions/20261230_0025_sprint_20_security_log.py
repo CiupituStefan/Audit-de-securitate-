@@ -6,7 +6,7 @@ only this migration writes: from which event on the first table is kept). One ne
 ``audit_events.by_platform_admin``, empty for every existing event.
 
 No existing event is changed, and the triggers that protect ``audit_events`` stay as they
-are. The index is built while the table cannot be written to: a moment for a small log,
+are. The indexes are built while the table cannot be written to: a moment for a small log,
 some seconds for millions of events.
 
 The downgrade drops all this. A later upgrade then starts again from its own day.
@@ -38,6 +38,7 @@ def upgrade() -> None:
     # last one of before.
     op.add_column("audit_events", sa.Column("by_platform_admin", sa.Boolean(), nullable=True))
     op.create_index("ix_audit_events_org_id", "audit_events", ["organization_id", "id"])
+    op.create_index("ix_audit_events_actor_time", "audit_events", ["actor_user_id", "occurred_at"])
     op.create_table(
         "audit_event_organizations",
         sa.Column("organization_id", sa.Uuid(), nullable=False),
@@ -75,5 +76,6 @@ def downgrade() -> None:
     op.execute(f"DELETE FROM notification_preferences WHERE kind IN ({NOTIFICATIONS})")
     op.drop_table("security_log_state")
     op.drop_table("audit_event_organizations")
+    op.drop_index("ix_audit_events_actor_time", table_name="audit_events")
     op.drop_index("ix_audit_events_org_id", table_name="audit_events")
     op.drop_column("audit_events", "by_platform_admin")

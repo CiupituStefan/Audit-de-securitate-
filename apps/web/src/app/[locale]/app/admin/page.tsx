@@ -5,8 +5,10 @@ import { Link } from "@/i18n/navigation";
 import { getSession } from "@/lib/server-api";
 import { load } from "@/lib/audit-data";
 import { cspReportOnly } from "@/lib/csp";
-import type { AdminOrganization, AdminUser, AuditEvent, ProviderClientLinkInfo } from "@/lib/types";
+import type { AdminOrganization, AdminUser, ProviderClientLinkInfo } from "@/lib/types";
+import { PAGE_SIZE, PLATFORM_CATEGORIES, readFilter, toApi, type LogEvent } from "@/lib/security-log";
 import { cn } from "@/lib/utils";
+import { LogView } from "@/components/security-log/log-view";
 import { CreateOrganizationForm, LinkForm, MfaResetButton, OrgActiveToggle, RevokeLinkButton, UserActiveToggle } from "@/components/admin/admin-actions";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { Alert } from "@/components/ui/alert";
@@ -201,43 +203,24 @@ export default async function AdminPage({ params, searchParams }: PageProps<"/[l
       </Card>
     );
   } else {
-    const eventsRes = await load<AuditEvent[]>("/admin/audit-events?limit=100", locale);
+    const filter = { ...readFilter(sp), person: undefined, audit: undefined };
+    const query = new URLSearchParams({ ...toApi(filter), ...(filter.organization ? { organization_id: filter.organization } : {}), limit: String(PAGE_SIZE + 1) });
+    const events = await load<LogEvent[]>(`/admin/audit-events?${query}`, locale);
+    const tl = await getTranslations("SecurityLog");
     body = (
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("history")}</CardTitle>
-        </CardHeader>
-        <CardContent className="overflow-x-auto">
-          {!eventsRes.ok ? (
-            <Alert variant="error">{t("loadError")}</Alert>
-          ) : eventsRes.data.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("noHistory")}</p>
-          ) : (
-            <table className="w-full text-sm" data-testid="admin-history">
-              <thead>
-                <tr className="border-b text-left text-xs text-muted-foreground">
-                  <th className="py-2 pr-4 font-medium">{t("when")}</th>
-                  <th className="py-2 pr-4 font-medium">{t("action")}</th>
-                  <th className="py-2 pr-4 font-medium">{t("actor")}</th>
-                  <th className="py-2 font-medium">{t("outcome")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {eventsRes.data.map((e) => (
-                  <tr key={e.id} className="border-b last:border-0">
-                    <td className="py-2 pr-4 whitespace-nowrap text-xs">{when(e.occurred_at)}</td>
-                    <td className="py-2 pr-4 font-mono text-xs">{e.action}</td>
-                    <td className="py-2 pr-4 text-xs break-all">{e.actor_email ?? "—"}</td>
-                    <td className="py-2">
-                      <Badge variant={e.outcome === "success" ? "success" : "danger"}>{e.outcome}</Badge>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </CardContent>
-      </Card>
+      <div className="flex flex-col gap-6" data-testid="admin-history">
+        <p className="text-sm text-muted-foreground">{tl("subtitlePlatform")}</p>
+        <LogView
+          path="/app/admin"
+          base={{ tab }}
+          filter={filter}
+          events={events}
+          organizations={orgs.map((o) => ({ id: o.id, name: o.name }))}
+          categories={PLATFORM_CATEGORIES}
+          filePath="/admin/audit-events/file"
+          hasPassword={session.user.has_password ?? true}
+        />
+      </div>
     );
   }
 

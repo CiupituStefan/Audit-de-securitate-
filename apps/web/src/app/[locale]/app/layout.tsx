@@ -4,6 +4,7 @@ import { exportMemberships } from "@/lib/data-export";
 import { listMemberships } from "@/lib/compliance";
 import { libraryMemberships } from "@/lib/library";
 import { retentionMemberships } from "@/lib/retention";
+import { logMemberships } from "@/lib/security-log";
 import { ssoMemberships } from "@/lib/sso";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
@@ -63,6 +64,8 @@ export default async function AppLayout({ children, params }: LayoutProps<"/[loc
     ...(retentionMemberships(user.memberships).length > 0 ? [{ href: "/app/retention", label: "retention" } as const] : []),
     // Sprint 18: a copy of the client's own data (its administrators; the API re-checks).
     ...(exportMemberships(user.memberships).length > 0 ? [{ href: "/app/data-export", label: "dataExport" } as const] : []),
+    // Sprint 20: who did what (those who may read the log; the API re-checks).
+    ...(logMemberships(user.memberships).length > 0 ? [{ href: "/app/security-log", label: "securityLog" } as const] : []),
     // Proof of asset control lives on client organisations (own or linked).
     ...(user.memberships.length > 0 ? [{ href: "/app/ownership", label: "ownership" } as const] : []),
     // Sprint 13: single sign-on (the organisation's administrators; the API re-checks).

@@ -13,9 +13,11 @@ from datetime import timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
+from app.api import log_files
 from app.api.deps import (
     DB,
     Ctx,
@@ -27,7 +29,7 @@ from app.api.deps import (
 )
 from app.api.listing import cap
 from app.api.log_filters import LogFilters
-from app.api.ratelimit import AdminLimit, WriteLimit
+from app.api.ratelimit import AdminLimit, DownloadLimit, WriteLimit
 from app.core.audit_domain import TokenPurpose
 from app.core.config import get_settings
 from app.core.errors import AppError, not_found
@@ -54,7 +56,13 @@ from app.schemas.people import (
     WorkItemOut,
     WorkKindOut,
 )
-from app.schemas.security_log import AuditEventOut, LogAuditOut, LogFiltersOut, LogPersonOut
+from app.schemas.security_log import (
+    AuditEventOut,
+    LogAuditOut,
+    LogFileIn,
+    LogFiltersOut,
+    LogPersonOut,
+)
 from app.services import account_tokens, administrators
 from app.services import audits as audit_svc
 from app.services.audit import record_event
@@ -550,6 +558,12 @@ def audit_event_filters(tenant: AuditLogRead, db: DB) -> LogFiltersOut:
         complete_since=reading.state(db).since,
         file_max_days=get_settings().security_log_file_max_days,
     )
+
+
+@router.post("/{org_id}/audit-events/file", dependencies=[DownloadLimit])
+def audit_event_file(body: LogFileIn, tenant: AuditLogRead, db: DB, ctx: Ctx) -> StreamingResponse:
+    """The same events as a file. The person proves again who they are."""
+    return log_files.answer(db, tenant.auth, ctx, body, tenant.organization)
 
 
 @router.get("/{org_id}/dashboard", response_model=DashboardSummary)

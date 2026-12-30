@@ -52,7 +52,7 @@ export default async function AuditorDashboard({ params }: PageProps<"/[locale]/
         emptyBody={t("engagementsEmpty")}
         countLabel={(total) => t("engagementsCount", { total })}
       />
-      <EventsTable events={events} />
+      <EventsTable events={events} organizationId={membership.organization_id} />
       <ModulesStatus locale={locale} />
     </div>
   );

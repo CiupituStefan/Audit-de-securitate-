@@ -11,10 +11,21 @@ from typing import get_args
 
 from app.core.client_fixes import FixUpdateKind
 from app.core.client_risks import FollowUpdateKind
+from app.core.i18n import SUPPORTED_LOCALES, catalog
 from app.core.security_log import (
+    ABOUT_ORGANIZATION,
+    DOWNLOADS,
     KINDS,
+    OWN_CLIENT,
+    OWN_FIRM,
+    About,
+    ClientView,
+    LogCategory,
+    shown_details,
 )
+from app.schemas.audits import LogActorKind
 from app.schemas.reports import TransitionIn
+from app.services.security_log.files import COLUMNS
 
 APP = Path(__file__).resolve().parent.parent / "app"
 
@@ -156,3 +167,46 @@ def test_every_recorded_action_is_classified_and_nothing_else_is() -> None:
     assert len(recorded) > 250
     assert recorded - set(KINDS) == set(), "say in app/core/security_log.py who may see it"
     assert set(KINDS) - recorded == set(), "no longer recorded by the code"
+
+
+def test_every_kind_has_a_name_in_both_languages() -> None:
+    for lang in SUPPORTED_LOCALES:
+        words = catalog(lang)
+        names = {a: words.get(f"log.{a}", "") for a in KINDS}
+        assert [a for a, n in names.items() if not n] == []
+        # Two kinds with one name could not be told apart on the page.
+        assert len(set(names.values())) == len(names)
+        assert {k.removeprefix("log.") for k in words if k.startswith("log.")} == set(KINDS)
+        for group, values in (
+            ("category", LogCategory),
+            ("actor", LogActorKind),
+            ("outcome", ("success", "failure", "denied")),
+            ("column", COLUMNS),
+        ):
+            assert all(words.get(f"security_log.{group}.{v}") for v in values)
+
+
+def test_the_rules_do_not_contradict_each_other() -> None:
+    for action, k in KINDS.items():
+        if k.private:  # nobody but the platform, so nothing says who else might
+            assert (k.about, k.client, k.firm_only) == (About.NOBODY, ClientView.NOTHING, False), (
+                action
+            )
+        if k.firm_only:
+            assert k.about != About.CLIENT and k.client == ClientView.NOTHING, action
+        if k.client == ClientView.LOG:
+            assert k.about in (About.CLIENT, About.ORGANIZATION), action
+    assert not OWN_CLIENT - OWN_FIRM
+    assert not (OWN_FIRM | ABOUT_ORGANIZATION) & {a for a, k in KINDS.items() if k.private}
+    # What the person did with their own account, and the platform's own events.
+    assert {"person.copy", "person.removed", "person.removal_approve"} & OWN_FIRM == set()
+    # Every way to take a file of the client's along is told to it.
+    taken = {a for a in KINDS if a.endswith("download")}
+    assert taken - DOWNLOADS == set()
+    # The data of a report that is being written is the audit team's own.
+    assert {"report.snapshot_download"} == DOWNLOADS - ABOUT_ORGANIZATION
+
+
+def test_free_text_is_never_shown_to_the_other_side() -> None:
+    for action in KINDS:
+        assert not {"reason", "note", "error", "changes"} & shown_details(action, of_others=True)

@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 const REQUEST_HEADERS = ["accept", "accept-language", "content-type", "cookie", "idempotency-key", "origin", "user-agent", "x-csrf-token", "x-request-id"];
 // content-disposition / content-security-policy: document downloads (attachment + sandbox).
-// x-content-sha256: integrity hash of a final report artifact (not sensitive).
+// x-content-sha256: integrity hash of a file; x-log-events: how many events a log file has.
 const RESPONSE_HEADERS = [
   "content-type",
   "retry-after",
@@ -23,6 +23,7 @@ const RESPONSE_HEADERS = [
   "content-disposition",
   "content-security-policy",
   "x-content-sha256",
+  "x-log-events",
 ];
 
 function upstream(): string {

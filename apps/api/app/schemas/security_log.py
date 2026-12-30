@@ -4,11 +4,18 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Any
+from enum import StrEnum
+from typing import Any, Literal
 
 from app.core.security_log import LogCategory
 from app.schemas.audits import LogActorKind, OrgRef
 from app.schemas.common import ApiModel
+from app.schemas.people import IdentityIn
+
+
+class FileFormat(StrEnum):
+    CSV = "csv"
+    JSONL = "jsonl"
 
 
 class AuditEventOut(ApiModel):
@@ -56,3 +63,15 @@ class LogFiltersOut(ApiModel):
     categories: list[LogCategory]
     complete_since: datetime
     file_max_days: int
+
+
+class LogFileIn(IdentityIn):
+    """The page's filters, for a period that has both ends."""
+
+    format: FileFormat
+    since: datetime
+    until: datetime  # not included
+    category: LogCategory | None = None
+    outcome: Literal["success", "failure", "denied"] | None = None
+    audit_id: uuid.UUID | None = None
+    person_id: uuid.UUID | None = None

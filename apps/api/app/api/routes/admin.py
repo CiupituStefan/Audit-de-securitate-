@@ -14,12 +14,14 @@ from dataclasses import asdict
 from typing import Annotated
 
 from fastapi import APIRouter, Query, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import selectinload
 
+from app.api import log_files
 from app.api.deps import DB, Ctx, PlatformAdmin
 from app.api.log_filters import LogFilters
-from app.api.ratelimit import AdminLimit, MfaResetLimit
+from app.api.ratelimit import AdminLimit, DownloadLimit, MfaResetLimit
 from app.core.audit_domain import AuthorizationStatus, NotificationKind
 from app.core.errors import AppError, not_found
 from app.core.rbac import OrganizationKind, Permission
@@ -47,7 +49,7 @@ from app.schemas.admin import (
 )
 from app.schemas.data_export import EndingExportOut, EndingOut, EndingPlanIn, EndingPlanOut
 from app.schemas.organizations import OrganizationUpdate
-from app.schemas.security_log import AuditEventOut
+from app.schemas.security_log import AuditEventOut, LogFileIn
 from app.services import administrators, notifications, offboarding
 from app.services import audits as audit_svc
 from app.services.audit import record_event
@@ -629,3 +631,14 @@ def admin_history(
     (de)activation, removals of people and denied authorization attempts. What happens in
     a client's audits is not here."""
     return reading.platform_page(db, organization_id, filters, limit, action)
+
+
+@router.post("/audit-events/file", dependencies=[DownloadLimit])
+def admin_history_file(
+    body: LogFileIn,
+    auth: PlatformAdmin,
+    db: DB,
+    ctx: Ctx,
+    organization_id: uuid.UUID | None = None,
+) -> StreamingResponse:
+    return log_files.answer(db, auth, ctx, body, None, organization_id)

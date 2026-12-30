@@ -82,8 +82,11 @@ export async function apiUpload<T>(path: string, form: FormData, locale: string)
   return data as T;
 }
 
-/** A file made for this request (POST): kept by the browser, never put in an address. */
-export async function apiDownload(path: string, body: unknown, filename: string, locale: string): Promise<void> {
+/**
+ * A file made for this request (POST): kept by the browser, never put in an address.
+ * Without `filename` it has the name the API gives it. Returns the headers of the answer.
+ */
+export async function apiDownload(path: string, body: unknown, filename: string | null, locale: string): Promise<Headers> {
   const headers: Record<string, string> = { "Accept-Language": locale, "Content-Type": "application/json" };
   const csrf = readCookie("ca_csrf");
   if (csrf) headers["X-CSRF-Token"] = csrf;
@@ -100,7 +103,8 @@ export async function apiDownload(path: string, body: unknown, filename: string,
   const url = URL.createObjectURL(await response.blob());
   const a = document.createElement("a");
   a.href = url;
-  a.download = filename;
+  a.download = filename ?? /filename="([\w.-]+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1] ?? "download";
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  return response.headers;
 }

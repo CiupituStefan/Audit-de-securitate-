@@ -65,7 +65,8 @@
     "clientFixes": "To fix",
     "compliance": "Compliance",
     "controlLists": "Lists of controls",
-    "dataExport": "Our data"
+    "dataExport": "Our data",
+    "securityLog": "Security log"
   },
   "Landing": {
     "eyebrow": "Enterprise cybersecurity audit platform",
@@ -210,13 +211,6 @@
     "recentEvents": "Recent security events",
     "noEvents": "No security events recorded yet.",
     "noPermissionEvents": "Your role does not include access to the security log.",
-    "eventColumns": {
-      "time": "Time",
-      "action": "Action",
-      "outcome": "Outcome",
-      "actor": "User",
-      "ip": "IP address"
-    },
     "outcomes": {
       "success": "Success",
       "failure": "Failure",
@@ -233,7 +227,8 @@
     "noOrgTitle": "No organization assigned",
     "noOrgBody": "Your account is not yet a member of any organization. Contact your administrator.",
     "loadError": "The dashboard data could not be loaded.",
-    "moduleStatusLegend": "Available: usable end to end. Limited: usable, only part of the scope exists. Planned: not usable yet. Disabled: switched off on this installation."
+    "moduleStatusLegend": "Available: usable end to end. Limited: usable, only part of the scope exists. Planned: not usable yet. Disabled: switched off on this installation.",
+    "allEvents": "The whole log"
   },
   "Auditor": {
     "title": "Auditor workspace",
@@ -429,36 +424,6 @@
     "viewerPlatform": "Access: platform administrator (read only)",
     "notFound": "Audit not found.",
     "reviewerRequired": "Completing the audit requires a reviewer from the audit team, other than the lead auditor (four-eyes rule)."
-  },
-  "HistoryActions": {
-    "audit": {
-      "create": "Audit created",
-      "update": "Audit details updated",
-      "status_change": "Status change"
-    },
-    "scope": {
-      "version_create": "New scope version",
-      "update": "Scope draft edited",
-      "submit": "Scope submitted for approval",
-      "approve": "Scope approved",
-      "reject": "Scope rejected"
-    },
-    "authorization": {
-      "create": "Authorization recorded",
-      "update": "Authorization edited",
-      "document_upload": "Authorization document uploaded",
-      "document_download": "Authorization document downloaded",
-      "approve": "Authorization approved",
-      "revoke": "Authorization revoked"
-    },
-    "asset": {
-      "create": "Asset added",
-      "update": "Asset updated",
-      "verify": "Asset verified"
-    },
-    "authz": {
-      "denied": "Action denied"
-    }
   },
   "Gate": {
     "title": "Active technical testing",
@@ -872,7 +837,11 @@
       "work_without_owner": "Work left without an owner",
       "person_removal_requested": "Removal of a person requested",
       "person_removal_prepared": "Removal of a person to approve",
-      "person_removal_blocked": "Removal blocked on its day"
+      "person_removal_blocked": "Removal blocked on its day",
+      "admin_added": "New administrator in the organisation",
+      "member_mfa_reset": "A member's authenticator reset",
+      "member_account_locked": "A member's account locked for a while",
+      "many_downloads": "Many files downloaded by one person"
     },
     "preferences": "Notifications",
     "event": "Event",
@@ -4585,6 +4554,79 @@
       "ip_range_attestations": "Statement about IP addresses",
       "compliance_assessment_sources": "Source of a compliance assessment",
       "client_fix_occurrences": "Problem to fix"
+    }
+  },
+  "SecurityLog": {
+    "title": "Security log",
+    "subtitleClient": "Who did what with the data of {name}: your people, the audit firms and the platform administrators.",
+    "subtitleFirm": "Who did what in {name} and in its audits.",
+    "subtitlePlatform": "What was done in administering the platform, including removals of people. What happens in clients' audits is not here.",
+    "noAccess": "Your role does not include access to the security log.",
+    "completeClient": "The list of what audit firms and platform administrators did is complete from {when}. Of earlier events, only those naming the organisation or one of its audits are here. The audit team's internal work is not shown: the log only says that it exists.",
+    "completeFirm": "Events about several organisations are recorded for each of them from {when}. Earlier ones are only in the log of the organisation they were recorded for then.",
+    "loadError": "The log could not be loaded.",
+    "search": "Search the log",
+    "from": "From",
+    "to": "To (included)",
+    "category": "Kind",
+    "person": "Person",
+    "audit": "Audit",
+    "all": "All",
+    "show": "Show events",
+    "clear": "Clear filters",
+    "events": "Events",
+    "none": "No event has been recorded yet.",
+    "noneFound": "No event matches the search.",
+    "pages": "Pages of the log",
+    "newest": "Newest",
+    "older": "Older",
+    "listLabel": "List of events",
+    "inAudit": "in audit",
+    "details": "Details",
+    "eventNumber": "number",
+    "kind": "kind",
+    "columns": {
+      "when": "When",
+      "what": "What happened",
+      "who": "Who",
+      "organization": "Organisation",
+      "outcome": "Result",
+      "from": "From where"
+    },
+    "outcomes": {
+      "success": "Succeeded",
+      "failure": "Failed",
+      "denied": "Refused"
+    },
+    "actors": {
+      "platform_admin": "Platform administrator",
+      "other": "Somebody from outside the organisation",
+      "nobody": "The platform or an unidentified visitor"
+    },
+    "categories": {
+      "sign_in": "Accounts and sign-in",
+      "people": "People and access",
+      "settings": "Organisation and settings",
+      "assets": "Assets and agents",
+      "audits": "Audits",
+      "tests": "Technical tests",
+      "files": "Files and documents",
+      "data": "Keeping and exporting data",
+      "platform": "Platform"
+    },
+    "file": {
+      "title": "The log as a file",
+      "body": "The events of a period, each exactly once. In the JSON format the lines are chained: if one is changed, taken out or moved, the check described in the guide shows where. A CSV file can only be checked as a whole, by its checksum.",
+      "recorded": "You will confirm that it is you. The download is recorded in the log.",
+      "prepare": "Prepare a file",
+      "format": "Format",
+      "csv": "CSV (spreadsheet)",
+      "jsonl": "JSON, one event per line",
+      "longest": "At most {days} days at a time.",
+      "filtered": "The file keeps the other filters chosen above.",
+      "download": "Download the log",
+      "badPeriod": "Choose a period that starts before it ends.",
+      "done": "File downloaded: {events, plural, one {# event} other {# events}}. Keep the checksum below apart from the file."
     }
   }
 }

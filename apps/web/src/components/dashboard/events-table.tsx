@@ -1,17 +1,21 @@
-import { getFormatter, getTranslations } from "next-intl/server";
-import { Badge } from "@/components/ui/badge";
+import { getTranslations } from "next-intl/server";
+import { EventList } from "@/components/security-log/event-list";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import type { AuditEvent } from "@/lib/types";
+import { Link } from "@/i18n/navigation";
+import type { LogEvent } from "@/lib/security-log";
 
-const OUTCOME_VARIANT = { success: "success", failure: "danger", denied: "warning" } as const;
-
-export async function EventsTable({ events }: { events: AuditEvent[] | null }) {
+/** The latest events, in the words of the security log, which has all of them. */
+export async function EventsTable({ events, organizationId, client = false }: { events: LogEvent[] | null; organizationId: string; client?: boolean }) {
   const t = await getTranslations("Dashboard");
-  const format = await getFormatter();
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle>{t("recentEvents")}</CardTitle>
+        {events !== null ? (
+          <Link href={`/app/security-log?org=${organizationId}`} className="text-sm text-primary underline underline-offset-2">
+            {t("allEvents")}
+          </Link>
+        ) : null}
       </CardHeader>
       <CardContent className="px-0 pb-2">
         {events === null ? (
@@ -19,34 +23,7 @@ export async function EventsTable({ events }: { events: AuditEvent[] | null }) {
         ) : events.length === 0 ? (
           <p className="px-6 pb-4 text-sm text-muted-foreground">{t("noEvents")}</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-y bg-muted/60 text-xs text-muted-foreground">
-                <tr>
-                  <th scope="col" className="px-6 py-2 font-medium">{t("eventColumns.time")}</th>
-                  <th scope="col" className="px-3 py-2 font-medium">{t("eventColumns.action")}</th>
-                  <th scope="col" className="px-3 py-2 font-medium">{t("eventColumns.outcome")}</th>
-                  <th scope="col" className="px-3 py-2 font-medium">{t("eventColumns.actor")}</th>
-                  <th scope="col" className="px-6 py-2 font-medium">{t("eventColumns.ip")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {events.map((e) => (
-                  <tr key={e.id}>
-                    <td className="whitespace-nowrap px-6 py-2.5 tabular-nums text-muted-foreground">
-                      {format.dateTime(new Date(e.occurred_at), "full")}
-                    </td>
-                    <td className="px-3 py-2.5 font-mono text-xs">{e.action}</td>
-                    <td className="px-3 py-2.5">
-                      <Badge variant={OUTCOME_VARIANT[e.outcome]}>{t(`outcomes.${e.outcome}`)}</Badge>
-                    </td>
-                    <td className="px-3 py-2.5">{e.actor_email ?? "—"}</td>
-                    <td className="px-6 py-2.5 font-mono text-xs text-muted-foreground">{e.ip_address ?? "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <EventList events={events} clientId={client ? organizationId : null} brief testId="recent-events" />
         )}
       </CardContent>
     </Card>

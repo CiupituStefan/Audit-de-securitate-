@@ -33,6 +33,8 @@ class AuditEvent(Base):
         Index("ix_audit_events_org_time", "organization_id", "occurred_at"),
         # Sprint 20: an organisation's log is read by number, newest first.
         Index("ix_audit_events_org_id", "organization_id", "id"),
+        # and what one person did lately is counted at each of their downloads.
+        Index("ix_audit_events_actor_time", "actor_user_id", "occurred_at"),
         CheckConstraint("outcome IN ('success', 'failure', 'denied')", name="outcome_valid"),
         # Audit engagement history (Sprint 02) is read by details->>'audit_id'.
         Index("ix_audit_events_audit_id", text("(details->>'audit_id')")),

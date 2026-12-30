@@ -65,7 +65,8 @@
     "clientFixes": "De remediat",
     "compliance": "Conformitate",
     "controlLists": "Liste de controale",
-    "dataExport": "Datele noastre"
+    "dataExport": "Datele noastre",
+    "securityLog": "Jurnal de securitate"
   },
   "Landing": {
     "eyebrow": "Platformă enterprise de audit de securitate cibernetică",
@@ -210,13 +211,6 @@
     "recentEvents": "Evenimente de securitate recente",
     "noEvents": "Nu a fost înregistrat încă niciun eveniment de securitate.",
     "noPermissionEvents": "Rolul dumneavoastră nu include acces la jurnalul de securitate.",
-    "eventColumns": {
-      "time": "Data și ora",
-      "action": "Acțiune",
-      "outcome": "Rezultat",
-      "actor": "Utilizator",
-      "ip": "Adresă IP"
-    },
     "outcomes": {
       "success": "Reușit",
       "failure": "Eșuat",
@@ -233,7 +227,8 @@
     "noOrgTitle": "Nicio organizație atribuită",
     "noOrgBody": "Contul dumneavoastră nu este încă membru al vreunei organizații. Contactați administratorul.",
     "loadError": "Datele panoului nu au putut fi încărcate.",
-    "moduleStatusLegend": "Disponibil: utilizabil complet. Limitat: utilizabil, doar o parte din funcționalitate există. Planificat: încă neutilizabil. Dezactivat: oprit pe această instalare."
+    "moduleStatusLegend": "Disponibil: utilizabil complet. Limitat: utilizabil, doar o parte din funcționalitate există. Planificat: încă neutilizabil. Dezactivat: oprit pe această instalare.",
+    "allEvents": "Tot jurnalul"
   },
   "Auditor": {
     "title": "Spațiu de lucru auditor",
@@ -429,36 +424,6 @@
     "viewerPlatform": "Acces: administrator platformă (doar citire)",
     "notFound": "Auditul nu a fost găsit.",
     "reviewerRequired": "Finalizarea auditului necesită un reviewer din echipa de audit, diferit de auditorul principal (regula celor patru ochi)."
-  },
-  "HistoryActions": {
-    "audit": {
-      "create": "Audit creat",
-      "update": "Detaliile auditului au fost modificate",
-      "status_change": "Schimbare de status"
-    },
-    "scope": {
-      "version_create": "Versiune nouă de domeniu",
-      "update": "Ciorna domeniului a fost modificată",
-      "submit": "Domeniu trimis spre aprobare",
-      "approve": "Domeniu aprobat",
-      "reject": "Domeniu respins"
-    },
-    "authorization": {
-      "create": "Autorizare înregistrată",
-      "update": "Autorizare modificată",
-      "document_upload": "Document de autorizare încărcat",
-      "document_download": "Document de autorizare descărcat",
-      "approve": "Autorizare aprobată",
-      "revoke": "Autorizare revocată"
-    },
-    "asset": {
-      "create": "Activ adăugat",
-      "update": "Activ modificat",
-      "verify": "Activ verificat"
-    },
-    "authz": {
-      "denied": "Acțiune refuzată"
-    }
   },
   "Gate": {
     "title": "Testare tehnică activă",
@@ -872,7 +837,11 @@
       "work_without_owner": "Lucrări rămase fără responsabil",
       "person_removal_requested": "Eliminarea unei persoane cerută",
       "person_removal_prepared": "Eliminarea unei persoane de aprobat",
-      "person_removal_blocked": "Eliminare împiedicată la termen"
+      "person_removal_blocked": "Eliminare împiedicată la termen",
+      "admin_added": "Administrator nou în organizație",
+      "member_mfa_reset": "Aplicația de autentificare a unui membru resetată",
+      "member_account_locked": "Contul unui membru blocat temporar",
+      "many_downloads": "Multe fișiere descărcate de o persoană"
     },
     "preferences": "Notificări",
     "event": "Eveniment",
@@ -4585,6 +4554,79 @@
       "ip_range_attestations": "Declarație pentru adrese IP",
       "compliance_assessment_sources": "Sursă a unei evaluări de conformitate",
       "client_fix_occurrences": "Problemă de remediat"
+    }
+  },
+  "SecurityLog": {
+    "title": "Jurnal de securitate",
+    "subtitleClient": "Cine ce a făcut cu datele organizației {name}: oamenii dumneavoastră, firmele de audit și administratorii platformei.",
+    "subtitleFirm": "Cine ce a făcut în organizația {name} și în auditurile ei.",
+    "subtitlePlatform": "Faptele administrative de pe platformă, inclusiv eliminările de persoane. Ce se întâmplă în auditurile clienților nu apare aici.",
+    "noAccess": "Rolul dumneavoastră nu include acces la jurnalul de securitate.",
+    "completeClient": "Lista faptelor firmelor de audit și ale administratorilor platformei este completă începând cu {when}. Dintre faptele mai vechi apar doar cele care numesc organizația sau un audit al ei. Munca internă a echipei de audit nu apare: jurnalul spune doar că există.",
+    "completeFirm": "Faptele care privesc mai multe organizații sunt înregistrate pentru fiecare începând cu {when}. Cele mai vechi apar doar la organizația pentru care au fost înregistrate atunci.",
+    "loadError": "Jurnalul nu a putut fi încărcat.",
+    "search": "Căutare în jurnal",
+    "from": "De la data",
+    "to": "Până la data (inclusiv)",
+    "category": "Fel",
+    "person": "Persoană",
+    "audit": "Audit",
+    "all": "Toate",
+    "show": "Arată evenimentele",
+    "clear": "Șterge filtrele",
+    "events": "Evenimente",
+    "none": "Nu a fost înregistrat încă niciun eveniment.",
+    "noneFound": "Niciun eveniment nu corespunde căutării.",
+    "pages": "Paginile jurnalului",
+    "newest": "Cele mai noi",
+    "older": "Mai vechi",
+    "listLabel": "Lista evenimentelor",
+    "inAudit": "în auditul",
+    "details": "Detalii",
+    "eventNumber": "număr",
+    "kind": "fel",
+    "columns": {
+      "when": "Când",
+      "what": "Ce s-a întâmplat",
+      "who": "Cine",
+      "organization": "Organizație",
+      "outcome": "Rezultat",
+      "from": "De unde"
+    },
+    "outcomes": {
+      "success": "Reușit",
+      "failure": "Eșuat",
+      "denied": "Refuzat"
+    },
+    "actors": {
+      "platform_admin": "Administrator al platformei",
+      "other": "Persoană din afara organizației",
+      "nobody": "Platforma sau un vizitator neidentificat"
+    },
+    "categories": {
+      "sign_in": "Conturi și autentificare",
+      "people": "Persoane și acces",
+      "settings": "Organizație și setări",
+      "assets": "Active și agenți",
+      "audits": "Audituri",
+      "tests": "Teste tehnice",
+      "files": "Fișiere și documente",
+      "data": "Păstrarea și exportul datelor",
+      "platform": "Platformă"
+    },
+    "file": {
+      "title": "Jurnalul ca fișier",
+      "body": "Evenimentele unei perioade, fiecare o singură dată. În formatul JSON, rândurile sunt legate între ele: dacă unul este schimbat, scos sau mutat, verificarea descrisă în ghid arată unde. Un fișier CSV se verifică doar întreg, după suma de control.",
+      "recorded": "Veți confirma că sunteți dumneavoastră. Descărcarea se înregistrează în jurnal.",
+      "prepare": "Pregătește un fișier",
+      "format": "Format",
+      "csv": "CSV (foaie de calcul)",
+      "jsonl": "JSON, un eveniment pe rând",
+      "longest": "Cel mult {days} de zile odată.",
+      "filtered": "Fișierul păstrează și celelalte filtre alese mai sus.",
+      "download": "Descarcă jurnalul",
+      "badPeriod": "Alegeți o perioadă care începe înainte de a se încheia.",
+      "done": "Fișier descărcat: {events, plural, one {# eveniment} few {# evenimente} other {# de evenimente}}. Păstrați suma de control de mai jos separat de fișier."
     }
   }
 }

@@ -164,6 +164,8 @@ class Settings(BaseSettings):
     # Sprint 20: the security log. A file covers at most so many days; how many files one
     # person may take in how many minutes before the administrators are told.
     security_log_file_max_days: int = Field(default=366, ge=1, le=3660)
+    # Prepared while the person waits; the servers in front wait at most a minute.
+    security_log_file_max_events: int = Field(default=200_000, ge=1, le=5_000_000)
     many_downloads_files: int = Field(default=30, ge=2, le=10_000)
     many_downloads_minutes: int = Field(default=60, ge=5, le=1440)
 

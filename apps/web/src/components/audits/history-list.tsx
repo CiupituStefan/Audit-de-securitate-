@@ -8,11 +8,14 @@ const OUTCOME_VARIANT = { success: "success", failure: "danger", denied: "warnin
 /** Engagement history, read from the append-only audit log. */
 export async function HistoryList({ items }: { items: HistoryItem[] | null }) {
   const t = await getTranslations("AuditDetail");
-  const th = await getTranslations("HistoryActions");
   const ts = await getTranslations("AuditStatus");
   const td = await getTranslations("Dashboard");
   const format = await getFormatter();
-  const label = (action: string) => (th.has(action as Parameters<typeof th>[0]) ? th(action as Parameters<typeof th>[0]) : action);
+  const tl = await getTranslations("SecurityLog");
+  const who = (h: HistoryItem) => {
+    const name = h.actor_kind === "person" ? (h.actor_name ?? h.actor_email ?? tl("actors.other")) : tl(`actors.${h.actor_kind}`);
+    return h.actor_organization ? `${name} (${h.actor_organization})` : name;
+  };
   const statusLabel = (v: unknown) => (typeof v === "string" && ts.has(v as Parameters<typeof ts>[0]) ? ts(v as Parameters<typeof ts>[0]) : String(v));
   return (
     <Card>
@@ -29,7 +32,7 @@ export async function HistoryList({ items }: { items: HistoryItem[] | null }) {
             {items.map((h) => (
               <li key={h.id} className="flex flex-col gap-0.5 border-l-2 pl-3 text-sm">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium">{label(h.action)}</span>
+                  <span className="font-medium">{h.what}</span>
                   {h.action === "audit.status_change" ? (
                     <span className="text-muted-foreground">
                       {statusLabel(h.details.from)} → {statusLabel(h.details.to)}
@@ -39,7 +42,7 @@ export async function HistoryList({ items }: { items: HistoryItem[] | null }) {
                 </div>
                 <span className="text-xs text-muted-foreground">
                   {format.dateTime(new Date(h.occurred_at), { dateStyle: "medium", timeStyle: "short" })}
-                  {h.actor_email ? ` · ${t("historyBy", { actor: h.actor_email })}` : ""}
+                  {h.actor_kind !== "nobody" ? ` · ${t("historyBy", { actor: who(h) })}` : ""}
                 </span>
               </li>
             ))}

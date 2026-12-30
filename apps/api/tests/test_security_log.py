@@ -31,6 +31,7 @@ from tests.test_audits import (  # noqa: F401
     make_asset,
     privileged,
 )
+from tests.test_data_export import code_for
 from tests.test_documents_av import PDF
 from tests.test_operations import _conv, new_request, new_task, upload, vuln_env  # noqa: F401
 
@@ -154,23 +155,15 @@ def test_earlier_sign_ins_are_shown_for_the_time_of_the_access(
 def test_what_is_confirmed_for_an_own_account_no_organisation_sees(
     eng: Engagement,  # noqa: F811
     db: Session,
-    login: Any,
 ) -> None:
     """R115: somebody who asks for the removal of their account is not told on."""
     user = eng.client_user.user
-    for wrong in ("wrong-Passw0rd!!", PASSWORD):
-        eng.client_user.post(
-            "/me/person/removal", json={"password": wrong, "code": "000000", "reason": "x" * 20}
-        )
-    record_event(
-        db,
-        action="auth.identity_confirm",
-        outcome="success",
-        actor_user_id=user.id,
-        actor_email=user.email,
-        details={"for": "person.removal"},
-    )
-    db.flush()
+    for password, code in (("wrong", 400), (PASSWORD, 201)):
+        body = {"password": password, "code": code_for(db, user), "reason": "I changed my job"}
+        r = eng.client_user.post("/users/me/personal-data/removal", json=body)
+        assert r.status_code == code, r.text
+    kept = db.scalars(select(AuditEvent.action).where(AuditEvent.actor_user_id == user.id)).all()
+    assert kept.count("auth.identity_confirm") == 2 and "person.removal_request" in kept
     assert not [e for e in log(eng.client_admin, eng.client) if e["action"].startswith("person.")]
     assert "auth.identity_confirm" not in actions(log(eng.client_admin, eng.client))
     # For something of the organisation's, it is shown.

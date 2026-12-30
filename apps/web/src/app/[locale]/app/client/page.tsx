@@ -84,7 +84,7 @@ export default async function ClientPortal({ params }: PageProps<"/[locale]/app/
           </CardContent>
         </Card>
       </div>
-      {canSeeOrgPosture ? <EventsTable events={events} /> : null}
+      {canSeeOrgPosture ? <EventsTable events={events} organizationId={membership.organization_id} client /> : null}
     </div>
   );
 }
