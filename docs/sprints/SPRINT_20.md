@@ -7,7 +7,8 @@
 - The product is **not production-ready**.
 - The log is a record, **not** a detection of attacks.
 
-**Acceptance:** awaiting the user.
+**Acceptance:** accepted by the user ("Accept 20") after CI run 52827941901 on `426a053`
+finished with all jobs green. The later commits change documentation only.
 
 Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 

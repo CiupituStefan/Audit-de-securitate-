@@ -145,7 +145,7 @@ administrator by accident. Leaving an organisation hands the open work over. Tec
 term. A person sees where they appear, takes a copy and can be removed by two administrators
 after a waiting period; what stays is named. Closes R105, R106 and R107.
 
-### Sprint 20 — The security log says who did what 🔎 awaiting acceptance (see docs/sprints/SPRINT_20.md)
+### Sprint 20 — The security log says who did what ✅ accepted (see docs/sprints/SPRINT_20.md)
 The administrators of an organisation search the whole log in plain words; a client sees what the
 audit firm and the platform did with its data. The log can be taken as a file that can be checked,
 and administrators are told about four kinds of events. Closes R114–R118.
