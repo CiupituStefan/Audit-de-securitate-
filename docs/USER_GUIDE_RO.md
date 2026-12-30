@@ -417,6 +417,27 @@ schimba.
 3. După perioada de așteptare eliminarea se face. În locul numelui apare „Former user” și un cod. Nu
    se poate anula.
 
+### Jurnalul de securitate (meniul „Jurnal de securitate”)
+
+Pagina este pentru administratorii organizației și, la firma de audit, și pentru auditorii
+principali. Arată cine ce a făcut, când și cu ce rezultat.
+
+- **Clientul** vede ce au făcut oamenii lui și ce au făcut firma de audit și administratorii
+  platformei cu datele lui, de exemplu cine a descărcat un document. Munca internă a echipei de
+  audit nu apare. Pagina spune de la ce dată este completă lista.
+- **Căutarea** se face după perioadă, persoană, fel, audit și rezultat. „Detalii” arată datele
+  tehnice ale unui eveniment.
+- **Jurnalul ca fișier.** „Pregătește un fișier”: alegeți perioada (cel mult 366 de zile) și
+  formatul, apoi confirmați cu parola și un cod nou. Notați suma SHA-256 afișată la final și
+  păstrați-o separat: cu ea se verifică fișierul. Descărcarea apare și ea în jurnal.
+- **Notificări.** Administratorii sunt anunțați despre un administrator nou, o aplicație de
+  autentificare resetată, un cont blocat și multe fișiere descărcate de o persoană într-un timp
+  scurt. Mesajul spune ce s-a întâmplat, nu că este un atac. Dacă nu vă așteptați la asta,
+  întrebați persoana sau încheiați-i accesul din „Membri”.
+
+Administratorul platformei are aceeași pagină în „Administrare”, „Istoric”, doar pentru faptele
+administrative.
+
 ## Autentificarea cu contul companiei (SSO)
 
 ### Pentru toți utilizatorii
@@ -490,7 +511,8 @@ Clientul nu poate declara singur o vulnerabilitate ca remediată.
   - constatări confirmate, remedieri depășite, retestări necesare;
   - rapoarte disponibile, aprobări necesare;
   - mesaje noi;
-  - întâlniri programate sau anulate.
+  - întâlniri programate sau anulate;
+  - pentru administratori: conturi și descărcări (vezi „Jurnalul de securitate”).
 - **Preferințe** pentru fiecare tip: în aplicație și e-mail.
 - **E-mail.** Dacă nu este configurat un server de e-mail, notificările se livrează
   doar în aplicație, iar platforma arată livrarea e-mail ca indisponibilă.
@@ -509,6 +531,7 @@ Fiecare utilizator vede doar panourile rolului său, calculate de server:
 
 ## Limitări cunoscute
 
+- Jurnalul nu se trimite singur către un sistem de monitorizare, nu înregistrează fiecare pagină deschisă, iar evenimentele nu se șterg niciodată.
 - Eliminarea unei persoane nu este o ștergere completă: rapoartele, jurnalul, textele și fișierele
   păstrează numele acolo unde este scris.
 - Copia datelor este numai pentru organizația client; firma de audit nu are una. O copie nu poate fi importată înapoi în platformă. Forma semnată a unui raport nu este inclusă, ci doar datele semnăturii.

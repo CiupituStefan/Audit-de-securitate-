@@ -363,7 +363,8 @@ test.describe.serial("audit management workflow", () => {
     await page.getByRole("link", { name: "Legături", exact: true }).click();
     await expect(page.getByText(PROVIDER_NAME).first()).toBeVisible();
     await page.getByRole("link", { name: "Istoric", exact: true }).click();
-    await expect(page.getByText(/^organization\./).first()).toBeVisible();
+    // Sprint 20: in plain words, the events being the same.
+    await expect(page.locator("tr[data-action^='organization.']").getByText(/^(Crearea organizației|Legarea unei firme de audit la client)$/).first()).toBeVisible();
     await context.close();
   });
 

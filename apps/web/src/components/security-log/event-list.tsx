@@ -56,6 +56,12 @@ export async function EventList({ events, clientId = null, platform = false, bri
                         <dd>{e.id}</dd>
                         <dt>{t("kind")}</dt>
                         <dd>{e.action}</dd>
+                        {e.browser ? (
+                          <>
+                            <dt>{t("browser")}</dt>
+                            <dd>{e.browser}</dd>
+                          </>
+                        ) : null}
                         {lines.map(([k, v]) => (
                           <div key={k} className="contents">
                             <dt>{k}</dt>
@@ -78,7 +84,6 @@ export async function EventList({ events, clientId = null, platform = false, bri
                 </td>
                 <td className={`${td} text-xs text-muted-foreground`}>
                   <span className="font-mono">{e.ip_address ?? "—"}</span>
-                  {!brief && e.browser ? <span className="block max-w-48 break-words">{e.browser}</span> : null}
                 </td>
               </tr>
             );

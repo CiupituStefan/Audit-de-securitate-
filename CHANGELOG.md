@@ -4,6 +4,35 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.20.0] — 2026-12-30 — Sprint 20: the security log
+
+### Added
+- Migration `0025`: which organisations an event is about, whether a platform administrator did it,
+  two indexes. Reversible; no existing event is changed.
+- "Security log" for an organisation's administrators: every event in plain words (RO/EN), search by
+  period, person, kind, audit and result. A client sees what the audit firm and the platform
+  administrators did with its data, and from when that is complete (R116).
+- The log as a file, CSV or chained JSON lines, after confirming the identity again
+  (`docs/SECURITY_LOG.md`).
+- Notices to administrators: new administrator, authenticator reset, account locked, many downloads.
+- The same page for platform administrators, for administrative events, removals included.
+- A catalogue of every kind of event; one without a rule or a name fails a test.
+- Settings `CA_SECURITY_LOG_FILE_MAX_DAYS`, `CA_SECURITY_LOG_FILE_MAX_EVENTS`,
+  `CA_MANY_DOWNLOADS_FILES`, `CA_MANY_DOWNLOADS_MINUTES`.
+- Tests: `test_security_log.py`, `test_security_log_kinds.py`, `test_security_log_files.py`,
+  `test_security_log_concurrency.py` (in CI), `test_security_log_volume.py`, Vitest, E2E
+  `security-log.spec.ts`.
+
+### Changed
+- The dashboard's latest events and an audit's history use the same words as the log.
+
+### Fixed
+- An organisation still saw the sign-ins, with IP address, of people whose access it had ended (R114).
+- An organisation learned that a member had asked to be removed from the platform (R115).
+- `audit-export` could leave out an event saved while it ran (R117).
+- The history of an audit showed the client the audit team's internal work (R118).
+- `docs/OPERATIONS.md` said that the table of the log is hash-chained. Only an exported file is.
+
 ## [0.19.0] — 2026-12-30 — Sprint 19: people who leave, and their data
 
 ### Added

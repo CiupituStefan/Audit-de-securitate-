@@ -1174,3 +1174,23 @@ PASS.
 - **Not weakened:** the trigger of the audit log is unchanged and no PostgreSQL role has new
   rights. The guard of company accounts has one more exception, only for a person who was removed.
 - **Residual risks:** R108–R113.
+
+## Sprint 20 — the security log
+
+- **Who sees an event is decided on the server, for each kind.** A kind without a rule is shown to
+  nobody and fails a test. The client sees what touches its data; the audit team's own work is not
+  shown to it, in the log or in the history of an audit (R118 repaired).
+- **People who left (R114 repaired).** An organisation is shown somebody's sign-ins only for the
+  time of their access. What a person does about their own account is shown to no organisation
+  (R115 repaired).
+- **People of others** are shown by name and firm, without address, IP address or browser; a
+  platform administrator without a name. Searching by a person does not tell which administrator
+  it was.
+- **The file** needs the password and a new authenticator code, is rate limited, is not cached, and
+  its taking is recorded with the SHA-256. JSON lines are chained; CSV cells cannot start a formula.
+- **Exports are complete (R117 repaired):** they wait for whoever is writing an event and end below
+  them.
+- **Notices** say what happened and never call it an attack. They block nothing.
+- **Not weakened:** the triggers of `audit_events` and the PostgreSQL roles are the same; the new
+  tables are append-only, or read-only for the application.
+- **Residual risks:** R119–R122.

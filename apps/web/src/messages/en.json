@@ -4562,7 +4562,7 @@
     "subtitleFirm": "Who did what in {name} and in its audits.",
     "subtitlePlatform": "What was done in administering the platform, including removals of people. What happens in clients' audits is not here.",
     "noAccess": "Your role does not include access to the security log.",
-    "completeClient": "The list of what audit firms and platform administrators did is complete from {when}. Of earlier events, only those naming the organisation or one of its audits are here. The audit team's internal work is not shown: the log only says that it exists.",
+    "completeClient": "The list of what audit firms and platform administrators did is complete from {when}. Of earlier events, only those naming the organisation or one of its audits are here. The audit team's internal work is not shown here.",
     "completeFirm": "Events about several organisations are recorded for each of them from {when}. Earlier ones are only in the log of the organisation they were recorded for then.",
     "loadError": "The log could not be loaded.",
     "search": "Search the log",
@@ -4621,12 +4621,13 @@
       "prepare": "Prepare a file",
       "format": "Format",
       "csv": "CSV (spreadsheet)",
-      "jsonl": "JSON, one event per line",
+      "jsonl": "JSON (lines)",
       "longest": "At most {days} days at a time.",
       "filtered": "The file keeps the other filters chosen above.",
       "download": "Download the log",
       "badPeriod": "Choose a period that starts before it ends.",
       "done": "File downloaded: {events, plural, one {# event} other {# events}}. Keep the checksum below apart from the file."
-    }
+    },
+    "browser": "browser"
   }
 }

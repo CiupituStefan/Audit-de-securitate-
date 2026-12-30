@@ -403,6 +403,27 @@ changed.
 3. After the waiting period the removal is carried out. "Former user" and a code stand in place of
    the name. It cannot be undone.
 
+### The security log (the "Security log" menu)
+
+The page is for the organisation's administrators and, in an audit firm, for lead auditors too. It
+shows who did what, when and with what result.
+
+- **A client** sees what its own people did, and what the audit firm and the platform
+  administrators did with its data: who downloaded a document, for instance. The audit team's
+  internal work is not shown. The page says from which day the list is complete.
+- **Search** by period, person, kind, audit and result. "Details" shows the technical data of an
+  event.
+- **The log as a file.** "Prepare a file": choose the period (at most 366 days) and the format,
+  then confirm with your password and a new code. Write down the SHA-256 shown at the end and keep
+  it apart: the file is checked against it. The download appears in the log too.
+- **Notices.** Administrators are told about a new administrator, a reset authenticator, a locked
+  account, and many files downloaded by one person in a short time. The message says what
+  happened, not that it is an attack. If you did not expect it, ask the person or end their access
+  under "Members".
+
+The platform administrator has the same page under "Administration", "History", for administrative
+events only.
+
 ## Signing in with the company account (SSO)
 
 ### For everybody
@@ -477,7 +498,8 @@ The client can never declare a vulnerability remediated on their own.
   - findings confirmed, remediations overdue, retests required;
   - reports ready, approvals required;
   - new messages;
-  - meetings scheduled or cancelled.
+  - meetings scheduled or cancelled;
+  - for administrators: accounts and downloads (see "The security log").
 - **Preferences** per kind: in-app and e-mail.
 - **E-mail.** Without a configured e-mail server, notifications are delivered in the
   application only, and the platform reports e-mail delivery as unavailable.
@@ -495,6 +517,7 @@ Each user sees only the dashboards of their role, computed by the server:
 
 ## Known limitations
 
+- The log is not sent by itself to a monitoring system, does not record every page opened, and its events are never deleted.
 - Removing a person is not a complete erasure: reports, the log, texts and files keep the name
   where it is written.
 - The copy of the data is for the client organisation only; the audit firm has none. A copy cannot be imported back into the platform. The signed form of a report is not included, only the details of the signature.

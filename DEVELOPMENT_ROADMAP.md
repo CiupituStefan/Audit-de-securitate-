@@ -145,13 +145,18 @@ administrator by accident. Leaving an organisation hands the open work over. Tec
 term. A person sees where they appear, takes a copy and can be removed by two administrators
 after a waiting period; what stays is named. Closes R105, R106 and R107.
 
+### Sprint 20 — The security log says who did what 🔎 awaiting acceptance (see docs/sprints/SPRINT_20.md)
+The administrators of an organisation search the whole log in plain words; a client sees what the
+audit firm and the platform did with its data. The log can be taken as a file that can be checked,
+and administrators are told about four kinds of events. Closes R114–R118.
+
 ### Remaining work (not started unless stated)
 - **Needs an external resource** (cannot be completed in the repository): a real QTSP
   (R24), real Entra ID, Google Workspace and Okta tenants for SSO (R75), an SMTP provider and domain (R32, R36), a second host (R8, R39), the Vault
   custody ceremony (stages C–H), independent archive account (R38).
 - **Needs a product decision:** read access after a team suspension (R50); review of
   the starter questionnaire by a qualified person (R55); review of the starter risk methodology (R57) and of the example retention periods (R69).
-- **Not started:** AI document analysis (Phase 7); SIEM export; legal pages; Greenbone
+- **Not started:** AI document analysis (Phase 7); sending the log to a SIEM by itself (a checked file can be downloaded since Sprint 20); legal pages; Greenbone
   integration (INCOMPLETE since Sprint 04); agent auto-update.
 
 ### Phase 2 — Identity, administration, notifications (remaining)

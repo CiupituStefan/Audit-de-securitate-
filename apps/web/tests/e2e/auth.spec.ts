@@ -86,7 +86,8 @@ test.describe("authentication", () => {
     await expect(page.getByTestId("kpi-members")).toHaveText("1");
     await expect(page.getByTestId("kpi-membersWithoutMfa")).toHaveText("0");
     // Security log shows the real MFA event recorded during this test.
-    await expect(page.getByRole("cell", { name: "auth.mfa_enabled" })).toBeVisible();
+    // Sprint 20: in plain words, the event being the same.
+    await expect(page.locator("tr[data-action='auth.mfa_enabled']").getByRole("cell", { name: "Activarea aplicației de autentificare" })).toBeVisible();
     // Sprint 02: audit management exists; with no audits the dashboard shows a real empty state.
     await expect(page.getByText("Nu există încă audituri. Creați primul audit din pagina „Audituri”.")).toBeVisible();
 

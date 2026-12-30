@@ -681,9 +681,11 @@ Signing is disabled in the pilot. When a QTSP is integrated:
   password/secret/token/api key/authorization/cookie/credential/signature value/document
   content. Document content and private keys are never logged by the code; the filter
   is the second line (tests: `tests/test_logging.py`).
-* **Audit vs technical:** the authoritative audit trail is the append-only, hash-chained
-  `audit_events` table. `python -m app.cli audit-export --after-id N --prev-hash H`
-  exports it as a hash-chained JSONL file for an external, write-once store;
+* **Audit vs technical:** the authoritative audit trail is the append-only `audit_events`
+  table (protected by triggers and roles; the table itself is **not** hash-chained, only the
+  exported file is). `python -m app.cli audit-export --after-id N --prev-hash H`
+  exports it as a hash-chained JSONL file for an external, write-once store. It waits for
+  whoever is writing an event and ends below them, so that none is left out (R117);
   `audit-verify FILE` re-checks the chain (any altered, removed or reordered line fails).
 * **Retention (pilot):** container logs 20 MB × 10 files per container (local only).
   Target for production: technical logs 90 days, audit export ≥ the retention of the
@@ -1252,7 +1254,7 @@ Tests `infra/archive/worm_test.py` (run `20261213T173641Z`): **30/30 PASS**
 
 | Source | Path | Identity / order | Loss protection |
 |---|---|---|---|
-| api, worker, beat, CLI | stdout JSON → Vector → Loki (tenants `audit`/`tech`) + WORM archive (400 days) | `ts`, correlation id; audit events hash-chained in the DB | Vector disk buffer (2 GiB, blocks when full), acknowledgements, retries; `LogDeliveryErrors`, `LogBufferGrowing` |
+| api, worker, beat, CLI | stdout JSON → Vector → Loki (tenants `audit`/`tech`) + WORM archive (400 days) | `ts`, correlation id; audit events append-only in the DB, hash-chained when exported | Vector disk buffer (2 GiB, blocks when full), acknowledgements, retries; `LogDeliveryErrors`, `LogBufferGrowing` |
 | PostgreSQL | stderr → Vector | DDL and connections | same |
 | object storage, archive, Vault (audit device), edge, scanner, audit engine | container logs → Vector | — | same |
 | **Local Agent** | opt-in; outbound mTLS `POST /agent/logs` → API → same pipeline | per-agent sequence + `event_id` (SHA-256); the platform deduplicates, reports gaps and drops | persistent SQLite spool, re-sent after a lost connection; `AgentLogGap`, `AgentLogDropped` alerts |
@@ -2378,3 +2380,30 @@ job also checks accessibility (axe) and fails on any violation of the page polic
 - **Names outside the database.** Backups, the central archive of logs and the client's own copies
   of its data are not touched by a removal.
 - **CI.** The concurrency tests are in `tests/test_people_concurrency.py`.
+
+## 40. Sprint 20 — the security log
+
+- **Migration.** Revision `0025`. Deploy order, unchanged: backup; `alembic upgrade head`
+  (migrator role); `python -m app.cli db-grants`; `db-integrity-baseline`; start the API, the
+  worker and beat, then the web. Two indexes are built on `audit_events` while nobody can write to
+  it: a moment for a small log, some seconds for a million events. **Stop the API and the worker
+  during the migration**, as for any upgrade. Rollback: `alembic downgrade 0024`. It loses which
+  other organisations an event was about, and a later upgrade starts again from its own day.
+- **What changes at once.** A client's log is shown by the new rules: more about what the audit
+  firm did, and nothing any more about former members after their access ended (R114). The day
+  from which it is complete is the day of this migration.
+- **Settings** (defaults in brackets): `CA_SECURITY_LOG_FILE_MAX_DAYS` (366),
+  `CA_SECURITY_LOG_FILE_MAX_EVENTS` (200000), `CA_MANY_DOWNLOADS_FILES` (30),
+  `CA_MANY_DOWNLOADS_MINUTES` (60). A file is written at about 6 000 events a second, and the edge
+  waits 60 seconds (`proxy_read_timeout`): raise both together or neither.
+- **"The log is being written to, try again."** The file waits up to 10 seconds for open
+  transactions that recorded an event. If the message stays, look for a transaction that never
+  ends: `SELECT pid, state, xact_start, query FROM pg_stat_activity ORDER BY xact_start`.
+- **A notice about many downloads or a locked account.** Open the log from the notice, filter by
+  the person, and ask them. The platform does not know whether it was expected and blocks nothing.
+  To stop somebody: "Members", "End access…".
+- **Checking a file:** `docs/SECURITY_LOG.md`.
+- **Earlier exports made with `audit-export`** can have left out an event saved while they ran
+  (R117). To be sure, export once more from the beginning and compare the identifiers.
+- **Speed.** Measured with one million events: a page 15 to 300 ms, the dashboard's number 20 ms.
+  Measure again with `CA_RUN_VOLUME=1 pytest tests/test_security_log_volume.py`.

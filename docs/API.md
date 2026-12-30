@@ -74,7 +74,7 @@ interactive docs at `/api/v1/docs` (development and staging only).
 | GET | `/organizations/{org_id}` | member | Organisation details |
 | GET | `/organizations/{org_id}/members` | `members:read` | Members with role and MFA status |
 | POST | `/organizations/{org_id}/members` | `members:manage` | `{email, full_name, role, locale, initial_password}` → 201. Role must fit the org kind; only org admins grant `org_admin` |
-| GET | `/organizations/{org_id}/audit-events?limit&before_id` | `audit_log:read` | Tenant security log (org events + members' account-level `auth.*` events), newest first |
+| GET | `/organizations/{org_id}/audit-events` | `audit_log:read` | The organisation's security log, newest first; see "Security log (Sprint 20)" |
 | GET | `/organizations/{org_id}/dashboard` | `org:read` | Stored figures only: member count, privileged members without MFA, security events and failed logins in the last 24 h |
 
 ## Audit event actions (current)
@@ -213,7 +213,7 @@ budget → `429 rate_limit.exceeded` with `Retry-After`.
 | GET | `/admin/users?q&limit` | Users with memberships |
 | POST | `/admin/users/{id}/deactivate` · `/reactivate` | Not yourself; not the last platform admin; deactivation revokes sessions |
 | POST | `/admin/users/{id}/mfa-reset` | Sprint 06.3, last resort (authenticator and recovery codes lost, identity checked out of band). `{reason}` (10–2000 chars) → removes the authenticator and all recovery codes, revokes every session, audit `admin.user_mfa_reset` (reason kept), alert, e-mail `mfa_reset`. Not yourself (403 `admin.self_change`); no MFA set up → 409 `admin.mfa_not_enabled`. A user the policy requires MFA from must enrol again before anything else |
-| GET | `/admin/audit-events?action&organization_id&limit&before_id` | Administrative history (organisation, membership, invitation, admin actions and denials) |
+| GET | `/admin/audit-events` | Administrative events, removals of people included; see "Security log (Sprint 20)" |
 
 ### Audit team
 
@@ -1233,3 +1233,27 @@ takes `{reason}` when the person is the last administrator of an organisation (4
 `person_removal_blocked`. Audit events: `membership.leave`, `invitation.cancel`, `person.copy`,
 `person.search`, `person.removal_*`, `person.removed`. A request that arrives while its person is
 being removed is answered 404.
+
+## Security log (Sprint 20)
+
+See `docs/SECURITY_LOG.md` for who is shown what.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/organizations/{org_id}/audit-events` | `audit_log:read`. Query: `since`, `until` (not included), `category`, `outcome`, `audit_id`, `person_id`, `before_id`, `limit` (up to 200) |
+| GET | `/organizations/{org_id}/audit-events/filters` | people, audits and categories to search by; `complete_since`, `file_max_days` |
+| POST | `/organizations/{org_id}/audit-events/file` | `{password, code, format: csv or jsonl, since, until, category?, outcome?, audit_id?, person_id?}`; headers `X-Content-SHA256`, `X-Log-Events`. 422 `security_log.period`, `security_log.period_too_long`, `security_log.too_many`; 503 `security_log.busy` |
+| GET | `/admin/audit-events` | platform administrators; the same query, with `action` (a prefix) and `organization_id` |
+| POST | `/admin/audit-events/file?organization_id` | the same body |
+
+An event: `id`, `occurred_at`, `category`, `action`, `what` (in the language of the request),
+`outcome`, `actor_kind` (`person`, `platform_admin`, `other`, `nobody`), `actor_name`,
+`actor_email`, `actor_organization`, `organization` (only for platform administrators),
+`target_type`, `target_id`, `target_name`, `audit_id`, `audit_reference`, `ip_address`, `browser`,
+`details`. What the reader may not see is empty.
+
+Categories: `sign_in`, `people`, `settings`, `assets`, `audits`, `tests`, `files`, `data`,
+`platform`. `GET /audits/{id}/history` has `what`, `actor_kind`, `actor_name` and
+`actor_organization` too, and `actor_email` only for the reader's own organisation. Notification
+kinds: `admin_added`, `member_mfa_reset`, `member_account_locked`, `many_downloads`. Audit event:
+`security_log.file`.

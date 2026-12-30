@@ -541,3 +541,24 @@ Full description: `docs/sprints/SPRINT_19.md`; what is held and why: `docs/PERSO
   membership, a session, a link, a recovery code or a company account for them, under a lock that
   also covers a request that began before the removal. The API answers such a request with 404.
 - **The account's row stays** because histories point to it. Nothing is rewritten in them.
+
+## Sprint 20 — the security log
+
+Full description: `docs/sprints/SPRINT_20.md`; who reads what: `docs/SECURITY_LOG.md`.
+
+- **One catalogue of kinds.** `app/core/security_log.py` says for every action that the code
+  records: its category, which organisations it is about, what a client sees of it, and which
+  details may be shown. A test reads the source for recorded actions and fails for one without a
+  rule or without words in both languages.
+- **Who an event is about is recorded with it.** `record_event()` adds the other organisations to
+  `audit_event_organizations` in the same transaction: the client of the audit, or the
+  organisations a person has access to at that moment. Reading needs no guess later, and somebody
+  who leaves takes nothing with them.
+- **Earlier events** have separate, narrower queries, used only up to the number kept in
+  `security_log_state`.
+- **Reading** (`app/services/security_log/reading.py`) is several small queries, each with its own
+  index, united by identifier. The page, the dashboard, the file and the notices use the same
+  ones; `Presenter` is the only place that turns an event into what a reader may see.
+- **Notices** (`notices.py`) are decided inside `record_event()`, so no caller can forget them.
+- **The file** (`files.py`) and `audit-export` share the chain (`audit_export.link`) and
+  `settled_id`, which waits for open writers, so an event saved late is never jumped over.

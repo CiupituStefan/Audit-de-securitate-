@@ -63,6 +63,7 @@ client_admin, client_user, viewer`. Cascade on user/org delete.
 | target_type, target_id | varchar | |
 | ip_address, user_agent, request_id | varchar | |
 | details | jsonb | never contains secrets |
+| by_platform_admin | boolean null | revision `0025`; empty for earlier events |
 
 Triggers `audit_events_no_update_delete` (row) and `audit_events_no_truncate`
 (statement) raise an exception for any `UPDATE`, `DELETE` or `TRUNCATE`. Retention /
@@ -898,3 +899,21 @@ No existing row is changed. Record the integrity baseline again after the migrat
 **Downgrade to `0023`** gives the schema of `0023` exactly. The requests, their history, the
 departures and the notifications of the new kinds are lost. **A removal that was carried out is not
 undone:** the name and the address that were replaced exist nowhere any more in the database.
+
+## Changes in revision `0025` (Sprint 20)
+
+Alembic head: **`0025`**.
+
+| Object | Purpose |
+|---|---|
+| `audit_event_organizations` | the organisations an event is about, other than the one it was recorded for; append-only (triggers), no foreign key, like `audit_events` |
+| `security_log_state` | one row, written by the migration: the last event of before and the day. The application only reads it |
+| `audit_events.by_platform_admin` | whether whoever acted was a platform administrator at that moment; empty for earlier events |
+| `ix_audit_events_org_id`, `ix_audit_events_actor_time` | pages of an organisation's log; one person's recent events |
+
+No existing event is changed, and the triggers of `audit_events` are the same. The runtime role
+may insert into and read `audit_event_organizations`, and only read `security_log_state`. Record
+the integrity baseline again after the migration.
+
+**Downgrade to `0024`** drops all of these. The events stay as they were; the notifications of the
+new kinds are lost.

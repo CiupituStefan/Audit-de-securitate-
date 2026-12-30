@@ -4562,7 +4562,7 @@
     "subtitleFirm": "Cine ce a făcut în organizația {name} și în auditurile ei.",
     "subtitlePlatform": "Faptele administrative de pe platformă, inclusiv eliminările de persoane. Ce se întâmplă în auditurile clienților nu apare aici.",
     "noAccess": "Rolul dumneavoastră nu include acces la jurnalul de securitate.",
-    "completeClient": "Lista faptelor firmelor de audit și ale administratorilor platformei este completă începând cu {when}. Dintre faptele mai vechi apar doar cele care numesc organizația sau un audit al ei. Munca internă a echipei de audit nu apare: jurnalul spune doar că există.",
+    "completeClient": "Lista faptelor firmelor de audit și ale administratorilor platformei este completă începând cu {when}. Dintre faptele mai vechi apar doar cele care numesc organizația sau un audit al ei. Munca internă a echipei de audit nu apare aici.",
     "completeFirm": "Faptele care privesc mai multe organizații sunt înregistrate pentru fiecare începând cu {when}. Cele mai vechi apar doar la organizația pentru care au fost înregistrate atunci.",
     "loadError": "Jurnalul nu a putut fi încărcat.",
     "search": "Căutare în jurnal",
@@ -4621,12 +4621,13 @@
       "prepare": "Pregătește un fișier",
       "format": "Format",
       "csv": "CSV (foaie de calcul)",
-      "jsonl": "JSON, un eveniment pe rând",
+      "jsonl": "JSON (rânduri)",
       "longest": "Cel mult {days} de zile odată.",
       "filtered": "Fișierul păstrează și celelalte filtre alese mai sus.",
       "download": "Descarcă jurnalul",
       "badPeriod": "Alegeți o perioadă care începe înainte de a se încheia.",
       "done": "Fișier descărcat: {events, plural, one {# eveniment} few {# evenimente} other {# de evenimente}}. Păstrați suma de control de mai jos separat de fișier."
-    }
+    },
+    "browser": "browser"
   }
 }
