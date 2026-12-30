@@ -6,7 +6,8 @@
 - Vault and the pilot were not touched.
 - The product is **not production-ready**.
 
-**Acceptance:** waiting for the user.
+**Acceptance:** accepted by the user ("Accept Sprint 18") after CI run 52634190754 on
+`8e84e55` finished with all jobs green. The later commits change documentation only.
 
 Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 

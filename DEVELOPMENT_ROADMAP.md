@@ -134,7 +134,7 @@ non-compliance a recommendation. Published non-compliances enter the client's li
 and are verified by a later audit; the client sees its published conclusions side by side.
 Closes R91 and R92.
 
-### Sprint 18 — The client's data and the end of a relationship ✅ (see docs/sprints/SPRINT_18.md)
+### Sprint 18 — The client's data and the end of a relationship ✅ accepted (see docs/sprints/SPRINT_18.md)
 A client administrator takes a full copy of what the client sees, with the files, in one step.
 The platform administrator announces the end of a relationship and follows a checklist. Nothing
 is tested any more for an inactive organisation. Closes R98 and R99.
