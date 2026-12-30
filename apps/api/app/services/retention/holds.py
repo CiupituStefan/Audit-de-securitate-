@@ -119,9 +119,10 @@ def subject(db: Session, h: LegalHold) -> str:
 def _tell(db: Session, h: LegalHold, kind: NotificationKind, actor: uuid.UUID, when: str) -> None:
     """The client learns that the hold exists, never why (Q5)."""
     params = {"hold": hold_label(h.number), "subject": subject(db, h)}
-    for people, link in (
-        (managers(db, h.organization_id), provider_link(h.organization_id)),
+    for owner, people, link in (
+        (h.organization_id, managers(db, h.organization_id), provider_link(h.organization_id)),
         (
+            h.client_organization_id,
             readers(db, h.client_organization_id),
             f"/app/retention?org={h.client_organization_id}",
         ),
@@ -132,6 +133,7 @@ def _tell(db: Session, h: LegalHold, kind: NotificationKind, actor: uuid.UUID, w
             kind,
             dedupe_key=f"{kind.value}:{h.id}:{when}",
             audit_id=h.audit_id,
+            organization_id=owner,
             params=params,
             link=link,
             actor_id=actor,
@@ -228,6 +230,7 @@ def request_release(
         NotificationKind.RETENTION_APPROVAL_REQUIRED,
         dedupe_key=f"hold_release:{h.id}:{h.version}",
         audit_id=h.audit_id,
+        organization_id=h.organization_id,
         params={"subject": hold_label(h.number)},
         link=provider_link(h.organization_id),
         actor_id=actor,

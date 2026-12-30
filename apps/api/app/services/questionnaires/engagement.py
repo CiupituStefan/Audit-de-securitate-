@@ -127,7 +127,7 @@ def _move(
 # --- recipients and links ----------------------------------------------------------------
 
 
-def _respondents(db: Session, audit: Audit, q: AuditQuestionnaire) -> list[User]:
+def respondents(db: Session, audit: Audit, q: AuditQuestionnaire) -> list[User]:
     if q.assignee_user_id and (
         u := client_member(db, audit.client_organization_id, q.assignee_user_id)
     ):
@@ -386,7 +386,7 @@ def send(
     q.sent_at = utcnow()
     notifications.notify(
         db,
-        _respondents(db, audit, q),
+        respondents(db, audit, q),
         NotificationKind.QUESTIONNAIRE_SENT,
         dedupe_key=f"questionnaire_sent:{q.id}",
         audit_id=audit.id,
@@ -498,7 +498,7 @@ def return_to_client(
     )
     notifications.notify(
         db,
-        _respondents(db, audit, q),
+        respondents(db, audit, q),
         NotificationKind.QUESTIONNAIRE_RETURNED,
         dedupe_key=f"questionnaire_returned:{q.id}:{q.version}",
         audit_id=audit.id,
@@ -526,7 +526,7 @@ def complete(
     _move(db, q, QuestionnaireStatus.COMPLETED, actor, "provider")
     notifications.notify(
         db,
-        [*_respondents(db, audit, q), *_team(db, audit, q)],
+        [*respondents(db, audit, q), *_team(db, audit, q)],
         NotificationKind.QUESTIONNAIRE_COMPLETED,
         dedupe_key=f"questionnaire_completed:{q.id}",
         audit_id=audit.id,

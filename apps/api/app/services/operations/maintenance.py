@@ -22,6 +22,7 @@ closes anything else.
 
 from __future__ import annotations
 
+import uuid
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -54,6 +55,7 @@ from app.services.fixes import following as fixes
 from app.services.library import engagement as library_engagement
 from app.services.operations import calendar as cal
 from app.services.operations import requests as req_ops
+from app.services.questionnaires import engagement as questionnaires
 from app.services.retention import disposal
 from app.services.risks import register as risk_register
 
@@ -65,6 +67,16 @@ _OVERDUE_EXEMPT = frozenset(
         RemediationLifecycle.ACCEPTED_RISK,
     }
 )
+
+
+def _still(db: Session, user_id: uuid.UUID, audit: Audit) -> list[User]:
+    return _still_all(db, [user_id], audit)
+
+
+def _still_all(db: Session, ids: list[uuid.UUID], audit: Audit) -> list[User]:
+    """Those of them who can still open the audit."""
+    able = notifications.with_access(db, ids, audit_id=audit.id, organization_id=None)
+    return [u for i in ids if i in able and (u := db.get(User, i))]
 
 
 def run(db: Session, now: datetime | None = None) -> dict[str, int]:
@@ -100,7 +112,7 @@ def run(db: Session, now: datetime | None = None) -> dict[str, int]:
             continue
         audit = db.get(Audit, ev.audit_id)
         assert audit is not None
-        users = [u for uid in cal.attendee_ids(db, ev.id) if (u := db.get(User, uid))]
+        users = _still_all(db, cal.attendee_ids(db, ev.id), audit)
         if not users:
             users = notifications.team_users(db, audit.id, [TeamRole.LEAD_AUDITOR])
         notifications.notify(
@@ -134,11 +146,14 @@ def run(db: Session, now: datetime | None = None) -> dict[str, int]:
     ).all()
     for task in tasks:
         audit = db.get(Audit, task.audit_id)
-        user = db.get(User, task.assignee_user_id) if task.assignee_user_id else None
-        if audit is not None and user is not None:
+        assert audit is not None and task.assignee_user_id is not None
+        users = _still(db, task.assignee_user_id, audit)
+        if not users:  # the person left (R105): the lead decides who takes the task
+            users = notifications.team_users(db, audit.id, [TeamRole.LEAD_AUDITOR])
+        if users:
             notifications.notify(
                 db,
-                [user],
+                users,
                 NotificationKind.DEADLINE_APPROACHING,
                 dedupe_key=f"deadline:task:{task.id}:{task.due_date}",
                 audit_id=audit.id,
@@ -172,14 +187,9 @@ def run(db: Session, now: datetime | None = None) -> dict[str, int]:
     ).all():
         audit = db.get(Audit, req.audit_id)
         assert audit is not None
-        users = notifications.org_users_with(
-            db, audit.client_organization_id, Permission.REQUEST_RESPOND
-        )
-        if req.assignee_user_id and (u := db.get(User, req.assignee_user_id)):
-            users = [u]
         notifications.notify(
             db,
-            users,
+            req_ops.respondents(db, audit, req),
             NotificationKind.DEADLINE_APPROACHING,
             dedupe_key=f"deadline:request:{req.id}:{req.due_date}",
             audit_id=audit.id,
@@ -205,14 +215,9 @@ def run(db: Session, now: datetime | None = None) -> dict[str, int]:
     ).all():
         audit = db.get(Audit, q.audit_id)
         assert audit is not None
-        users = notifications.org_users_with(
-            db, audit.client_organization_id, Permission.QUESTIONNAIRE_ANSWER
-        )
-        if q.assignee_user_id and (u := db.get(User, q.assignee_user_id)):
-            users = [u]
         notifications.notify(
             db,
-            users,
+            questionnaires.respondents(db, audit, q),
             NotificationKind.DEADLINE_APPROACHING,
             dedupe_key=f"deadline:questionnaire:{q.id}:{q.due_date}",
             audit_id=audit.id,

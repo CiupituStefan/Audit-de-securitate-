@@ -539,6 +539,7 @@ export interface NotificationPreference {
 export interface AdminOrganization extends Organization {
   member_count: number;
   active_link_count: number;
+  without_admin: boolean;
 }
 
 export interface ProviderClientLinkInfo {

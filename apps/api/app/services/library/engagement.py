@@ -561,9 +561,14 @@ def due_reminders(db: Session, today: date) -> int:
         )
     ).all()
     for d in docs:
-        owner = db.get(User, d.owner_user_id) if d.owner_user_id else None
-        if owner is None:
+        if d.owner_user_id is None:
             continue
+        able = notifications.with_access(
+            db, [d.owner_user_id], audit_id=None, organization_id=d.organization_id
+        )
+        owner = db.get(User, d.owner_user_id) if able else None
+        # The owner left (R105): those who manage the library are told instead.
+        to = [owner] if owner else lib.admins(db, d.organization_id)
         for kind, when in (
             (NotificationKind.DOCUMENT_REVIEW_DUE, d.review_date),
             (NotificationKind.DOCUMENT_EXPIRING, d.expiry_date),
@@ -572,7 +577,7 @@ def due_reminders(db: Session, today: date) -> int:
                 continue
             sent += notifications.notify(
                 db,
-                [owner],
+                to,
                 kind,
                 dedupe_key=f"{kind.value}:{d.id}:{when.isoformat()}",
                 params={"document": label(d.number), "title": d.title, "date": when.isoformat()},

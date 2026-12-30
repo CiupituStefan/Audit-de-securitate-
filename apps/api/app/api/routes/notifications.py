@@ -30,18 +30,19 @@ router = APIRouter(prefix="/notifications", tags=["notifications"], dependencies
 
 
 def _own(auth: Auth) -> ColumnElement[bool]:
-    """The caller's notifications that this session may show: when it does not open all
-    the person's organisations, only those of the organisations it opens (Sprint 13)."""
+    """The caller's notifications that this session may show: only those of organisations
+    the person still belongs to (R105) and the session opens (Sprint 13)."""
     mine = Notification.user_id == auth.user.id
-    if not auth.limited:
-        return mine
-    orgs = [m.organization_id for m in auth.memberships]
+    orgs = [m.organization_id for m in auth.memberships if m.is_active and m.organization.is_active]
     audits = select(Audit.id).where(
         or_(Audit.provider_organization_id.in_(orgs), Audit.client_organization_id.in_(orgs))
     )
     return and_(
         mine,
-        or_(Notification.audit_id.in_(audits), Notification.organization_id.in_(orgs)),
+        or_(
+            Notification.organization_id.in_(orgs),
+            and_(Notification.organization_id.is_(None), Notification.audit_id.in_(audits)),
+        ),
     )
 
 

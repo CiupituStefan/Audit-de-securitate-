@@ -44,7 +44,7 @@ from app.schemas.organizations import (
     OrganizationCreate,
     OrganizationOut,
 )
-from app.services import account_tokens
+from app.services import account_tokens, administrators
 from app.services.audit import record_event
 from app.services.users import get_user_by_email, normalize_email
 
@@ -226,6 +226,7 @@ def update_member(
             commit=True,
         )
         raise AppError("membership.self_change", status.HTTP_403_FORBIDDEN)
+    administrators.lock(db, org.id)  # before counting: two changes wait for each other
     row = db.execute(
         select(Membership, User)
         .join(User, User.id == Membership.user_id)
@@ -246,12 +247,21 @@ def update_member(
         changes["is_active"] = {"from": membership.is_active, "to": body.is_active}
     if not changes:
         return _member_out(membership, user)
-    losing_admin = (
-        membership.role == Role.ORG_ADMIN
+    leaving = membership.is_active and body.is_active is False
+    new_role = body.role or membership.role
+    last_admin = (
+        user.is_active
         and membership.is_active
-        and (("role" in changes) or body.is_active is False)
+        and membership.role in administrators.ADMIN_ROLES
+        and (leaving or new_role not in administrators.ADMIN_ROLES)
+        and bool(administrators.without_admin(db, [org.id], except_user=user.id))
     )
-    if losing_admin:
+    if (
+        not last_admin
+        and membership.role == Role.ORG_ADMIN
+        and membership.is_active
+        and (leaving or new_role != Role.ORG_ADMIN)
+    ):
         admins = db.scalar(
             select(func.count())
             .select_from(Membership)
@@ -261,8 +271,14 @@ def update_member(
                 Membership.is_active.is_(True),
             )
         )
-        if (admins or 0) <= 1:
-            raise AppError("membership.last_admin", status.HTTP_409_CONFLICT)
+        last_admin = (admins or 0) <= 1
+    reason = None
+    if last_admin:
+        reason = administrators.emergency(
+            body.reason,
+            platform_admin=tenant.auth.user.is_platform_admin,
+            code="membership.last_admin",
+        )
     if "role" in changes and body.role is not None:
         membership.role = body.role
     if "is_active" in changes and body.is_active is not None:
@@ -282,7 +298,7 @@ def update_member(
         organization_id=org.id,
         target_type="user",
         target_id=user.id,
-        details={"changes": changes},
+        details={"changes": changes, **({"last_admin": True, "reason": reason} if reason else {})},
     )
     db.commit()
     return _member_out(membership, user)

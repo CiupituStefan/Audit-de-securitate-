@@ -5,6 +5,9 @@ one row keyed by ``(user_id, dedupe_key)`` with ``ON CONFLICT DO NOTHING``; the 
 queued only when the row was actually inserted, so retries and repeated clicks never
 produce duplicate notifications or emails. The acting user is never notified about
 their own action.
+
+Only people who still have access are told (R105): ``notify`` checks it for every kind, so
+a caller may pass whoever is recorded as assignee, owner or author.
 """
 
 from __future__ import annotations
@@ -14,7 +17,7 @@ import uuid
 from collections.abc import Iterable
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -30,6 +33,7 @@ from app.models import (
     Membership,
     Notification,
     NotificationPreference,
+    Organization,
     User,
 )
 
@@ -141,6 +145,43 @@ def render_notification(kind: NotificationKind, locale: str, params: dict[str, A
     return t(f"notification.{kind.value}", normalize_locale(locale) or "ro", **params)
 
 
+def with_access(
+    db: Session,
+    user_ids: Iterable[uuid.UUID],
+    *,
+    audit_id: uuid.UUID | None,
+    organization_id: uuid.UUID | None,
+) -> set[uuid.UUID]:
+    """Those who are still members of the organisation, or of one of the two of the audit.
+    The organisation counts when both are given: an audit may only be the occasion."""
+    if audit_id is None and organization_id is None:  # about the account itself
+        return set(
+            db.scalars(select(User.id).where(User.id.in_(list(user_ids)), User.is_active.is_(True)))
+        )
+    stmt = (
+        select(Membership.user_id)
+        .join(User, User.id == Membership.user_id)
+        .join(Organization, Organization.id == Membership.organization_id)
+        .where(
+            Membership.user_id.in_(list(user_ids)),
+            Membership.is_active.is_(True),
+            User.is_active.is_(True),
+            Organization.is_active.is_(True),
+        )
+    )
+    if organization_id is not None:
+        stmt = stmt.where(Membership.organization_id == organization_id)
+    elif audit_id is not None:
+        stmt = stmt.join(
+            Audit,
+            or_(
+                Audit.provider_organization_id == Membership.organization_id,
+                Audit.client_organization_id == Membership.organization_id,
+            ),
+        ).where(Audit.id == audit_id)
+    return set(db.scalars(stmt))
+
+
 def notify(
     db: Session,
     recipients: Iterable[User],
@@ -154,11 +195,19 @@ def notify(
     actor_id: uuid.UUID | None = None,
 ) -> int:
     """Create notifications; returns how many were newly created."""
+    recipients = list(recipients)
+    able = (
+        with_access(
+            db, {u.id for u in recipients}, audit_id=audit_id, organization_id=organization_id
+        )
+        if recipients
+        else set()
+    )
     params = {k: str(v) for k, v in (params or {}).items()}
     seen: set[uuid.UUID] = set()
     created = 0
     for user in recipients:
-        if user.id in seen or user.id == actor_id or not user.is_active:
+        if user.id in seen or user.id == actor_id or user.id not in able:
             continue
         seen.add(user.id)
         in_app, email = preferences_for(db, user.id)[kind]

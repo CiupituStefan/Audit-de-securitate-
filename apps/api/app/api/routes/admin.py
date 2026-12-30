@@ -42,11 +42,13 @@ from app.schemas.admin import (
     LinkRevoke,
     MfaResetRequest,
     OrganizationImpactOut,
+    UserDeactivate,
+    UserImpactOut,
 )
 from app.schemas.data_export import EndingExportOut, EndingOut, EndingPlanIn, EndingPlanOut
 from app.schemas.organizations import AuditEventOut, OrganizationUpdate
+from app.services import administrators, notifications, offboarding
 from app.services import audits as audit_svc
-from app.services import notifications, offboarding
 from app.services.audit import record_event
 from app.services.sessions import revoke_all_sessions
 
@@ -111,6 +113,7 @@ def _org_out(db: DB, orgs: list[Organization]) -> list[AdminOrganizationOut]:
     ).all():
         links[p] = links.get(p, 0) + 1
         links[c] = links.get(c, 0) + 1
+    alone = administrators.without_admin(db, ids)
     return [
         AdminOrganizationOut(
             id=o.id,
@@ -122,6 +125,7 @@ def _org_out(db: DB, orgs: list[Organization]) -> list[AdminOrganizationOut]:
             created_at=o.created_at,
             member_count=members.get(o.id, 0),
             active_link_count=links.get(o.id, 0),
+            without_admin=o.is_active and o.id in alone,
         )
         for o in orgs
     ]
@@ -488,7 +492,12 @@ def list_users(
 
 
 def _set_user_active(
-    user_id: uuid.UUID, active: bool, auth: PlatformAdmin, db: DB, ctx: Ctx
+    user_id: uuid.UUID,
+    active: bool,
+    auth: PlatformAdmin,
+    db: DB,
+    ctx: Ctx,
+    reason: str | None = None,
 ) -> AdminUserOut:
     user = db.get(User, user_id)
     if user is None:
@@ -497,13 +506,25 @@ def _set_user_active(
         raise AppError("admin.self_change", status.HTTP_403_FORBIDDEN)
     if user.is_active != active:
         if not active and user.is_platform_admin:
-            remaining = db.scalar(
-                select(func.count())
-                .select_from(User)
+            # Locked: two administrators deactivating each other wait for one another.
+            remaining = db.scalars(
+                select(User.id)
                 .where(User.is_platform_admin.is_(True), User.is_active.is_(True))
-            )
-            if (remaining or 0) <= 1:
+                .order_by(User.id)
+                .with_for_update(key_share=True)
+            ).all()
+            if len(remaining) <= 1:
                 raise AppError("admin.last_platform_admin", status.HTTP_409_CONFLICT)
+        details: dict[str, object] = {"email": user.email}
+        if not active and (alone := administrators.last_in(db, user.id, lock=True)):
+            # Nobody there could approve anything or invite a replacement (R106).
+            details["reason"] = administrators.emergency(
+                reason,
+                platform_admin=True,
+                code="admin.last_org_admin",
+                organizations=", ".join(o.name for o in alone),
+            )
+            details["last_admin_of"] = [str(o.id) for o in alone]
         user.is_active = active
         revoked = 0 if active else revoke_all_sessions(db, user.id)
         _log(
@@ -513,7 +534,7 @@ def _set_user_active(
             "admin.user_reactivate" if active else "admin.user_deactivate",
             target_type="user",
             target_id=user.id,
-            details={"email": user.email, "sessions_revoked": revoked},
+            details={**details, "sessions_revoked": revoked},
         )
         db.commit()
         db.refresh(user)
@@ -521,8 +542,24 @@ def _set_user_active(
 
 
 @router.post("/users/{user_id}/deactivate", response_model=AdminUserOut)
-def deactivate_user(user_id: uuid.UUID, auth: PlatformAdmin, db: DB, ctx: Ctx) -> AdminUserOut:
-    return _set_user_active(user_id, False, auth, db, ctx)
+def deactivate_user(
+    user_id: uuid.UUID,
+    auth: PlatformAdmin,
+    db: DB,
+    ctx: Ctx,
+    body: UserDeactivate | None = None,
+) -> AdminUserOut:
+    return _set_user_active(user_id, False, auth, db, ctx, body.reason if body else None)
+
+
+@router.get("/users/{user_id}/impact", response_model=UserImpactOut)
+def user_impact(user_id: uuid.UUID, auth: PlatformAdmin, db: DB) -> UserImpactOut:
+    """What a deactivation would leave behind, shown before it is confirmed."""
+    if db.get(User, user_id) is None:
+        raise not_found()
+    return UserImpactOut(
+        last_admin_of=[audit_svc.org_ref(o) for o in administrators.last_in(db, user_id)]
+    )
 
 
 @router.post("/users/{user_id}/reactivate", response_model=AdminUserOut)

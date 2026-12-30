@@ -22,6 +22,17 @@ class AdminOrganizationOut(ApiModel):
     created_at: datetime
     member_count: int
     active_link_count: int
+    without_admin: bool = False  # Sprint 19: active, but nobody can administer it
+
+
+class UserDeactivate(ApiModel):
+    reason: str | None = Field(default=None, min_length=10, max_length=2000)
+
+
+class UserImpactOut(ApiModel):
+    """Sprint 19: the organisations a deactivation would leave without administrator."""
+
+    last_admin_of: list[OrgRef]
 
 
 class OrganizationImpactOut(ApiModel):

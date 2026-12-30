@@ -392,7 +392,7 @@ def open_share(db: Session, audit_id: uuid.UUID, version_id: uuid.UUID) -> Libra
     )
 
 
-def _admins(db: Session, org_id: uuid.UUID) -> list[User]:
+def admins(db: Session, org_id: uuid.UUID) -> list[User]:
     return notifications.org_users_with(db, org_id, Permission.DOCUMENT_SHARE)
 
 
@@ -469,7 +469,7 @@ def share(
     if restricted:
         notifications.notify(
             db,
-            _admins(db, doc.organization_id),
+            admins(db, doc.organization_id),
             NotificationKind.DOCUMENT_SHARE_APPROVAL,
             dedupe_key=f"document_share_approval:{row.id}",
             audit_id=audit.id,

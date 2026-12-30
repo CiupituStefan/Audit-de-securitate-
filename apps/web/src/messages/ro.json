@@ -963,6 +963,10 @@
     "inactive": "Inactiv",
     "deactivate": "Dezactivează",
     "deactivateTitle": "Dezactivezi {name}?",
+    "withoutAdmin": "Fără administrator",
+    "lastAdminTitle": "Ultimul administrator activ din:",
+    "lastAdminReason": "Motivul",
+    "lastAdminHelp": "Organizația rămâne fără administrator: nimeni nu mai poate aproba sau invita acolo. Motivul se păstrează în jurnal.",
     "deactivateHelp": "Are efect imediat. Membrii pierd accesul, testele din coadă și cele pornite sunt oprite, iar agenții organizației sunt refuzați. Nu se șterge nimic. După reactivare, testele trebuie cerute din nou.",
     "impactLoading": "Se verifică ce este afectat…",
     "impact": {

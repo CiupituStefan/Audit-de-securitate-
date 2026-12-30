@@ -963,6 +963,10 @@
     "inactive": "Inactive",
     "deactivate": "Deactivate",
     "deactivateTitle": "Deactivate {name}?",
+    "withoutAdmin": "No administrator",
+    "lastAdminTitle": "The last active administrator of:",
+    "lastAdminReason": "Reason",
+    "lastAdminHelp": "The organisation is left without an administrator: nobody there can approve or invite. The reason is kept in the log.",
     "deactivateHelp": "Takes effect at once. Members lose access, queued and running tests are stopped, and the organization's agents are refused. Nothing is deleted. After a reactivation tests have to be requested again.",
     "impactLoading": "Checking what is affected…",
     "impact": {

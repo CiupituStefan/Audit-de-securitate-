@@ -98,6 +98,9 @@ class DashboardSummary(ApiModel):
 class MemberUpdate(ApiModel):
     role: Role | None = None
     is_active: bool | None = None
+    # Sprint 19: only a platform administrator, to leave an organisation without an
+    # administrator in an emergency.
+    reason: str | None = Field(default=None, min_length=10, max_length=2000)
 
 
 class InvitationCreate(ApiModel):

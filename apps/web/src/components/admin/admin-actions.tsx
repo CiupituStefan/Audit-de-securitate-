@@ -113,23 +113,66 @@ export function OrgActiveToggle({ orgId, name, active }: { orgId: string; name: 
   );
 }
 
+/** Closing the account of an organisation's only administrator needs a reason (R106). */
 export function UserActiveToggle({ userId, active }: { userId: string; active: boolean }) {
   const t = useTranslations("Admin");
+  const tc = useTranslations("Common");
   const locale = useLocale();
   const { busy, error, run } = useAction();
+  const [alone, setAlone] = useState<OrgRef[]>([]);
+  const [reason, setReason] = useState("");
+  const change = (body?: { reason: string }) =>
+    run(() => apiFetch(`/admin/users/${userId}/${active ? "deactivate" : "reactivate"}`, { method: "POST", locale, body }));
+
+  async function ask() {
+    let orgs: OrgRef[] = [];
+    const ok = await run(async () => {
+      orgs = (await apiFetch<{ last_admin_of: OrgRef[] }>(`/admin/users/${userId}/impact`, { locale })).last_admin_of;
+    });
+    if (!ok) return;
+    if (orgs.length) setAlone(orgs);
+    else await change();
+  }
+
   return (
     <div className="flex flex-col items-start gap-1">
       <div className="flex items-center gap-2">
         <Badge variant={active ? "success" : "danger"}>{active ? t("active") : t("inactive")}</Badge>
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={busy}
-          onClick={() => run(() => apiFetch(`/admin/users/${userId}/${active ? "deactivate" : "reactivate"}`, { method: "POST", locale }))}
-        >
-          {active ? t("deactivate") : t("reactivate")}
-        </Button>
+        {active && alone.length ? null : (
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => (active ? ask() : change())}>
+            {active ? t("deactivate") : t("reactivate")}
+          </Button>
+        )}
       </div>
+      {active && alone.length ? (
+        <form
+          method="post"
+          aria-label={t("lastAdminTitle")}
+          className="flex w-full max-w-sm flex-col gap-2 rounded-md border p-3 text-sm"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (await change({ reason: reason.trim() })) setAlone([]);
+          }}
+        >
+          <p className="font-medium">{t("lastAdminTitle")}</p>
+          <ul className="list-inside list-disc text-xs">
+            {alone.map((o) => (
+              <li key={o.id}>{o.name}</li>
+            ))}
+          </ul>
+          <Field id={`last-admin-${userId}`} label={t("lastAdminReason")} help={t("lastAdminHelp")}>
+            <Textarea required rows={2} minLength={10} value={reason} onChange={(e) => setReason(e.target.value)} />
+          </Field>
+          <div className="flex gap-2">
+            <Button type="submit" size="sm" variant="destructive" disabled={busy || reason.trim().length < 10}>
+              {t("confirmDeactivate")}
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setAlone([])}>
+              {tc("cancel")}
+            </Button>
+          </div>
+        </form>
+      ) : null}
       <ErrorText error={error} />
     </div>
   );

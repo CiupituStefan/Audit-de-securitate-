@@ -75,6 +75,7 @@
   "validation.item_too_long": "Un element depășește 255 de caractere.",
   "validation.network_too_broad": "Intervalul de rețea este prea larg (minimum /8 pentru IPv4, /32 pentru IPv6).",
   "validation.too_many_items": "Lista conține prea multe elemente (maximum 200).",
+  "admin.last_org_admin": "Persoana este singurul administrator activ din: {organizations}. Scrieți un motiv pentru a continua; organizația rămâne fără administrator.",
   "admin.last_platform_admin": "Ultimul administrator de platformă activ nu poate fi dezactivat.",
   "admin.self_change": "Nu vă puteți modifica propriul cont din panoul de administrare.",
   "auth.token_invalid": "Linkul este invalid, a fost deja folosit sau a expirat. Solicitați unul nou.",

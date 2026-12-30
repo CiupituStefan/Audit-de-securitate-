@@ -75,6 +75,7 @@
   "validation.item_too_long": "An item exceeds 255 characters.",
   "validation.network_too_broad": "The network range is too broad (at least /8 for IPv4, /32 for IPv6).",
   "validation.too_many_items": "The list contains too many items (maximum 200).",
+  "admin.last_org_admin": "This person is the only active administrator of: {organizations}. Give a reason to go on; the organisation is then left without an administrator.",
   "admin.last_platform_admin": "The last active platform administrator cannot be deactivated.",
   "admin.self_change": "You cannot change your own account from the administration panel.",
   "auth.token_invalid": "This link is invalid, has already been used or has expired. Request a new one.",

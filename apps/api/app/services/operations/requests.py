@@ -106,7 +106,7 @@ def label(req: DocumentRequest) -> str:
     return f"REQ-{req.number:03d}"
 
 
-def _respondents(db: Session, audit: Audit, req: DocumentRequest) -> list[User]:
+def respondents(db: Session, audit: Audit, req: DocumentRequest) -> list[User]:
     if req.assignee_user_id and (
         u := client_member(db, audit.client_organization_id, req.assignee_user_id)
     ):
@@ -207,7 +207,7 @@ def create(
     )
     notifications.notify(
         db,
-        _respondents(db, audit, req),
+        respondents(db, audit, req),
         NotificationKind.DOCUMENT_REQUESTED,
         dedupe_key=f"document_requested:{req.id}",
         audit_id=audit.id,
@@ -331,7 +331,7 @@ def decide(
     if not accept:
         notifications.notify(
             db,
-            _respondents(db, audit, req),
+            respondents(db, audit, req),
             NotificationKind.EVIDENCE_REJECTED,
             dedupe_key=f"evidence_rejected:{req.id}:{req.version}",
             audit_id=audit.id,
@@ -370,7 +370,7 @@ def reopen(
     db.flush()
     notifications.notify(
         db,
-        _respondents(db, audit, req),
+        respondents(db, audit, req),
         NotificationKind.DOCUMENT_REQUESTED,
         dedupe_key=f"document_requested:{req.id}:{req.version}",
         audit_id=audit.id,

@@ -78,6 +78,7 @@ export default async function AdminPage({ params, searchParams }: PageProps<"/[l
                     <td className="py-2 pr-4 tabular-nums">{o.active_link_count}</td>
                     <td className="py-2">
                       <OrgActiveToggle orgId={o.id} name={o.name} active={o.is_active} />
+                      {o.without_admin ? <Badge variant="warning">{t("withoutAdmin")}</Badge> : null}
                     </td>
                   </tr>
                 ))}
