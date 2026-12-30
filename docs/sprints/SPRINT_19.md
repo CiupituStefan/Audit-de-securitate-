@@ -80,6 +80,7 @@ Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 | Run | Commit | Result |
 |---|---|---|
 | 52755331661 | `8cc5173` (R105, R106) | all jobs green: API **PASS** (1161 passed, 57 skipped, coverage 92%; concurrency 47/47), Keycloak **PASS**, E2E **PASS** 137/137 with PDF/A validation, web, agent, Docker builds and release images **PASS** |
+| 52767226487 | `f3a1609` (everything else) | all jobs green: API **PASS** (1198 passed, 61 skipped, coverage 92%; concurrency 51/51), Keycloak **PASS**, E2E **PASS** 144/144 with PDF/A validation, web (Vitest 228/228), agent, Docker builds and release images **PASS** |
 
 ## 5. Still open
 
