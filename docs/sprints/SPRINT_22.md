@@ -85,7 +85,7 @@ Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 
 | Run | Commit | Result |
 |---|---|---|
-| the first one | the commit with everything | in progress when this was written |
+| 52882651653 | `2148554` (everything, with `95e971a`) | **PASS**, every job: API 1308 passed, 77 skipped, coverage 93%; concurrency 66/66; Keycloak 3/3; Vitest 266/266; agent 147/147; Docker builds and release images; E2E 160/160. Only documents changed after it |
 
 ## 5. Still open
 
