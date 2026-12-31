@@ -7,6 +7,9 @@
 - The product is **not production-ready**.
 - No real e-mail was sent: messages were read from a test mailbox.
 
+**Acceptance:** accepted by the user ("Accept 21 și 22") after CI run 52872409302 on `f46a26c`
+finished with all jobs green. The later commits change documentation only.
+
 Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 
 ## 1. Decisions applied (proposal §4)

@@ -150,16 +150,16 @@ The administrators of an organisation search the whole log in plain words; a cli
 audit firm and the platform did with its data. The log can be taken as a file that can be checked,
 and administrators are told about four kinds of events. Closes R114–R118.
 
-### Sprint 21 — A person's own account, and platform administrators (see docs/sprints/SPRINT_21.md)
+### Sprint 21 — A person's own account, and platform administrators ✅ accepted (see docs/sprints/SPRINT_21.md)
 Old links end with the password, the person is told, and the log keeps the name of the moment. A
 person changes their e-mail address, with a link to the new one and a way to stop it from the old
 one, and renews the recovery codes. Two platform administrators decide about a third. Closes
-R123–R127. Implemented; waits for acceptance.
+R123–R127.
 
-### Sprint 22 — Passkeys and security keys (see docs/sprints/SPRINT_22.md)
+### Sprint 22 — Passkeys and security keys ✅ accepted (see docs/sprints/SPRINT_22.md)
 An open session is not enough any more to take an account over, and five wrong answers end it. A
 person signs in and confirms with a passkey or a security key, and with two can turn codes off.
-Platform administrators can be made to use one. Closes R132–R135. Implemented; waits for acceptance.
+Platform administrators can be made to use one. Closes R132–R135.
 
 ### Remaining work (not started unless stated)
 - **Needs an external resource** (cannot be completed in the repository): a real QTSP

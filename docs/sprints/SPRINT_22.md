@@ -6,7 +6,9 @@
 - Vault and the pilot were not touched.
 - The product is **not production-ready**.
 - No real device was used: the keys of the tests are software, and the browser's virtual device.
-- The approval of this sprint is not taken as the acceptance of Sprint 21, which is still waited for.
+
+**Acceptance:** accepted by the user ("Accept 21 și 22") after CI run 52882651653 on `2148554`
+finished with all jobs green. The later commits change documentation only.
 
 Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 
