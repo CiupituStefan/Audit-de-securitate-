@@ -1264,3 +1264,21 @@ PASS.
 - **What is shown.** Administrators see numbers and names of keys, no file and no client; the organisation
   sees its own files in its log. No key, sample or content is shown or logged.
 - **Residual risks:** R145–R151. An external key service is not integrated (R1).
+
+## Launch preparation — own-certificate signatures, one real server
+
+- **Signing without a provider contract** (`own_certificate`). The auditor signs the approved PDF on their
+  own computer. The key and the PIN never reach the platform. An administrator registers the certificate of
+  a signer, never their own; only a hash and a hint are kept.
+- **What is accepted.** The approved file, byte for byte, with one signature added after it and nothing else:
+  every object of the document is compared, and the picture of a signature may not cover text. Then the same
+  validation as for a provider: qualified service of the EU trusted lists, revocation, qualified time stamp,
+  registered signer, EU DSS. No answer from a list means no decision, never acceptance. The comparison now
+  applies to every provider (R154).
+- **One real server** (`infra/production/`): `CA_ENVIRONMENT=production`; each process gets only its own
+  secret files and its own database login; internal networks for the application and the data; only ports 80,
+  443 and (for scanners) 8443; `no-new-privileges`, no capabilities for our own images. An empty secret stops
+  the start.
+- **Limits.** No Vault: whoever controls the server reads the secrets (R152). No encryption between
+  containers of the same server. No real qualified certificate, server, domain, mail or storage supplier was
+  used (`docs/LAUNCH.md` §1). The product is **not production-ready** until §4 of that guide is met.

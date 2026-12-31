@@ -43,17 +43,18 @@ echo "CA_BACKUP_RUN_AT_START=1" >> .env
 sudo ./init-secrets.sh > /dev/null
 ak=$(openssl rand -hex 10); sk=$(openssl rand -hex 20); mp=$(openssl rand -hex 16)
 fill() { printf '%s\n' "$2" | sudo tee "secrets/$1" > /dev/null; }
-say "an empty secret stops the start"
-if docker compose run --rm -T --no-deps cli true 2> /tmp/empty.txt; then echo "started with empty secrets"; exit 1; fi
-grep -q "is empty" /tmp/empty.txt
-for p in s3 backup_s3 archive_s3; do fill ${p}_access_key "$ak"; fill ${p}_secret_key "$sk"; done
-fill smtp_username smoke; fill smtp_password "$mp"
+# Before the first container: Docker would create a missing mounted file as a directory.
 mkdir -p smoke
 python3 -c 'import json,sys; print(json.dumps({"identities":[{"name":"smoke","credentials":[{"accessKey":sys.argv[1],"secretKey":sys.argv[2]}],"actions":["Admin","Read","List","Write","Tagging"]}]}))' "$ak" "$sk" > smoke/s3.json
 printf 'smoke:%s\n' "$mp" > smoke/mail-auth
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=smoke-mail -addext subjectAltName=DNS:smoke-mail \
   -keyout smoke/mail.key -out smoke/mail.crt 2> /dev/null
 chmod 644 smoke/*
+say "an empty secret stops the start"
+if docker compose run --rm -T --no-deps cli true 2> /tmp/empty.txt; then echo "started with empty secrets"; exit 1; fi
+grep -q "is empty" /tmp/empty.txt
+for p in s3 backup_s3 archive_s3; do fill ${p}_access_key "$ak"; fill ${p}_secret_key "$sk"; done
+fill smtp_username smoke; fill smtp_password "$mp"
 
 say "images of others"
 for i in 1 2 3 4; do docker compose pull -q postgres redis clamav edge smoke-storage smoke-mail && break; [ $i = 4 ] && exit 1; sleep $((i * 5)); done

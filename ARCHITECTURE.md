@@ -619,3 +619,17 @@ Full description: `docs/sprints/SPRINT_23.md`.
   The start compares them with the settings without reading a single file.
 - **The check is spread over the nights** (`checks.py`): it keeps one row for each file, with the last
   result only. The history of a problem is in the security log.
+
+## Launch preparation — one real server
+
+`infra/production/compose.yml` runs the platform on one machine, separate from development and the pilot:
+
+- **public:** `edge` (TLS, headers), `acme` (public certificate), `agent-gateway` (scanners, optional);
+- **application:** `web`, `api`, `worker`, `beat`, and `cli` for commands, started only when asked;
+- **data:** `postgres`, `redis`, `clamav`; file storage and mail are outside suppliers;
+- **safety:** `backup` (daily) and `wal-shipper` (every minute) send encrypted copies to an archive where
+  nobody can delete them before their term; `restore` fills only an empty installation.
+
+`with_secrets.py` turns the secret files of a container into the settings of its one process.
+`launch-check` (`app/services/launch_check.py`) asks every service the way the application uses it.
+Signing with the auditor's own certificate: `docs/REPORTING_ARCHITECTURE.md` §12.
