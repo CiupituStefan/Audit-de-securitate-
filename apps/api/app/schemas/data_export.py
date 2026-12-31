@@ -5,19 +5,14 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 
-from pydantic import Field
-
 from app.core.data_export import ExportEventKind, ExportStatus
 from app.core.i18n import Locale
 from app.schemas.audits import UserRef
 from app.schemas.common import ApiModel
+from app.schemas.people import IdentityIn
 
 
-class ExportRequestIn(ApiModel):
-    """The person proves again who they are (``services/stepup.py``)."""
-
-    password: str | None = Field(default=None, max_length=256)
-    code: str = Field(min_length=6, max_length=12)
+class ExportRequestIn(IdentityIn):
     lang: Locale
 
 

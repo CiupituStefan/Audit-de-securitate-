@@ -1,0 +1,9 @@
+{{ greeting }}
+
+La data de {{ when }}, în contul dumneavoastră CYBERAUDIT PRO s-au oprit codurile aplicației de autentificare. De acum intrați doar cu un passkey, o cheie sau un cod de recuperare.
+
+Păstrați codurile de recuperare la loc sigur: sunt calea de întoarcere dacă pierdeți cheile.
+
+Dacă nu ați făcut dumneavoastră această schimbare, anunțați imediat administratorul.
+
+— Echipa de securitate CYBERAUDIT PRO

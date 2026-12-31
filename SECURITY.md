@@ -1219,3 +1219,30 @@ PASS.
 - **Not weakened:** PostgreSQL roles, triggers and rate limits of before are the same. The new
   endpoints have limits; the two public ones count per link and per IP address.
 - **Residual risks:** R128–R131.
+
+## Sprint 22 — passkeys and security keys
+
+- **An open session is not enough (R132, R133, R135 repaired).** Replacing the authenticator asks for
+  the password and a code or a key. Five wrong answers in a session end it and the person is told. A new
+  authenticator ends a change of address that waits.
+- **What a key gives.** The browser signs only for the real address of the platform, so a false page
+  gets nothing it can use. The API checks the origin and the host again, refuses answers given inside a
+  frame of another page, and accepts each challenge once, for 5 minutes, for the purpose and in the
+  session it was asked for.
+- **Without a password** only a key that checked the person (fingerprint, face or PIN) is accepted.
+  Otherwise it takes only the place of the code. A locked, closed or removed account stays so.
+- **Nobody learns whether an account or a key exists.** The request names none, and every refusal is
+  the same; the log says which it was.
+- **A key that counts backwards** is refused, recorded and told to the person: it may have been
+  copied. Passkeys that are synced do not count, so a copy of those cannot be seen this way.
+- **As long as codes are accepted, a false page can ask for them.** The page says so. With two keys a
+  person can turn codes off; then neither the password nor a code opens the account. A recovery code
+  still does, and can be asked for by a false page as well: its use is told by e-mail.
+- **Adding and removing a key** ask for the identity again and are told by e-mail; removing ends the
+  other sessions. A reset by an administrator removes the keys.
+- **Platform administrators** can be made to use a key (`CA_PLATFORM_ADMIN_KEY_REQUIRED`, off;
+  recommended before production, `docs/OPERATIONS.md` §42.1).
+- **What is stored:** the public key, its identifier and counter, a name given by the person. No
+  fingerprint or face reaches the platform, and the make of the device is not asked for.
+- **Limits.** A key cannot be guessed, so it does not use up the five codes a minute; it counts with the
+  other sensitive actions. Attempts without a password count with the sign-ins of the same address.

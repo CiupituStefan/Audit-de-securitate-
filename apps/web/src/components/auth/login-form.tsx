@@ -6,7 +6,9 @@ import { Building2, Loader2, ShieldCheck } from "lucide-react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { ApiError, apiFetch } from "@/lib/api";
 import { homePathFor } from "@/lib/roles";
+import { answerWithKey, type GetOptions } from "@/lib/keys";
 import type { SessionInfo } from "@/lib/types";
+import { KeyButton } from "@/components/keys/key-button";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -88,6 +90,15 @@ export function LoginForm({ confirmLink = false }: { confirmLink?: boolean }) {
     }
   }
 
+  /** A passkey: the person's device knows the account, so nothing is typed. */
+  async function onPasskey() {
+    setErrors({});
+    const { options } = await apiFetch<{ options: GetOptions }>("/auth/key/options", { method: "POST", locale });
+    const session = await apiFetch<SessionInfo>("/auth/key", { method: "POST", body: await answerWithKey(options), locale });
+    router.replace(homePathFor(session.user), { locale: session.user.locale });
+    router.refresh();
+  }
+
   return (
     <form method="post" onSubmit={onSubmit} noValidate className="flex flex-col gap-5" aria-describedby={formError ? "login-error" : undefined}>
       {formError ? (
@@ -130,6 +141,8 @@ export function LoginForm({ confirmLink = false }: { confirmLink?: boolean }) {
       </Button>
       {confirmLink ? null : (
         <div className="flex flex-col gap-2 border-t pt-5">
+          <KeyButton size="lg" label={t("passkey")} disabled={submitting || leaving} onPress={onPasskey} onError={setFormError} />
+          <p className="mb-3 text-xs text-muted-foreground">{t("passkeyHelp")}</p>
           <Button type="button" variant="outline" size="lg" disabled={submitting || leaving} onClick={onCompanyAccount}>
             {leaving ? <Loader2 className="animate-spin" aria-hidden /> : <Building2 aria-hidden />}
             {t("companyAccount")}

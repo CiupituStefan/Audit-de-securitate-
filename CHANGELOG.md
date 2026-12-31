@@ -4,6 +4,30 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.22.0] — 2026-12-31 — Sprint 22: passkeys and security keys
+
+### Added
+- Migrations `0027` and `0028`: how a session was completed and its wrong answers; keys, open
+  questions to them, codes turned off. Reversible; no existing row or event is changed.
+- Passkeys and security keys: added, renamed and removed in Settings; used after the password, without
+  a password, and in place of the code wherever the identity is confirmed again.
+- With at least two keys, a person can turn off the codes of the authenticator app.
+- `CA_PLATFORM_ADMIN_KEY_REQUIRED` (off): the administration opens only after signing in with a key.
+- Library `webauthn` 3.1.0.
+- Tests: `test_wrong_answers.py`, `test_user_keys.py`, `test_user_keys_concurrency.py` (in CI), Vitest,
+  E2E `keys.spec.ts` with the browser's virtual device.
+
+### Changed
+- Replacing the authenticator asks for a code of the current one, or a key.
+- The list of sessions says what each sign-in was completed with.
+- A reset by an administrator also removes the keys.
+
+### Fixed
+- An open session and the password were enough to replace the authenticator (R132).
+- Wrong passwords inside a session were never stopped (R133): five end it.
+- An account without a password could not replace its authenticator (R134).
+- A new authenticator did not end a change of address that waits (R135).
+
 ## [0.21.0] — 2026-12-30 — Sprint 21: a person's own account
 
 ### Added

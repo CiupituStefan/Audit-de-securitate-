@@ -582,3 +582,23 @@ Full description: `docs/sprints/SPRINT_21.md`.
   the grant decides, so somebody who gave the right up is not named to an organisation afterwards.
 - **What a person sees of their own account** (`services/own_account.py`) is a list of kinds of
   events in `core/security_log.py`, not a second log.
+
+## Sprint 22 — passkeys and security keys
+
+Full description: `docs/sprints/SPRINT_22.md`.
+
+- **One module checks answers** (`services/user_keys.py`), for signing in, for the second step and for
+  confirming an action. The library `webauthn` checks the signature, the address and the flags; the
+  module checks what it cannot know: that the challenge is ours, was asked for this purpose, by this
+  person, in this session, and was not used.
+- **A challenge is a row** that is deleted by the statement that reads it (`DELETE … RETURNING`). Two
+  requests with the same answer cannot both find it. Only its SHA-256 is stored.
+- **`confirm_identity` takes a proof** (`schemas/people.py`, `IdentityIn`): the password, and a code or
+  a key. The pages that ask did not have to learn about keys, in the API or in the web
+  (`components/people/identity.tsx`, used now by the data export too).
+- **The person's row is locked first**, then their keys. "At least two keys while codes are off" and
+  "at most ten" are decided under that lock.
+- **How the sign-in was completed is kept with the session** (`mfa_method`): it decides whether an
+  administrator may enter, and whether a recovery code was used a moment ago.
+- **Wrong answers are counted on the session row**, with it locked: requests sent together do not get
+  more than five tries.

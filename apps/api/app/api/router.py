@@ -37,6 +37,7 @@ from app.api.routes import (
     signing,
     sso,
     technical,
+    user_keys,
     users,
     vuln_intel,
     vulnerabilities,
@@ -47,9 +48,11 @@ api_router.include_router(health.router)
 api_router.include_router(security.router)
 api_router.include_router(auth.router)
 api_router.include_router(sso.auth_router)
+api_router.include_router(user_keys.auth_router)
 api_router.include_router(users.router)
 api_router.include_router(account.link_router)
 api_router.include_router(account.me_router)
+api_router.include_router(user_keys.me_router)
 api_router.include_router(people.me_router)
 api_router.include_router(people.org_router)
 api_router.include_router(people.admin_router)

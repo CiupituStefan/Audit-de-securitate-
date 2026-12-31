@@ -43,8 +43,7 @@ def answer(
         db,
         auth,
         ctx,
-        password=body.password,
-        code=body.code,
+        body,
         action="security_log.file",
         organization_id=org.id if org else None,
     )

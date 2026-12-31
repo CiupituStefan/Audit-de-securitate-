@@ -50,7 +50,14 @@ from app.schemas.admin import (
 from app.schemas.data_export import EndingExportOut, EndingOut, EndingPlanIn, EndingPlanOut
 from app.schemas.organizations import OrganizationUpdate
 from app.schemas.security_log import AuditEventOut, LogFileIn
-from app.services import administrators, email_change, notifications, offboarding, platform_admins
+from app.services import (
+    administrators,
+    email_change,
+    notifications,
+    offboarding,
+    platform_admins,
+    user_keys,
+)
 from app.services import audits as audit_svc
 from app.services.audit import record_event
 from app.services.security_log import reading
@@ -583,6 +590,7 @@ def reset_user_mfa(
     user.mfa_pending_secret_encrypted = None
     user.mfa_last_used_step = None
     codes = db.query(MfaRecoveryCode).filter(MfaRecoveryCode.user_id == user.id).delete()
+    keys = user_keys.forget(db, user)
     revoked = revoke_all_sessions(db, user.id)
     _log(
         db,
@@ -595,6 +603,7 @@ def reset_user_mfa(
             "email": user.email,
             "reason": body.reason,
             "recovery_codes_removed": codes,
+            "keys_removed": keys,
             "sessions_revoked": revoked,
         },
     )

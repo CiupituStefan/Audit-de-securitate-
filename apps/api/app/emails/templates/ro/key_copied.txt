@@ -1,0 +1,7 @@
+{{ greeting }}
+
+La data de {{ when }} o cheie a contului dumneavoastră CYBERAUDIT PRO a fost refuzată: numărătoarea ei a dat înapoi. Este posibil să existe o copie a ei.
+
+Ștergeți cheia din Setări și adăugați alta. Dacă nu încercați dumneavoastră să intrați în cont, anunțați imediat administratorul.
+
+— Echipa de securitate CYBERAUDIT PRO

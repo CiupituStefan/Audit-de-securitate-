@@ -384,9 +384,33 @@ One place for everything about your account.
   change". All sessions are closed. A new password also stops a change that waits. Then choose a new password, because somebody knows the old one.
 - **Recovery codes.** You see how many are left and can make new ones; the old ones stop working. They
   are shown once. When one is used, you get an e-mail.
+- **Authenticator app.** To replace it you need the password and a code from the old one, or a key. Lost
+  the phone? Sign in with a recovery code; for 15 minutes no code is asked for.
+- **Too many wrong answers.** After five wrong passwords or codes in the same session it is closed and
+  you get an e-mail. The account is not locked; sign in again.
 - **What happened to the account.** Sign-ins, failed attempts and changes, with the time and the device.
 - **Your name.** You can change it at any time. The organisation's administrators are told, and the log
   keeps the name of the moment of each event.
+
+### Passkeys and security keys (the "Settings" menu)
+
+A false page can learn your password and code, but it cannot use a key. A key lives in your phone, your
+computer or a password manager (a passkey), or is a USB device. Nobody has to add one.
+
+1. "Add a key…": give it a name, confirm with the password and a code, then follow the browser's window.
+2. Add another one, on another device. If you lose the first, you have the second.
+
+- **When signing in:** "Sign in with a passkey" (no password, for keys marked "Signs in without a
+  password") or, after the password, "Use a passkey or a key".
+- **When confirming** (a copy of the data, a new address…): "Confirm with a key", in place of the code.
+- **"Synced"** means that Apple, Google or the password manager copies it to your other devices. It is
+  as safe as that account.
+- **"Turn codes off…"** needs at least two keys. From then on you sign in only with a key or a recovery
+  code, and a false page has no code to ask for. Keep the recovery codes in a safe place and do not type
+  them into a page you reached from a message.
+- **Lost a key?** Remove it from the list; your other sessions are closed. Lost all of them? Sign in with
+  the password and a recovery code, then add another one or turn codes on again.
+- If the address of the platform changes, keys have to be added again.
 
 ### Platform administrators (Administration, "Administrators")
 
@@ -399,7 +423,8 @@ One place for everything about your account.
 Each step waits at most 7 days. "Take the role back…" and "Give up the role…" leave the account, without
 administration rights. The last active administrator cannot be removed. All administrators are told of
 every change. If you are the only administrator, the second one is created on the server
-(`docs/OPERATIONS.md` §41).
+(`docs/OPERATIONS.md` §41). The platform may ask administrators for a passkey or a key; until you sign
+in with one, only the settings open.
 
 ### My data (Settings, "My data")
 

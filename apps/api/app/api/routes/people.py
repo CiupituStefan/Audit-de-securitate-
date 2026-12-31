@@ -165,9 +165,7 @@ def my_data(auth: Myself, db: DB) -> MyDataOut:
 
 @me_router.post("/copy", dependencies=[SensitiveLimit, DownloadLimit])
 def my_copy(body: IdentityIn, auth: Myself, db: DB, ctx: Ctx) -> StreamingResponse:
-    stepup.confirm_identity(
-        db, auth, ctx, password=body.password, code=body.code, action="person.copy"
-    )
+    stepup.confirm_identity(db, auth, ctx, body, action="person.copy")
     _record(db, auth, ctx, "person.copy")
     db.commit()
     data = own_copy.build(db, auth.user)
@@ -196,9 +194,7 @@ def my_copy(body: IdentityIn, auth: Myself, db: DB, ctx: Ctx) -> StreamingRespon
     dependencies=[SensitiveLimit],
 )
 def ask_for_mine(body: RemovalIn, auth: Myself, db: DB, ctx: Ctx) -> RemovalOut:
-    stepup.confirm_identity(
-        db, auth, ctx, password=body.password, code=body.code, action="person.removal"
-    )
+    stepup.confirm_identity(db, auth, ctx, body, action="person.removal")
     row = removal.request(db, auth.user, auth.user, body.reason)
     _record(db, auth, ctx, "person.removal_request", row, by="person")
     db.commit()
@@ -305,8 +301,7 @@ def ask_for_member(
         db,
         tenant.auth,
         ctx,
-        password=body.password,
-        code=body.code,
+        body,
         action="person.removal",
         organization_id=org_id,
     )
@@ -434,9 +429,7 @@ def ask_as_platform(
         raise not_found()
     if user.id == auth.user.id:
         raise AppError("admin.self_change", status.HTTP_403_FORBIDDEN)
-    stepup.confirm_identity(
-        db, auth, ctx, password=body.password, code=body.code, action="person.removal"
-    )
+    stepup.confirm_identity(db, auth, ctx, body, action="person.removal")
     row = removal.request(db, user, auth.user, body.reason)
     _record(db, auth, ctx, "person.removal_request", row, by="platform")
     db.commit()
@@ -452,9 +445,7 @@ def ask_as_platform(
 def prepare(
     removal_id: uuid.UUID, body: IdentityIn, auth: PlatformAdmin, db: DB, ctx: Ctx
 ) -> AdminRemovalOut:
-    stepup.confirm_identity(
-        db, auth, ctx, password=body.password, code=body.code, action="person.removal_prepare"
-    )
+    stepup.confirm_identity(db, auth, ctx, body, action="person.removal_prepare")
     row, user = removal.load(db, removal_id)
     removal.prepare(db, row, user, auth.user)
     _record(db, auth, ctx, "person.removal_prepare", row)
@@ -470,9 +461,7 @@ def prepare(
 def approve(
     removal_id: uuid.UUID, body: IdentityIn, auth: PlatformAdmin, db: DB, ctx: Ctx
 ) -> AdminRemovalOut:
-    stepup.confirm_identity(
-        db, auth, ctx, password=body.password, code=body.code, action="person.removal_approve"
-    )
+    stepup.confirm_identity(db, auth, ctx, body, action="person.removal_approve")
     row, user = removal.load(db, removal_id)
     removal.approve(db, row, user, auth.user)
     _record(db, auth, ctx, "person.removal_approve", row)

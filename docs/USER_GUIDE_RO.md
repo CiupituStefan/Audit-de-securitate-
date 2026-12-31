@@ -345,8 +345,8 @@ Pagina este pentru administratorii organizației client. Firma de audit și admi
 platformei nu pot cere și nu pot deschide copia.
 
 - **Cererea.** Alegeți limba, introduceți parola contului și un cod nou din aplicația de
-  autentificare. Dacă vă autentificați doar cu contul companiei, se cere numai codul. Codurile de
-  recuperare nu sunt acceptate. Ceilalți administratori sunt anunțați.
+  autentificare. Dacă vă autentificați doar cu contul companiei, se cere numai codul. În locul
+  codului puteți folosi un passkey sau o cheie. Codurile de recuperare nu sunt acceptate. Ceilalți administratori sunt anunțați.
 - **Pregătirea** are loc în fundal. Puteți închide pagina; primiți o notificare la final.
 - **Conținutul.** Tot ce vede organizația în platformă, cu fișierele în forma lor originală. Nu
   conține parole, coduri sau chei. Fișierele care nu au putut fi incluse sunt numite, cu
@@ -400,10 +400,36 @@ Un singur loc pentru tot ce ține de contul dumneavoastră.
   o cunoaște pe cea veche.
 - **Coduri de recuperare.** Vedeți câte au mai rămas și puteți crea altele; cele vechi nu mai
   funcționează. Sunt afișate o singură dată. Când se folosește unul, primiți un e-mail.
+- **Aplicația de autentificare.** Pentru a o înlocui aveți nevoie de parolă și de un cod din cea veche
+  sau de o cheie. Ați pierdut telefonul? Intrați cu un cod de recuperare; timp de 15 minute nu se mai
+  cere cod.
+- **Prea multe răspunsuri greșite.** După cinci parole sau coduri greșite în aceeași sesiune, ea se
+  închide și primiți un e-mail. Contul nu este blocat; autentificați-vă din nou.
 - **Ce s-a întâmplat cu contul.** Autentificări, încercări nereușite și schimbări, cu data și
   dispozitivul.
 - **Numele.** Îl puteți schimba oricând. Administratorii organizației sunt anunțați, iar jurnalul
   păstrează numele de la momentul fiecărui eveniment.
+
+### Passkey-uri și chei de securitate (meniul „Setări”)
+
+O pagină falsă poate afla parola și codul, dar nu poate folosi o cheie. Cheia este în telefon, în
+calculator, într-un manager de parole (passkey) sau este un dispozitiv USB. Nimeni nu este obligat să
+adauge una.
+
+1. „Adaugă o cheie…”: dați-i un nume, confirmați cu parola și un cod, apoi urmați fereastra browserului.
+2. Adăugați încă una, pe alt dispozitiv. Dacă o pierdeți pe prima, o aveți pe a doua.
+
+- **La autentificare:** „Intră cu un passkey” (fără parolă, pentru cheile cu semnul „Intră fără
+  parolă”) sau, după parolă, „Folosește un passkey sau o cheie”.
+- **La confirmări** (copia datelor, adresa nouă…): „Confirmă cu o cheie”, în locul codului.
+- **„Sincronizată”** înseamnă că Apple, Google sau managerul de parole o copiază pe celelalte dispozitive
+  ale dumneavoastră. Este la fel de sigură ca acel cont.
+- **„Oprește codurile…”** se poate cu cel puțin două chei. De atunci intrați doar cu o cheie sau cu un
+  cod de recuperare, iar o pagină falsă nu are ce cod să ceară. Păstrați codurile de recuperare la loc
+  sigur și nu le scrieți pe o pagină la care ați ajuns dintr-un mesaj.
+- **Ați pierdut o cheie?** Ștergeți-o din listă; celelalte sesiuni se închid. Le-ați pierdut pe toate?
+  Intrați cu parola și un cod de recuperare, apoi adăugați alta sau reporniți codurile.
+- Dacă adresa platformei se schimbă, cheile trebuie adăugate din nou.
 
 ### Administratorii platformei (Administrare, „Administratori”)
 
@@ -415,7 +441,8 @@ Un singur loc pentru tot ce ține de contul dumneavoastră.
 Fiecare pas așteaptă cel mult 7 zile. „Retrage rolul…” și „Renunță la rol…” lasă contul, fără drepturi
 de administrare. Ultimul administrator activ nu poate fi scos. Toți administratorii sunt anunțați la
 fiecare schimbare. Dacă sunteți singurul administrator, al doilea se creează de pe server
-(`docs/OPERATIONS.md` §41).
+(`docs/OPERATIONS.md` §41). Platforma poate cere administratorilor un passkey sau o cheie; până
+intrați cu una, se deschid doar setările.
 
 ### Datele mele (Setări, „Datele mele”)
 

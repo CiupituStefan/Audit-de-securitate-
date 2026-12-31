@@ -31,6 +31,7 @@ from app.models import (
     User,
     UserSession,
 )
+from app.services import user_keys
 from app.services.export.tables import csv_cell
 from app.services.people import places
 
@@ -64,6 +65,7 @@ def _account(user: User) -> Row:
         "active": user.is_active,
         "platform_administrator": user.is_platform_admin,
         "authenticator": user.mfa_enabled,
+        "codes_turned_off_at": user.codes_off_at,
         "created_at": user.created_at,
         "last_sign_in_at": user.last_login_at,
     }
@@ -90,6 +92,18 @@ def _sections(db: Session, user: User) -> Iterator[tuple[str, Iterable[Row]]]:
         ),
     )
     yield (
+        "keys",
+        (
+            {
+                "name": k.name,
+                "synced": k.synced,
+                "added_at": k.created_at,
+                "last_used_at": k.last_used_at,
+            }
+            for k in user_keys.of(db, user.id)
+        ),
+    )
+    yield (
         "sessions",
         (
             {
@@ -97,6 +111,7 @@ def _sections(db: Session, user: User) -> Iterator[tuple[str, Iterable[Row]]]:
                 "last_seen_at": s.last_seen_at,
                 "ended_at": s.revoked_at or s.expires_at,
                 "signed_in_with": s.auth_method.value,
+                "second_proof": s.mfa_method,
                 "ip_address": s.ip_address,
                 "browser": s.user_agent,
             }

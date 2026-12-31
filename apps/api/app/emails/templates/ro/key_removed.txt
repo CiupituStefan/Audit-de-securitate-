@@ -1,0 +1,7 @@
+{{ greeting }}
+
+La data de {{ when }} s-a șters din contul dumneavoastră CYBERAUDIT PRO cheia „{{ key }}”. Cu ea nu se mai poate intra în cont, iar celelalte sesiuni au fost închise.
+
+Dacă nu ați șters-o dumneavoastră, schimbați parola și anunțați imediat administratorul.
+
+— Echipa de securitate CYBERAUDIT PRO

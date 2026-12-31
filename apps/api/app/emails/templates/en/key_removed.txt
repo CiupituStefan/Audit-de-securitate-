@@ -1,0 +1,7 @@
+{{ greeting }}
+
+On {{ when }} the key "{{ key }}" was removed from your CYBERAUDIT PRO account. It no longer signs in, and the other sessions were closed.
+
+If it was not you, change your password and tell your administrator immediately.
+
+— CYBERAUDIT PRO Security

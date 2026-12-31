@@ -33,6 +33,8 @@ LIMITED_INSIDE = {
     ("POST", "/auth/sso/start"),
     ("POST", "/auth/email-change/confirm"),
     ("POST", "/auth/email-change/stop"),
+    ("POST", "/auth/key/options"),
+    ("POST", "/auth/key"),
     ("POST", "/agent/enroll"),
     ("POST", "/email/events"),
     ("POST", "/reports/signature-callbacks/{provider_name}"),
@@ -94,6 +96,12 @@ def test_the_limit_inside_the_endpoint_works(
         "/auth/email-change/confirm": {"token": "t" * 40},
         "/auth/email-change/stop": {"token": "t" * 40},
         "/auth/sso/start": {"email": "a@example.com", "locale": "en"},
+        "/auth/key": {
+            "id": "a" * 20,
+            "client_data": "a" * 40,
+            "authenticator_data": "a" * 60,
+            "signature": "a" * 60,
+        },
         "/agent/enroll": {"token": "t" * 40, "csr_pem": "c" * 200},
     }.get(path, {})
     monkeypatch.setattr(rate_limit.MemoryRateLimiter, "hit", lambda *_: False)

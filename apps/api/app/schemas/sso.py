@@ -8,6 +8,7 @@ from typing import Any
 
 from pydantic import EmailStr, Field, field_validator
 
+from app.core.accounts import MfaMethod
 from app.core.sso import DOMAINS_MAX, NAME_MAX, AuthMethod, ConnectionStatus, LinkMethod, SsoError
 from app.schemas.audits import UserRef
 from app.schemas.auth import LocaleCode
@@ -116,6 +117,7 @@ class MySessionOut(ApiModel):
     id: uuid.UUID
     current: bool
     auth_method: AuthMethod
+    mfa_method: MfaMethod | None  # empty for sessions older than Sprint 22
     # Only when the caller's session opens that organisation.
     organization_name: str | None
     created_at: datetime

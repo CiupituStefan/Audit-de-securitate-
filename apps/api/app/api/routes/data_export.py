@@ -168,8 +168,7 @@ def ask(body: ExportRequestIn, tenant: Exporter, db: DB, ctx: Ctx) -> ExportOut:
         db,
         tenant.auth,
         ctx,
-        password=body.password,
-        code=body.code,
+        body,
         action="data_export",
         organization_id=tenant.organization.id,
     )

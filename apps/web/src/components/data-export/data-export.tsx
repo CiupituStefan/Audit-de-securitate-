@@ -2,15 +2,15 @@
 
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
-import { Download, Loader2 } from "lucide-react";
+import { Download } from "lucide-react";
 import { ApiError, apiFetch } from "@/lib/api";
 import { EXPORT_VARIANT, errorKey, working, type DataExport, type DataExports } from "@/lib/data-export";
+import { ConfirmForm } from "@/components/people/identity";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 
 const POLL_MS = 3000;
@@ -257,30 +257,8 @@ function Ask({
   reload: () => Promise<void>;
 }) {
   const t = useTranslations("DataExport");
-  const tc = useTranslations("Common");
   const locale = useLocale();
-  const [password, setPassword] = useState("");
-  const [code, setCode] = useState("");
   const [lang, setLang] = useState(locale);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function submit() {
-    setBusy(true);
-    setError(null);
-    try {
-      await apiFetch(base, { method: "POST", locale, body: { password: hasPassword ? password : null, code: code.replace(/\s/g, ""), lang } });
-      await reload();
-    } catch (err) {
-      setError(err instanceof ApiError && err.status ? err.message : tc("retry"));
-    } finally {
-      // Neither stays on the page: the code is spent, whatever the answer.
-      setPassword("");
-      setCode("");
-      setBusy(false);
-    }
-  }
-
   return (
     <Card data-testid="export-ask">
       <CardHeader>
@@ -291,14 +269,7 @@ function Ask({
         {active ? (
           <p className="text-muted-foreground">{t("askBusy")}</p>
         ) : (
-          <form
-            method="post"
-            className="flex max-w-sm flex-col gap-4"
-            onSubmit={(ev) => {
-              ev.preventDefault();
-              void submit();
-            }}
-          >
+          <div className="flex max-w-sm flex-col gap-4">
             {replaces ? <p>{t("askReplaces")}</p> : null}
             <Field id="export-lang" label={t("lang")} help={t("langHelp")}>
               <Select value={lang} onChange={(ev) => setLang(ev.target.value as typeof lang)}>
@@ -306,24 +277,16 @@ function Ask({
                 <option value="en">English</option>
               </Select>
             </Field>
-            {hasPassword ? (
-              <Field id="export-password" label={t("password")}>
-                <Input type="password" autoComplete="current-password" required value={password} onChange={(ev) => setPassword(ev.target.value)} />
-              </Field>
-            ) : null}
-            <Field id="export-code" label={t("code")} help={t("codeHelp")}>
-              <Input inputMode="numeric" autoComplete="one-time-code" required minLength={6} maxLength={8} value={code} onChange={(ev) => setCode(ev.target.value)} />
-            </Field>
-            {error ? (
-              <p role="alert" className="text-destructive">
-                {error}
-              </p>
-            ) : null}
-            <Button type="submit" className="w-fit" disabled={busy || !code || (hasPassword && !password)}>
-              {busy ? <Loader2 aria-hidden className="animate-spin" /> : null}
-              {t("ask")}
-            </Button>
-          </form>
+            <ConfirmForm
+              id="export"
+              hasPassword={hasPassword}
+              submit={t("ask")}
+              onConfirm={async (proof) => {
+                await apiFetch(base, { method: "POST", locale, body: { ...proof, lang } });
+                await reload();
+              }}
+            />
+          </div>
         )}
       </CardContent>
     </Card>

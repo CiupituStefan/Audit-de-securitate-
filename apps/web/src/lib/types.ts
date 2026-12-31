@@ -44,6 +44,11 @@ export interface SessionInfo {
   sso_organization: SsoOrganization | null;
   /** Organisations this password session leaves closed. */
   sso_required: SsoOrganization[];
+  /** Sprint 22: a key can take the place of the code; it has to; only the settings are open,
+   * because administrators need one and this session began without it. */
+  has_keys: boolean;
+  codes_off: boolean;
+  key_required: boolean;
 }
 
 export interface Organization {

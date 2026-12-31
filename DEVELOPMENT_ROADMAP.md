@@ -156,13 +156,18 @@ person changes their e-mail address, with a link to the new one and a way to sto
 one, and renews the recovery codes. Two platform administrators decide about a third. Closes
 R123–R127. Implemented; waits for acceptance.
 
+### Sprint 22 — Passkeys and security keys (see docs/sprints/SPRINT_22.md)
+An open session is not enough any more to take an account over, and five wrong answers end it. A
+person signs in and confirms with a passkey or a security key, and with two can turn codes off.
+Platform administrators can be made to use one. Closes R132–R135. Implemented; waits for acceptance.
+
 ### Remaining work (not started unless stated)
 - **Needs an external resource** (cannot be completed in the repository): a real QTSP
-  (R24), real Entra ID, Google Workspace and Okta tenants for SSO (R75), an SMTP provider and domain (R32, R36), a second host (R8, R39), the Vault
+  (R24), real Entra ID, Google Workspace and Okta tenants for SSO (R75), an SMTP provider and domain (R32, R36, and R137 with it), real phones and security keys (R139), a second host (R8, R39), the Vault
   custody ceremony (stages C–H), independent archive account (R38).
 - **Needs a product decision:** read access after a team suspension (R50); review of
   the starter questionnaire by a qualified person (R55); review of the starter risk methodology (R57) and of the example retention periods (R69).
-- **Not started:** passkeys and security keys (proposed as the next sprint); AI document analysis (Phase 7); sending the log to a SIEM by itself (a checked file can be downloaded since Sprint 20); legal pages; Greenbone
+- **Not started:** AI document analysis (Phase 7); sending the log to a SIEM by itself (a checked file can be downloaded since Sprint 20); legal pages; Greenbone
   integration (INCOMPLETE since Sprint 04); agent auto-update.
 
 ### Phase 2 — Identity, administration, notifications (remaining)

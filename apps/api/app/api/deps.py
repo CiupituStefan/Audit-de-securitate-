@@ -11,6 +11,7 @@ from fastapi import Depends, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.accounts import MfaMethod
 from app.core.config import get_settings
 from app.core.context import RequestContext, request_context
 from app.core.errors import AppError, not_found
@@ -48,6 +49,20 @@ class Auth:
     @property
     def mfa_satisfied(self) -> bool:
         return self.session.mfa_verified or not requires_mfa(self.user)
+
+    @property
+    def key_missing(self) -> bool:
+        """Administrators need a key here (``platform_admin_key_required``) and this session
+        began without one."""
+        return (
+            get_settings().platform_admin_key_required
+            and self.user.is_platform_admin
+            and self.session.mfa_method not in (MfaMethod.KEY, MfaMethod.PASSKEY)
+        )
+
+
+# What stays open to an administrator who has yet to add a key: their own account.
+_OWN_ACCOUNT = ("/auth/", "/users/me", "/notifications")
 
 
 def _check_csrf(request: Request, session: UserSession) -> None:
@@ -87,11 +102,15 @@ def get_auth_partial(request: Request, db: DB) -> Auth:
 AuthPartial = Annotated[Auth, Depends(get_auth_partial)]
 
 
-def get_auth(auth: AuthPartial) -> Auth:
+def get_auth(auth: AuthPartial, request: Request) -> Auth:
     """Fully authenticated session (MFA completed when required)."""
     if not auth.mfa_satisfied:
         code = "auth.mfa_required" if auth.user.mfa_enabled else "auth.mfa_enrollment_required"
         raise AppError(code, status.HTTP_403_FORBIDDEN)
+    if auth.key_missing and not request.url.path.removeprefix(get_settings().api_prefix).startswith(
+        _OWN_ACCOUNT
+    ):
+        raise AppError("auth.key_required", status.HTTP_403_FORBIDDEN)
     return auth
 
 

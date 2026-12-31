@@ -1,0 +1,7 @@
+{{ greeting }}
+
+La data de {{ when }} s-a adăugat la contul dumneavoastră CYBERAUDIT PRO cheia „{{ key }}”. Cu ea se poate intra în cont.
+
+Dacă nu ați adăugat-o dumneavoastră, ștergeți-o din Setări, schimbați parola și anunțați imediat administratorul.
+
+— Echipa de securitate CYBERAUDIT PRO

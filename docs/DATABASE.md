@@ -920,7 +920,7 @@ new kinds are lost.
 
 ## Changes in revision `0026` (Sprint 21)
 
-Alembic head: **`0026`**.
+Alembic head at that sprint: `0026`.
 
 | Object | Purpose |
 |---|---|
@@ -937,3 +937,21 @@ it has the same rights as for `user_tokens`. Record the integrity baseline again
 
 **Downgrade to `0025`** drops both tables and the notifications of the new kinds. Addresses that
 were changed and rights that were given stay as they are then.
+
+## Changes in revisions `0027` and `0028` (Sprint 22)
+
+Alembic head: **`0028`**.
+
+| Object | Purpose |
+|---|---|
+| `user_sessions.mfa_method` | what the sign-in was completed with; null for sessions from before |
+| `user_sessions.wrong_answers` | wrong passwords and codes given inside the session since the last right one; it ends at five |
+| `users.codes_off_at` | since when codes of the authenticator app are refused; null: accepted |
+| `user_keys` | public key, identifier, counter, name, whether it signs in alone, whether its maker copies it, when it was last used. Unique by identifier. Deleted with the person |
+| `user_key_challenges` | what a key was asked to sign: only its SHA-256, for what, for whom and in which session, for 5 minutes. Deleted when it is answered |
+
+The migrations change no existing row and no event. The runtime role may read and write both
+tables; no other role changed. Record the integrity baseline again after them.
+
+**Downgrade to `0026`** drops the tables and the columns. Codes of the app are then accepted again from
+everybody: nobody is locked out, because the authenticator stays set up while codes are off.

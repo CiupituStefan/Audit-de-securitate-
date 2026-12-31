@@ -211,6 +211,8 @@ TABLE_CLASSES: dict[str, str] = {
     "technical_findings": DML,
     "technical_task_events": DML,
     "technical_tasks": DML,
+    "user_key_challenges": DML,  # Sprint 22: answered once, or purged
+    "user_keys": DML,
     "user_sessions": DML,
     "user_tokens": DML,
     "users": DML,

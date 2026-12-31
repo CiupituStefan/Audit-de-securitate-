@@ -121,7 +121,7 @@ describe("single sign-on administration", () => {
 });
 
 describe("the person's side", () => {
-  const session: MySession = { id: "s1", current: true, auth_method: "password", organization_name: null, created_at: at, last_seen_at: at, expires_at: at, ip_address: "192.0.2.1", user_agent: "Mozilla/5.0 (X11; Linux) Firefox/140.0" };
+  const session: MySession = { id: "s1", current: true, auth_method: "password", mfa_method: "totp", organization_name: null, created_at: at, last_seen_at: at, expires_at: at, ip_address: "192.0.2.1", user_agent: "Mozilla/5.0 (X11; Linux) Firefox/140.0" };
 
   it("lists sessions; the current one cannot be closed from here", () => {
     const one = render(<SessionsSection sessions={[session]} />);

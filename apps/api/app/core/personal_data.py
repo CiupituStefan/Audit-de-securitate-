@@ -49,6 +49,8 @@ COLUMNS: dict[str, dict[Held, str]] = {
     "user_sessions": {D: "token_hash csrf_token_hash ip_address user_agent", N: "mfa_method"},
     "user_tokens": {D: "token_hash", N: "purpose"},
     "mfa_recovery_codes": {D: "code_hash"},
+    "user_keys": {D: "name", N: "transports"},
+    "user_key_challenges": {N: "challenge_hash purpose"},
     "email_changes": {D: "old_email new_email confirm_hash stop_hash", N: "outcome"},
     # the address and the name only while there is no account to point to
     "platform_admin_grants": {
@@ -342,6 +344,8 @@ COLUMNS: dict[str, dict[Held, str]] = {
 # Rows of the account that are deleted with it, by their reference to it.
 DELETED_ROWS: dict[str, str] = {
     "mfa_recovery_codes": "user_id",
+    "user_keys": "user_id",
+    "user_key_challenges": "user_id",
     "user_sessions": "user_id",
     "user_tokens": "user_id",
     "notifications": "user_id",

@@ -19,5 +19,5 @@ export default async function MfaPage({ params, searchParams }: PageProps<"/[loc
   const session = await getSession(locale);
   if (!session) return redirect({ href: "/login", locale });
   if (session.status === "authenticated") return redirect({ href: confirmLink ? "/link-account" : homePathFor(session.user), locale });
-  return <MfaFlow status={session.status} confirmLink={confirmLink} />;
+  return <MfaFlow status={session.status} confirmLink={confirmLink} hasKeys={session.has_keys} codesOff={session.codes_off} />;
 }

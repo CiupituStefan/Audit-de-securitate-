@@ -57,6 +57,7 @@ from app.models import (
     SsoAttempt,
     SsoIdentity,
     User,
+    UserKey,
     UserSession,
     UserToken,
 )
@@ -358,6 +359,7 @@ def carry_out(db: Session, row: PersonRemoval, user: User) -> dict[str, int]:
         "sessions": UserSession,
         "links": UserToken,
         "recovery_codes": MfaRecoveryCode,
+        "keys": UserKey,
         "notifications": Notification,
         "preferences": NotificationPreference,
         "address_changes": EmailChange,
@@ -387,6 +389,7 @@ def carry_out(db: Session, row: PersonRemoval, user: User) -> dict[str, int]:
     user.mfa_secret_encrypted = None
     user.mfa_pending_secret_encrypted = None
     user.mfa_last_used_step = None
+    user.codes_off_at = None
     user.failed_login_count = 0
     user.locked_until = None
     user.last_login_at = None

@@ -29,7 +29,8 @@ export function SessionsSection({ sessions }: { sessions: MySession[] }) {
                 {s.current ? <Badge variant="success">{t("thisSession")}</Badge> : null}
               </span>
               <span className="text-xs text-muted-foreground">
-                {s.auth_method === "sso" ? t("bySso", { name: s.organization_name ?? t("otherOrganization") }) : t("byPassword")} · {s.ip_address ?? "—"}
+                {s.mfa_method === "passkey" ? t("byPasskey") : s.auth_method === "sso" ? t("bySso", { name: s.organization_name ?? t("otherOrganization") }) : t("byPassword")}
+                {s.mfa_method && s.mfa_method !== "passkey" ? ` · ${t(`second.${s.mfa_method}`)}` : ""} · {s.ip_address ?? "—"}
               </span>
               <span className="text-xs text-muted-foreground">{t("sessionTimes", { opened: when(s.created_at), seen: when(s.last_seen_at) })}</span>
             </div>

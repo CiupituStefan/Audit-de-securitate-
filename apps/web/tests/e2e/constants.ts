@@ -49,6 +49,7 @@ export const PEOPLE_ADMIN2_EMAIL = "platform.people2@e2e.example.com";
 export const LOG_ADMIN_EMAIL = "platform.log@e2e.example.com";
 /** Sprint 21: the two administrators a proposal needs (independent MFA enrolment). */
 export const ACCOUNT_ADMIN_EMAIL = "platform.account@e2e.example.com";
+export const KEYS_ADMIN_EMAIL = "platform.keys@e2e.example.com";
 export const ACCOUNT_ADMIN2_EMAIL = "platform.account2@e2e.example.com";
 /** Sprint 21: every message of the platform, one JSON object a line (apps/api/tests/fake_smtp.py). */
 export const MAIL_PORT = 9425;

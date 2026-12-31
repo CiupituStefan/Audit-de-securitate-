@@ -14,7 +14,8 @@ a complete erasure**, and the pages say so.
 |---|---|---|---|
 | Account | name, address, language | to sign in, to say who did what | the row stays; "Former user `<code>`" and `former-<code>@removed.invalid` take the place of the name and the address |
 | Sign-in | password hash, authenticator secret, recovery codes, last sign-in, failed attempts | to sign in | deleted |
-| Sessions | IP address, browser, times | to show and end them | deleted |
+| Passkeys and security keys | public key, identifier, counter, the name the person gave it, last use | to sign in | deleted |
+| Sessions | IP address, browser, times, how the sign-in was completed | to show and end them | deleted |
 | Links | invitations, password resets (only a hash of the link) | single use | deleted |
 | Changes of address | the old and the new address, hashes of the two links | to carry out or stop the change | deleted; otherwise after `CA_TECHNICAL_DATA_DAYS` |
 | Proposal of a platform administrator | name and address, only until there is an account; a reason | to decide | name and address emptied; who decided and when stay |
@@ -61,7 +62,7 @@ the body of the request and are not written to the audit log.
 | Path | Content |
 |---|---|
 | `README.txt` | what is in it and what is not |
-| `data/*.json` | profile, organisations, sessions, company accounts, notifications (kind and dates), preferences, removal requests, own actions (what, when, from where; without details) |
+| `data/*.json` | profile, organisations, sessions, passkeys and keys (name and dates), company accounts, notifications (kind and dates), preferences, removal requests, own actions (what, when, from where; without details) |
 | `places.json` | the other places where the person appears, with figures |
 | `tables/*.csv` | the same, one row per record; a cell that could be read as a formula starts with an apostrophe |
 

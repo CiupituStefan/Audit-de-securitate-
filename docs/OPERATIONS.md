@@ -2434,3 +2434,52 @@ job also checks accessibility (axe) and fails on any violation of the page polic
   them; look for such accounts with
   `SELECT u.email FROM users u JOIN memberships m ON m.user_id = u.id WHERE u.is_platform_admin AND m.is_active`
   and end one of the two.
+
+## 42. Sprint 22 — passkeys and security keys
+
+- **Choose the address of the platform before anybody adds a key.** Keys belong to the host name of
+  `CA_APP_BASE_URL`. When it changes, every key stops working, for good; the address of the old
+  platform cannot be given to them. People then sign in with a code, or with a recovery code if
+  they turned codes off, and add their keys again. Before a planned change: ask everybody who
+  turned codes off to turn them on
+  (`SELECT email FROM users WHERE codes_off_at IS NOT NULL AND is_active`).
+- **HTTPS.** Browsers give keys only to pages opened over HTTPS (or `localhost`).
+- **Migration.** Revisions `0027` and `0028`. Deploy order, unchanged: backup; `alembic upgrade head`
+  (migrator role); `python -m app.cli db-grants`; `db-integrity-baseline`; start the API, the worker
+  and beat, then the web. Rollback: `alembic downgrade 0026`; codes work again for everybody.
+- **New library** `webauthn` with `cbor2`, `pyasn1`, `pyasn1-modules`, `pyOpenSSL`: rebuild the API image.
+- **A person lost a key.** They remove it in Settings; the other sessions end. If all are lost and
+  codes are off: password, then a recovery code; for 15 minutes the password alone is enough to add a
+  key or to turn codes on. Without recovery codes: "Reset MFA" (Administration, "Users")
+  after checking who they are, as before. It also removes all keys and turns codes on.
+- **"A key of your account was refused".** The key counted backwards, so there may be a copy. Ask the
+  person to remove it and add another, and look at the sign-ins in the security log.
+- **"Too many wrong answers: the session was closed".** Five wrong passwords or codes in one session.
+  If it was not the person, somebody had their session: new password, close all sessions.
+
+### 42.1 Platform administrators only with a key (recommended before production)
+
+`CA_PLATFORM_ADMIN_KEY_REQUIRED` (off). With it on, an administrator who signed in without a key
+reaches only their own account.
+
+1. Every administrator adds **two** keys, kept in different places.
+2. Each signs out and in again with one of them.
+3. Turn the setting on and restart the API. It **refuses to start** while no active administrator has
+   two keys, and says so.
+4. Check: sign in with a code. Only Settings opens.
+
+**The way back**, if all administrators lost their keys: turn the setting off on the server and restart.
+Whoever can do that can already create an administrator (§41), so it opens nothing new.
+
+### 42.2 To be tried on real devices
+
+Not done in this repository: the browser's virtual device was used. For each of: Windows Hello, a Mac
+with Touch ID, an iPhone, an Android phone, a USB security key, a password manager that keeps passkeys:
+
+1. Add it in Settings. "Synced" and "Signs in without a password" should be what its maker says.
+2. Sign out; "Sign in with a passkey" (or, for a USB key without a PIN, password and then the key).
+3. Sign in on a computer with the passkey of a phone (QR code).
+4. Confirm a download of "My data" with it.
+5. Close the browser's window instead of answering: the page says that the key did not answer, and can
+   be tried again.
+6. Remove it in Settings and try to sign in: refused.

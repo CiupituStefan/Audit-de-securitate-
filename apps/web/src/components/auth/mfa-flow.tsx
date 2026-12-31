@@ -8,6 +8,8 @@ import { useRouter } from "@/i18n/navigation";
 import { ApiError, apiFetch } from "@/lib/api";
 import { homePathFor } from "@/lib/roles";
 import type { AuthStatus, SessionInfo, User } from "@/lib/types";
+import { answerWithKey, type GetOptions } from "@/lib/keys";
+import { KeyButton } from "@/components/keys/key-button";
 import { CodesList } from "@/components/settings/recovery-codes";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -25,9 +27,12 @@ function Heading({ embedded, children }: { embedded: boolean; children: React.Re
 const CODE_RE = /^(\d{6}|[A-Za-z0-9-]{8,12})$/;
 
 function CodeForm({
+  recovery = false,
   submitLabel,
   onSubmit,
 }: {
+  /** Only a recovery code is accepted. */
+  recovery?: boolean;
   submitLabel: string;
   onSubmit: (code: string) => Promise<void>;
 }) {
@@ -39,8 +44,8 @@ function CodeForm({
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     const value = code.replace(/\s/g, "");
-    if (!CODE_RE.test(value)) {
-      setError(t("codeInvalid"));
+    if (!CODE_RE.test(value) || (recovery && /^\d{6}$/.test(value))) {
+      setError(t(recovery ? "recoveryInvalid" : "codeInvalid"));
       return;
     }
     setBusy(true);
@@ -56,11 +61,11 @@ function CodeForm({
 
   return (
     <form method="post" onSubmit={submit} noValidate className="flex flex-col gap-4">
-      <Field id="mfa-code" label={t("code")} error={error}>
+      <Field id="mfa-code" label={t(recovery ? "recoveryCode" : "code")} error={error}>
         <Input
           name="code"
-          inputMode="numeric"
-          autoComplete="one-time-code"
+          inputMode={recovery ? "text" : "numeric"}
+          autoComplete={recovery ? "off" : "one-time-code"}
           autoFocus
           maxLength={12}
           value={code}
@@ -94,6 +99,8 @@ export function MfaFlow({
   embedded = false,
   started,
   confirmLink = false,
+  hasKeys = false,
+  codesOff = false,
 }: {
   status: Exclude<AuthStatus, "authenticated">;
   /** Rendered inside settings (voluntary enrollment): stay on the page when done. */
@@ -102,6 +109,10 @@ export function MfaFlow({
   started?: Enrollment;
   /** Sprint 13: a company account waits to be linked; the next page asks about it. */
   confirmLink?: boolean;
+  /** Sprint 22: a passkey or a key instead of the code; with ``codesOff`` a recovery code is
+   * the only other way. */
+  hasKeys?: boolean;
+  codesOff?: boolean;
 }) {
   const t = useTranslations("Mfa");
   const tc = useTranslations("Common");
@@ -165,9 +176,26 @@ export function MfaFlow({
       <div className="flex flex-col gap-6">
         <div className="space-y-1.5">
           <Heading embedded={embedded}>{t("verifyTitle")}</Heading>
-          <p className="text-sm text-muted-foreground">{t("verifySubtitle")}</p>
+          <p className="text-sm text-muted-foreground">{t(codesOff ? "keySubtitle" : "verifySubtitle")}</p>
         </div>
+        {hasKeys ? (
+          <div className="flex flex-col gap-4 border-b pb-6">
+            {error ? <Alert variant="error">{error}</Alert> : null}
+            <KeyButton
+              size="lg"
+              variant={codesOff ? "default" : "outline"}
+              label={t("useKey")}
+              onError={setError}
+              onPress={async () => {
+                const { options } = await apiFetch<{ options: GetOptions }>("/auth/mfa/key/options", { method: "POST", locale });
+                const s = await apiFetch<SessionInfo>("/auth/mfa/key", { method: "POST", body: await answerWithKey(options), locale });
+                goHome(s.user);
+              }}
+            />
+          </div>
+        ) : null}
         <CodeForm
+          recovery={codesOff}
           submitLabel={t("verify")}
           onSubmit={async (code) => {
             const s = await apiFetch<SessionInfo>("/auth/mfa/verify", { method: "POST", body: { code }, locale });

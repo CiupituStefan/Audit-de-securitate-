@@ -40,8 +40,8 @@ export function MfaSection({ enabled, hasPassword = true, recovered = false }: {
               recovered={recovered}
               submit={t("replaceMfa")}
               onCancel={() => setAsking(false)}
-              onConfirm={async ({ password, code }) =>
-                setStarted(await enrollment(await apiFetch("/auth/mfa/replace", { method: "POST", locale, body: { current_password: password, code } })))
+              onConfirm={async ({ password, code, key }) =>
+                setStarted(await enrollment(await apiFetch("/auth/mfa/replace", { method: "POST", locale, body: { current_password: password, code, key } })))
               }
             />
           ) : (

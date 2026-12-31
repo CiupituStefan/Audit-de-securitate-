@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from app.core.personal_data import (
     REASON_MAX,
@@ -16,6 +16,7 @@ from app.core.personal_data import (
 )
 from app.schemas.audits import OrgRef, UserRef
 from app.schemas.common import ApiModel
+from app.schemas.user_keys import KeyAnswerIn
 from app.services.people.places import Outcome
 from app.services.people.search import MIN_LENGTH
 
@@ -24,7 +25,21 @@ class IdentityIn(ApiModel):
     """The person proves again who they are (``services/stepup.py``)."""
 
     password: str | None = Field(default=None, max_length=256)
-    code: str = Field(min_length=6, max_length=12)
+    # One of the two (Sprint 22).
+    code: str | None = Field(default=None, min_length=6, max_length=12)
+    key: KeyAnswerIn | None = None
+
+    @model_validator(mode="after")
+    def _one_proof(self) -> IdentityIn:
+        given = (self.code is not None) + (self.key is not None)
+        if given != 1 and not (given == 0 and isinstance(self, RecoveringIn)):
+            raise ValueError("validation.one_proof")
+        return self
+
+
+class RecoveringIn(IdentityIn):
+    """For what somebody does who lost the device: neither, shortly after a sign-in with a
+    recovery code."""
 
 
 # --- leaving an organisation ---------------------------------------------------------------

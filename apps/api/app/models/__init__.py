@@ -136,6 +136,7 @@ from app.models.technical import (
 )
 from app.models.trust import DbIntegrityBaseline, TrustedListService, TrustedListSnapshot
 from app.models.user import MfaRecoveryCode, User, UserSession, UserToken
+from app.models.user_key import UserKey, UserKeyChallenge
 from app.models.verification import (
     DomainVerification,
     DomainVerificationCheck,
@@ -293,6 +294,8 @@ __all__ = [
     "TrustedListService",
     "TrustedListSnapshot",
     "User",
+    "UserKey",
+    "UserKeyChallenge",
     "UserSession",
     "UserToken",
     "Vulnerability",

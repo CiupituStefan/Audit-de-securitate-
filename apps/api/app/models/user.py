@@ -53,6 +53,9 @@ class User(UUIDPrimaryKey, Timestamps, Base):
     mfa_pending_secret_encrypted: Mapped[str | None] = mapped_column(Text)
     mfa_last_used_step: Mapped[int | None] = mapped_column(Integer)
 
+    # Sprint 22: only with a key (or a recovery code); needs two keys.
+    codes_off_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
     failed_login_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

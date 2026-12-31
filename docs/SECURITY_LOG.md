@@ -61,9 +61,16 @@ to know.
 | New name, new e-mail address | a member changed theirs; in the application only, unless e-mail was chosen (Sprint 21) |
 | Company sign-in turned on or off | since Sprint 13 |
 
+## Keys and sessions (Sprint 22)
+
+A key added, removed or perhaps copied, codes turned off or on, a sign-in with a passkey and a session
+ended after five wrong answers are events of the person's own account: the person sees them in
+Settings, and the administrators of an organisation under the same rule as other sign-ins. The name a
+person gave a key is not written to the log.
+
 ## The log as a file
 
-"Prepare a file" on the page. It asks for the password and a new authenticator code, keeps the
+"Prepare a file" on the page. It asks for the password and a new authenticator code or a key, keeps the
 search of the page, and is itself recorded in the log with its checksum. At most 366 days and
 200 000 events at a time; a longer period is refused, never cut short.
 

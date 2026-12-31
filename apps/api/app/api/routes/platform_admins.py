@@ -58,7 +58,7 @@ def _confirm(db: DB, auth: PlatformAdmin, ctx: Ctx, body: IdentityIn, action: st
     # All administrators are held before the person's own row: two of them who decide at the
     # same moment then wait for one another instead of each holding what the other needs.
     platform_admins.lock_active(db)
-    stepup.confirm_identity(db, auth, ctx, password=body.password, code=body.code, action=action)
+    stepup.confirm_identity(db, auth, ctx, body, action=action)
 
 
 @router.get("", response_model=PlatformAdminsOut)

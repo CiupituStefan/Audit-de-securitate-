@@ -1,0 +1,7 @@
+{{ greeting }}
+
+On {{ when }} a key of your CYBERAUDIT PRO account was refused: it counted backwards. There may be a copy of it.
+
+Remove the key in Settings and add another one. If you were not trying to sign in, tell your administrator immediately.
+
+— CYBERAUDIT PRO Security

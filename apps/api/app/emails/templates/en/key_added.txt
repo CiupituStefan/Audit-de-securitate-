@@ -1,0 +1,7 @@
+{{ greeting }}
+
+On {{ when }} the key "{{ key }}" was added to your CYBERAUDIT PRO account. It can be used to sign in.
+
+If it was not you, remove it in Settings, change your password and tell your administrator immediately.
+
+— CYBERAUDIT PRO Security

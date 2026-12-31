@@ -204,7 +204,13 @@ class Settings(BaseSettings):
     rate_limit_recovery_per_hour: int = Field(default=5, ge=1)
 
     # Sprint 03 — account lifecycle, notifications, ownership verification.
+    # Also the address passkeys belong to: when its host changes, all of them stop working
+    # (OPERATIONS.md §42).
     app_base_url: str = "http://localhost:3000"
+    # Sprint 22: platform administrators open the administration only when they signed in
+    # with a passkey or a security key. The API does not start with this on until one of
+    # them has two keys.
+    platform_admin_key_required: bool = False
     password_reset_token_minutes: int = Field(default=30, ge=5, le=24 * 60)
     invitation_token_hours: int = Field(default=72, ge=1, le=30 * 24)
     authorization_expiry_warning_days: int = Field(default=14, ge=1, le=90)

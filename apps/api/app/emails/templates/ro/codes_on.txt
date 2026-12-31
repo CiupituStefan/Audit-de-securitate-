@@ -1,0 +1,7 @@
+{{ greeting }}
+
+La data de {{ when }}, în contul dumneavoastră CYBERAUDIT PRO s-au repornit codurile aplicației de autentificare.
+
+Dacă nu ați făcut dumneavoastră această schimbare, schimbați parola și anunțați imediat administratorul.
+
+— Echipa de securitate CYBERAUDIT PRO

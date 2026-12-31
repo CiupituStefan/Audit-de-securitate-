@@ -1,0 +1,7 @@
+{{ greeting }}
+
+On {{ when }} the codes of the authenticator app were turned on again for your CYBERAUDIT PRO account.
+
+If it was not you, change your password and tell your administrator immediately.
+
+— CYBERAUDIT PRO Security

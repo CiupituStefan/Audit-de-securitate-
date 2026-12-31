@@ -27,6 +27,7 @@ from app.models import (
     ReportVersion,
     SsoIdentity,
     User,
+    UserKey,
     UserSession,
     UserToken,
 )
@@ -102,7 +103,11 @@ def of(db: Session, user: User) -> list[Place]:
     sign_in = sum(1 for v in (user.password_hash, user.mfa_secret_encrypted) if v)
     out = [
         Place("account", Outcome.REPLACED, 1),
-        Place("sign_in", Outcome.DELETED, sign_in + rows(MfaRecoveryCode.user_id)),
+        Place(
+            "sign_in",
+            Outcome.DELETED,
+            sign_in + rows(MfaRecoveryCode.user_id) + rows(UserKey.user_id),
+        ),
         Place("sessions", Outcome.DELETED, rows(UserSession.user_id)),
         Place("links", Outcome.DELETED, rows(UserToken.user_id) + rows(EmailChange.user_id)),
         Place("company_accounts", Outcome.DELETED, rows(SsoIdentity.user_id)),

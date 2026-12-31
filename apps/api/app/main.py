@@ -23,6 +23,12 @@ async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
         from app.db.session import assert_runtime_privileges
 
         assert_runtime_privileges("api")
+    if get_settings().platform_admin_key_required:
+        from app.db.session import get_sessionmaker
+        from app.services.user_keys import assert_administrators_can_enter
+
+        with get_sessionmaker()() as db:
+            assert_administrators_can_enter(db)
     yield
 
 

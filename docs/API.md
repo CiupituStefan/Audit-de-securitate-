@@ -1296,3 +1296,44 @@ Events of the log have `actor_name_now`, `actor_name_unsure` and `target_name_no
 `.refuse`, `.withdraw`, `.accept`, `.decline`, `.expire`, `.end`. Notification kinds:
 `member_name_changed`, `member_email_changed`, `recovery_codes_low`, `platform_admin_proposed`,
 `platform_admin_offered`, `platform_admin_changed`.
+
+## Passkeys and security keys (Sprint 22)
+
+**The identity confirmed again** is now `{password, code}` or `{password, key}`, everywhere it is
+asked for: exactly one of the two (422 otherwise). `password` is left out by an account without one.
+`key` is the answer to `POST /users/me/keys/confirm`:
+`{id, client_data, authenticator_data, signature, user_handle?}`, bytes as base64url.
+`POST /auth/mfa/replace` takes `{current_password?, code | key}`.
+
+Within 15 minutes of a sign-in with a recovery code, `{password}` alone is enough for replacing the
+authenticator, adding or removing a key and turning codes on again. For nothing else.
+
+**The person**
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/users/me/keys` | `{keys, codes_off, can_add, can_turn_codes_off, can_remove}`; a key has `name`, `alone` (signs in without a password), `synced`, `created_at`, `last_used_at` |
+| POST | `/users/me/keys/confirm` | `{options}` for the browser. 409 `keys.none` |
+| POST | `/users/me/keys/new` | identity; `{options}`. 409 `keys.limit` (10) |
+| POST | `/users/me/keys` | `{name, id, client_data, attestation, transports, discoverable}`. 400 `auth.key_invalid`, 409 `keys.already`, `keys.limit` |
+| PATCH | `/users/me/keys/{id}` | `{name}` |
+| POST | `/users/me/keys/{id}/remove` | identity. Ends the other sessions. 409 `keys.two_stay` while codes are off |
+| POST | `/users/me/keys/codes-off` | `{password, key}`: 400 `keys.with_a_key` with a code; 409 `keys.two_needed` |
+| POST | `/users/me/keys/codes-on` | identity |
+
+**Signing in**
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/auth/mfa/key/options`, `/auth/mfa/key` | after the password or the company account, in place of `/auth/mfa/verify` |
+| POST | `/auth/key/options`, `/auth/key` | without a password. The options name no account. Every refusal is the same 401 `auth.key_invalid` |
+
+The session has `has_keys`, `codes_off` and `key_required`; the list of sessions has `mfa_method`
+(`totp`, `recovery_code`, `key`, `passkey`, or null when opened before the upgrade).
+
+New answers: 401 `auth.session_ended` (five wrong answers in this session: it is closed), 400
+`auth.code_needed`, `auth.codes_off`, 403 `auth.key_required` (a platform administrator without a
+key, where the installation asks for one: only `/auth`, `/users/me` and `/notifications` answer).
+
+Audit events: `auth.session_ended`, `auth.key_added`, `.key_removed`, `.key_sign_in`, `.key_copied`,
+`.codes_off`, `.codes_on`; `auth.identity_confirm` has `method`.

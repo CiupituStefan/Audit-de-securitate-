@@ -1,0 +1,9 @@
+{{ greeting }}
+
+On {{ when }} the codes of the authenticator app were turned off for your CYBERAUDIT PRO account. From now on you sign in only with a passkey, a key or a recovery code.
+
+Keep the recovery codes in a safe place: they are the way back if you lose the keys.
+
+If it was not you, tell your administrator immediately.
+
+— CYBERAUDIT PRO Security

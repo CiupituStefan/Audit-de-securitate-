@@ -8,6 +8,7 @@ from sqlalchemy import select
 from app.api.deps import DB, Ctx, CurrentAuth
 from app.api.ratelimit import WriteLimit
 from app.api.routes.auth import user_out
+from app.core.accounts import MfaMethod
 from app.core.errors import AppError, not_found
 from app.db.base import utcnow
 from app.models import Organization, SsoIdentity
@@ -74,6 +75,7 @@ def my_sessions(auth: CurrentAuth, db: DB) -> list[MySessionOut]:
             id=s.id,
             current=s.id == auth.session.id,
             auth_method=s.auth_method,
+            mfa_method=MfaMethod(s.mfa_method) if s.mfa_method else None,
             organization_name=names.get(s.sso_organization_id) if s.sso_organization_id else None,
             created_at=s.created_at,
             last_seen_at=s.last_seen_at,

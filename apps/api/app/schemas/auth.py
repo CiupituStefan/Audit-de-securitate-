@@ -10,6 +10,7 @@ from app.core.rbac import OrganizationKind, Role
 from app.core.security import password_policy_violations
 from app.core.sso import AuthMethod
 from app.schemas.common import ApiModel
+from app.schemas.user_keys import KeyAnswerIn
 
 LocaleCode = Literal["ro", "en"]
 AuthStatus = Literal["authenticated", "mfa_required", "mfa_enrollment_required"]
@@ -37,6 +38,7 @@ class MfaReplaceRequest(ApiModel):
 
     current_password: str | None = Field(default=None, max_length=256)
     code: str | None = Field(default=None, min_length=6, max_length=12)
+    key: KeyAnswerIn | None = None
 
 
 class PasswordChangeRequest(ApiModel):
@@ -94,6 +96,12 @@ class SessionOut(ApiModel):
     auth_method: AuthMethod
     sso_organization: SsoOrganization | None = None
     sso_required: list[SsoOrganization] = []
+    # Sprint 22. ``has_keys``: a key can take the place of the code. ``codes_off``: it has
+    # to. ``key_required``: only the person's own account is open, because administrators
+    # need a key here and this session began without one.
+    has_keys: bool = False
+    codes_off: bool = False
+    key_required: bool = False
 
 
 class MfaEnrollmentStart(ApiModel):

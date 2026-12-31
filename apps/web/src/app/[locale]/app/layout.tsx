@@ -16,6 +16,7 @@ import { Logo } from "@/components/brand/logo";
 import { Badge } from "@/components/ui/badge";
 import { AppNav, type NavItem } from "@/components/layout/app-nav";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
+import { KeyGate, KeysProvider } from "@/components/keys/context";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { SsoRequiredNotice } from "@/components/sso/required-notice";
 import { SignOutButton } from "@/components/layout/sign-out-button";
@@ -121,7 +122,9 @@ export default async function AppLayout({ children, params }: LayoutProps<"/[loc
         </header>
         <main id="main" className="flex-1 p-4 sm:p-6 lg:p-8">
           <SsoRequiredNotice organizations={session.sso_required} />
-          {children}
+          <KeysProvider hasKeys={session.has_keys} codesOff={session.codes_off}>
+            <KeyGate required={session.key_required}>{children}</KeyGate>
+          </KeysProvider>
         </main>
       </div>
     </div>

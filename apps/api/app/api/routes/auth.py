@@ -34,7 +34,15 @@ from app.schemas.auth import (
     TokenPasswordRequest,
     UserOut,
 )
-from app.services import account_protection, account_tokens, email_change, recovery_codes, stepup
+from app.schemas.people import RecoveringIn
+from app.services import (
+    account_protection,
+    account_tokens,
+    email_change,
+    recovery_codes,
+    stepup,
+    user_keys,
+)
 from app.services.audit import record_event
 from app.services.notifications import notify_account, notify_mfa_changed, notify_mfa_enabled
 from app.services.sessions import (
@@ -101,7 +109,7 @@ def _clear_cookies(response: Response) -> None:
         response.delete_cookie(name, path="/", domain=s.cookie_domain)
 
 
-def _session_out(user: User, issued_or_auth: IssuedSession | Auth) -> SessionOut:
+def session_out(db: DB, user: User, issued_or_auth: IssuedSession | Auth) -> SessionOut:
     if isinstance(issued_or_auth, IssuedSession):
         session, csrf = issued_or_auth.session, issued_or_auth.csrf_token
     else:
@@ -124,6 +132,9 @@ def _session_out(user: User, issued_or_auth: IssuedSession | Auth) -> SessionOut
         auth_method=session.auth_method,
         sso_organization=next(iter(organizations), None) if sso else None,
         sso_required=[] if sso else organizations,
+        has_keys=user_keys.count(db, user.id) > 0,
+        codes_off=user.codes_off_at is not None,
+        key_required=session.mfa_verified and Auth(session=session, user=user).key_missing,
     )
 
 
@@ -237,7 +248,7 @@ def login(body: LoginRequest, response: Response, db: DB, ctx: Ctx) -> SessionOu
     user.last_login_at = now
 
     issued = issue_session(db, user, ctx, mfa_verified=False)
-    out = _session_out(user, issued)
+    out = session_out(db, user, issued)
     record_event(
         db,
         action="auth.login",
@@ -270,11 +281,11 @@ def logout(auth: AuthPartial, response: Response, db: DB, ctx: Ctx) -> Response:
 
 
 @router.get("/session", response_model=SessionOut)
-def current_session(auth: AuthPartial) -> SessionOut:
-    return _session_out(auth.user, auth)
+def current_session(auth: AuthPartial, db: DB) -> SessionOut:
+    return session_out(db, auth.user, auth)
 
 
-def _mfa_rate_limit(db: DB, auth: Auth, ctx: Ctx) -> None:
+def mfa_rate_limit(db: DB, auth: Auth, ctx: Ctx) -> None:
     s = get_settings()
     limiter = get_rate_limiter()
     user_ok = limiter.hit(f"mfa:{auth.user.id}", s.mfa_rate_limit_per_minute, 60)
@@ -294,19 +305,44 @@ def _mfa_rate_limit(db: DB, auth: Auth, ctx: Ctx) -> None:
         )
 
 
+def second_proof_given(
+    db: DB, auth: Auth, user: User, ctx: Ctx, method: MfaMethod
+) -> IssuedSession:
+    """The sign-in is complete."""
+    issued = rotate_session(db, auth.session, ctx, mfa_method=method)
+    account_protection.remember_source(user.id, ctx.ip_address)  # R42: known source
+    if issued.session.auth_method == AuthMethod.PASSWORD:
+        note_recovery_sign_in(db, user, ctx)
+    record_event(
+        db,
+        action="auth.mfa_verify",
+        outcome="success",
+        ctx=ctx,
+        actor_user_id=user.id,
+        actor_email=user.email,
+        details={"method": method},
+    )
+    return issued
+
+
 @router.post("/mfa/verify", response_model=SessionOut)
 def mfa_verify(
     body: MfaCodeRequest, auth: AuthPartial, response: Response, db: DB, ctx: Ctx
 ) -> SessionOut:
     if not auth.user.mfa_enabled or not auth.user.mfa_secret_encrypted:
         raise AppError("auth.mfa_enrollment_required", status.HTTP_400_BAD_REQUEST)
-    _mfa_rate_limit(db, auth, ctx)
+    mfa_rate_limit(db, auth, ctx)
     # Held: of two sign-ins with one code at the same moment, the second is refused.
     user = lock_user(db, auth.user.id)
     if not user.mfa_enabled or not user.mfa_secret_encrypted:  # reset meanwhile
         raise AppError("auth.mfa_enrollment_required", status.HTTP_400_BAD_REQUEST)
-    step = mfa.verify_totp(
-        crypto.decrypt(user.mfa_secret_encrypted), body.code, user.mfa_last_used_step
+    # With codes turned off only a recovery code is looked at (Sprint 22).
+    step = (
+        mfa.verify_totp(
+            crypto.decrypt(user.mfa_secret_encrypted), body.code, user.mfa_last_used_step
+        )
+        if user.codes_off_at is None
+        else None
     )
     method = MfaMethod.TOTP
     if step is not None:
@@ -326,26 +362,17 @@ def mfa_verify(
         # and locks the account with the progressive backoff (R35).
         account_protection.register_mfa_failure(db, user, ctx)
         db.commit()
-        raise AppError("auth.mfa_invalid_code", status.HTTP_401_UNAUTHORIZED)
-    issued = rotate_session(db, auth.session, ctx, mfa_method=method)
-    account_protection.remember_source(user.id, ctx.ip_address)  # R42: known source
-    if issued.session.auth_method == AuthMethod.PASSWORD:
-        note_recovery_sign_in(db, user, ctx)
-    record_event(
-        db,
-        action="auth.mfa_verify",
-        outcome="success",
-        ctx=ctx,
-        actor_user_id=user.id,
-        actor_email=user.email,
-        details={"method": method},
-    )
+        off = user.codes_off_at is not None
+        raise AppError(
+            "auth.codes_off" if off else "auth.mfa_invalid_code", status.HTTP_401_UNAUTHORIZED
+        )
+    issued = second_proof_given(db, auth, user, ctx, method)
     codes_left = recovery_codes.warn_if_few(db, user) if method == MfaMethod.RECOVERY_CODE else None
     db.commit()
     if codes_left is not None:
         notify_account(user, "recovery_code_used", left=codes_left)
     set_session_cookies(response, issued)
-    return _session_out(user, issued)
+    return session_out(db, user, issued)
 
 
 @router.post(
@@ -385,7 +412,7 @@ def mfa_enroll_confirm(
         raise AppError("auth.mfa_already_enabled", status.HTTP_409_CONFLICT)
     if not user.mfa_pending_secret_encrypted:
         raise AppError("auth.mfa_not_started", status.HTTP_400_BAD_REQUEST)
-    _mfa_rate_limit(db, auth, ctx)
+    mfa_rate_limit(db, auth, ctx)
     secret = crypto.decrypt(user.mfa_pending_secret_encrypted)
     step = mfa.verify_totp(secret, body.code, None)
     if step is None:
@@ -443,10 +470,8 @@ def mfa_replace_start(
         db,
         auth,
         ctx,
-        password=body.current_password,
-        code=body.code,
+        RecoveringIn(password=body.current_password, code=body.code, key=body.key),
         action="person.mfa_replace",
-        after_recovery=True,
     )
     user = auth.user
     secret = mfa.generate_secret()

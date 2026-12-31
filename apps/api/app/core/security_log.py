@@ -90,6 +90,12 @@ _add(
         "auth.mfa_replace_start": "",
         "auth.mfa_replaced": "other_sessions_revoked",
         "auth.recovery_codes_renew": "",
+        "auth.key_sign_in": "reason",
+        "auth.key_added": "reason",
+        "auth.key_removed": "other_sessions_revoked",
+        "auth.key_copied": "",
+        "auth.codes_off": "",
+        "auth.codes_on": "",
         "auth.password_change": "other_sessions_revoked",
         "auth.password_reset_request": "",
         "auth.password_reset": "sessions_revoked",
@@ -106,7 +112,7 @@ _add(
     {
         # Recorded for the organisation it concerns. For the person's own account
         # (``person.*``) it is recorded for none, and none sees it (R115).
-        "auth.identity_confirm": "for reason",
+        "auth.identity_confirm": "for reason method",
         "auth.sso_login": "how reason detail",
         "auth.sso_link_requested": "",
         "auth.sso_link": "",
@@ -118,7 +124,7 @@ _add(
     {
         "admin.user_deactivate": "sessions_revoked",
         "admin.user_reactivate": "sessions_revoked",
-        "admin.user_mfa_reset": "recovery_codes_removed sessions_revoked",
+        "admin.user_mfa_reset": "recovery_codes_removed keys_removed sessions_revoked",
     },
     about=About.PERSON,
     platform=True,

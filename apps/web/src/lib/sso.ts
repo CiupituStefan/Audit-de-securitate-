@@ -91,6 +91,8 @@ export interface MySession {
   id: string;
   current: boolean;
   auth_method: "password" | "sso";
+  /** Null: opened before it was noted. */
+  mfa_method: "totp" | "recovery_code" | "key" | "passkey" | null;
   organization_name: string | null;
   created_at: string;
   last_seen_at: string;

@@ -87,9 +87,7 @@ def ask_for_new_address(body: EmailChangeIn, auth: Myself, db: DB, ctx: Ctx) -> 
     """The answer is the same whether or not the address belongs to somebody."""
     # Each request writes to two mailboxes, one of them maybe a stranger's.
     enforce(Limit.RECOVERY, db, ctx, subject=f"email-change:{auth.user.id}", actor=auth)
-    stepup.confirm_identity(
-        db, auth, ctx, password=body.password, code=body.code, action="person.email_change"
-    )
+    stepup.confirm_identity(db, auth, ctx, body, action="person.email_change")
     asked = email_change.ask(db, auth.user, str(body.email))
     record_event(
         db,
@@ -191,9 +189,7 @@ def stop_new_address(body: LinkIn, db: DB, ctx: Ctx) -> Response:
 def new_recovery_codes(
     body: IdentityIn, auth: CurrentAuth, response: Response, db: DB, ctx: Ctx
 ) -> RecoveryCodesOut:
-    stepup.confirm_identity(
-        db, auth, ctx, password=body.password, code=body.code, action="person.recovery_codes"
-    )
+    stepup.confirm_identity(db, auth, ctx, body, action="person.recovery_codes")
     codes = recovery_codes.renew(db, auth.user.id)
     record_event(
         db,
@@ -220,9 +216,7 @@ def new_recovery_codes(
 def accept_platform_admin(body: IdentityIn, auth: Myself, db: DB, ctx: Ctx) -> Response:
     if platform_admins.offer(db, auth.user.id) is None:
         raise not_found()
-    stepup.confirm_identity(
-        db, auth, ctx, password=body.password, code=body.code, action="platform_admin.accept"
-    )
+    stepup.confirm_identity(db, auth, ctx, body, action="platform_admin.accept")
     row, _user = platform_admins.accept(db, auth.user.id, keep_session=auth.session.id)
     _record_offer(db, auth, ctx, "platform_admin.accept", row.id)
     db.commit()

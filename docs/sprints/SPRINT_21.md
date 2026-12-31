@@ -99,7 +99,7 @@ Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 | 52855167363 | `9fd08b6` (search by a person) | **FAIL**: 7 errors in the preparation of `test_own_account_concurrency.py`, which tried to change people removed by an earlier test; the database rightly refused. The preparation now touches only administrators. The full backend suite of this run **PASS** (1272 passed, 72 skipped, coverage 93%); E2E not run |
 | 52860268728 | `5bdbff4` (that correction) | API **PASS** (1272 passed, 72 skipped, coverage 93%; concurrency 61/61), Keycloak 3/3, web (Vitest 255/255), agent 147/147, Docker builds and release images **PASS**; E2E **FAIL**: 149 passed, 1 failed, 1 failed only when repeated, 4 not run. A test of Sprint 05 left the page before its request was sent (section 3) |
 | 52868634503 | `194872e` (the correction of that test) | API **FAIL**: 1271 passed, 1 failed, 72 skipped. A test of Sprint 18 sent "the same code" after a new 30-second code had begun (section 3). Concurrency and E2E not run; Keycloak, web, agent, Docker builds and release images **PASS** |
-| the next one | the correction of that test | in progress when this was written |
+| 52872409302 | `f46a26c` (the correction of that test) | **PASS**, every job: API 1272 passed, 72 skipped, coverage 93%; concurrency 61/61; Keycloak, web, agent, Docker builds and release images; E2E 155/155 |
 
 ## 5. Still open
 

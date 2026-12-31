@@ -13,7 +13,9 @@ import { IdentitiesSection, SessionsSection } from "@/components/settings/sessio
 import { Alert } from "@/components/ui/alert";
 import { ProfileForm } from "@/components/settings/profile-form";
 import { EmailSection, OwnEvents, PlatformAdminOffer, RecoverySection } from "@/components/settings/account-security";
+import { KeysSection } from "@/components/settings/keys-section";
 import type { AccountSecurity, OwnEvent } from "@/lib/account";
+import type { Keys } from "@/lib/keys";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/app/settings">): Promise<Metadata> {
   const { locale } = await params;
@@ -28,15 +30,17 @@ export default async function SettingsPage({ params }: PageProps<"/[locale]/app/
   const t = await getTranslations("Settings");
   const session = await getSession(locale);
   if (!session) return null; // layout already redirects
-  const [prefs, sessions, identities, security, events] = await Promise.all([
+  const [prefs, sessions, identities, security, events, keys] = await Promise.all([
     load<NotificationPreference[]>("/notifications/preferences", locale),
     load<MySession[]>("/users/me/sessions", locale),
     load<MyIdentity[]>("/users/me/identities", locale),
     load<AccountSecurity>("/users/me/security", locale),
     load<OwnEvent[]>("/users/me/security/events?limit=20", locale),
+    load<Keys>("/users/me/keys", locale),
   ]);
   const hasPassword = session.user.has_password;
   const tn = await getTranslations("Notifications");
+  const tk = await getTranslations("Keys");
   const te = await getTranslations("EmailChange");
   const tp = await getTranslations("PlatformAdmins");
   const offer = security.ok ? security.data.platform_admin_offer : null;
@@ -46,6 +50,11 @@ export default async function SettingsPage({ params }: PageProps<"/[locale]/app/
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6">
       <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
+      {session.key_required ? (
+        <Alert variant="warning" data-testid="key-required">
+          {tk(keys.ok && keys.data.keys.length > 0 ? "requiredSignIn" : "required")}
+        </Alert>
+      ) : null}
       {offer ? (
         <Card id="platform-admin">
           <CardHeader>
@@ -99,6 +108,20 @@ export default async function SettingsPage({ params }: PageProps<"/[locale]/app/
           </div>
         </CardContent>
       </Card>
+      {session.user.mfa_enabled ? (
+        <Card id="keys">
+          <CardHeader>
+            <CardTitle>{tk("title")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {keys.ok ? (
+              <KeysSection state={keys.data} hasPassword={hasPassword} recovered={security.ok && security.data.recovery_sign_in} />
+            ) : (
+              <Alert variant="error">{t("securityError")}</Alert>
+            )}
+          </CardContent>
+        </Card>
+      ) : null}
       <Card id="sessions">
         <CardHeader>
           <CardTitle>{t("sessions")}</CardTitle>

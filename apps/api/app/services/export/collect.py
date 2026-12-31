@@ -1070,6 +1070,7 @@ PREFIXES_LEFT_OUT: dict[str, str] = {
 ROUTES_LEFT_OUT: dict[str, str] = {
     "/users/me": PERSONAL,
     "/users/me/security": PERSONAL,
+    "/users/me/keys": PERSONAL,
     "/users/me/security/events": PERSONAL,
     "/users/me/identities": PERSONAL,
     "/users/me/sessions": PERSONAL,
@@ -1177,6 +1178,8 @@ TABLES_LEFT_OUT: dict[str, str] = {
     "email_suppressions": PERSONAL,
     "feed_sync_runs": TECHNICAL,
     "mfa_recovery_codes": SECRET,
+    "user_key_challenges": SECRET,
+    "user_keys": SECRET,
     "notification_preferences": PERSONAL,
     "notifications": PERSONAL,
     "membership_departures": COMPUTED,
