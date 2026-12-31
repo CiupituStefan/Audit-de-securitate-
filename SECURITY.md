@@ -39,7 +39,7 @@ reproduction steps and impact. We aim to acknowledge reports within 3 business d
 | Uploads | Type detected from content (PDF/PNG/JPEG magic bytes, must match extension), ≤ 10 MB (`CA_UPLOAD_MAX_BYTES`), PDFs with JavaScript/launch actions/embedded files rejected, sanitised filenames, server-generated storage keys, SHA-256 recorded, downloads as `attachment` with `CSP: sandbox` | `services/uploads.py`, `services/storage.py` | ✅ |
 | Declared vs verified data | Asset `source` derived from the creator's side, never from input; only provider auditors record verification (who/when/how); technical edits reset it | `routes/assets.py` | ✅ |
 | **Antivirus (S03)** | Upload → encrypted quarantine → ClamAV (clamd INSTREAM). Only an `OK` verdict makes a file `clean`; infected files are deleted (signature/engine/date kept); any scan error keeps the file quarantined and retried. Download, authorization approval and IP attestation require `clean` | `services/antivirus.py`, `services/documents.py` | ✅ fake + real ClamAV |
-| **Storage encryption (S03)** | AES-256-GCM envelope encryption per object with `CA_STORAGE_ENCRYPTION_KEY` (rotation via key ids), storage key bound as AAD; optional SSE-S3/KMS | `services/storage.py` | ✅ |
+| **Storage encryption (S03)** | AES-256-GCM envelope encryption per object with `CA_STORAGE_ENCRYPTION_KEY` (replaced with `storage-reencrypt`, Sprint 23), storage key bound as AAD; optional SSE-S3/KMS | `services/storage.py` | ✅ |
 | **Storage tenant separation (S03)** | Keys `org/<org_id>/…` generated server-side; any access outside the caller's prefix refused | `services/storage.py` | ✅ incl. SeaweedFS |
 | **Integrity (S03)** | SHA-256 verified on every read; mismatch → 409 + audit event | `services/storage.py`, `routes/audit_authorizations.py` | ✅ |
 | **Retention (S03)** | Per-document `retain_until`; early deletion refused; optional S3 Object Lock (COMPLIANCE); daily purge after retention; policy, legal hold and disposal lists since Sprint 12 | `services/lifecycle.py` | ✅ |
@@ -109,8 +109,8 @@ members of the audit's provider organisation.
 
 - The Content-Security-Policy of the pages allows inline styles (Sprint 15). They cannot
   run code, but injected markup could change how a page looks.
-- KMS integration is not implemented. The storage key supports rotation via key ids but has
-  no automatic re-encryption job.
+- KMS integration is not implemented. A new key for the stored files is a command on the server
+  (Sprint 23), not something that happens by itself.
 - Antivirus coverage is limited to ClamAV signatures; no sandbox/detonation, no second
   engine. Archives nested in PDFs are scanned only as far as clamd unpacks them.
 - DNS verification trusts the configured resolvers (DNSSEC is not validated by the app);
@@ -1246,3 +1246,21 @@ PASS.
   fingerprint or face reaches the platform, and the make of the device is not asked for.
 - **Limits.** A key cannot be guessed, so it does not use up the five codes a minute; it counts with the
   other sensitive actions. Attempts without a password count with the sign-ins of the same address.
+
+## Sprint 23 — stored files that stay readable, and a new key for them
+
+- **The key can be replaced for real.** `storage-reencrypt` writes every file again with a new data key
+  under the current key; afterwards the old key opens none of them. Only the command line does it.
+- **No file is lost on the way.** Under the lock of its record each file is read, compared with its
+  SHA-256, written, read back and compared; only then the version of before is removed. One that is
+  damaged, missing or refused is left as it is and counted. Terms and holds of the storage are kept.
+- **A file disposed of does not come back:** disposal waits for whoever is writing it again. The end of a
+  letter's term did not lock its record before; it does now.
+- **Wrong key settings stop the start (R141–R143 repaired)**, in staging and production: a key missing
+  that files still need, another key under a known name, a badly written list. Messages name the key only.
+- **A file that cannot be given says so (R144 repaired):** 409 and a trace in the log, not a server error.
+- **Damage is found while there is still a good backup.** Every file is read at least once in 30 days. If
+  nothing can be read, or the storage does not answer, the check says that and calls no file missing.
+- **What is shown.** Administrators see numbers and names of keys, no file and no client; the organisation
+  sees its own files in its log. No key, sample or content is shown or logged.
+- **Residual risks:** R145–R151. An external key service is not integrated (R1).

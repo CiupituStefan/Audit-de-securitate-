@@ -1337,3 +1337,19 @@ key, where the installation asks for one: only `/auth`, `/users/me` and `/notifi
 
 Audit events: `auth.session_ended`, `auth.key_added`, `.key_removed`, `.key_sign_in`, `.key_copied`,
 `.codes_off`, `.codes_on`; `auth.identity_confirm` has `method`.
+
+## Stored files (Sprint 23)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/admin/stored-files` | platform administrators. `{total, never_checked, late, days, oldest_check_at, last_check_at, keys: [{name, files, current}], problems: [{source, result, count, since}]}`. Numbers and names of keys; no file, no client |
+
+No endpoint encrypts files again or changes a key: that is only on the server's command line
+(`docs/OPERATIONS.md` §43).
+
+**Downloads.** A file that is missing, damaged, refused by the storage or needs a key that is not there
+answers 409 `document.unavailable` on every download, and is recorded in the log with the reason. A storage
+that does not answer gives 503 `server.unavailable`, as for uploads.
+
+Audit events: `file.check` (a problem found by the regular check, or over), `storage.reencrypted`.
+Notification kind: `stored_files_problem`.

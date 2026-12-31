@@ -605,6 +605,25 @@ def test_a_file_without_its_key_and_one_that_is_refused(
     assert row is not None and (row.result, row.key_name) == ("no_key", "k9")
 
 
+def test_the_command_also_says_what_the_regular_check_found(
+    every: Any, db: Session, one_transaction: None, capsys: Any
+) -> None:
+    """Damage further on in a file is not seen in its beginning."""
+    store = get_document_store()
+    keys.register(db, store.keyring)
+    cut = one(db, "technical_evidence")
+    flip(place(cut))
+    assert run_cli("storage-status") == 0
+    assert "regular check" not in capsys.readouterr().out
+    checks.run(db, store)
+    run_cli("storage-status")
+    shown = capsys.readouterr().out
+    assert "problems at the last regular check of whole files: 1" in shown
+    assert cut.storage_key not in shown
+    run_cli("storage-status", "--problems")
+    assert f"damaged {cut.source} {cut.storage_key}" in capsys.readouterr().out
+
+
 def test_every_file_has_its_turn(
     every: Any, db: Session, monkeypatch: pytest.MonkeyPatch, admin: Any
 ) -> None:

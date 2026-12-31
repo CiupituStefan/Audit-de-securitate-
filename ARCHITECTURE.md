@@ -602,3 +602,20 @@ Full description: `docs/sprints/SPRINT_22.md`.
   administrator may enter, and whether a recovery code was used a moment ago.
 - **Wrong answers are counted on the session row**, with it locked: requests sent together do not get
   more than five tries.
+
+## Sprint 23 — stored files that stay readable, and a new key for them
+
+Full description: `docs/sprints/SPRINT_23.md`.
+
+- **One list of what is stored** (`services/stored_files/sources.py`): twelve kinds of files, each with
+  where its place, SHA-256 and organisation are. The regular check, the commands and `backup-verify` all
+  use it. A test compares it with the columns of the database.
+- **The storage knows how to replace an object** (`services/storage.py`, `replace`): write, read back,
+  compare, and put the old one back when it is not right. Versions, terms and holds are handled there, so
+  the rest does not know which storage is used.
+- **One order of locks:** the record of the file first, then the storage. Disposal, purge and
+  re-encryption all hold the record, so none works on what another is changing.
+- **The names of the keys are in the database** (`storage_keys`), each with a fixed text encrypted by it.
+  The start compares them with the settings without reading a single file.
+- **The check is spread over the nights** (`checks.py`): it keeps one row for each file, with the last
+  result only. The history of a problem is in the security log.

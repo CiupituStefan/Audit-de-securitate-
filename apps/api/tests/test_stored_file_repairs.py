@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
 from app.models import (
+    AuditAuthorization,
     AuditEvent,
     AuthorizationDocument,
     DataExportPart,
@@ -203,10 +204,17 @@ def test_every_download_says_so_and_leaves_a_trace(rich: Any, db: Session, damag
         assert row is not None, model
         return row
 
-    doc = one(AuthorizationDocument, AuthorizationDocument.scan_status == "clean")
+    mine = select(AuditAuthorization.id).where(AuditAuthorization.audit_id == aid)
+    doc = one(
+        AuthorizationDocument,
+        AuthorizationDocument.scan_status == "clean",
+        AuthorizationDocument.authorization_id.in_(mine),
+    )
     answer = one(OperationFile, OperationFile.audit_id == aid, OperationFile.scan_status == "clean")
     evidence = one(TechnicalEvidence, TechnicalEvidence.audit_id == aid)
-    report = one(ReportVersion, ReportVersion.artifact_pdf_key.is_not(None))
+    report = one(
+        ReportVersion, ReportVersion.audit_id == aid, ReportVersion.artifact_pdf_key.is_not(None)
+    )
     lib = one(LibraryDocumentVersion, LibraryDocumentVersion.document_id == uuid.UUID(d["id"]))
     part = one(DataExportPart, DataExportPart.export_id == uuid.UUID(export["id"]))
     here = f"/audits/{rich.audit_id}"
@@ -307,7 +315,8 @@ def test_a_store_that_does_not_answer_is_not_a_missing_file(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     e = rich.e
-    lib = db.scalar(select(LibraryDocumentVersion).limit(1))
+    mine = LibraryDocumentVersion.organization_id == e.client.id
+    lib = db.scalar(select(LibraryDocumentVersion).where(mine).limit(1))
     assert lib is not None
 
     def silent(*_: Any, **__: Any) -> bytes:
@@ -321,7 +330,8 @@ def test_a_store_that_does_not_answer_is_not_a_missing_file(
 
 
 def test_missing_evidence_is_not_intact(rich: Any, db: Session) -> None:  # noqa: F811
-    ev = db.scalar(select(TechnicalEvidence).limit(1))
+    mine = TechnicalEvidence.audit_id == uuid.UUID(rich.audit_id)
+    ev = db.scalar(select(TechnicalEvidence).where(mine).limit(1))
     assert ev is not None
     get_document_store().backend.delete(ev.storage_key)
     r = rich.e.lead.post(f"/audits/{rich.audit_id}/technical/evidence/{ev.id}/verify")

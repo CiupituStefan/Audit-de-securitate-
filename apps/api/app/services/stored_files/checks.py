@@ -243,6 +243,7 @@ def _tell(db: Session, out: Run, now: datetime) -> None:
             dedupe_key=f"stored-files:{now.isoformat()}",
             params={"count": out.new_problems, "change": "found"},
             link="/app/admin/stored-files",
+            organization_id=None,  # about the platform: numbers, no organisation
         )
     if out.stopped:
         week = now.isocalendar()
@@ -253,6 +254,7 @@ def _tell(db: Session, out: Run, now: datetime) -> None:
             dedupe_key=f"stored-files-stopped:{week.year}-{week.week}",
             params={"change": out.stopped},
             link="/app/admin/stored-files",
+            organization_id=None,  # about the platform: numbers, no organisation
         )
 
 

@@ -4,6 +4,32 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.23.0] — 2026-12-31 — Sprint 23: stored files that stay readable, and a new key for them
+
+### Added
+- Migration `0029`: the last check of each stored file, and the names of the keys they need. Reversible; no
+  existing row is changed.
+- Commands `storage-status` and `storage-reencrypt`: which key each stored file needs, and moving all of
+  them to the current one while people work.
+- A nightly check compares stored files with their SHA-256; each within `CA_STORED_FILE_CHECK_DAYS` (30).
+- Platform administration, "Stored files", in Romanian and English.
+- In staging and production the application does not start without a key that stored files need.
+- Tests: `test_stored_file_repairs.py`, `test_stored_files.py`, `test_stored_files_s3.py`,
+  `test_stored_files_concurrency.py` (in CI), `test_stored_files_volume.py`, Vitest, E2E
+  `stored-files.spec.ts`.
+
+### Changed
+- `backup-verify` covers every kind of stored file, the validations of signatures included, and tells
+  a missing file from a changed one.
+- The end of a letter's term waits for whoever is working on the file.
+
+### Fixed
+- The steps for a new storage key did not work with our Compose files (R141).
+- Wrong settings for earlier keys were not noticed at start (R142), nor a new key under the name of the
+  old one (R143).
+- A missing or refused file gave a server error and left no trace (R144).
+- `CA_SSO_PROXY_URL` and `CA_SSO_CA_BUNDLE` from `.env` never reached the application under Compose (R145).
+
 ## [0.22.0] — 2026-12-31 — Sprint 22: passkeys and security keys
 
 ### Added

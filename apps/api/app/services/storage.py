@@ -276,7 +276,7 @@ class S3Storage:
             }
         self._put(key, data, protection)
 
-    def _put(self, key: str, data: bytes, protection: dict[str, Any]) -> str | None:
+    def _put(self, key: str, data: bytes, protection: dict[str, Any]) -> Any:
         self._ensure_bucket()
         kwargs: dict[str, Any] = {
             "Bucket": self.bucket,
@@ -292,8 +292,7 @@ class S3Storage:
             kwargs["ServerSideEncryption"] = sse
             if sse == "aws:kms" and self.settings.s3_kms_key_id:
                 kwargs["SSEKMSKeyId"] = self.settings.s3_kms_key_id
-        version: str | None = self.client.put_object(**kwargs, **protection).get("VersionId")
-        return version
+        return self.client.put_object(**kwargs, **protection)
 
     def get(self, key: str) -> bytes:
         return self._get(key)
@@ -352,7 +351,7 @@ class S3Storage:
 
         before = self.get(key)
         protection = self._protection(key)
-        version = self._put(key, data, protection)
+        version: str | None = self._put(key, data, protection).get("VersionId")
         try:
             check(self._get(key, **({"VersionId": version} if version else {})))
         except Exception:

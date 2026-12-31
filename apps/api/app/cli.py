@@ -377,6 +377,11 @@ def storage_keys(
         if list_problems:
             for f in found:
                 print(f"    {f.source} {f.storage_key}")
+    if report.last_check:
+        print(f"  problems at the last regular check of whole files: {len(report.last_check)}")
+        if list_problems:
+            for when, result, source, place in report.last_check:
+                print(f"    {when:%Y-%m-%d} {result} {source} {place}")
     old = report.older
     if old.by_key:
         until = f", the last locked until {old.locked_until:%Y-%m-%d}" if old.locked_until else ""

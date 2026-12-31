@@ -940,7 +940,7 @@ were changed and rights that were given stay as they are then.
 
 ## Changes in revisions `0027` and `0028` (Sprint 22)
 
-Alembic head: **`0028`**.
+Alembic head at that sprint: `0028`.
 
 | Object | Purpose |
 |---|---|
@@ -955,3 +955,20 @@ tables; no other role changed. Record the integrity baseline again after them.
 
 **Downgrade to `0026`** drops the tables and the columns. Codes of the app are then accepted again from
 everybody: nobody is locked out, because the authenticator stays set up while codes are off.
+
+## Changes in revision `0029` (Sprint 23)
+
+Alembic head: **`0029`**.
+
+| Object | Purpose |
+|---|---|
+| `stored_file_checks` | for each stored file: when it was last read, with the key of which name, what was found (`ok`, `missing`, `damaged`, `no_key`, `refused`) and since when there is a problem. By the place of the file; which record it belongs to is in `source` and `row_id`. Rows of files that are gone are deleted by the next check |
+| `storage_keys` | the names of the keys files were stored with, and since when no file needs one. `sample` is a fixed text encrypted with that key: it tells another key under the same name, and is no fingerprint of the key |
+
+No existing row is changed. The runtime and worker roles may read and write both tables, and may not
+delete from `storage_keys`; no other role changed. Record the integrity baseline again after it.
+
+The list of what counts as a stored file is `SOURCES` in `app/services/stored_files/sources.py`. A new
+column with a storage key that is not in it fails `tests/test_stored_files.py`.
+
+**Downgrade to `0028`** drops both tables and the notifications of the new kind. The files stay.

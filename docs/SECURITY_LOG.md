@@ -68,6 +68,13 @@ ended after five wrong answers are events of the person's own account: the perso
 Settings, and the administrators of an organisation under the same rule as other sign-ins. The name a
 person gave a key is not written to the log.
 
+## Stored files (Sprint 23)
+
+When the regular check finds a file missing, damaged or without its key, the organisation it belongs to
+gets an event with the kind and name of the file; another when the problem is over. Nobody gets one for
+every file that is fine. A download refused for that reason is an event too. Platform administrators see
+"files encrypted again" with numbers, and get a notice about problems without names of files or clients.
+
 ## The log as a file
 
 "Prepare a file" on the page. It asks for the password and a new authenticator code or a key, keeps the

@@ -444,6 +444,17 @@ fiecare schimbare. Dacă sunteți singurul administrator, al doilea se creează 
 (`docs/OPERATIONS.md` §41). Platforma poate cere administratorilor un passkey sau o cheie; până
 intrați cu una, se deschid doar setările.
 
+### Fișiere stocate (Administrare, „Fișiere stocate”)
+
+Aici vedeți dacă fișierele platformei sunt încă întregi și cu ce chei sunt criptate. Sunt doar numere,
+fără nume de fișiere sau de clienți. În fiecare noapte, o parte din fișiere este citită și comparată cu
+amprenta ei, astfel încât fiecare să fie verificat cel puțin o dată la 30 de zile (setare).
+
+Un mesaj roșu înseamnă că unele fișiere lipsesc, sunt deteriorate sau au nevoie de o cheie pe care
+aplicația nu o are. Nimic nu se repară automat: cine administrează serverul urmează
+`docs/OPERATIONS.md` §43.4. Sunteți anunțat o singură dată, când apare o problemă nouă. Organizația își
+vede fișierele în jurnalul ei de securitate. Cheia se schimbă doar pe server.
+
 ### Datele mele (Setări, „Datele mele”)
 
 Pentru orice utilizator autentificat cu parola proprie:

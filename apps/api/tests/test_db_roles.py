@@ -15,8 +15,10 @@ to fail.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import secrets
+import uuid
 from collections.abc import Iterator
 from typing import Any
 
@@ -24,7 +26,12 @@ import pytest
 from sqlalchemy import Connection, Engine, create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError
+from sqlalchemy.orm import Session
 
+from app.core.audit_domain import DocumentScanStatus
+from app.core.config import get_settings
+from app.core.library import Classification, DocType
+from app.core.rbac import OrganizationKind
 from app.db.base import Base
 from app.db.roles import (
     APPEND_ONLY,
@@ -35,6 +42,9 @@ from app.db.roles import (
     privilege_problems,
     schema_tables,
 )
+from app.models import LibraryDocument, LibraryDocumentVersion, Organization
+from app.services.storage import DocumentStore, Keyring, LocalStorage, new_key
+from app.services.stored_files import keys, reencrypt
 from tests.conftest import prepare_database, test_role_names
 from tests.test_reports import (  # noqa: F401
     Rep,
@@ -67,7 +77,8 @@ def roles_db() -> Iterator[dict[str, Engine]]:
     maintenance.dispose()
     admin = create_engine(base.set(database=name))
     prepare_database(admin, ROLES)
-    passwords = {r: secrets.token_urlsafe(24) for r in (ROLES.runtime, ROLES.worker)}
+    logins = (ROLES.runtime, ROLES.worker, ROLES.migrator)
+    passwords = {r: secrets.token_urlsafe(24) for r in logins}
     with admin.begin() as conn:
         for role, password in passwords.items():
             literal = conn.scalar(text("SELECT quote_literal(:p)"), {"p": password})
@@ -334,6 +345,69 @@ def test_grants_are_idempotent_and_refuse_unclassified_tables(roles_db: dict[str
         with pytest.raises(RuntimeError, match="unclassified_probe"):
             apply_grants(conn, ROLES)
         trans.rollback()
+
+
+def test_a_new_key_for_stored_files_works_with_the_migrator_login(
+    roles_db: dict[str, Engine], monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    """Sprint 23: the login of the ``migrate`` service has no rights of its own; the command
+    works as the owner of the tables, and the connection does not stay with that role."""
+    settings = get_settings()
+    monkeypatch.setattr(settings, "storage_local_dir", str(tmp_path))
+    monkeypatch.setattr(settings, "db_owner_role", "")
+    org, data = uuid.uuid4(), b"%PDF-1.4 roles"
+    key = new_key(org, "library", "roles")
+    old, new = os.urandom(32), os.urandom(32)
+    DocumentStore(LocalStorage(str(tmp_path)), Keyring("k1", {"k1": old})).put(org, key, data)
+    store = DocumentStore(LocalStorage(str(tmp_path)), Keyring("k2", {"k2": new, "k1": old}))
+    admin, migrator = roles_db["admin"], roles_db[ROLES.migrator]
+    document = uuid.uuid4()
+    with admin.connect() as conn, conn.begin(), Session(conn) as db:
+        db.execute(text(f"SET LOCAL ROLE {ident(ROLES.owner)}"))
+        db.add(Organization(id=org, name="Roles", slug="roles-key", kind=OrganizationKind.CLIENT))
+        db.flush()
+        db.add(
+            LibraryDocument(
+                id=document,
+                organization_id=org,
+                number=1,
+                title="Roles",
+                doc_type=next(iter(DocType)),
+                classification=next(iter(Classification)),
+            )
+        )
+        db.flush()
+        db.add(
+            LibraryDocumentVersion(
+                document_id=document,
+                organization_id=org,
+                number=1,
+                filename="f.pdf",
+                content_type="application/pdf",
+                size_bytes=len(data),
+                sha256=hashlib.sha256(data).hexdigest(),
+                storage_key=key,
+                scan_status=DocumentScanStatus.CLEAN,
+            )
+        )
+        db.flush()
+    # Not deleted afterwards: a version of a document cannot be. The schema is emptied when
+    # this module starts.
+    with pytest.raises(DBAPIError, match=r"permission denied|does not exist"):
+        reencrypt.status(migrator, store)
+    monkeypatch.setattr(settings, "db_owner_role", ROLES.owner)
+    assert reencrypt.status(migrator, store).by_key == {"k1": 1}
+    with pytest.raises(reencrypt.NotStartedError):  # no process was started with it yet
+        reencrypt.reencrypt(migrator, store)
+    with Session(roles_db[ROLES.runtime]) as db:  # what the API does when it starts
+        keys.register(db, store.keyring)
+        db.commit()
+    done = reencrypt.reencrypt(migrator, store)
+    assert done.moved == 1 and done.finished("k2")
+    with migrator.connect() as conn:
+        assert conn.scalar(text("SELECT current_user")) == ROLES.migrator
+    only_new = DocumentStore(LocalStorage(str(tmp_path)), Keyring("k2", {"k2": new}))
+    assert only_new.get(org, key) == data
 
 
 def test_bootstrap_grants_connect_only_to_a_plain_backup_role(

@@ -161,6 +161,11 @@ An open session is not enough any more to take an account over, and five wrong a
 person signs in and confirms with a passkey or a security key, and with two can turn codes off.
 Platform administrators can be made to use one. Closes R132–R135.
 
+### Sprint 23 — Stored files that stay readable, and a new key for them (see docs/sprints/SPRINT_23.md)
+The key of the stored files can be replaced while people work, every file moved, and the old key taken
+out. Every file is compared with its SHA-256 at least once in 30 days, and administrators are told of a
+missing or damaged one. The application does not start without a key that files need. Closes R141–R144.
+
 ### Remaining work (not started unless stated)
 - **Needs an external resource** (cannot be completed in the repository): a real QTSP
   (R24), real Entra ID, Google Workspace and Okta tenants for SSO (R75), an SMTP provider and domain (R32, R36, and R137 with it), real phones and security keys (R139), a second host (R8, R39), the Vault

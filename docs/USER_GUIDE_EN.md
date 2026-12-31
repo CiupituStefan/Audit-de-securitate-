@@ -426,6 +426,17 @@ every change. If you are the only administrator, the second one is created on th
 (`docs/OPERATIONS.md` §41). The platform may ask administrators for a passkey or a key; until you sign
 in with one, only the settings open.
 
+### Stored files (Administration, "Stored files")
+
+Whether the platform's files are still whole, and which keys they are encrypted with. There are only
+numbers: no names of files or clients. Every night a part of the files is read and compared with its
+fingerprint, so that each is checked at least once in 30 days (setting).
+
+A red message means that files are missing, damaged or need a key the application does not have. Nothing is
+repaired by itself: whoever administers the server follows `docs/OPERATIONS.md` §43.4. You are told once,
+when a new problem is found. The organisation sees its own files in its security log. The key is changed
+only on the server.
+
 ### My data (Settings, "My data")
 
 For every user signed in with their own password:

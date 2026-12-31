@@ -16,12 +16,13 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from sqlalchemy import Engine, text
+from sqlalchemy import Engine, select, text
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.db.base import utcnow
 from app.db.roles import ident, roles_from_settings
+from app.models import StoredFileCheck
 from app.services.audit import record_event
 from app.services.storage import (
     DocumentStore,
@@ -71,6 +72,8 @@ class Report:
     wrong: set[str] = field(default_factory=set)
     damaged_under: Counter[str] = field(default_factory=Counter)
     older: Older = field(default_factory=Older)
+    # What the regular check, which reads whole files, found last: when, result, kind, place.
+    last_check: list[tuple[datetime, str, str, str]] = field(default_factory=list)
 
     def problem(self, kind: str, file: StoredFile) -> None:
         self.problems.setdefault(kind, []).append(file)
@@ -148,6 +151,14 @@ def status(engine: Engine, store: DocumentStore) -> Report:
             out.older.add(store.backend.with_lock(version), name)
         if not out.problems.get("refused"):
             keys.settle(db, store.keyring, needed=set(out.by_key), wrong=out.wrong)
+        out.last_check = [
+            (c.checked_at, c.result, c.source, c.storage_key)
+            for c in db.scalars(
+                select(StoredFileCheck)
+                .where(StoredFileCheck.result != "ok")
+                .order_by(StoredFileCheck.source, StoredFileCheck.storage_key)
+            )
+        ]
         db.commit()
     return out
 

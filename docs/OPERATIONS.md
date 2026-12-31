@@ -89,11 +89,9 @@ the official image) and alert when the worker logs repeated scan errors.
 
 ### Key rotation
 
-1. Generate a new key: `python -c "import base64,os;print(base64.urlsafe_b64encode(os.urandom(32)).decode())"`.
-2. Set `CA_STORAGE_PREVIOUS_KEYS` to a JSON object with the old key under its id, e.g.
-   `{"k1": "<old key>"}`, set the new key in `CA_STORAGE_ENCRYPTION_KEY` and a new
-   `CA_STORAGE_ENCRYPTION_KEY_ID` (e.g. `k2`). New objects use `k2`; old ones still decrypt.
-3. Keep previous keys until every object written with them has passed its retention.
+Since Sprint 23 every stored file can be moved to a new key, and the earlier key taken out: the steps
+are in section 43. Until then this place said that earlier files stay on the old key, and the steps did
+not work with our own Compose files (R141).
 
 ### Least-privilege IAM policy (AWS S3; adapt for other providers)
 
@@ -111,9 +109,13 @@ default) or change bucket policies.
       "Action": [
         "s3:PutObject",
         "s3:GetObject",
+        "s3:GetObjectVersion",
         "s3:DeleteObject",
         "s3:DeleteObjectVersion",
-        "s3:PutObjectRetention"
+        "s3:PutObjectRetention",
+        "s3:GetObjectRetention",
+        "s3:GetObjectLegalHold",
+        "s3:PutObjectLegalHold"
       ],
       "Resource": "arn:aws:s3:::cyberaudit-documents/org/*"
     },
@@ -136,6 +138,9 @@ default) or change bucket policies.
 
 The version permissions (Sprint 12) are needed to delete a file for good on a versioned
 bucket. Without them nothing is lost, but no file can be disposed of (section 32).
+`GetObjectVersion`, `GetObjectRetention`, `GetObjectLegalHold` and `PutObjectLegalHold` (Sprint 23) are
+needed by `storage-status` and `storage-reencrypt` (section 43): a file written again keeps its term and
+its hold. They can be given only for the time of the change.
 
 Create the bucket out of band with: Block Public Access (all four settings), default
 encryption (SSE-KMS recommended), versioning, and — if you enable
@@ -593,8 +598,8 @@ docker compose -f infra/pilot/compose.yml up -d
   from the files), then restart api, worker, beat. The backup role's password is
   changed by the administrator (`ALTER ROLE cyberaudit_backup PASSWORD ...`) and both
   files (`db_backup_password`, `db_backup_password_job`) updated.
-* **Field encryption key / storage encryption key:** keyrings, see §3 "Key rotation"
-  — add the new key, make it active, keep the old one until re-encryption is complete.
+* **Field encryption key:** section 35. **Storage encryption key:** section 43. In both, the new key is
+  added, made current, and the old one kept until everything was encrypted again.
 * **Technical keys (task signing, agent CA):** §6.
 * **Edge certificate:** re-issue before day 30 (`init-secrets.sh` block "Private pilot
   CA"), `docker compose up -d --force-recreate edge`.
@@ -2483,3 +2488,130 @@ with Touch ID, an iPhone, an Android phone, a USB security key, a password manag
 5. Close the browser's window instead of answering: the page says that the key did not answer, and can
    be tried again.
 6. Remove it in Settings and try to sign in: refused.
+
+## 43. Sprint 23 — a new key for the stored files, and their regular check
+
+**Migration.** Revision `0029` adds two tables; no existing row changes. Deploy order, unchanged: backup;
+`alembic upgrade head` (migrator role); `python -m app.cli db-grants`; `db-integrity-baseline`; start the
+API, the worker and beat, then the web. Rollback: `alembic downgrade 0028`; the files stay as they are and
+the version before opens them with the same settings.
+
+**After the upgrade, once:** run `storage-status` (below). The refusal to start knows only the keys seen
+since the first start with this version; a key that was already missing at the upgrade is found by this
+command and by the nightly check, not by the start.
+
+| Setting | Meaning |
+|---|---|
+| `CA_STORAGE_ENCRYPTION_KEY` | the current key: new files use it |
+| `CA_STORAGE_ENCRYPTION_KEY_ID` | its name (`k1`). **A new key needs a new name** |
+| `CA_STORAGE_PREVIOUS_KEYS` | earlier keys, `{"k1": "<key>"}`, while files still need them |
+| `CA_STORED_FILE_CHECK_DAYS` | every file is read and compared within so many days (30; from 3 to 365) |
+
+In staging and production the application does not start when these are wrong: badly written, too short,
+repeated, a name used twice, another key under a known name, or a key missing that files still need. The
+message gives the name of the key, never the key.
+
+### 43.1 Replacing the key (planned)
+
+Before: a **verified** backup, and the current key kept where the backups can be restored from. Enough
+space: on a bucket with versions every file is there twice for a moment, and those under Object Lock stay
+twice until their date.
+
+1. **See where you are.** It changes no file. It must end with "OK":
+
+```bash
+docker compose run --rm migrate python -m app.cli storage-status
+```
+
+   With files that are `missing` or `damaged`, first see §43.4. With `no_key`, find that key first.
+2. **Generate the new key** and store it with the other secrets. Never put it in a ticket or a chat.
+
+```bash
+python -c "import base64,os;print(base64.urlsafe_b64encode(os.urandom(32)).decode())"
+```
+
+3. **Switch.** Set the new key, a **new name** (`k2`) and `CA_STORAGE_PREVIOUS_KEYS={"k1": "<old key>"}`.
+   Stop the API, the worker and beat, and start them **all** with these settings. A process left with the
+   old ones cannot open what the others write.
+4. **Encrypt the files again.** People keep working. It can be stopped (Ctrl+C) and started again at any
+   time; what was done is not done twice:
+
+```bash
+docker compose run --rm migrate python -m app.cli storage-reencrypt
+```
+
+   It refuses to begin while the application was never started with the new key.
+5. **Check** with `storage-status`: "OK: no stored file needs a key other than k2" and exit code 0.
+   Otherwise the earlier key must stay.
+6. **Take the old key out:** empty `CA_STORAGE_PREVIOUS_KEYS` and restart. Keep the old key, apart from the
+   running system, as long as you keep backups made before step 4: restoring one of them needs it.
+
+**Going back** before step 6: exchange the two keys and their names, restart, repeat steps 4 and 5.
+
+**How long.** Measured locally with 2 000 files of 64 KB: 11 seconds on a disk; about 80 to 95 seconds on
+SeaweedFS with versions, on the same machine. Over a network it depends on the distance to the storage and
+on the size of the files: every file is read, written and read back. Try `storage-status` first.
+
+**What the output says**
+
+| Line | Meaning |
+|---|---|
+| `key k1: 12` | so many files still need it |
+| `missing`, `damaged`, `no_key`, `refused` | files that were left exactly as they are; `--problems` lists their places |
+| `versions of before still in the bucket` | locked by the storage until the date shown, or under its legal hold; whoever has the old key and access to the bucket can read them until then. Run the command again after that date |
+| `PROBLEM: do not remove the earlier keys yet` | exit 1 |
+| exit 2 | the storage did not answer; nothing was lost, run it again |
+
+A damaged file keeps "needing" its key, so that nobody throws the key away before looking. When it is sure
+that it cannot be repaired, `storage-reencrypt --leave-damaged` no longer counts it.
+
+**Storage without versions.** The new object takes the place of the old one. If it cannot be read back, the
+old content is put back from memory; a power cut in that moment can still cost that one file. That is why
+the backup comes first, and why a bucket with versions is recommended.
+
+### 43.2 The key has leaked
+
+Do 43.1 at once. Files are encrypted again as a whole, with new data keys, so what the old key gives is
+worth nothing for them. What a new key does not repair:
+
+1. **Whoever had the old key and a copy of the files has read them.** Find out who could reach the bucket
+   and its backups: the key alone opens nothing.
+2. **The versions that stay locked** (43.1) and **old backups** still open with the old key: restrict them,
+   and delete them when retention allows.
+3. Change the credentials of the storage (`CA_S3_ACCESS_KEY`, `CA_S3_SECRET_KEY`) if they were kept in the
+   same place.
+4. Record the incident; decide with a qualified person whether clients or authorities must be told. The log
+   has `storage.reencrypted` with the counts and the time.
+
+### 43.3 The regular check
+
+Every night at 01:19 (UTC) the worker reads a part of the files: those with a problem, those never looked
+at, then the longest ago. **Administration, "Stored files"** shows the numbers. After an upgrade with
+many files, all have their first turn within the days of the setting.
+
+Platform administrators are told once for new problems, in the application (and by e-mail for those who
+chose it). The organisation sees each of its files in its security log, and also when the problem is over.
+
+- **"The storage does not answer", "could not read anything".** The check stops and marks no file as
+  missing: a wrong address, an empty disk or a lost permission is not the loss of every file.
+- **"Not checked for more than 30 days".** The worker or beat does not run, or cannot keep up.
+
+### 43.4 A file is missing or damaged
+
+The platform repairs and deletes nothing by itself.
+
+1. `storage-status --problems` lists the places in the storage: what it sees itself in the beginning of
+   each file, and what the regular check found in whole files. The security log of the organisation says
+   which file it is.
+2. On a bucket with versions, look for the version of before. Otherwise restore the backup **somewhere
+   else** and take that one object from it, with the same name.
+3. Put it in its place. The next regular check compares the content with the SHA-256 in the database;
+   files with a problem come first. To have it now:
+
+```bash
+docker compose exec worker celery -A app.worker.celery_app call app.worker.stored_files_check
+```
+
+4. If it was encrypted with an earlier key, add that key to `CA_STORAGE_PREVIOUS_KEYS` first, then 43.1
+   from step 3.
+5. If there is no good copy, tell whoever the file belongs to. Its SHA-256 and history stay.
