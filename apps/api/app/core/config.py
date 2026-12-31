@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import base64
 import binascii
+import json
+import re
 from functools import lru_cache
-from typing import Literal
+from typing import Any, Literal
 
 from cryptography.fernet import Fernet
 from pydantic import Field, SecretStr, model_validator
@@ -19,6 +21,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 Environment = Literal["development", "test", "staging", "production"]
 
 _DEV_PLACEHOLDER = "dev-insecure-change-me"
+_KEY_NAME = r"[A-Za-z0-9_-]{1,32}"  # of the keys of the stored files
+
+
+class _Pairs(list[tuple[str, Any]]):
+    """A JSON object as it was written, names given twice included."""
 
 
 class Settings(BaseSettings):
@@ -138,7 +145,7 @@ class Settings(BaseSettings):
     # 32-byte value supplied by the environment / secret manager; previous keys stay
     # available for decryption during rotation (JSON object {"key_id": "base64key"}).
     storage_encryption_key: SecretStr = SecretStr(_DEV_PLACEHOLDER)
-    storage_encryption_key_id: str = Field(default="k1", pattern=r"^[A-Za-z0-9_-]{1,32}$")
+    storage_encryption_key_id: str = Field(default="k1", pattern=f"^{_KEY_NAME}$")
     storage_previous_keys: SecretStr | None = None
     # The application never creates buckets in production (least privilege); enable
     # only for local SeaweedFS / tests.
@@ -369,6 +376,7 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def _enforce_secure_defaults(self) -> Settings:
         self._check_test_only_switches()
+        self.storage_previous_key_map()
         if self.key_provider != "local":
             raise ValueError(f"CA_KEY_PROVIDER={self.key_provider} is not implemented")
         if self.greenbone_enabled:
@@ -386,6 +394,12 @@ class Settings(BaseSettings):
                     "CA_ENCRYPTION_KEY must be a urlsafe base64-encoded 32-byte Fernet key"
                 ) from None
             self._check_previous_keys(key)
+            for name, value in self.storage_previous_key_map().items():
+                if not _is_32_byte_key(value):
+                    raise ValueError(
+                        f"CA_STORAGE_PREVIOUS_KEYS: the key named {name} must be a urlsafe "
+                        "base64-encoded 32-byte key"
+                    )
             if not self.cookie_secure:
                 raise ValueError("CA_COOKIE_SECURE must be true in staging/production")
             storage_key = self.storage_encryption_key.get_secret_value()
@@ -434,6 +448,33 @@ class Settings(BaseSettings):
     def encryption_previous_key_list(self) -> list[str]:
         raw = self.encryption_previous_keys
         return [k.strip() for k in raw.get_secret_value().split(",") if k.strip()] if raw else []
+
+    def storage_previous_key_map(self) -> dict[str, str]:
+        """The earlier keys of the stored files by name. A mistake here would leave files
+        that no longer open, so it stops the start (Sprint 23); no value is repeated."""
+        raw = self.storage_previous_keys.get_secret_value() if self.storage_previous_keys else ""
+        if not raw.strip():
+            return {}
+        name = "CA_STORAGE_PREVIOUS_KEYS"
+        try:
+            pairs = json.loads(raw, object_pairs_hook=_Pairs)
+        except ValueError:
+            pairs = None
+        if not isinstance(pairs, _Pairs) or not all(isinstance(v, str) for _, v in pairs):
+            raise ValueError(f'{name} must be a JSON object: {{"<name>": "<key>"}}')
+        keys: dict[str, str] = {}
+        for kid, value in pairs:
+            if not re.fullmatch(_KEY_NAME, kid):
+                raise ValueError(f"{name}: a name has 1 to 32 letters, digits, - or _")
+            if kid == self.storage_encryption_key_id:
+                raise ValueError(
+                    f"{name} repeats the name {kid}: give the new key a name of its own in "
+                    "CA_STORAGE_ENCRYPTION_KEY_ID"
+                )
+            if kid in keys:
+                raise ValueError(f"{name} gives the name {kid} twice")
+            keys[kid] = value
+        return keys
 
     def _check_previous_keys(self, current: str) -> None:
         for previous in self.encryption_previous_key_list:

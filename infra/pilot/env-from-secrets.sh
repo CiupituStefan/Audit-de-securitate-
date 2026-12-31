@@ -11,6 +11,10 @@ export CA_DATABASE_URL="postgresql+psycopg://cyberaudit_${role}:$(s "db_${role}_
 export CA_REDIS_URL="redis://:$(s redis_password_app)@redis:6379/0"
 export CA_ENCRYPTION_KEY="$(s ca_encryption_key)"
 export CA_STORAGE_ENCRYPTION_KEY="$(s ca_storage_encryption_key)"
+# Earlier keys of the stored files, only while files still need them (OPERATIONS.md §43).
+if [ -f /run/secrets/ca_storage_previous_keys ]; then
+  export CA_STORAGE_PREVIOUS_KEYS="$(s ca_storage_previous_keys)"
+fi
 export CA_S3_ACCESS_KEY="$(s s3_access_key)" CA_S3_SECRET_KEY="$(s s3_secret_key)"
 export CA_TASK_SIGNING_KEY="$(s task_signing_key)"
 export CA_AGENT_CA_KEY="$(cat /run/secrets/agent_ca_key)"

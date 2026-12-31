@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -118,6 +119,18 @@ def install_error_handlers(app: FastAPI) -> None:
             request.url.path,
             type(exc.orig).__name__ if exc.orig is not None else type(exc).__name__,
         )
+        return JSONResponse(
+            _body("server.unavailable"),
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            headers={"Retry-After": "5"},
+        )
+
+    # Sprint 23: the store of the files does not answer. Nothing is known about the file.
+    @app.exception_handler(ClientError)
+    @app.exception_handler(BotoCoreError)
+    async def _storage_unavailable(request: Request, exc: Exception) -> JSONResponse:
+        code = getattr(exc, "response", {}).get("Error", {}).get("Code", type(exc).__name__)
+        logger.error("Storage unavailable on %s %s: %s", request.method, request.url.path, code)
         return JSONResponse(
             _body("server.unavailable"),
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

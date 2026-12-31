@@ -937,7 +937,6 @@ def answer_file_from_library(
     audit, copied through the same quarantine and scan, origin recorded)."""
     from app.services.library import engagement as lib_eng
     from app.services.library import files as lib_files
-    from app.services.storage import StorageAccessDeniedError, StorageError
     from app.services.uploads import ValidatedUpload
 
     access = load_audit_access(db, auth, audit_id)
@@ -947,10 +946,14 @@ def answer_file_from_library(
     q = _load(db, access, questionnaire_id, lock=True)
     answer = eng.prepare_file_answer(db, q, auth.user.id, question_key[:40])
     doc, v, share = lib_eng.share_for_reuse(db, access, body.library_version_id, "questionnaire")
-    try:
-        data = lib_files.read(v)
-    except (StorageAccessDeniedError, StorageError):
-        raise AppError("document.unavailable", status.HTTP_409_CONFLICT) from None
+    data = lib_files.read(
+        db,
+        v,
+        actor=auth.user,
+        organization_id=access.acting_organization_id,
+        ctx=ctx,
+        audit_id=access.audit.id,
+    )
     upload = ValidatedUpload(
         filename=v.filename, content_type=v.content_type, data=data, sha256=v.sha256
     )

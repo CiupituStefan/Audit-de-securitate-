@@ -27,7 +27,7 @@ from app.models import (
     ReportVersion,
     VulnerabilityDocument,
 )
-from app.services.storage import DocumentStore, StorageIntegrityError
+from app.services.storage import DocumentStore, StorageIntegrityError, StorageMissingError
 
 MAX_NAME = 120
 _RESERVED = re.compile(r"^(con|prn|aux|nul|com\d|lpt\d)(\.|$)", re.IGNORECASE)
@@ -220,14 +220,6 @@ def _queries(org: uuid.UUID) -> dict[str, tuple[Any, Any]]:
     }
 
 
-def _absent(exc: Exception) -> bool:
-    """The store answered that there is no such object (not: the store is down)."""
-    if isinstance(exc, FileNotFoundError):
-        return True
-    code = getattr(exc, "response", {}).get("Error", {}).get("Code", "")
-    return code in ("NoSuchKey", "404", "NotFound")
-
-
 def content(store: DocumentStore, organization_id: uuid.UUID, ref: FileRef) -> bytes | None:
     """The file, checked against the recorded sum; ``None`` when it cannot be given
     (``ref.status`` says why). A store that does not answer is an error, not a missing
@@ -241,9 +233,7 @@ def content(store: DocumentStore, organization_id: uuid.UUID, ref: FileRef) -> b
     except StorageIntegrityError:
         ref.status = FileStatus.ALTERED
         return None
-    except Exception as exc:
-        if not _absent(exc):
-            raise
+    except StorageMissingError:
         ref.status = FileStatus.MISSING
         return None
     ref.size = len(data)

@@ -80,7 +80,6 @@ from app.services.library import engagement as eng
 from app.services.library import files as lib_files
 from app.services.operations.common import idempotency_key
 from app.services.risks import register as reg_svc
-from app.services.storage import StorageAccessDeniedError, StorageError
 from app.services.uploads import read_validated_upload
 
 library_router = APIRouter(tags=["library"], dependencies=[WriteLimit])
@@ -298,17 +297,13 @@ def _download(data: bytes, filename: str, content_type: str) -> Response:
     )
 
 
-def _read_clean(v: LibraryDocumentVersion) -> bytes:
+def _must_be_clean(v: LibraryDocumentVersion) -> None:
     if v.scan_status == DocumentScanStatus.INFECTED:
         raise AppError("document.infected", status.HTTP_410_GONE)
     if v.purged_at is not None:
         raise AppError("document.disposed", status.HTTP_410_GONE)
     if v.scan_status != DocumentScanStatus.CLEAN:
         raise AppError("document.scan_pending", status.HTTP_409_CONFLICT)
-    try:
-        return lib_files.read(v)
-    except (StorageAccessDeniedError, StorageError):
-        raise AppError("document.unavailable", status.HTTP_409_CONFLICT) from None
 
 
 # ---------------------------------------------------------------------------
@@ -530,7 +525,7 @@ def download_version(
     if v is None:
         raise not_found()
     try:
-        data = _read_clean(v)
+        _must_be_clean(v)
     except AppError:
         _org_log(
             db,
@@ -545,6 +540,7 @@ def download_version(
         )
         db.commit()
         raise
+    data = lib_files.read(db, v, actor=auth.user, organization_id=doc.organization_id, ctx=ctx)
     _org_log(
         db, auth, ctx, doc.organization_id, "library.download", "library_document_version", v.id
     )
@@ -867,7 +863,15 @@ def download_shared(
         _log(db, access, ctx, "library.audit_download", "library_share", s.id, details, "denied")
         db.commit()
         raise AppError("library.download_restricted", status.HTTP_403_FORBIDDEN)
-    data = _read_clean(v)
+    _must_be_clean(v)
+    data = lib_files.read(
+        db,
+        v,
+        actor=auth.user,
+        organization_id=access.acting_organization_id,
+        ctx=ctx,
+        audit_id=access.audit.id,
+    )
     _log(db, access, ctx, "library.audit_download", "library_share", s.id, details)
     db.commit()
     return _download(data, v.filename, v.content_type)

@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import json
 import logging
 import os
 import struct
@@ -55,6 +54,14 @@ class StorageAccessDeniedError(StorageError):
 
 class StorageIntegrityError(StorageError):
     pass
+
+
+class StorageMissingError(StorageError):
+    """The store answered that there is no such object."""
+
+
+class StorageRefusedError(StorageError):
+    """The store answered and refused to give the object."""
 
 
 class RetentionActiveError(StorageError):
@@ -102,7 +109,13 @@ class LocalStorage:
         os.chmod(path, 0o600)
 
     def get(self, key: str) -> bytes:
-        return self._path(key).read_bytes()
+        path = self._path(key)
+        try:
+            return path.read_bytes()
+        except FileNotFoundError:
+            raise StorageMissingError("no such object") from None
+        except PermissionError:
+            raise StorageRefusedError("the store refused the object") from None
 
     def delete(self, key: str) -> None:
         self._path(key).unlink(missing_ok=True)
@@ -112,6 +125,17 @@ class LocalStorage:
 
     def exists(self, key: str) -> bool:
         return self._path(key).is_file()
+
+
+def _about_the_object(exc: Any) -> None:
+    """Raise when the answer is about this object: it is not there, or it is refused. Any
+    other error (no connection, wrong credentials, no bucket) says nothing about the file and
+    stays as it is: nobody may conclude from it that a file is missing (Sprint 23)."""
+    code = str(exc.response.get("Error", {}).get("Code", ""))
+    if code in ("NoSuchKey", "NotFound", "404"):
+        raise StorageMissingError("no such object") from exc
+    if code in ("AccessDenied", "Forbidden", "403", "InvalidObjectState"):
+        raise StorageRefusedError("the store refused the object") from exc
 
 
 class S3Storage:
@@ -192,7 +216,13 @@ class S3Storage:
         self.client.put_object(**kwargs)
 
     def get(self, key: str) -> bytes:
-        obj = self.client.get_object(Bucket=self.bucket, Key=key)
+        from botocore.exceptions import ClientError
+
+        try:
+            obj = self.client.get_object(Bucket=self.bucket, Key=key)
+        except ClientError as exc:
+            _about_the_object(exc)
+            raise
         body: bytes = obj["Body"].read()
         return body
 
@@ -288,10 +318,11 @@ class Keyring:
                 settings.storage_encryption_key.get_secret_value() or _DEV_PLACEHOLDER
             )
         }
-        if settings.storage_previous_keys:
-            previous = json.loads(settings.storage_previous_keys.get_secret_value())
-            for kid, raw in previous.items():
-                keys.setdefault(str(kid), _decode_key(str(raw)))
+        try:
+            previous = settings.storage_previous_key_map()
+        except ValueError as exc:
+            raise StorageError(str(exc)) from None
+        keys |= {kid: _decode_key(raw) for kid, raw in previous.items()}
         return cls(settings.storage_encryption_key_id, keys)
 
     def encrypt(self, plaintext: bytes, aad: bytes) -> bytes:

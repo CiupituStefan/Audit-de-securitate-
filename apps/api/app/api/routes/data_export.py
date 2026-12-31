@@ -36,6 +36,7 @@ from app.services import audits as audit_svc
 from app.services import offboarding, stepup
 from app.services.audit import record_event
 from app.services.export import jobs
+from app.services.storage import StorageError
 
 router = APIRouter(
     prefix="/organizations/{org_id}/data-export", tags=["data export"], dependencies=[WriteLimit]
@@ -189,6 +190,19 @@ def download(export_id: uuid.UUID, number: int, tenant: Exporter, db: DB, ctx: C
         _record(db, tenant, ctx, "downloaded", export.id, "denied", part=number, error=exc.code)
         db.commit()
         raise
+    except StorageError as exc:
+        _record(
+            db,
+            tenant,
+            ctx,
+            "downloaded",
+            export.id,
+            "failure",
+            part=number,
+            error=type(exc).__name__,
+        )
+        db.commit()
+        raise AppError("document.unavailable", status.HTTP_409_CONFLICT) from None
     _record(db, tenant, ctx, "downloaded", export.id, part=number, sha256=digest)
     name = f"{tenant.organization.slug}-{export.snapshot_at:%Y-%m-%d}-{number}.zip"
     db.commit()

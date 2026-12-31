@@ -17,12 +17,14 @@ import logging
 import uuid
 from datetime import timedelta
 
+from fastapi import status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.audit_domain import DocumentScanStatus, NotificationKind
 from app.core.config import get_settings
 from app.core.context import RequestContext
+from app.core.errors import AppError
 from app.core.library import label
 from app.db.base import utcnow
 from app.models import LibraryDocument, LibraryDocumentVersion, User
@@ -185,8 +187,37 @@ def pending(db: Session, limit: int = 100) -> list[uuid.UUID]:
     )
 
 
-def read(version: LibraryDocumentVersion) -> bytes:
-    """Content of a CLEAN version, integrity checked (raises StorageError)."""
-    return get_document_store().get(
-        version.organization_id, version.storage_key, sha256=version.sha256
-    )
+def read(
+    db: Session,
+    version: LibraryDocumentVersion,
+    *,
+    actor: User,
+    organization_id: uuid.UUID | None,
+    ctx: RequestContext | None,
+    audit_id: uuid.UUID | None = None,
+) -> bytes:
+    """Content of a CLEAN version, integrity checked. When it cannot be given, whatever the
+    request had begun is undone and the failure is recorded for ``organization_id``, the
+    organisation the person acts for."""
+    try:
+        return get_document_store().get(
+            version.organization_id, version.storage_key, sha256=version.sha256
+        )
+    except StorageError as exc:
+        version_id, actor_id, email = version.id, actor.id, actor.email
+        db.rollback()
+        record_event(
+            db,
+            action="document.integrity_failure",
+            outcome="failure",
+            ctx=ctx,
+            actor_user_id=actor_id,
+            actor_email=email,
+            organization_id=organization_id,
+            target_type="library_document_version",
+            target_id=version_id,
+            details={"error": type(exc).__name__}
+            | ({"audit_id": str(audit_id)} if audit_id else {}),
+            commit=True,
+        )
+        raise AppError("document.unavailable", status.HTTP_409_CONFLICT) from None

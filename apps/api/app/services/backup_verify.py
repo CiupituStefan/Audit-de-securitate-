@@ -20,7 +20,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.services.storage import DocumentStore, StorageError
+from app.services.storage import DocumentStore, StorageError, StorageMissingError
 
 # (label, query returning key, sha256, protected). "protected" objects (signed,
 # published, approved artefacts) must exist: a missing one is a failure, not a warning.
@@ -133,14 +133,8 @@ def verify(db: Session, store: DocumentStore, *, expected_revision: str | None) 
             res.checked += 1
             try:
                 data = store.get(_org(key), key)
-            except FileNotFoundError:
+            except StorageMissingError:
                 data = None
-            except StorageError as exc:
-                if "not found" in str(exc).lower() or "nosuchkey" in str(exc).lower():
-                    data = None
-                else:
-                    res.mismatch.append(f"{key}: {type(exc).__name__}")
-                    continue
             except Exception as exc:  # decryption / backend errors
                 res.mismatch.append(f"{key}: {type(exc).__name__}")
                 continue

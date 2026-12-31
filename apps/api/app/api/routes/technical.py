@@ -89,7 +89,12 @@ from app.services.engagement_access import (
     load_audit_access,
     load_inventory_access,
 )
-from app.services.storage import StorageError, StorageIntegrityError, get_document_store
+from app.services.storage import (
+    StorageError,
+    StorageIntegrityError,
+    StorageMissingError,
+    get_document_store,
+)
 from app.services.technical import agents as agent_svc
 from app.services.technical import findings, orchestrator
 from app.services.technical.findings import RULES
@@ -496,12 +501,25 @@ def download_evidence(
         raise AppError("document.disposed", status.HTTP_410_GONE)
     try:
         data = get_document_store().get(ev.organization_id, ev.storage_key, sha256=ev.sha256)
-    except StorageIntegrityError as exc:
-        raise AppError("technical.evidence_integrity_failed", status.HTTP_409_CONFLICT) from exc
     except StorageError as exc:
+        altered = isinstance(exc, StorageIntegrityError)
+        record_event(
+            db,
+            action="document.integrity_failure",
+            outcome="failure",
+            ctx=ctx,
+            actor_user_id=auth.user.id,
+            actor_email=auth.user.email,
+            organization_id=access.acting_organization_id,
+            target_type="technical_evidence",
+            target_id=ev.id,
+            details={"audit_id": str(access.audit.id), "error": type(exc).__name__},
+            commit=True,
+        )
         raise AppError(
-            "technical.evidence_storage_unavailable", status.HTTP_503_SERVICE_UNAVAILABLE
-        ) from exc
+            "technical.evidence_integrity_failed" if altered else "document.unavailable",
+            status.HTTP_409_CONFLICT,
+        ) from None
     record_event(
         db,
         action="technical.evidence_download",
@@ -538,7 +556,7 @@ def verify_evidence(
     try:
         get_document_store().get(ev.organization_id, ev.storage_key, sha256=ev.sha256)
         intact = True
-    except StorageIntegrityError:
+    except (StorageIntegrityError, StorageMissingError):
         intact = False
     except StorageError as exc:
         raise AppError(

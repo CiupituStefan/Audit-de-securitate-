@@ -26,6 +26,10 @@ x-api-env: &api-env
   CA_S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
   # Sprint 03: documents are encrypted by the application before they reach storage.
   CA_STORAGE_ENCRYPTION_KEY: ${CA_STORAGE_ENCRYPTION_KEY:?set CA_STORAGE_ENCRYPTION_KEY in .env}
+  # Sprint 23: the name of that key, and the earlier keys while files still need them
+  # (docs/OPERATIONS.md §43).
+  CA_STORAGE_ENCRYPTION_KEY_ID: ${CA_STORAGE_ENCRYPTION_KEY_ID:-k1}
+  CA_STORAGE_PREVIOUS_KEYS: ${CA_STORAGE_PREVIOUS_KEYS:-}
   # Local SeaweedFS only: the API may create the bucket. Never enable in production.
   CA_S3_MANAGE_BUCKET: "true"
   # Sprint 03: every upload is scanned by ClamAV (clamd) before it can be used.
@@ -41,6 +45,10 @@ x-api-env: &api-env
   # Sprint 06: report signatures. No qualified provider is integrated (INCOMPLETE);
   # "sandbox" is a test-only signer without legal effect, refused in staging/production.
   CA_REPORT_SIGNATURE_PROVIDER: ${CA_REPORT_SIGNATURE_PROVIDER:-disabled}
+  # Sprint 13: requests to the companies' identity providers (docs/OPERATIONS.md §33).
+  # Passed on since Sprint 23: until then what .env said here was ignored.
+  CA_SSO_PROXY_URL: ${CA_SSO_PROXY_URL:-}
+  CA_SSO_CA_BUNDLE: ${CA_SSO_CA_BUNDLE:-}
 
 services:
   postgres:

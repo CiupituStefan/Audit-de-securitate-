@@ -997,10 +997,14 @@ def answer_request_from_library(
     ):
         raise AppError("request.not_answerable", status.HTTP_409_CONFLICT, status=req.status.value)
     doc, v, share = lib_eng.share_for_reuse(db, access, body.library_version_id, "request")
-    try:
-        data = lib_files.read(v)
-    except (StorageAccessDeniedError, StorageError):
-        raise AppError("document.unavailable", status.HTTP_409_CONFLICT) from None
+    data = lib_files.read(
+        db,
+        v,
+        actor=auth.user,
+        organization_id=access.acting_organization_id,
+        ctx=ctx,
+        audit_id=access.audit.id,
+    )
     upload = ValidatedUpload(
         filename=v.filename, content_type=v.content_type, data=data, sha256=v.sha256
     )

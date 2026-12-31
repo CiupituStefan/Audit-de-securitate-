@@ -63,6 +63,8 @@ x-app: &app
     CA_APP_BASE_URL: https://localhost:8443
     CA_ALLOWED_ORIGINS: '["https://localhost:8443"]'
     CA_STORAGE_BACKEND: s3
+    # The name of the key of the stored files (docs/OPERATIONS.md §43).
+    CA_STORAGE_ENCRYPTION_KEY_ID: ${CA_STORAGE_ENCRYPTION_KEY_ID:-k1}
     CA_S3_ENDPOINT_URL: https://object-storage:8333
     AWS_CA_BUNDLE: /run/ca/ca.crt
     CA_S3_BUCKET: cyberaudit-pilot-documents

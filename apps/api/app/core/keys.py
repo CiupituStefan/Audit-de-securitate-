@@ -97,6 +97,8 @@ def validate_production_key_material(settings: Settings, now: datetime | None = 
     }
     for i, previous in enumerate(settings.encryption_previous_key_list, start=1):
         secrets[f"CA_ENCRYPTION_PREVIOUS_KEYS (no. {i})"] = previous
+    for kid, previous in settings.storage_previous_key_map().items():
+        secrets[f"CA_STORAGE_PREVIOUS_KEYS ({kid})"] = previous
     seen: dict[str, str] = {}
     for name, value in secrets.items():
         if value in seen:
