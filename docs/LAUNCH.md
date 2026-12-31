@@ -161,3 +161,18 @@ docker compose -f infra/production/compose.yml run --rm -T cloud-scanner enroll 
   mărime furnizorii S3 refuză, iar copia apare ca nereușită (R153).
 
 Instalarea pilot cu Vault (`infra/pilot`) rămâne separată și neschimbată.
+
+## 9. Ce s-a verificat și ce nu
+
+| Ce | Stare |
+|---|---|
+| Pornirea, `launch-check`, copia în arhiva blocată, pierderea datelor și restaurarea, pe o mașină de probă în CI (rularea 53033283611) | PASS |
+| Semnarea cu certificat propriu, cu o autoritate de certificare de test | PASS |
+| Paginile publice, în română și engleză, inclusiv accesibilitatea | PASS |
+| Un certificat calificat real | NOT EXECUTED |
+| Un server real, domeniu, certificat public, furnizori S3 și SMTP reali | NOT EXECUTED |
+| Restaurarea la o oră anume (jurnalul bazei de date) pe această instalare | NOT EXECUTED |
+| Testul de securitate independent; aprobarea textelor de un jurist | NOT EXECUTED |
+| Semnarea la distanță printr-un furnizor cu contract | NOT IMPLEMENTED |
+
+Platforma **nu este gata de producție** până când condițiile din §4 nu sunt îndeplinite.
