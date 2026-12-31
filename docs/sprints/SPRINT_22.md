@@ -70,13 +70,13 @@ Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 | `tests/test_wrong_answers.py` (R132–R135) | **PASS** 11/11 |
 | `tests/test_user_keys.py` (a software key: right, other address, other page, frame, old, used twice, other purpose, other session, somebody else's, counting backwards, nonsense; closed and locked accounts; limits; recovery; administrators) | **PASS** 23/23 |
 | `tests/test_user_keys_concurrency.py` (one answer used six times at once; the last two keys removed at once; codes turned off while a key is removed; more than ten at once; twelve guesses at once) | **PASS** 5/5 |
-| Full backend suite (four parallel parts, one database each) | running when this was written |
+| Full backend suite (four parallel parts, one database each) | **PASS**: 1300 passed, 85 skipped |
 | ruff, ruff format, mypy | **PASS** |
 | Migrations on a database with 20 accounts and sessions: upgrade, `alembic check`, keys added and codes turned off, downgrade to `0026`, re-upgrade; accounts and sessions the same | **PASS** |
 | Web tsc, eslint, build | **PASS** |
 | Vitest | **PASS** 266/266 |
 | E2E `keys.spec.ts` (with accessibility in RO and EN) | **PASS** 5/5 |
-| Full E2E suite (local, PDF/A validation off: veraPDF not installed locally, on in CI) | running when this was written |
+| Full E2E suite (local, PDF/A validation off: veraPDF not installed locally, on in CI) | **PASS** 160/160 |
 | About 970 000 damaged answers given to the library that checks them (50 seconds, not kept as a test) | **PASS**: refused, or accepted only when the change meant nothing; no unexpected error |
 | `CA_PLATFORM_ADMIN_KEY_REQUIRED` on a running server: refuses to start with no administrator who has two keys; then only Settings with a code, the administration with a passkey | **PASS**, by hand, not in CI (the rules are, in `test_user_keys.py`) |
 | Real phones, laptops and USB keys | **NOT EXECUTED**: needs the devices; steps in `docs/OPERATIONS.md` §42.2 |
