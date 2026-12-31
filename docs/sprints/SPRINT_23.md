@@ -77,7 +77,7 @@ Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 | Web tsc, eslint, build | **PASS** |
 | Vitest | **PASS** 273/273 |
 | E2E `stored-files.spec.ts` (a file goes missing, is found, told, refused, put back; accessibility in RO and EN) | **PASS** 4/4 |
-| Full E2E suite (local, PDF/A validation off: veraPDF not installed locally, on in CI) | INCOMPLETE: recorded when the run ends |
+| Full E2E suite (local, PDF/A validation off: veraPDF not installed locally, on in CI) | **PASS** 164/164 |
 
 **Times, 2 000 files of 64 KB, on this machine** (local storage service: no network in between)
 
@@ -94,6 +94,7 @@ Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 | Run | Commit | Result |
 |---|---|---|
 | 52990287223 | `5d6abea` (the repairs) | **PASS**, every job, E2E included |
+| 53001358640 | `38d220b` (everything) | **FAIL**: 3 of the new tests expected a database in which the application had never been started; in CI another test starts it for real before them. The tests were repaired, the application was right. The other jobs passed; E2E did not start |
 
 ## 5. Still open
 

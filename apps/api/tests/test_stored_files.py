@@ -17,7 +17,7 @@ from typing import Any
 import pytest
 from botocore.exceptions import EndpointConnectionError
 from pydantic import SecretStr
-from sqlalchemy import Connection, inspect, select, text, update
+from sqlalchemy import Connection, delete, inspect, select, text, update
 from sqlalchemy.orm import Session
 
 from app import cli
@@ -357,7 +357,12 @@ def test_a_bad_write_never_replaces_a_file(
     keys.register(db, store.keyring)
     was = {f.storage_key: place(f).read_bytes() for f in all_files(db)}
     real = store.keyring.encrypt
-    monkeypatch.setattr(store.keyring, "encrypt", lambda data, aad: real(data, aad)[:-1] + b"?")
+
+    def wrong(data: bytes, aad: bytes) -> bytes:
+        blob = real(data, aad)
+        return blob[:-1] + bytes([blob[-1] ^ 1])  # always another byte
+
+    monkeypatch.setattr(store.keyring, "encrypt", wrong)
     done = reencrypt.reencrypt(None, store)  # type: ignore[arg-type]
     assert done.moved == 0 and not done.finished("k2")
     assert {k: (Path(get_settings().storage_local_dir) / k).read_bytes() for k in was} == was
@@ -388,6 +393,10 @@ def start(db: Session, monkeypatch: pytest.MonkeyPatch) -> Callable[..., None]:
         yield db
 
     monkeypatch.setattr("app.db.session.get_sessionmaker", lambda: session)
+    # Another module may have started the application for real, on this database.
+    with owner_role(db):
+        db.execute(delete(StorageKey))
+    db.commit()
 
     def _start(environment: str = "production") -> None:
         monkeypatch.setattr(get_settings(), "environment", environment)
