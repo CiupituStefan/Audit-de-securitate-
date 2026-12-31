@@ -32,7 +32,11 @@ class MfaCodeRequest(ApiModel):
 
 
 class MfaReplaceRequest(ApiModel):
-    current_password: str = Field(min_length=1, max_length=256)
+    """Sprint 22: the password, if the account has one, and a code of the authenticator in
+    use; without a code only shortly after a sign-in with a recovery code."""
+
+    current_password: str | None = Field(default=None, max_length=256)
+    code: str | None = Field(default=None, min_length=6, max_length=12)
 
 
 class PasswordChangeRequest(ApiModel):

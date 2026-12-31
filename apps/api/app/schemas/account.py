@@ -48,6 +48,9 @@ class AccountSecurityOut(ApiModel):
     recovery_codes_left: int
     recovery_codes_made_at: datetime | None
     recovery_codes_few: bool
+    # This session began with a recovery code a short while ago: what somebody does who lost
+    # the device needs no code (Sprint 22).
+    recovery_sign_in: bool
     email_change: EmailChangeOut | None
     platform_admin_offer: OfferOut | None
 

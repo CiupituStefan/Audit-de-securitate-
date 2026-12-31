@@ -29,6 +29,7 @@ const state = (over: Partial<AccountSecurity> = {}): AccountSecurity => ({
   has_password: true,
   recovery_codes_left: 8,
   recovery_codes_made_at: at,
+  recovery_sign_in: false,
   recovery_codes_few: false,
   email_change: null,
   platform_admin_offer: null,

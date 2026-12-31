@@ -19,6 +19,16 @@ function readCookie(name: string): string | null {
   return match ? decodeURIComponent(match.slice(name.length + 1)) : null;
 }
 
+/** Five wrong passwords or codes in a row close the session (R133): the sign-in page says why. */
+function failed(status: number, code: string, message: string, locale: string, fields?: Record<string, string>): ApiError {
+  if (code === "auth.session_ended") {
+    // A whole new page: nothing of the closed session stays in memory.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign(`/${locale}/login?ended=1`);
+  }
+  return new ApiError(status, code, message, fields);
+}
+
 /**
  * Browser-side API client. Calls go to the same origin (/api/v1/*), are proxied by
  * Next.js to FastAPI, carry the session cookie automatically, echo the CSRF cookie
@@ -57,7 +67,7 @@ export async function apiFetch<T>(
   if (!response.ok) {
     const err = (data as ApiErrorBody | null)?.error;
     const fields = Object.fromEntries((err?.fields ?? []).map((f) => [f.field, f.message]));
-    throw new ApiError(response.status, err?.code ?? "unknown", err?.message ?? response.statusText, fields);
+    throw failed(response.status, err?.code ?? "unknown", err?.message ?? response.statusText, locale, fields);
   }
   return data as T;
 }
@@ -77,7 +87,7 @@ export async function apiUpload<T>(path: string, form: FormData, locale: string)
   if (!response.ok) {
     const err = (data as ApiErrorBody | null)?.error;
     const fields = Object.fromEntries((err?.fields ?? []).map((f) => [f.field, f.message]));
-    throw new ApiError(response.status, err?.code ?? "unknown", err?.message ?? response.statusText, fields);
+    throw failed(response.status, err?.code ?? "unknown", err?.message ?? response.statusText, locale, fields);
   }
   return data as T;
 }
@@ -98,7 +108,7 @@ export async function apiDownload(path: string, body: unknown, filename: string 
   }
   if (!response.ok) {
     const err = ((await response.json().catch(() => null)) as ApiErrorBody | null)?.error;
-    throw new ApiError(response.status, err?.code ?? "unknown", err?.message ?? response.statusText);
+    throw failed(response.status, err?.code ?? "unknown", err?.message ?? response.statusText, locale);
   }
   const url = URL.createObjectURL(await response.blob());
   const a = document.createElement("a");

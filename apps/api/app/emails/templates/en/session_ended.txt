@@ -1,0 +1,9 @@
+{{ greeting }}
+
+On {{ when }} several wrong answers in a row (password or code) were given in an open session of your CYBERAUDIT PRO account. The session was closed. The account is not locked.
+
+If it was you, sign in again.
+
+If it was not you, somebody used a session of the account: sign in, close the other sessions in Settings, change your password and tell your administrator.
+
+— CYBERAUDIT PRO Security

@@ -1,18 +1,19 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
-import { MfaFlow } from "@/components/auth/mfa-flow";
+import { apiFetch } from "@/lib/api";
+import { type Enrollment, enrollment, MfaFlow } from "@/components/auth/mfa-flow";
+import { ConfirmForm } from "@/components/people/identity";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 
-export function MfaSection({ enabled, hasPassword = true }: { enabled: boolean; hasPassword?: boolean }) {
+export function MfaSection({ enabled, hasPassword = true, recovered = false }: { enabled: boolean; hasPassword?: boolean; recovered?: boolean }) {
   const t = useTranslations("Settings");
+  const locale = useLocale();
   const [enrolling, setEnrolling] = useState(false);
-  const [replacing, setReplacing] = useState(false);
-  const [password, setPassword] = useState("");
+  const [asking, setAsking] = useState(false);
+  const [started, setStarted] = useState<Enrollment | null>(null);
   return (
     <div className="flex max-w-md flex-col gap-4">
       <div className="flex items-center justify-between gap-4">
@@ -29,28 +30,30 @@ export function MfaSection({ enabled, hasPassword = true }: { enabled: boolean; 
         </div>
       ) : null}
       {!enabled && enrolling ? <MfaFlow status="mfa_enrollment_required" embedded /> : null}
-      {enabled && !hasPassword ? <p className="text-sm text-muted-foreground">{t("replaceNeedsPassword")}</p> : null}
-      {enabled && hasPassword && !replacing ? (
-        <form
-          method="post"
-          className="flex flex-col gap-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (password) setReplacing(true);
-          }}
-        >
+      {enabled && !started ? (
+        <>
           <p className="text-sm text-muted-foreground">{t("replaceMfaHelp")}</p>
-          <Field id="mfa-replace-password" label={t("currentPassword")}>
-            <Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-          </Field>
-          <div>
-            <Button type="submit" variant="outline" disabled={!password}>
-              {t("replaceMfa")}
-            </Button>
-          </div>
-        </form>
+          {asking ? (
+            <ConfirmForm
+              id="mfa-replace"
+              hasPassword={hasPassword}
+              recovered={recovered}
+              submit={t("replaceMfa")}
+              onCancel={() => setAsking(false)}
+              onConfirm={async ({ password, code }) =>
+                setStarted(await enrollment(await apiFetch("/auth/mfa/replace", { method: "POST", locale, body: { current_password: password, code } })))
+              }
+            />
+          ) : (
+            <div>
+              <Button variant="outline" onClick={() => setAsking(true)}>
+                {t("replaceMfa")}…
+              </Button>
+            </div>
+          )}
+        </>
       ) : null}
-      {enabled && replacing ? <MfaFlow status="mfa_enrollment_required" embedded replacePassword={password} /> : null}
+      {enabled && started ? <MfaFlow status="mfa_enrollment_required" embedded started={started} /> : null}
     </div>
   );
 }

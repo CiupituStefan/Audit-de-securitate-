@@ -10,6 +10,7 @@ from fastapi import status
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from app.core.accounts import MfaMethod
 from app.core.config import get_settings
 from app.core.context import RequestContext
 from app.core.errors import AppError
@@ -53,6 +54,7 @@ def issue_session(
     ctx: RequestContext,
     *,
     mfa_verified: bool,
+    mfa_method: MfaMethod | None = None,
     sso_organization_id: uuid.UUID | None = None,
 ) -> IssuedSession:
     settings = get_settings()
@@ -72,6 +74,7 @@ def issue_session(
         token_hash=hash_token(token),
         csrf_token_hash=hash_token(csrf),
         mfa_verified=mfa_verified,
+        mfa_method=mfa_method,
         created_at=now,
         last_seen_at=now,
         expires_at=now + timedelta(hours=settings.session_absolute_timeout_hours),
@@ -86,9 +89,10 @@ def issue_session(
 
 
 def rotate_session(
-    db: Session, current: UserSession, ctx: RequestContext, *, mfa_verified: bool
+    db: Session, current: UserSession, ctx: RequestContext, *, mfa_method: MfaMethod
 ) -> IssuedSession:
-    """Revoke the current session and issue a new one (prevents session fixation). The new
+    """The second proof was given: the current session ends and a new one, which passed
+    MFA, takes its place (prevents session fixation). The new
     one keeps the sign-in method and, for SSO, the limit to one organisation."""
     if current.sso_organization_id is not None:
         hold_sso_access(db, current.sso_organization_id, current.user_id)
@@ -96,7 +100,12 @@ def rotate_session(
     user = db.get(User, current.user_id)
     assert user is not None
     issued = issue_session(
-        db, user, ctx, mfa_verified=mfa_verified, sso_organization_id=current.sso_organization_id
+        db,
+        user,
+        ctx,
+        mfa_verified=True,
+        mfa_method=mfa_method,
+        sso_organization_id=current.sso_organization_id,
     )
     # Preserve the absolute expiry of the original login.
     issued.session.expires_at = current.expires_at

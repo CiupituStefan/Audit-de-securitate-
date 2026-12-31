@@ -137,7 +137,8 @@ describe("the person's side", () => {
     const identity = { id: "i1", organization_name: "Firma SA", company_email: "a@example.test", linked_at: at, last_login_at: null };
     expect(render(<IdentitiesSection identities={[identity]} hasPassword={false} />)).toContain("This account has no password");
     expect(render(<IdentitiesSection identities={[identity]} hasPassword />)).not.toContain("This account has no password");
-    expect(render(<MfaSection enabled hasPassword={false} />)).toContain("You need a password to replace");
+    // Sprint 22 (R134): the authenticator is replaced without one.
+    expect(render(<MfaSection enabled hasPassword={false} />)).toContain("Replace authenticator…");
   });
 
   it("offers the company account at sign-in, except while confirming a link", () => {

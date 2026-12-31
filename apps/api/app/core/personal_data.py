@@ -46,7 +46,7 @@ COLUMNS: dict[str, dict[Held, str]] = {
         D: "password_hash mfa_secret_encrypted mfa_pending_secret_encrypted",
         N: "locale",
     },
-    "user_sessions": {D: "token_hash csrf_token_hash ip_address user_agent"},
+    "user_sessions": {D: "token_hash csrf_token_hash ip_address user_agent", N: "mfa_method"},
     "user_tokens": {D: "token_hash", N: "purpose"},
     "mfa_recovery_codes": {D: "code_hash"},
     "email_changes": {D: "old_email new_email confirm_hash stop_hash", N: "outcome"},

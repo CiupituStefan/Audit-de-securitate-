@@ -158,7 +158,8 @@
     "companyAccount": "Intră cu contul companiei",
     "companyAccountHelp": "Introduceți adresa de email de serviciu. Funcționează dacă organizația a activat autentificarea unică.",
     "ssoFailed": "Autentificarea cu contul companiei nu a reușit. Încercați din nou sau folosiți parola. Dacă se repetă, contactați administratorul organizației.",
-    "ssoConfirm": "Contul companiei a fost recunoscut. Pentru a-l lega de contul existent, autentificați-vă o singură dată cu parola."
+    "ssoConfirm": "Contul companiei a fost recunoscut. Pentru a-l lega de contul existent, autentificați-vă o singură dată cu parola.",
+    "ended": "Prea multe răspunsuri greșite la rând: sesiunea a fost închisă. Contul nu este blocat; autentificați-vă din nou."
   },
   "Mfa": {
     "verifyTitle": "Verificare în doi pași",
@@ -266,9 +267,8 @@
     "newPasswordHelp": "Minimum 12 caractere, cu cel puțin trei dintre: litere mici, litere mari, cifre, simboluri.",
     "passwordChanged": "Parola a fost schimbată. Celelalte sesiuni au fost deconectate.",
     "replaceMfa": "Înlocuiește dispozitivul de autentificare",
-    "replaceMfaHelp": "Ați pierdut sau schimbat telefonul? După autentificarea cu un cod de recuperare, configurați aici un nou dispozitiv. Cel actual rămâne valabil până la confirmarea celui nou; codurile de recuperare vechi nu mai funcționează, iar celelalte sesiuni sunt închise.",
+    "replaceMfaHelp": "Ați schimbat telefonul? Configurați aici un nou dispozitiv, cu un cod al celui actual. Dacă l-ați pierdut, intrați mai întâi în cont cu un cod de recuperare. Cel actual rămâne valabil până la confirmarea celui nou; codurile de recuperare vechi nu mai funcționează, celelalte sesiuni sunt închise și o schimbare de adresă în așteptare se oprește.",
     "noPassword": "Contul nu are parolă: intrați cu contul companiei. Pentru a seta una, deconectați-vă și folosiți „Ați uitat parola?”.",
-    "replaceNeedsPassword": "Pentru a înlocui aplicația de autentificare aveți nevoie de o parolă.",
     "sessions": "Sesiunile mele",
     "sessionsHelp": "Locurile în care sunteți autentificat. Închideți orice sesiune pe care nu o recunoașteți și schimbați parola.",
     "sessionsError": "Sesiunile nu au putut fi încărcate.",
@@ -4382,6 +4382,7 @@
     "password": "Parola contului",
     "code": "Cod din aplicația de autentificare",
     "codeHelp": "Un cod nou, nu cel folosit la autentificare.",
+    "recovered": "Ați intrat în cont cu un cod de recuperare: timp de 15 minute nu este nevoie de un cod din aplicație.",
     "reason": "Motivul",
     "reasonHelp": "Cel puțin 10 caractere. Textul rămâne păstrat după eliminare: nu scrieți numele sau adresa persoanei.",
     "steps": "Pași",

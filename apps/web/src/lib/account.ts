@@ -13,6 +13,8 @@ export interface AccountSecurity {
   recovery_codes_left: number;
   recovery_codes_made_at: string | null;
   recovery_codes_few: boolean;
+  /** This session began with a recovery code a short while ago: replacing what was lost needs no code. */
+  recovery_sign_in: boolean;
   email_change: EmailChange | null;
   platform_admin_offer: { offered_at: string; expires_at: string } | null;
 }

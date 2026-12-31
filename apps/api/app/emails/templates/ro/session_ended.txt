@@ -1,0 +1,9 @@
+{{ greeting }}
+
+La data de {{ when }}, într-o sesiune deschisă a contului dumneavoastră CYBERAUDIT PRO s-au dat mai multe răspunsuri greșite la rând (parolă sau cod). Sesiunea a fost închisă. Contul nu este blocat.
+
+Dacă dumneavoastră ați greșit, autentificați-vă din nou.
+
+Dacă nu ați fost dumneavoastră, cineva a folosit o sesiune a contului: autentificați-vă, închideți celelalte sesiuni din Setări, schimbați parola și anunțați administratorul.
+
+— Echipa de securitate CYBERAUDIT PRO

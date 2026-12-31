@@ -94,6 +94,7 @@ _add(
         "auth.password_reset_request": "",
         "auth.password_reset": "sessions_revoked",
         "auth.sessions_closed": "closed",
+        "auth.session_ended": "reason",
         "auth.account_locked": "minutes reason lockouts_24h sessions_revoked",
         "auth.source_locked": "minutes known_source source_locks_24h",
         "auth.distributed_attack_detected": "minutes failures_1h",

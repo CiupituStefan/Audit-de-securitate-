@@ -158,7 +158,8 @@
     "companyAccount": "Sign in with your company account",
     "companyAccountHelp": "Enter your work email address. This works if your organisation has turned on single sign-on.",
     "ssoFailed": "Signing in with the company account did not work. Try again or use your password. If it keeps happening, contact your organisation's administrator.",
-    "ssoConfirm": "Your company account was recognised. To link it to your existing account, sign in once with your password."
+    "ssoConfirm": "Your company account was recognised. To link it to your existing account, sign in once with your password.",
+    "ended": "Too many wrong answers in a row: the session was closed. The account is not locked; sign in again."
   },
   "Mfa": {
     "verifyTitle": "Two-step verification",
@@ -266,9 +267,8 @@
     "newPasswordHelp": "At least 12 characters, with at least three of: lowercase, uppercase, digits, symbols.",
     "passwordChanged": "Password changed. Your other sessions were signed out.",
     "replaceMfa": "Replace authenticator",
-    "replaceMfaHelp": "Lost or changed your phone? After signing in with a recovery code, set up a new authenticator here. The current one stays valid until the new one is confirmed; your old recovery codes stop working and your other sessions are signed out.",
+    "replaceMfaHelp": "Changed your phone? Set up a new authenticator here, with a code of the current one. If you lost it, sign in with a recovery code first. The current one stays valid until the new one is confirmed; your old recovery codes stop working, your other sessions are signed out and a change of address that waits is stopped.",
     "noPassword": "This account has no password: you sign in with the company account. To set one, sign out and use “Forgot your password?”.",
-    "replaceNeedsPassword": "You need a password to replace the authenticator.",
     "sessions": "My sessions",
     "sessionsHelp": "Where you are signed in. Close any session you do not recognise and change your password.",
     "sessionsError": "The sessions could not be loaded.",
@@ -4382,6 +4382,7 @@
     "password": "Account password",
     "code": "Code from the authenticator app",
     "codeHelp": "A new code, not the one used to sign in.",
+    "recovered": "You signed in with a recovery code: for 15 minutes no code of the app is needed.",
     "reason": "Reason",
     "reasonHelp": "At least 10 characters. This text is kept after the removal: do not write the person's name or address.",
     "steps": "Steps",

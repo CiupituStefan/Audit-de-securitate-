@@ -56,6 +56,7 @@ def account_security(auth: CurrentAuth, db: DB) -> AccountSecurityOut:
         recovery_codes_left=count,
         recovery_codes_made_at=made,
         recovery_codes_few=auth.user.mfa_enabled and count <= FEW_CODES,
+        recovery_sign_in=stepup.fresh_recovery(auth.session),
         email_change=_change_out(email_change.pending(db, auth.user.id)),
         platform_admin_offer=OfferOut(offered_at=offer.decided_at, expires_at=offer.expires_at)
         if offer and offer.decided_at and offer.expires_at

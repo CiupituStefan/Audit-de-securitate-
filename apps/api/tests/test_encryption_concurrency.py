@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 from typing import Any
 
+import pyotp
 import pytest
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
@@ -18,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.core import crypto
 from app.core.config import _DEV_PLACEHOLDER
+from app.db.base import utcnow
 from app.db.session import get_engine
 from app.models import AuditEvent
 from app.services import encryption
@@ -31,6 +33,11 @@ pytestmark = pytest.mark.skipif(
 )
 
 N = 6
+
+
+def next_code(secret: str) -> str:
+    totp = pyotp.TOTP(secret)
+    return str(totp.generate_otp(totp.timecode(utcnow()) + 1))
 
 
 def test_replacement_during_sign_in_and_enrolment(  # type: ignore[no-untyped-def]
@@ -53,7 +60,10 @@ def test_replacement_during_sign_in_and_enrolment(  # type: ignore[no-untyped-de
 
     def replace(s: LoggedIn) -> Any:
         r = s.client.post(
-            f"{API}/auth/mfa/replace", json={"current_password": PASSWORD}, headers=s.headers()
+            f"{API}/auth/mfa/replace",
+            # Sprint 22 (R132): and a code of the one in use, not the one just signed in with.
+            json={"current_password": PASSWORD, "code": next_code(TEST_MFA_SECRETS[s.user.id])},
+            headers=s.headers(),
         )
         assert r.status_code == 200, r.text
         secret = r.json()["secret"]

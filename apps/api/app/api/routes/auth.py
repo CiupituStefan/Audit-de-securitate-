@@ -10,6 +10,7 @@ from fastapi import APIRouter, Response, status
 from app.api.deps import DB, Auth, AuthPartial, Ctx, CurrentAuth
 from app.api.ratelimit import Limit, SensitiveLimit, SensitivePartialLimit, enforce
 from app.core import crypto, mfa
+from app.core.accounts import MfaMethod
 from app.core.audit_domain import TokenPurpose
 from app.core.config import get_settings
 from app.core.errors import AppError
@@ -33,7 +34,7 @@ from app.schemas.auth import (
     TokenPasswordRequest,
     UserOut,
 )
-from app.services import account_protection, account_tokens, email_change, recovery_codes
+from app.services import account_protection, account_tokens, email_change, recovery_codes, stepup
 from app.services.audit import record_event
 from app.services.notifications import notify_account, notify_mfa_changed, notify_mfa_enabled
 from app.services.sessions import (
@@ -307,11 +308,11 @@ def mfa_verify(
     step = mfa.verify_totp(
         crypto.decrypt(user.mfa_secret_encrypted), body.code, user.mfa_last_used_step
     )
-    method = "totp"
+    method = MfaMethod.TOTP
     if step is not None:
         user.mfa_last_used_step = step
     elif recovery_codes.consume(db, user.id, body.code):
-        method = "recovery_code"
+        method = MfaMethod.RECOVERY_CODE
     else:
         record_event(
             db,
@@ -326,7 +327,7 @@ def mfa_verify(
         account_protection.register_mfa_failure(db, user, ctx)
         db.commit()
         raise AppError("auth.mfa_invalid_code", status.HTTP_401_UNAUTHORIZED)
-    issued = rotate_session(db, auth.session, ctx, mfa_verified=True)
+    issued = rotate_session(db, auth.session, ctx, mfa_method=method)
     account_protection.remember_source(user.id, ctx.ip_address)  # R42: known source
     if issued.session.auth_method == AuthMethod.PASSWORD:
         note_recovery_sign_in(db, user, ctx)
@@ -339,7 +340,7 @@ def mfa_verify(
         actor_email=user.email,
         details={"method": method},
     )
-    codes_left = recovery_codes.warn_if_few(db, user) if method == "recovery_code" else None
+    codes_left = recovery_codes.warn_if_few(db, user) if method == MfaMethod.RECOVERY_CODE else None
     db.commit()
     if codes_left is not None:
         notify_account(user, "recovery_code_used", left=codes_left)
@@ -403,10 +404,11 @@ def mfa_enroll_confirm(
     user.mfa_enabled = True
     user.mfa_last_used_step = step
     codes = recovery_codes.renew(db, user.id)
-    issued = rotate_session(db, auth.session, ctx, mfa_verified=True)
+    issued = rotate_session(db, auth.session, ctx, mfa_method=MfaMethod.TOTP)
     account_protection.remember_source(user.id, ctx.ip_address)  # R42: known source
     revoked = 0
     if replacing:
+        _end_address_change(db, ctx, user, "authenticator_replaced")  # R135
         revoked = revoke_all_sessions(db, user.id, except_id=issued.session.id)
     elif issued.session.auth_method == AuthMethod.PASSWORD:
         note_recovery_sign_in(db, user, ctx)
@@ -432,24 +434,21 @@ def mfa_enroll_confirm(
 def mfa_replace_start(
     body: MfaReplaceRequest, auth: CurrentAuth, db: DB, ctx: Ctx
 ) -> MfaEnrollmentStart:
-    """Sprint 06.3: replace a lost or changed authenticator. Needs a session that
-    passed MFA (after losing the device: with a single-use recovery code) and the
-    password again. The current authenticator stays in force until the new one is
-    confirmed with ``/mfa/enroll/confirm``: there is no moment without MFA."""
+    """Sprint 06.3: replace a lost or changed authenticator. The person proves again who
+    they are: the password, if there is one, and a code of the authenticator in use. Who
+    lost the device signs in with a recovery code, and that counts instead for a short
+    while (Sprint 22, R132, R134). The current authenticator stays in force until the new
+    one is confirmed with ``/mfa/enroll/confirm``: there is no moment without MFA."""
+    stepup.confirm_identity(
+        db,
+        auth,
+        ctx,
+        password=body.current_password,
+        code=body.code,
+        action="person.mfa_replace",
+        after_recovery=True,
+    )
     user = auth.user
-    if not user.mfa_enabled:
-        raise AppError("auth.mfa_enrollment_required", status.HTTP_400_BAD_REQUEST)
-    if not verify_password(body.current_password, user.password_hash):
-        record_event(
-            db,
-            action="auth.mfa_replace_start",
-            outcome="failure",
-            ctx=ctx,
-            actor_user_id=user.id,
-            actor_email=user.email,
-            commit=True,
-        )
-        raise AppError("auth.current_password_invalid", status.HTTP_400_BAD_REQUEST)
     secret = mfa.generate_secret()
     user.mfa_pending_secret_encrypted = crypto.encrypt(secret)
     record_event(
@@ -464,8 +463,9 @@ def mfa_replace_start(
     return MfaEnrollmentStart(secret=secret, otpauth_uri=mfa.provisioning_uri(secret, user.email))
 
 
-def _end_address_change(db: DB, ctx: Ctx, user: User) -> None:
-    """Sprint 21: no link sent before a new password works, that one included."""
+def _end_address_change(db: DB, ctx: Ctx, user: User, reason: str) -> None:
+    """Sprint 21: no link sent before a new password works, that one included. Nor before a
+    new authenticator (Sprint 22, R135)."""
     if email_change.end_waiting(db, user.id):
         record_event(
             db,
@@ -476,7 +476,7 @@ def _end_address_change(db: DB, ctx: Ctx, user: User) -> None:
             actor_email=user.email,
             target_type="user",
             target_id=user.id,
-            details={"reason": "password_changed"},
+            details={"reason": reason},
         )
 
 
@@ -488,6 +488,7 @@ def change_password(
 ) -> Response:
     account_tokens.hold_unused(db, auth.user.id)
     user = lock_user(db, auth.user.id)
+    stepup.still_open(db, auth)
     if not verify_password(body.current_password, user.password_hash):
         record_event(
             db,
@@ -496,12 +497,13 @@ def change_password(
             ctx=ctx,
             actor_user_id=user.id,
             actor_email=user.email,
-            commit=True,
         )
-        raise AppError("auth.current_password_invalid", status.HTTP_400_BAD_REQUEST)
+        stepup.wrong_password(db, user, ctx)
+        stepup.refuse(db, auth, user, ctx, "auth.current_password_invalid")
+    auth.session.wrong_answers = 0
     user.password_hash = hash_password(body.new_password)
     account_tokens.void_unused(db, user.id)
-    _end_address_change(db, ctx, user)
+    _end_address_change(db, ctx, user, "password_changed")
     revoked = revoke_all_sessions(db, user.id, except_id=auth.session.id)
     record_event(
         db,
@@ -577,7 +579,7 @@ def _set_password_with_token(
     user = lock_user(db, user.id)
     user.password_hash = hash_password(body.new_password)
     account_tokens.void_unused(db, user.id)
-    _end_address_change(db, ctx, user)
+    _end_address_change(db, ctx, user, "password_changed")
     user.failed_login_count = 0
     user.locked_until = None
     revoked = revoke_all_sessions(db, user.id)

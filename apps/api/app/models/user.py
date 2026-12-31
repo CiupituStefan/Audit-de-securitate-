@@ -73,6 +73,9 @@ class UserSession(UUIDPrimaryKey, Base):
     __tablename__ = "user_sessions"
     __table_args__ = (
         CheckConstraint(
+            "mfa_method IN ('totp','recovery_code','key','passkey')", name="mfa_method_known"
+        ),
+        CheckConstraint(
             "(auth_method = 'sso') = (sso_organization_id IS NOT NULL)", name="sso_organization"
         ),
         Index(
@@ -88,6 +91,12 @@ class UserSession(UUIDPrimaryKey, Base):
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     csrf_token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     mfa_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # Sprint 22: ``app.core.accounts.MfaMethod``; empty for sessions older than that.
+    mfa_method: Mapped[str | None] = mapped_column(String(16))
+    # Passwords and codes refused inside the session since the last right one.
+    wrong_answers: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0", nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), default=utcnow, nullable=False
     )

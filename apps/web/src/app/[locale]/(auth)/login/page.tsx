@@ -17,7 +17,7 @@ export default async function LoginPage({ params, searchParams }: PageProps<"/[l
   const locale = raw as "ro" | "en";
   setRequestLocale(locale);
   // Sprint 13: how a sign-in with the company account ended.
-  const { sso } = await searchParams;
+  const { sso, ended } = await searchParams;
   const confirmLink = sso === "confirm";
   const session = await getSession(locale);
   if (session?.status === "authenticated") redirect({ href: confirmLink ? "/link-account" : homePathFor(session.user), locale });
@@ -30,6 +30,11 @@ export default async function LoginPage({ params, searchParams }: PageProps<"/[l
         <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
         <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
       </div>
+      {ended ? (
+        <Alert variant="warning" data-testid="session-ended">
+          {t("ended")}
+        </Alert>
+      ) : null}
       {sso === "failed" ? (
         <Alert variant="error" data-testid="sso-failed">
           {t("ssoFailed")}

@@ -25,13 +25,15 @@ import logging
 import uuid
 from datetime import timedelta
 
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
+from app.core.accounts import WRONG_ANSWERS
 from app.core.config import get_settings
 from app.core.context import RequestContext
 from app.core.rate_limit import get_rate_limiter
 from app.db.base import utcnow
-from app.models import User
+from app.models import User, UserSession
 from app.services.audit import record_event
 from app.services.sessions import revoke_all_sessions
 
@@ -178,6 +180,31 @@ def _attack_mode(db: Session, user: User, ctx: RequestContext, failures: int) ->
         extra={"user_id": str(user.id), "failures_1h": failures},
     )
     notifications.notify_login_attack_detected(user, minutes=s.login_attack_mode_minutes)
+
+
+def wrong_in_session(db: Session, user: User, session: UserSession, ctx: RequestContext) -> bool:
+    """A wrong password or code was given inside a session that is open: whoever goes on
+    guessing there loses it (R133). ``True``: it ended. The caller commits, and then tells
+    the person (``notify_account(user, "session_ended")``)."""
+    count = db.scalar(
+        update(UserSession)
+        .where(UserSession.id == session.id)
+        .values(wrong_answers=UserSession.wrong_answers + 1)
+        .returning(UserSession.wrong_answers)
+    )
+    if (count or 0) < WRONG_ANSWERS:
+        return False
+    session.revoked_at = utcnow()
+    record_event(
+        db,
+        action="auth.session_ended",
+        outcome="success",
+        ctx=ctx,
+        actor_user_id=user.id,
+        actor_email=user.email,
+        details={"reason": "wrong_answers"},
+    )
+    return True
 
 
 def register_mfa_failure(db: Session, user: User, ctx: RequestContext) -> bool:

@@ -27,6 +27,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from app.core import crypto
+from app.core.accounts import WRONG_ANSWERS
 from app.core.config import get_settings
 from app.core.rbac import OrganizationKind, Role
 from app.db.base import Base, utcnow
@@ -660,13 +661,20 @@ def test_guessing_the_code_locks_the_account(  # noqa: F811
     eng: Engagement,  # noqa: F811
     db: Session,
     unhurried: None,
+    session_for: Any,
 ) -> None:
     s = eng.client_admin
-    answers = [
-        ask(db, s, eng.client.id, code="000000").status_code
-        for _ in range(get_settings().mfa_max_failures_per_hour + 1)
-    ]
-    assert answers[0] == 400 and answers[-1] == 401  # signed out with the lock
+    limit = get_settings().mfa_max_failures_per_hour
+    answers: list[int] = []
+    secret = crypto.decrypt(s.user.mfa_secret_encrypted or "")
+    # Each session ends after five wrong answers (Sprint 22, R133); the account counts them
+    # over all its sessions.
+    for one in [s, *(session_for(s.user, secret) for _ in range(limit // WRONG_ANSWERS))]:
+        answers += [
+            ask(db, one, eng.client.id, code="000000").status_code for _ in range(WRONG_ANSWERS)
+        ]
+    assert answers[0] == 400 and answers[limit - 1] == 401  # signed out with the lock
+    assert set(answers[limit:]) == {401}
     db.refresh(s.user)
     assert s.user.locked_until is not None
 

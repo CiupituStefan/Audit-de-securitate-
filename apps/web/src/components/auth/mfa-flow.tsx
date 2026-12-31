@@ -79,17 +79,27 @@ function CodeForm({
   );
 }
 
+export interface Enrollment {
+  secret: string;
+  qr: string;
+}
+
+/** What the API answers when an enrolment begins, with the picture to scan. */
+export async function enrollment(res: { secret: string; otpauth_uri: string }): Promise<Enrollment> {
+  return { secret: res.secret, qr: await QRCode.toDataURL(res.otpauth_uri, { margin: 1, width: 192, errorCorrectionLevel: "M" }) };
+}
+
 export function MfaFlow({
   status,
   embedded = false,
-  replacePassword,
+  started,
   confirmLink = false,
 }: {
   status: Exclude<AuthStatus, "authenticated">;
   /** Rendered inside settings (voluntary enrollment): stay on the page when done. */
   embedded?: boolean;
-  /** Replacing a lost / changed authenticator (settings): the password, asked again. */
-  replacePassword?: string;
+  /** Replacing a lost / changed authenticator (settings): begun after the identity was confirmed. */
+  started?: Enrollment;
   /** Sprint 13: a company account waits to be linked; the next page asks about it. */
   confirmLink?: boolean;
 }) {
@@ -97,7 +107,7 @@ export function MfaFlow({
   const tc = useTranslations("Common");
   const locale = useLocale();
   const router = useRouter();
-  const [enrollment, setEnrollment] = useState<{ secret: string; uri: string; qr: string } | null>(null);
+  const [enrolling, setEnrolling] = useState<Enrollment | null>(started ?? null);
   const [recovery, setRecovery] = useState<string[] | null>(null);
   const [acknowledged, setAcknowledged] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -116,16 +126,7 @@ export function MfaFlow({
     setStarting(true);
     setError(null);
     try {
-      const res = await apiFetch<{ secret: string; otpauth_uri: string }>(
-        replacePassword === undefined ? "/auth/mfa/enroll/start" : "/auth/mfa/replace",
-        {
-          method: "POST",
-          locale,
-          ...(replacePassword === undefined ? {} : { body: { current_password: replacePassword } }),
-        },
-      );
-      const qr = await QRCode.toDataURL(res.otpauth_uri, { margin: 1, width: 192, errorCorrectionLevel: "M" });
-      setEnrollment({ secret: res.secret, uri: res.otpauth_uri, qr });
+      setEnrolling(await enrollment(await apiFetch<{ secret: string; otpauth_uri: string }>("/auth/mfa/enroll/start", { method: "POST", locale })));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : tc("retry"));
     } finally {
@@ -184,14 +185,14 @@ export function MfaFlow({
         <p className="text-sm text-muted-foreground">{t("enrollSubtitle")}</p>
       </div>
       {error ? <Alert variant="error">{error}</Alert> : null}
-      {enrollment ? (
+      {enrolling ? (
         <>
           <div className="flex flex-col items-center gap-3 rounded-md border bg-card p-4">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={enrollment.qr} alt={t("qrAlt")} width={192} height={192} className="rounded" />
+            <img src={enrolling.qr} alt={t("qrAlt")} width={192} height={192} className="rounded" />
             <p className="text-center text-xs text-muted-foreground">{t("manualKey")}</p>
             <code data-testid="mfa-secret" className="break-all rounded bg-muted px-2 py-1 text-center font-mono text-xs">
-              {enrollment.secret}
+              {enrolling.secret}
             </code>
           </div>
           <CodeForm

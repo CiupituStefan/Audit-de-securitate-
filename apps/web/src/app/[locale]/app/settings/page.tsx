@@ -79,7 +79,7 @@ export default async function SettingsPage({ params }: PageProps<"/[locale]/app/
             <Alert variant="error">{t("securityError")}</Alert>
           )}
           <div className="border-t pt-6">
-            <MfaSection enabled={session.user.mfa_enabled} hasPassword={hasPassword} />
+            <MfaSection enabled={session.user.mfa_enabled} hasPassword={hasPassword} recovered={security.ok && security.data.recovery_sign_in} />
           </div>
           {security.ok && session.user.mfa_enabled ? (
             <div id="recovery-codes" className="border-t pt-6">
