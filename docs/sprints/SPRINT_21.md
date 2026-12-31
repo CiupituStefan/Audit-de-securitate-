@@ -54,8 +54,11 @@ Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
   they had the right. Otherwise giving it up would have named them to organisations.
 - **Which PostgreSQL roles changed:** none. The two new tables got their rights;
   `platform_admin_grants` cannot be deleted from by the application.
-- **One existing test was changed.** One line of `test_person_removal.py` looked for
-  `user.profile_update` after a change of name; that event is now `user.name_change`.
+- **Two existing tests were changed, none weakened.** One line of `test_person_removal.py` looked
+  for `user.profile_update` after a change of name; that event is now `user.name_change`. In
+  `vuln.spec.ts` (Sprint 05) the browser left the page right after pressing "Request exception", and
+  sometimes dropped the request. The test now waits for the answer and checks it. The cause was
+  proven by delaying the request: the old test then fails every time, the new one passes.
 - **A new password also ends a change of address that waits**, and so does an authenticator reset by an
   administrator. The first version left that link working for 24 hours; found when the code was read
   again, repaired in a later commit, with tests.
@@ -91,7 +94,8 @@ Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 | 52853928100 | `61f7d03` (everything else) | cancelled by the next push, **INCOMPLETE** |
 | 52854540835 | `1a4d8a1` (new password ends a waiting change) | cancelled by the next push, **INCOMPLETE** |
 | 52855167363 | `9fd08b6` (search by a person) | **FAIL**: 7 errors in the preparation of `test_own_account_concurrency.py`, which tried to change people removed by an earlier test; the database rightly refused. The preparation now touches only administrators. The full backend suite of this run **PASS** (1272 passed, 72 skipped, coverage 93%); E2E not run |
-| the next one | this correction | in progress when this was written |
+| 52860268728 | `5bdbff4` (that correction) | API **PASS** (1272 passed, 72 skipped, coverage 93%; concurrency 61/61), Keycloak 3/3, web (Vitest 255/255), agent 147/147, Docker builds and release images **PASS**; E2E **FAIL**: 149 passed, 1 failed, 1 failed only when repeated, 4 not run. A test of Sprint 05 left the page before its request was sent (section 3) |
+| the next one | the correction of that test | in progress when this was written |
 
 ## 5. Still open
 

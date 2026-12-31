@@ -208,7 +208,10 @@ test.describe.serial("Sprint 05 — vulnerability intelligence", () => {
     await form.getByLabel("Tip").selectOption("temporary_exception");
     await form.getByLabel("Persoana responsabilă *").fill(CADMIN.name);
     await form.getByLabel("Motiv *").fill("Fereastra de mentenanță este programată luna viitoare.");
+    // The request has to be answered before the page is left, or the browser drops it.
+    const asked = client.waitForResponse((r) => r.request().method() === "POST" && /\/exceptions$/.test(r.url()));
     await form.getByRole("button", { name: "Solicită excepție" }).click();
+    expect((await asked).ok()).toBe(true);
     await client.goto(`/ro/app/audits/${auditId}/vulnerabilities/exceptions`);
     await expect(client.getByTestId("exception-status")).toHaveText("În așteptarea aprobării");
     await expect(client.getByText("Ați solicitat această excepție", { exact: false })).toBeVisible();
