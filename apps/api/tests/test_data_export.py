@@ -645,11 +645,10 @@ def test_identity_is_confirmed_again(eng: Engagement, db: Session, unhurried: No
         .order_by(AuditEvent.id)
     ).all()
     assert refused == ["password", "password", "code"]
-    assert ask(db, s, org).status_code == 201
-    # The code is spent.
-    db.refresh(s.user)
-    secret = crypto.decrypt(s.user.mfa_secret_encrypted or "")
-    body = {"password": PASSWORD, "code": totp_now(secret), "lang": "ro"}
+    code = code_for(db, s.user)
+    assert ask(db, s, org, code=code).status_code == 201
+    # The code is spent. The same one, not that of now: 30 seconds may have ended meanwhile.
+    body = {"password": PASSWORD, "code": code, "lang": "ro"}
     assert error(s.post(path(org), json=body)) == "auth.mfa_invalid_code"
     # Without a password of one's own (single sign-on) the code alone is asked for.
     s.user.password_hash = None
