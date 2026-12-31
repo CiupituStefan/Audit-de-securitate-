@@ -21,5 +21,11 @@ while true; do
     # in the same form so it is alerted on too.
     printf '{"ts":"%s","service":"backup","level":"ERROR","message":"backup failed (scheduler: run exited non-zero)"}\n' \
       "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)"
+  elif [ -n "${CA_BACKUP_PING_URL:-}" ]; then
+    # Asked only after a good backup (an outside service tells somebody when the call is
+    # missing: a failed backup, or a server that is down). It carries nothing.
+    python3 -c 'import os, urllib.request as u; u.urlopen(os.environ["CA_BACKUP_PING_URL"], timeout=20).close()' 2>/dev/null ||
+      printf '{"ts":"%s","service":"backup","level":"WARNING","message":"the backup is good, the address told about it did not answer"}\n' \
+        "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)"
   fi
 done

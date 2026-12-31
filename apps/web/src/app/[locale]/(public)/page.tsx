@@ -107,7 +107,12 @@ export default async function LandingPage({ params }: PageProps<"/[locale]">) {
         <div className="border-b bg-accent">
           <p className="mx-auto flex max-w-6xl items-start gap-2 px-4 py-3 text-sm text-accent-foreground sm:px-6">
             <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
-            {t("statusNotice")}
+            <span>
+              {t("statusNotice")}{" "}
+              <Link href="/contact" className="font-medium underline">
+                {t("statusContact")}
+              </Link>
+            </span>
           </p>
         </div>
 

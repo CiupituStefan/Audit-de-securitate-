@@ -66,7 +66,8 @@
     "compliance": "Conformitate",
     "controlLists": "Liste de controale",
     "dataExport": "Datele noastre",
-    "securityLog": "Jurnal de securitate"
+    "securityLog": "Jurnal de securitate",
+    "signing": "Semnarea rapoartelor"
   },
   "Landing": {
     "eyebrow": "Platformă enterprise de audit de securitate cibernetică",
@@ -74,7 +75,7 @@
     "subtitle": "CYBERAUDIT PRO oferă echipelor de audit și organizațiilor auditate un spațiu de lucru controlat pentru chestionare, documente, dovezi tehnice, constatări și raportare — cu izolarea datelor fiecărei organizații și jurnal complet de audit.",
     "ctaPrimary": "Autentificare în platformă",
     "ctaSecondary": "Cum se desfășoară auditurile",
-    "statusNotice": "Platformă în dezvoltare activă: autentificarea, izolarea organizațiilor și jurnalul de audit sunt funcționale. Modulele de audit sunt lansate etapizat.",
+    "statusNotice": "Conturile se primesc doar prin invitație, de la firma de audit sau de la organizația dumneavoastră.",
     "pillarsTitle": "Construită pentru audituri responsabile",
     "pillars": {
       "traceability": {
@@ -134,11 +135,17 @@
       "documents": "Analiza documentelor",
       "confirmed": "Constatări confirmate de auditor",
       "preliminary": "Constatări preliminare"
-    }
+    },
+    "statusContact": "Contactați-ne"
   },
   "Footer": {
     "rights": "© {year} CYBERAUDIT PRO. Toate drepturile rezervate.",
-    "tagline": "Audit enterprise de securitate cibernetică."
+    "tagline": "Audit enterprise de securitate cibernetică.",
+    "links": "Pagini utile",
+    "contact": "Contact",
+    "privacy": "Confidențialitate",
+    "terms": "Termeni de utilizare",
+    "cookies": "Cookie-uri"
   },
   "Login": {
     "title": "Autentificare",
@@ -2236,7 +2243,7 @@
       "pdfa": "Validare PDF/A (rezultat stocat)"
     },
     "signatureTitle": "Semnătură",
-    "signatureNotice": "Nu este integrată nicio semnătură electronică calificată. Semnătura de test (sandbox) nu are efect juridic și nu modifică documentul.",
+    "signatureNotice": "Un raport poate fi publicat doar cu o semnătură electronică calificată, pe care platforma o verifică singură, împreună cu un al doilea verificator independent.",
     "signatureSandbox": "Furnizor de semnătură activ: {provider} — doar pentru test, fără efect juridic, nu este semnătură calificată.",
     "signatureUnavailable": "Semnarea nu este disponibilă: nu este configurat niciun furnizor. Rapoartele pot fi aprobate, dar nu semnate sau publicate.",
     "noSignature": "Nicio semnătură solicitată.",
@@ -2258,7 +2265,8 @@
       "return": "Returnează pentru modificări",
       "approve": "Aprobă versiunea",
       "publish": "Publică pentru client",
-      "sign": "Solicită semnătura"
+      "sign": "Solicită semnătura",
+      "cancelSignature": "Anulează cererea de semnare"
     },
     "note": "Notă (opțional)",
     "noteRequired": "Justificare (obligatorie)",
@@ -2416,7 +2424,40 @@
       "download": "Descarcă ciorna",
       "cancel": "Anulează"
     },
-    "confirmDocument": "Confirm că solicit semnarea exact a acestui document aprobat (SHA-256 {sha})."
+    "confirmDocument": "Confirm că solicit semnarea exact a acestui document aprobat (SHA-256 {sha}).",
+    "signatureOwn": "Rapoartele se semnează cu certificatul calificat al auditorului: acesta descarcă PDF-ul aprobat, îl semnează pe calculatorul propriu și îl încarcă înapoi.",
+    "downloadSigned": "Descarcă raportul semnat (PDF)",
+    "own": {
+      "name": "Certificatul propriu al auditorului",
+      "title": "Semnați raportul cu certificatul dumneavoastră",
+      "download": "Descărcați PDF-ul aprobat",
+      "sign": "Semnați-l pe calculatorul dumneavoastră cu certificatul calificat, în aplicația furnizorului de certificat sau în Adobe Acrobat Reader. Alegeți format PAdES, cu marcă temporală.",
+      "upload": "Încărcați aici fișierul semnat.",
+      "hint": "Nu modificați și nu imprimați din nou documentul înainte de semnare. Dacă folosiți o semnătură vizibilă, așezați-o pe un loc fără text. Certificatul și codul PIN nu ajung niciodată la platformă.",
+      "file": "Raportul semnat (PDF)",
+      "submit": "Încarcă raportul semnat",
+      "checking": "Semnătura este în verificare. Poate dura câteva minute; pagina se actualizează singură.",
+      "waiting": "Se așteaptă raportul semnat de la persoana care a cerut semnarea."
+    },
+    "sigError": {
+      "signer_mismatch": "Certificatul nu este cel înregistrat pentru persoana care semnează.",
+      "not_qualified": "Semnătura este corectă, dar nu este calificată: certificatul sau dispozitivul de semnare nu figurează ca fiind calificat în listele europene de încredere.",
+      "validation_failed": "Semnătura nu a trecut verificarea platformei.",
+      "expired_pending": "Raportul semnat nu a fost primit și verificat la timp. Cereți din nou semnarea.",
+      "cancelled": "Cererea de semnare a fost anulată.",
+      "no_trusted_list": "Listele europene de încredere nu erau încărcate. Anunțați administratorul platformei.",
+      "provider_error": "Serviciul de semnare nu a răspuns.",
+      "independent_validation": "Al doilea verificator nu a acceptat semnătura."
+    },
+    "sigCheck": {
+      "only_signature_added": "Documentul are și alte modificări în afară de semnătură.",
+      "stamp_clear_of_text": "Imaginea semnăturii acoperă text.",
+      "intact": "Documentul a fost modificat după semnare.",
+      "covers_whole_file": "Semnătura nu acoperă tot documentul.",
+      "chain_trusted_and_not_revoked": "Certificatul nu este emis de o autoritate din listele de încredere, este expirat sau retras, ori starea lui nu a putut fi aflată.",
+      "revocation_source_present": "Certificatul nu spune unde se poate verifica dacă a fost retras.",
+      "timestamp_trusted": "Lipsește o marcă temporală de încredere. Semnați din nou cu opțiunea de marcă temporală."
+    }
   },
   "Operations": {
     "title": "Operațiunile auditului",
@@ -4833,5 +4874,51 @@
     "current": "cheia curentă",
     "keysHelp": "Fișierele noi folosesc cheia curentă. O cheie se schimbă doar din linia de comandă a serverului.",
     "keysEarlier": "{count, plural, one {Un fișier avea} few {# fișiere aveau} other {# de fișiere aveau}} încă o cheie anterioară la ultima verificare. Nu scoateți cheile anterioare până când comanda storage-status nu confirmă."
+  },
+  "Signing": {
+    "title": "Semnarea rapoartelor",
+    "subtitle": "Cine semnează rapoartele firmei {name} și cu ce certificat.",
+    "organisation": "Organizația",
+    "noAccess": "Setările de semnare sunt pentru administratorii firmelor de audit.",
+    "loadError": "Setările de semnare nu au putut fi încărcate.",
+    "certificates": "Certificatele celor care semnează",
+    "certificatesNote": "Platforma acceptă semnătura unei persoane doar dacă numărul din certificatul ei este cel înregistrat aici. Se păstrează doar o amprentă a numărului și ultimele 4 caractere. Certificatul unui administrator îl înregistrează alt administrator.",
+    "noCertificates": "Niciun certificat înregistrat. Fără el, nimeni nu poate semna rapoarte.",
+    "formerMember": "Fost membru",
+    "registered": "Certificat {hint}, înregistrat la {date} de {by}",
+    "withdrawn": "Retras la {date}",
+    "withdraw": "Retrage certificatul: {name}",
+    "nobodyLeft": "Nu mai este nicio altă persoană căreia să i se înregistreze un certificat.",
+    "register": "Înregistrează certificatul",
+    "person": "Persoana",
+    "identifier": "Numărul din certificat",
+    "identifierHelp": "Câmpul „serialNumber” din subiectul certificatului calificat, de exemplu PNORO-1234567890123. Nu este numărul de serie al certificatului.",
+    "rule": "Regula de semnare",
+    "ruleNote": "Aprobarea și semnarea rămân doi pași separați, oricine le face.",
+    "whoSigns": "Cine semnează",
+    "saveRule": "Salvează regula",
+    "rules": {
+      "ANY_REPORT_MANAGER": "Orice persoană care gestionează rapoartele",
+      "APPROVER": "Doar persoana care a aprobat versiunea",
+      "NOT_APPROVER": "Doar altcineva decât persoana care a aprobat"
+    }
+  },
+  "Public": {
+    "inForce": "În vigoare din {date}",
+    "draft": "Text în lucru: nu a fost încă aprobat de un jurist și nu produce efecte.",
+    "contact": {
+      "title": "Contact",
+      "intro": "Pentru întrebări despre platformă, contracte sau asistență.",
+      "missing": "Datele administratorului platformei nu au fost completate.",
+      "company": "Companie",
+      "registration": "Înregistrare",
+      "address": "Adresă",
+      "email": "E-mail",
+      "phone": "Telefon",
+      "accountTitle": "Aveți deja cont?",
+      "account": "Întrebările despre un audit se trimit direct echipei de audit, din pagina auditului. Dacă nu vă mai puteți autentifica, folosiți „Am uitat parola” sau scrieți administratorului organizației dumneavoastră.",
+      "securityTitle": "Ați găsit o problemă de securitate?",
+      "security": "Scrieți-ne la adresa de mai sus, cu pașii prin care apare. Vă rugăm să nu accesați datele altora și să nu o faceți publică înainte să o reparăm."
+    }
   }
 }

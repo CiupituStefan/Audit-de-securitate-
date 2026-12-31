@@ -1,0 +1,21 @@
+# Only for smoke_test.sh: a file storage and a mail server on this machine stand for the
+# ones of the suppliers.
+services:
+  smoke-storage:
+    image: chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
+    command: ["server", "-ip.bind=0.0.0.0", "-dir=/data", "-s3", "-s3.port=8333", "-s3.config=/cfg.json"]
+    volumes: ["./smoke/s3.json:/cfg.json:ro", "smokedata:/data"]
+    networks: [egress]
+  smoke-mail:
+    image: axllent/mailpit:latest@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    command: ["--smtp-auth-file=/smoke/mail-auth", "--smtp-tls-cert=/smoke/mail.crt", "--smtp-tls-key=/smoke/mail.key", "--smtp-require-starttls"]
+    volumes: ["./smoke:/smoke:ro"]
+    networks: [egress]
+  api: &mail-ca
+    environment: { CA_SMTP_CA_FILE: /run/smoke/mail.crt }
+    volumes: ["./smoke/mail.crt:/run/smoke/mail.crt:ro"]
+  worker: *mail-ca
+  cli: *mail-ca
+
+volumes:
+  smokedata: {}

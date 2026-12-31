@@ -66,7 +66,8 @@
     "compliance": "Compliance",
     "controlLists": "Lists of controls",
     "dataExport": "Our data",
-    "securityLog": "Security log"
+    "securityLog": "Security log",
+    "signing": "Signing of reports"
   },
   "Landing": {
     "eyebrow": "Enterprise cybersecurity audit platform",
@@ -74,7 +75,7 @@
     "subtitle": "CYBERAUDIT PRO gives audit teams and audited organizations one controlled workspace for questionnaires, documents, technical evidence, findings and reporting — with tenant isolation and a complete audit trail.",
     "ctaPrimary": "Sign in to the platform",
     "ctaSecondary": "How audits are conducted",
-    "statusNotice": "Platform under active development: authentication, tenant isolation and audit logging are operational. Audit modules are being released in phases.",
+    "statusNotice": "Accounts are received only by invitation, from the audit firm or from your organisation.",
     "pillarsTitle": "Built for accountable audits",
     "pillars": {
       "traceability": {
@@ -134,11 +135,17 @@
       "documents": "Document analysis",
       "confirmed": "Auditor-confirmed findings",
       "preliminary": "Preliminary findings"
-    }
+    },
+    "statusContact": "Contact us"
   },
   "Footer": {
     "rights": "© {year} CYBERAUDIT PRO. All rights reserved.",
-    "tagline": "Enterprise cybersecurity auditing."
+    "tagline": "Enterprise cybersecurity auditing.",
+    "links": "Useful pages",
+    "contact": "Contact",
+    "privacy": "Privacy",
+    "terms": "Terms of use",
+    "cookies": "Cookies"
   },
   "Login": {
     "title": "Sign in",
@@ -2236,7 +2243,7 @@
       "pdfa": "PDF/A validation (stored result)"
     },
     "signatureTitle": "Signature",
-    "signatureNotice": "No qualified electronic signature is integrated. The test (sandbox) signature has no legal effect and does not modify the document.",
+    "signatureNotice": "A report can be published only with a qualified electronic signature, which the platform checks itself, together with a second, independent validator.",
     "signatureSandbox": "Active signature provider: {provider} — test only, no legal effect, not a qualified signature.",
     "signatureUnavailable": "Signing is not available: no provider is configured. Reports can be approved but not signed or published.",
     "noSignature": "No signature requested.",
@@ -2258,7 +2265,8 @@
       "return": "Return for changes",
       "approve": "Approve version",
       "publish": "Publish to client",
-      "sign": "Request signature"
+      "sign": "Request signature",
+      "cancelSignature": "Cancel the request to sign"
     },
     "note": "Note (optional)",
     "noteRequired": "Justification (required)",
@@ -2416,7 +2424,40 @@
       "download": "Download draft",
       "cancel": "Cancel"
     },
-    "confirmDocument": "I confirm I am requesting the signature of exactly this approved document (SHA-256 {sha})."
+    "confirmDocument": "I confirm I am requesting the signature of exactly this approved document (SHA-256 {sha}).",
+    "signatureOwn": "Reports are signed with the auditor's own qualified certificate: the auditor downloads the approved PDF, signs it on their own computer and uploads it.",
+    "downloadSigned": "Download the signed report (PDF)",
+    "own": {
+      "name": "The auditor's own certificate",
+      "title": "Sign the report with your certificate",
+      "download": "Download the approved PDF",
+      "sign": "Sign it on your computer with your qualified certificate, in the application of your certificate provider or in Adobe Acrobat Reader. Choose the PAdES format, with a time stamp.",
+      "upload": "Upload the signed file here.",
+      "hint": "Do not change or print the document again before signing it. If you use a visible signature, place it where there is no text. Your certificate and PIN never reach the platform.",
+      "file": "The signed report (PDF)",
+      "submit": "Upload the signed report",
+      "checking": "The signature is being checked. It can take a few minutes; the page updates by itself.",
+      "waiting": "Waiting for the signed report from the person who asked to sign."
+    },
+    "sigError": {
+      "signer_mismatch": "The certificate is not the one registered for the person who signs.",
+      "not_qualified": "The signature is correct but not qualified: the certificate or the signing device is not listed as qualified in the European trusted lists.",
+      "validation_failed": "The signature did not pass the platform's check.",
+      "expired_pending": "The signed report was not received and checked in time. Ask to sign again.",
+      "cancelled": "The request to sign was cancelled.",
+      "no_trusted_list": "The European trusted lists were not loaded. Tell the platform administrator.",
+      "provider_error": "The signing service did not answer.",
+      "independent_validation": "The second validator did not accept the signature."
+    },
+    "sigCheck": {
+      "only_signature_added": "The document has other changes besides the signature.",
+      "stamp_clear_of_text": "The picture of the signature covers text.",
+      "intact": "The document was changed after signing.",
+      "covers_whole_file": "The signature does not cover the whole document.",
+      "chain_trusted_and_not_revoked": "The certificate was not issued by an authority in the trusted lists, has expired or was withdrawn, or its status could not be found out.",
+      "revocation_source_present": "The certificate does not say where its withdrawal can be checked.",
+      "timestamp_trusted": "A trusted time stamp is missing. Sign again with the time stamp option."
+    }
   },
   "Operations": {
     "title": "Audit operations",
@@ -4833,5 +4874,51 @@
     "current": "current key",
     "keysHelp": "New files use the current key. A key is changed only from the server's command line.",
     "keysEarlier": "{count, plural, one {One file still had} other {# files still had}} an earlier key at the last check. Do not remove earlier keys until the command storage-status confirms it."
+  },
+  "Signing": {
+    "title": "Signing of reports",
+    "subtitle": "Who signs the reports of {name}, and with which certificate.",
+    "organisation": "Organisation",
+    "noAccess": "The signing settings are for the administrators of audit firms.",
+    "loadError": "The signing settings could not be loaded.",
+    "certificates": "Certificates of the people who sign",
+    "certificatesNote": "The platform accepts a person's signature only if the number in their certificate is the one registered here. Only a fingerprint of the number and its last 4 characters are kept. An administrator's certificate is registered by another administrator.",
+    "noCertificates": "No certificate registered. Without one, nobody can sign reports.",
+    "formerMember": "Former member",
+    "registered": "Certificate {hint}, registered on {date} by {by}",
+    "withdrawn": "Withdrawn on {date}",
+    "withdraw": "Withdraw the certificate: {name}",
+    "nobodyLeft": "There is nobody else whose certificate could be registered.",
+    "register": "Register the certificate",
+    "person": "Person",
+    "identifier": "Number in the certificate",
+    "identifierHelp": "The “serialNumber” field in the subject of the qualified certificate, for example PNORO-1234567890123. It is not the serial number of the certificate.",
+    "rule": "Signing rule",
+    "ruleNote": "Approving and signing stay two separate steps, whoever does them.",
+    "whoSigns": "Who signs",
+    "saveRule": "Save the rule",
+    "rules": {
+      "ANY_REPORT_MANAGER": "Any person who manages reports",
+      "APPROVER": "Only the person who approved the version",
+      "NOT_APPROVER": "Only somebody other than the person who approved"
+    }
+  },
+  "Public": {
+    "inForce": "In force since {date}",
+    "draft": "Text in preparation: it has not yet been approved by a lawyer and has no effect.",
+    "contact": {
+      "title": "Contact",
+      "intro": "For questions about the platform, contracts or support.",
+      "missing": "The details of the platform's operator have not been filled in.",
+      "company": "Company",
+      "registration": "Registration",
+      "address": "Address",
+      "email": "E-mail",
+      "phone": "Phone",
+      "accountTitle": "Do you already have an account?",
+      "account": "Send questions about an audit directly to the audit team, from the page of the audit. If you can no longer sign in, use “Forgot password” or write to the administrator of your organisation.",
+      "securityTitle": "Have you found a security problem?",
+      "security": "Write to us at the address above, with the steps that show it. Please do not access other people's data and do not make it public before we fix it."
+    }
   }
 }

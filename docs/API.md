@@ -1353,3 +1353,16 @@ that does not answer gives 503 `server.unavailable`, as for uploads.
 
 Audit events: `file.check` (a problem found by the regular check, or over), `storage.reencrypted`.
 Notification kind: `stored_files_problem`.
+
+## Signing with the auditor's own certificate
+
+With `CA_REPORT_SIGNATURE_PROVIDER=own_certificate`. `allowed_actions` of a version has two
+new values: `cancel_signature` and, for the person who asked to sign, `upload_signed`.
+
+| Method and path | Permission | Notes |
+|---|---|---|
+| `POST …/versions/{vid}/signature/signed-copy` (multipart `file`) | `report:manage`, only the person who asked | 200 with the version; the signature is then checked by a worker. 403 `report.signed_copy_other_person`; 409 `report.signature_not_pending`, `report.signed_copy_in_check`; 422 `report.signed_copy_other_document`, `_unreadable`, `_one_signature`, `_changed`, `_stamp_over_text`, `_infected`; 503 `_not_scanned`. Upload limit. Every attempt is in the security log |
+| `GET …/versions/{vid}/signed-copy` | audit read; client: published versions | the PDF with its signature inside; 404 when the version has no such signature; 409 `report.artifact_unavailable`. Download limit |
+
+A failed signature carries `error_code` (for example `not_qualified`, `validation_failed`)
+and the checks that failed in `validation.checks`.

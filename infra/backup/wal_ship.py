@@ -24,7 +24,8 @@ is refused at restore even by someone who holds the archive's write identity but
 the passphrase. Nothing secret and no WAL content is ever logged.
 
 Environment: CA_WAL_DIR (/wal-archive), CA_WAL_PASSPHRASE_FILE, CA_ARCHIVE_S3_ENDPOINT,
-CA_ARCHIVE_S3_BUCKET, CA_ARCHIVE_S3_ACCESS_KEY, CA_ARCHIVE_S3_SECRET_KEY, AWS_CA_BUNDLE,
+CA_ARCHIVE_S3_BUCKET, CA_ARCHIVE_S3_REGION (default us-east-1), CA_ARCHIVE_S3_ACCESS_KEY,
+CA_ARCHIVE_S3_SECRET_KEY, AWS_CA_BUNDLE,
 CA_WAL_PREFIX (default wal/).
 """
 from __future__ import annotations
@@ -67,7 +68,8 @@ def log(level: str, message: str, **fields: object) -> None:
 
 def _client():
     return boto3.client(
-        "s3", endpoint_url=os.environ["CA_ARCHIVE_S3_ENDPOINT"], region_name="us-east-1",
+        "s3", endpoint_url=os.environ["CA_ARCHIVE_S3_ENDPOINT"],
+        region_name=os.environ.get("CA_ARCHIVE_S3_REGION") or "us-east-1",
         aws_access_key_id=os.environ["CA_ARCHIVE_S3_ACCESS_KEY"],
         aws_secret_access_key=os.environ["CA_ARCHIVE_S3_SECRET_KEY"], config=_CFG)
 

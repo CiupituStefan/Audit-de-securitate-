@@ -39,7 +39,7 @@ def _client(prefix: str):
     return boto3.client(
         "s3",
         endpoint_url=os.environ[f"{prefix}_ENDPOINT"],
-        region_name="us-east-1",
+        region_name=os.environ.get(f"{prefix}_REGION") or "us-east-1",
         aws_access_key_id=os.environ[f"{prefix}_ACCESS_KEY"],
         aws_secret_access_key=os.environ[f"{prefix}_SECRET_KEY"],
         config=_CFG,

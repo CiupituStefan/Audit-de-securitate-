@@ -1,0 +1,514 @@
+# CYBERAUDIT PRO: one real server (docs/LAUNCH.md).
+#
+#   cp infra/production/production.env.example infra/production/.env      # fill in
+#   infra/production/build.sh                                             # the images
+#   infra/production/init-secrets.sh                                      # once, as root
+#   docker compose -f infra/production/compose.yml up -d
+#   infra/production/check.sh
+#
+# Separate from development and from the pilot: its own project, networks, volumes and
+# secrets. CA_ENVIRONMENT=production: every safeguard of the application applies. What it
+# does not have, unlike the pilot: Vault, internal TLS (the internal connections stay on
+# this machine) and the monitoring services; see docs/LAUNCH.md for what replaces them.
+# Only ports 80, 443 and, with the profile "technical", 8443 are published, on IPv4 only
+# (behind Docker's IPv6 proxy every visitor would have the same address, and with it the
+# same rate limit).
+name: cyberaudit-production
+
+x-service: &service
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging: &logging
+    driver: json-file
+    options: { max-size: "20m", max-file: "10", tag: "{{.Name}}" }
+
+x-app: &app
+  <<: *service
+  image: ${CA_API_IMAGE:-cyberaudit-production-api:local}
+  entrypoint: ["python", "/opt/with_secrets.py", "--"]
+  cap_drop: [ALL]
+  volumes: &app-volumes
+    - ./with_secrets.py:/opt/with_secrets.py:ro
+    - dsscache:/var/lib/cyberaudit/dss-cache
+  environment: &app-env
+    CA_ENVIRONMENT: production
+    CA_LOG_FORMAT: json
+    CA_DB_OWNER_ROLE: cyberaudit_owner
+    CA_DB_BACKUP_ROLE: cyberaudit_backup
+    CA_COOKIE_SECURE: "true"
+    CA_APP_BASE_URL: https://${CA_DOMAIN:?set CA_DOMAIN in .env}
+    CA_ALLOWED_ORIGINS: '["https://${CA_DOMAIN}"]'
+    CA_STORAGE_BACKEND: s3
+    CA_STORAGE_ENCRYPTION_KEY_ID: ${CA_STORAGE_ENCRYPTION_KEY_ID:-k1}
+    CA_S3_ENDPOINT_URL: ${CA_S3_ENDPOINT_URL:?set CA_S3_ENDPOINT_URL in .env}
+    CA_S3_REGION: ${CA_S3_REGION:?set CA_S3_REGION in .env}
+    CA_S3_BUCKET: ${CA_S3_BUCKET:?set CA_S3_BUCKET in .env}
+    CA_S3_MANAGE_BUCKET: "false"
+    CA_AV_CLAMD_HOST: clamav
+    CA_AV_CLAMD_PORT: "3310"
+    CA_SMTP_HOST: ${CA_SMTP_HOST:?set CA_SMTP_HOST in .env}
+    CA_SMTP_PORT: ${CA_SMTP_PORT:-587}
+    CA_SMTP_STARTTLS: "true"
+    CA_SMTP_FROM: ${CA_SMTP_FROM:?set CA_SMTP_FROM in .env}
+    CA_REPORT_RENDER_MODE: worker
+    CA_REPORT_RENDER_ISOLATION: subprocess
+    CA_REPORT_PDFA_VALIDATION: verapdf
+    CA_REPORT_SIGNATURE_PROVIDER: ${CA_REPORT_SIGNATURE_PROVIDER:-own_certificate}
+    CA_REPORT_INDEPENDENT_VALIDATOR: dss
+    CA_TRUST_LISTS_ENABLED: "true"
+    CA_TRUST_TERRITORIES: ${CA_TRUST_TERRITORIES:-RO}
+    CA_VULN_FEEDS_ENABLED: ${CA_VULN_FEEDS_ENABLED:-true}
+    CA_PLATFORM_ADMIN_KEY_REQUIRED: ${CA_PLATFORM_ADMIN_KEY_REQUIRED:-false}
+
+services:
+  # --- data ------------------------------------------------------------------------
+  postgres:
+    <<: *service
+    image: postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_admin_password
+      POSTGRES_DB: cyberaudit
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --data-checksums
+    # Every finished piece of the journal goes to the volume pgwal and from there,
+    # encrypted, to the archive: a loss of this server costs about a minute of work.
+    entrypoint: ["/etc/cyberaudit/pg-start.sh"]
+    command:
+      - postgres
+      - -c
+      - wal_level=replica
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_command=/etc/cyberaudit/archive_wal.sh %p %f
+      - -c
+      - archive_timeout=60
+      - -c
+      - wal_recycle=off
+      - -c
+      - hba_file=/etc/cyberaudit/pg_hba.conf
+      - -c
+      - password_encryption=scram-sha-256
+      - -c
+      - log_connections=on
+      - -c
+      - log_line_prefix=%m [%p] %q%u@%d %r
+    secrets: [pg_admin_password, db_backup_password, db_basebackup_password]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - pgwal:/wal-archive
+      - ./pg_hba.conf:/etc/cyberaudit/pg_hba.conf:ro
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+      - ../pilot/postgres/pg-start.sh:/etc/cyberaudit/pg-start.sh:ro
+      - ../pilot/postgres/archive_wal.sh:/etc/cyberaudit/archive_wal.sh:ro
+    networks: [data]
+    shm_size: 256m
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD-SHELL", "gosu postgres pg_isready -d cyberaudit"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    <<: *service
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    user: "999:999"
+    cap_drop: [ALL]
+    # The password goes through a file in memory, never on the command line.
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        umask 077; printf 'requirepass %s\nappendonly yes\ndir /data\n' "$$(tr -d '\n' < /run/secrets/redis_password)" > /tmp/redis.conf;
+        exec redis-server /tmp/redis.conf
+    secrets: [redis_password]
+    tmpfs: ["/tmp:uid=999,gid=999,mode=0700"]
+    volumes: [redisdata:/data]
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping 2>&1 | grep -q NOAUTH"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  clamav:
+    <<: *service
+    image: clamav/clamav:1.4@sha256:918b668d446b43590ab99ed418b987b38dd8785a938a8d6e15f6836961458a83
+    volumes: [clamavdb:/var/lib/clamav]
+    networks: [data, egress] # egress: the updates of the signatures
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 30
+      start_period: 300s
+
+  # --- application -----------------------------------------------------------------
+  db-roles:
+    <<: *app
+    restart: "no"
+    command: ["python", "-m", "app.cli", "db-roles-bootstrap", "--database", "cyberaudit"]
+    secrets: &roles-secrets
+      - { source: pg_admin_password_roles, target: pg_admin_password }
+      - db_migrator_password
+      - db_runtime_password
+      - db_worker_password
+      - &s1 ca_encryption_key
+      - &s2 ca_storage_encryption_key
+      - &s3 task_signing_key
+      - &s4 agent_ca_key
+      - &s5 agent_ca_cert
+      - &s6 agent_gateway_secret
+    networks: [data]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  migrate:
+    <<: *app
+    restart: "no"
+    command:
+      - sh
+      - -c
+      - >-
+        alembic upgrade head && python -m app.cli db-grants &&
+        python -m app.cli compliance-seed && python -m app.cli db-integrity-baseline
+    secrets: [db_migrator_password, *s1, *s2, *s3, *s4, *s5, *s6]
+    networks: [data]
+    depends_on:
+      db-roles: { condition: service_completed_successfully }
+
+  api:
+    <<: *app
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*", "--no-access-log"]
+    environment:
+      <<: *app-env
+      # Only containers of this project reach the API (internal networks); each of the two
+      # in front of it (web, agent-gateway) writes the address of the visitor itself.
+      FORWARDED_ALLOW_IPS: "*"
+    secrets: &api-secrets
+      - db_runtime_password
+      - { source: redis_password_app, target: redis_password }
+      - *s1
+      - *s2
+      - *s3
+      - *s4
+      - *s5
+      - *s6
+      - s3_access_key
+      - s3_secret_key
+      - smtp_username
+      - smtp_password
+    networks: [data, app, egress]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  worker:
+    <<: *app
+    command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=INFO", "-Q", "default", "--concurrency=2"]
+    secrets: &worker-secrets
+      - db_worker_password
+      - { source: redis_password_app, target: redis_password }
+      - *s1
+      - *s2
+      - *s3
+      - *s4
+      - *s5
+      - *s6
+      - s3_access_key
+      - s3_secret_key
+      - smtp_username
+      - smtp_password
+    networks: [data, egress]
+    healthcheck:
+      test: ["CMD-SHELL", "python /opt/with_secrets.py -- celery -A app.worker.celery_app inspect ping -d celery@$$HOSTNAME -t 5"]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 60s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  beat:
+    <<: *app
+    command: ["celery", "-A", "app.worker.celery_app", "beat", "--loglevel=INFO", "-s", "/tmp/celerybeat-schedule"]
+    secrets: *worker-secrets
+    networks: [data]
+    healthcheck: { disable: true }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  # Not started by "up": check.sh, and "docker compose run --rm cli python -m app.cli ...".
+  # The rights of the API, nothing more.
+  cli:
+    <<: *app
+    restart: "no"
+    profiles: ["cli"]
+    command: ["python", "-m", "app.cli", "launch-check"]
+    secrets: *api-secrets
+    networks: [data, app, egress]
+    healthcheck: { disable: true }
+
+  web:
+    <<: *service
+    image: ${CA_WEB_IMAGE:-cyberaudit-production-web:local}
+    cap_drop: [ALL]
+    environment:
+      API_INTERNAL_URL: http://api:8000
+      TRUSTED_PROXY_HOPS: "0" # the edge overwrites X-Forwarded-For
+      OPERATOR_NAME: ${OPERATOR_NAME:-}
+      OPERATOR_REGISTRATION: ${OPERATOR_REGISTRATION:-}
+      OPERATOR_ADDRESS: ${OPERATOR_ADDRESS:-}
+      OPERATOR_EMAIL: ${OPERATOR_EMAIL:-}
+      OPERATOR_PHONE: ${OPERATOR_PHONE:-}
+      OPERATOR_PRIVACY_EMAIL: ${OPERATOR_PRIVACY_EMAIL:-}
+      OPERATOR_DATA_LOCATION: ${OPERATOR_DATA_LOCATION:-}
+      OPERATOR_TEXTS_APPROVED_ON: ${OPERATOR_TEXTS_APPROVED_ON:-}
+    networks: [app]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/ro"]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      api: { condition: service_healthy }
+
+  # --- public ----------------------------------------------------------------------
+  # The public certificate: Let's Encrypt, HTTP-01 through the edge.
+  acme:
+    <<: *service
+    image: cyberaudit-production-acme:local
+    environment:
+      CA_PUBLIC_DOMAIN: ${CA_DOMAIN}${CA_AGENTS_DOMAIN:+,}${CA_AGENTS_DOMAIN:-}
+      CA_ACME_EMAIL: ${CA_ACME_EMAIL:?set CA_ACME_EMAIL in .env}
+      CA_ACME_DIRECTORY: ${CA_ACME_DIRECTORY:?set CA_ACME_DIRECTORY in .env}
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    volumes:
+      - acmeweb:/var/www/acme
+      - acmestate:/etc/letsencrypt
+      - acmelib:/var/lib/letsencrypt
+      - acmelog:/var/log/letsencrypt
+      - acmecerts:/run/edge
+    networks: [edge]
+
+  # The configuration of the pilot's edge: TLS 1.2+, HSTS, forwarded headers overwritten,
+  # a log without query strings. Reloads when the certificate changes.
+  edge:
+    <<: *service
+    image: nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        until [ -s /run/edge/edge.crt ]; do sleep 1; done;
+        nginx -g 'daemon off;' & pid=$$!; trap 'kill -QUIT '$$pid TERM INT;
+        last=$$(sha256sum /run/edge/edge.crt);
+        while kill -0 $$pid 2>/dev/null; do sleep 60 & wait $$!;
+        now=$$(sha256sum /run/edge/edge.crt);
+        if [ "$$now" != "$$last" ]; then nginx -t -q && nginx -s reload && last=$$now &&
+        echo '{"service":"edge","level":"INFO","message":"certificate reloaded"}'; fi; done
+    volumes:
+      - ../pilot/edge-tls.conf:/etc/nginx/nginx.conf:ro
+      - acmecerts:/run/edge:ro
+      - acmeweb:/var/www/acme:ro
+    ports: ["0.0.0.0:80:8080", "0.0.0.0:443:8443"]
+    networks: [app, edge]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--no-check-certificate", "-O", "/dev/null", "https://127.0.0.1:8443/ro"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      web: { condition: service_healthy }
+      acme: { condition: service_started }
+
+  # --- backups ---------------------------------------------------------------------
+  # Every day at 02:00 UTC: the database (dump and physical copy) and the stored files,
+  # encrypted, kept here 7 days and copied to the archive, where nobody can delete them
+  # before their term.
+  backup:
+    <<: *service
+    image: ${CA_BACKUP_IMAGE:-cyberaudit-production-backup:local}
+    user: "1000:1000"
+    cap_drop: [ALL]
+    entrypoint: ["bash", "/backup/schedule.sh"]
+    command: []
+    environment:
+      VAULT_ENV_PY: /opt/with_secrets.py # what the scheduler runs each backup through
+      CA_BACKUP_DEST: /backups
+      CA_BACKUP_PASSPHRASE_FILE: /run/secrets/backup_passphrase
+      CA_BACKUP_RETENTION_DAYS: ${CA_BACKUP_RETENTION_DAYS:-7}
+      CA_BACKUP_BASEBACKUP: "1"
+      CA_BACKUP_RUN_AT_START: ${CA_BACKUP_RUN_AT_START:-0}
+      CA_BACKUP_PING_URL: ${CA_BACKUP_PING_URL:-}
+      CA_BACKUP_S3_ENDPOINT: ${CA_S3_ENDPOINT_URL}
+      CA_BACKUP_S3_REGION: ${CA_S3_REGION}
+      CA_BACKUP_S3_BUCKET: ${CA_S3_BUCKET}
+      CA_ARCHIVE_S3_ENDPOINT: ${CA_ARCHIVE_S3_ENDPOINT:?set CA_ARCHIVE_S3_ENDPOINT in .env}
+      CA_ARCHIVE_S3_REGION: ${CA_ARCHIVE_S3_REGION:?set CA_ARCHIVE_S3_REGION in .env}
+      CA_ARCHIVE_S3_BUCKET: ${CA_ARCHIVE_S3_BUCKET:?set CA_ARCHIVE_S3_BUCKET in .env}
+    secrets:
+      - { source: db_backup_password_job, target: db_backup_password }
+      - { source: db_basebackup_password_job, target: db_basebackup_password }
+      - backup_passphrase
+      - backup_s3_access_key
+      - backup_s3_secret_key
+      - archive_s3_access_key
+      - archive_s3_secret_key
+    volumes:
+      - ../backup:/backup:ro
+      - ./with_secrets.py:/opt/with_secrets.py:ro
+      - backups:/backups
+    networks: [data, egress]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  wal-shipper:
+    <<: *service
+    image: ${CA_BACKUP_IMAGE:-cyberaudit-production-backup:local}
+    user: "70:70"
+    cap_drop: [ALL]
+    entrypoint: ["python3", "/opt/with_secrets.py", "--"]
+    command: ["python3", "/backup/wal_ship.py", "loop"]
+    environment:
+      CA_WAL_DIR: /wal-archive
+      CA_WAL_PASSPHRASE_FILE: /run/secrets/backup_passphrase
+      CA_WAL_LOCAL_RETENTION_DAYS: "7"
+      # Its own place for every database: restore.sh gives the restored one a new place,
+      # because its journal starts again with the same names.
+      CA_WAL_PREFIX: ${CA_WAL_PREFIX:-wal/}
+      CA_ARCHIVE_S3_ENDPOINT: ${CA_ARCHIVE_S3_ENDPOINT}
+      CA_ARCHIVE_S3_REGION: ${CA_ARCHIVE_S3_REGION}
+      CA_ARCHIVE_S3_BUCKET: ${CA_ARCHIVE_S3_BUCKET}
+    secrets:
+      - { source: backup_passphrase_wal, target: backup_passphrase }
+      - archive_s3_access_key
+      - archive_s3_secret_key
+    tmpfs: ["/tmp:uid=70,gid=70,mode=0700"]
+    volumes:
+      - ../backup:/backup:ro
+      - ./with_secrets.py:/opt/with_secrets.py:ro
+      - pgwal:/wal-archive
+    networks: [egress]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # Not started by "up": restore.sh runs it on a new, empty installation.
+  restore:
+    <<: *service
+    restart: "no"
+    profiles: ["restore"]
+    image: ${CA_BACKUP_IMAGE:-cyberaudit-production-backup:local}
+    user: "0:0"
+    cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE] # reads secret files that belong to other users
+    entrypoint: ["bash", "/production/restore-inside.sh"]
+    environment:
+      CA_BACKUP_PASSPHRASE_FILE: /run/secrets/backup_passphrase
+      CA_ARCHIVE_S3_ENDPOINT: ${CA_ARCHIVE_S3_ENDPOINT}
+      CA_ARCHIVE_S3_REGION: ${CA_ARCHIVE_S3_REGION}
+      CA_ARCHIVE_S3_BUCKET: ${CA_ARCHIVE_S3_BUCKET}
+      CA_RESTORE_S3_ENDPOINT: ${CA_S3_ENDPOINT_URL}
+      CA_RESTORE_S3_REGION: ${CA_S3_REGION}
+      CA_RESTORE_S3_BUCKET: ${CA_S3_BUCKET}
+    secrets:
+      - pg_admin_password
+      - backup_passphrase
+      - archive_s3_access_key
+      - archive_s3_secret_key
+      - s3_access_key
+      - s3_secret_key
+    volumes:
+      - ../backup:/backup:ro
+      - ./restore-inside.sh:/production/restore-inside.sh:ro
+    networks: [data, egress]
+
+  # --- technical tests (COMPOSE_PROFILES=technical) ----------------------------------
+  agent-gateway:
+    <<: *service
+    image: nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
+    profiles: ["technical"]
+    entrypoint: ["sh", "/etc/cyberaudit/agent-gateway.sh"]
+    secrets:
+      - { source: agent_gateway_secret_gateway, target: agent_gateway_secret }
+      - { source: agent_ca_cert_gateway, target: agent_ca_cert }
+    volumes:
+      - ./agent-gateway.sh:/etc/cyberaudit/agent-gateway.sh:ro
+      - ../agent-gateway/nginx.conf:/etc/cyberaudit/agent-gateway.conf:ro
+      - acmecerts:/run/edge:ro
+    ports: ["0.0.0.0:8443:8443"]
+    networks:
+      app: {}
+      edge: {}
+      scanner: { aliases: ["${CA_AGENTS_DOMAIN:-agent-gateway.invalid}"] }
+    depends_on:
+      api: { condition: service_healthy }
+      edge: { condition: service_healthy }
+
+  # Public, proven targets only. Enrolled once (docs/LAUNCH.md).
+  cloud-scanner:
+    <<: *service
+    image: cyberaudit-production-scanner:local
+    profiles: ["technical"]
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs: ["/tmp"]
+    volumes: [scannerstate:/var/lib/cyberaudit-agent]
+    networks: [scanner]
+    depends_on:
+      agent-gateway: { condition: service_started }
+
+networks:
+  edge: {}
+  egress: {}
+  scanner: {} # reaches the internet and the gateway, nothing else of the platform
+  app: { internal: true }
+  data: { internal: true }
+
+volumes:
+  pgdata: {}
+  pgwal: {}
+  redisdata: {}
+  clamavdb: {}
+  dsscache: {}
+  backups: {}
+  acmeweb: {}
+  acmestate: {}
+  acmelib: {}
+  acmelog: {}
+  acmecerts: {}
+  scannerstate: {}
+
+secrets:
+  pg_admin_password: { file: ./secrets/pg_admin_password }
+  pg_admin_password_roles: { file: ./secrets/pg_admin_password.roles }
+  db_migrator_password: { file: ./secrets/db_migrator_password }
+  db_runtime_password: { file: ./secrets/db_runtime_password }
+  db_worker_password: { file: ./secrets/db_worker_password }
+  db_backup_password: { file: ./secrets/db_backup_password }
+  db_backup_password_job: { file: ./secrets/db_backup_password.job }
+  db_basebackup_password: { file: ./secrets/db_basebackup_password }
+  db_basebackup_password_job: { file: ./secrets/db_basebackup_password.job }
+  redis_password: { file: ./secrets/redis_password }
+  redis_password_app: { file: ./secrets/redis_password.app }
+  ca_encryption_key: { file: ./secrets/ca_encryption_key }
+  ca_storage_encryption_key: { file: ./secrets/ca_storage_encryption_key }
+  task_signing_key: { file: ./secrets/task_signing_key }
+  agent_ca_key: { file: ./secrets/agent_ca_key }
+  agent_ca_cert: { file: ./secrets/agent_ca_cert }
+  agent_ca_cert_gateway: { file: ./secrets/agent_ca_cert.gateway }
+  agent_gateway_secret: { file: ./secrets/agent_gateway_secret }
+  agent_gateway_secret_gateway: { file: ./secrets/agent_gateway_secret.gateway }
+  s3_access_key: { file: ./secrets/s3_access_key }
+  s3_secret_key: { file: ./secrets/s3_secret_key }
+  smtp_username: { file: ./secrets/smtp_username }
+  smtp_password: { file: ./secrets/smtp_password }
+  backup_passphrase: { file: ./secrets/backup_passphrase }
+  backup_passphrase_wal: { file: ./secrets/backup_passphrase.wal }
+  backup_s3_access_key: { file: ./secrets/backup_s3_access_key }
+  backup_s3_secret_key: { file: ./secrets/backup_s3_secret_key }
+  archive_s3_access_key: { file: ./secrets/archive_s3_access_key }
+  archive_s3_secret_key: { file: ./secrets/archive_s3_secret_key }

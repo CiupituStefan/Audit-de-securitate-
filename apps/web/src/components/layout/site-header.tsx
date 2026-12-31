@@ -14,13 +14,13 @@ export async function SiteHeader() {
         </Link>
         <nav aria-label={t("platform")} className="hidden items-center gap-1 md:flex">
           <Button asChild variant="ghost-inverse" size="sm">
-            <a href="#platform">{t("platform")}</a>
+            <Link href="/#platform">{t("platform")}</Link>
           </Button>
           <Button asChild variant="ghost-inverse" size="sm">
-            <a href="#methodology">{t("methodology")}</a>
+            <Link href="/#methodology">{t("methodology")}</Link>
           </Button>
           <Button asChild variant="ghost-inverse" size="sm">
-            <a href="#security">{t("security")}</a>
+            <Link href="/#security">{t("security")}</Link>
           </Button>
         </nav>
         <div className="flex items-center gap-2 sm:gap-3">

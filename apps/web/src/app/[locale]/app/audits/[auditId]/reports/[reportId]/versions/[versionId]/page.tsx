@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { getFormatter, getTranslations, setRequestLocale } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { load, loadAudit } from "@/lib/audit-data";
-import { isUuid, reportBase, type Report, type ReviewItem, type VerifyResult, type VersionDetail } from "@/lib/reports";
+import { isUuid, reportBase, signedCopy, type Report, type ReviewItem, type VerifyResult, type VersionDetail } from "@/lib/reports";
 import { AuditHeader } from "@/components/audits/audit-header";
 import {
   DecisionForm,
@@ -13,6 +13,7 @@ import {
   VersionStatusBadge,
 } from "@/components/reports/report-actions";
 import { DraftDownload, PdfaBadge, RenderJobsPanel, ReportPreview } from "@/components/reports/render-jobs";
+import { SignaturePanel } from "@/components/reports/signature";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -159,6 +160,11 @@ export default async function VersionPage({ params, searchParams }: Params) {
           <div className="mt-3 flex flex-wrap gap-3 text-sm">
             {final ? (
               <>
+                {signedCopy(v.signatures) ? (
+                  <a href={`/api/v1${path}/signed-copy`} className="font-medium text-primary underline" data-testid="download-signed">
+                    {t("downloadSigned")}
+                  </a>
+                ) : null}
                 <a href={`/api/v1${path}/render?format=pdf`} className="text-primary underline" data-testid="download-pdf">
                   {t("downloadPdf")}
                 </a>
@@ -202,37 +208,7 @@ export default async function VersionPage({ params, searchParams }: Params) {
         </CardHeader>
         <CardContent className="flex flex-col gap-2 text-sm">
           <Alert variant="info">{t("signatureNotice")}</Alert>
-          {v.signatures.length === 0 ? (
-            <p className="text-muted-foreground" data-testid="no-signature">
-              {t("noSignature")}
-            </p>
-          ) : (
-            <ul className="flex flex-col gap-2" data-testid="signatures">
-              {v.signatures.map((s) => (
-                <li key={s.id} className="rounded-md border p-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant={s.status === "SIGNED" ? "success" : s.status === "FAILED" ? "danger" : "warning"}>{t(`sigStatus.${s.status}`)}</Badge>
-                    <span>
-                      {s.provider} ({s.provider_version})
-                    </span>
-                    <Badge variant="neutral" data-testid="sig-qualified">
-                      {s.qualified ? t("qualified") : t("notQualified")}
-                    </Badge>
-                  </div>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {t("legalEffect")}: {s.legal_effect} · {s.signature_algorithm ?? "—"} · {s.error_code ?? ""}
-                  </p>
-                  <p className="font-mono text-xs break-all">{s.artifact_sha256}</p>
-                  {s.validation?.result ? (
-                    <p className="mt-1 text-xs" data-testid="sig-validation" data-result={s.validation.result}>
-                      {t("sigValidation", { result: s.validation.result })}
-                      {s.validated_at ? ` · ${dt(s.validated_at)}` : ""}
-                    </p>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          )}
+          <SignaturePanel path={path} version={v} />
           {can("sign") && v.artifact_pdf_sha256 ? <SignForm path={path} documentSha256={v.artifact_pdf_sha256} /> : null}
         </CardContent>
       </Card>

@@ -276,9 +276,34 @@ test.describe.serial("Sprint 12 — retention, legal hold and disposal", () => {
     await expect(outsider.getByTestId("single-admin")).toBeVisible();
   });
 
+  test("an administrator registers the certificate of a signer, never their own", async () => {
+    await ana.goto("/ro/app");
+    await ana.getByRole("link", { name: "Semnarea rapoartelor" }).first().click();
+    await expect(ana.getByRole("heading", { name: "Semnarea rapoartelor", level: 1 })).toBeVisible();
+    const form = ana.getByTestId("register-certificate");
+    const person = form.getByLabel("Persoana");
+    await expect(person.locator("option", { hasText: ANA.email })).toHaveCount(0);
+    await person.selectOption({ label: `${LEAD.name} (${LEAD.email})` });
+    await form.getByLabel("Numărul din certificat").fill("PNORO-1900101000042");
+    await form.getByRole("button", { name: "Înregistrează certificatul" }).click();
+    const profiles = ana.getByTestId("signer-profiles");
+    await expect(profiles).toContainText(LEAD.name);
+    await expect(profiles).toContainText("0042");
+    await expect(profiles).not.toContainText("1900101000042");
+    const rule = ana.getByTestId("signing-rule");
+    await rule.getByLabel("Cine semnează").selectOption("NOT_APPROVER");
+    await rule.getByRole("button", { name: "Salvează regula" }).click();
+    await expect.poll(async () => (await call<{ signer_rule: string }>(ana, "GET", `organizations/${providerId}/signing/policy`)).signer_rule).toBe("NOT_APPROVER");
+
+    await lead.goto("/ro/app/signing");
+    await expect(lead.getByText("Setările de semnare sunt pentru administratorii", { exact: false })).toBeVisible();
+    await expect(lead.getByRole("link", { name: "Semnarea rapoartelor" })).toHaveCount(0);
+    expect((await send(outsider, "GET", `organizations/${providerId}/signing/profiles`)).status()).toBe(404);
+  });
+
   test("the pages of this module are accessible, in both languages", async () => {
     test.setTimeout(300_000);
-    await crawlAccessible(ana, { only: /retention|members|ownership|sso/, atLeast: 4 });
+    await crawlAccessible(ana, { only: /retention|members|ownership|sso|signing/, atLeast: 5 });
     await crawlAccessible(client, { only: /retention/, atLeast: 1 });
   });
 });

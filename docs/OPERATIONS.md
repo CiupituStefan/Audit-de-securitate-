@@ -2615,3 +2615,28 @@ docker compose exec worker celery -A app.worker.celery_app call app.worker.store
 4. If it was encrypted with an earlier key, add that key to `CA_STORAGE_PREVIOUS_KEYS` first, then 43.1
    from step 3.
 5. If there is no good copy, tell whoever the file belongs to. Its SHA-256 and history stay.
+
+## 44. A real server
+
+The whole installation, in `infra/production/`, with its guide in Romanian: `docs/LAUNCH.md`.
+
+| Command | What it does |
+|---|---|
+| `init-secrets.sh` | generates the secrets once; never overwrites |
+| `check.sh` | `python -m app.cli launch-check` and the backup sets of the archive |
+| `restore.sh` | a set from the archive into an empty installation |
+| `smoke_test.sh` | CI only: starts everything, loses the data and restores it. Refuses to run where `.env` or `secrets` exist |
+
+`launch-check` asks every service the way the application uses it. Its only trace is one
+small file in the storage, erased again. `--mail-to` also sends one message; `--lang en`
+answers in English. The exit code is 1 when a line is `FAIL`.
+
+- **`trusted_lists` FAIL:** run `trusted-lists-sync`; it says why a list is refused.
+- **`storage_erase` FAIL:** the identity of the application may not delete versions
+  (`s3:DeleteObjectVersion`) or the bucket has a default lock. Disposal would be refused too.
+- **`database_rules` FAIL:** the triggers or rights differ from those recorded by the last
+  `migrate`; see section 14.
+- **`worker` FAIL:** `docker compose logs worker`.
+
+`CA_REPORT_SIGNATURE_PROVIDER=own_certificate` is refused in staging and production
+without `CA_TRUST_LISTS_ENABLED=true`.

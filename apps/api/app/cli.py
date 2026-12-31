@@ -8,6 +8,7 @@
     python -m app.cli db-grants                # after every migration (as the migrator)
     python -m app.cli db-check-privileges      # the connected role's excess privileges
     python -m app.cli exports-erase            # Sprint 18, before a downgrade to 0022
+    python -m app.cli launch-check             # before the first users (docs/LAUNCH.md)
 
 Passwords are read interactively or from the CA_BOOTSTRAP_PASSWORD environment
 variable; they are never accepted as command-line arguments (shell history leak).
@@ -628,6 +629,31 @@ def exports_erase() -> None:
     print("No data export is left in the file store.")
 
 
+def launch_check(mail_to: str | None, locale: str) -> None:
+    """Ask every service the platform needs, before the first users (docs/LAUNCH.md)."""
+    from app.core.i18n import normalize_locale, set_locale, t
+    from app.services import launch_check as checks
+
+    settings = get_settings()
+    set_locale(normalize_locale(locale) or "ro")
+    count = {"PASS": 0, "FAIL": 0, "TODO": 0}
+
+    def show(line: checks.Line) -> None:
+        count[line.state] += 1
+        detail = f" ({line.detail})" if line.detail else ""
+        print(f"{line.state}  {t('launch.' + line.key)}{detail}", flush=True)
+
+    with get_sessionmaker()() as db:
+        for line in checks.run(db, settings):
+            show(line)
+    if mail_to:
+        show(checks.send_test(mail_to, settings))
+    result = "launch.result_bad" if count["FAIL"] else "launch.result_ok"
+    print("\n" + t(result, fail=count["FAIL"], todo=count["TODO"]))
+    if count["FAIL"]:
+        sys.exit(1)
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -667,6 +693,9 @@ def main(argv: list[str] | None = None) -> None:
     for p in (status, again):
         p.add_argument("--problems", action="store_true", help="list the place of each")
     sub.add_parser("exports-erase")
+    launch = sub.add_parser("launch-check")
+    launch.add_argument("--mail-to", help="also send one test message to this address")
+    launch.add_argument("--lang", choices=["ro", "en"], default="ro")
     sub.add_parser("db-integrity-baseline")
     sub.add_parser("db-integrity-check")
     tls = sub.add_parser("trusted-lists-sync")
@@ -725,6 +754,8 @@ def main(argv: list[str] | None = None) -> None:
         trusted_lists_sync(args.territories, args.lotl_file, args.tl_file)
     elif args.command == "trusted-lists-services":
         trusted_lists_services(args.territory, args.service_type)
+    elif args.command == "launch-check":
+        launch_check(args.mail_to, args.lang)
     elif args.command == "compliance-seed":
         compliance_seed()
     elif args.command in ("mail-dns-records", "mail-dns-check"):

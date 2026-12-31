@@ -14,7 +14,7 @@ in `docs/RISK_REGISTER.md` (R24–R29).
 | Labels | `apps/api/app/services/reports/i18n.py` | Romanian and English strings for every template. |
 | Renderers | `apps/api/app/services/reports/render.py` | HTML through Jinja2 `SandboxedEnvironment` with autoescape. PDF through reportlab with bundled DejaVu fonts, in invariant mode. |
 | Workflow | `apps/api/app/services/reports/workflow.py` | Generation, editing, decisions, transitions, four-eyes, approval, signature request, publication, verification. |
-| Signature | `apps/api/app/services/reports/signature.py` | `SignatureProvider` interface. Implementations: `disabled` (the default) and `sandbox` (tests only). |
+| Signature | `apps/api/app/services/reports/signature.py` | `SignatureProvider` interface. Implementations: `disabled` (the default), `own_certificate` (the auditor's own qualified certificate, §12) and `sandbox` (tests only). |
 | Compliance catalog | `apps/api/app/services/reports/compliance_catalog.json` | Versioned control identifiers per framework, with completeness and licence notes. |
 | API | `apps/api/app/api/routes/reports.py`, `apps/api/app/schemas/reports.py` | REST endpoints. Every request checks access again. |
 | Database | migration `0008` | Tables, CHECK constraints and triggers that keep history immutable. |
@@ -185,9 +185,10 @@ The details are in `docs/DATABASE.md` (revision `0008`). In short:
     does not prove identity.
 - No signature image is embedded, and no self-issued certificate is presented as
   qualified.
-- **A real qualified (eIDAS) provider is INCOMPLETE.** Publication requires `SIGNED`,
-  so outside test environments nothing can be published until a real provider is
-  integrated (R24).
+- **A remote qualified (eIDAS) provider is INCOMPLETE.** Publication requires a valid
+  qualified signature, so outside test environments a report can be published only with
+  `own_certificate` (§12), which needs no provider contract. It was never used with a
+  real certificate (R24).
 
 ## 8. Security properties tested
 
@@ -546,3 +547,36 @@ See `docs/EVIDENCE_MODEL.md` §7 for provenance, licence and the procedure. Ever
 compliance assessment records the catalogue revision it used (`catalog_id`). Mappings
 between frameworks always carry `requires_interpretation: true`, and no compliance
 status is ever computed automatically.
+
+## 12. Signing with the auditor's own certificate
+
+`CA_REPORT_SIGNATURE_PROVIDER=own_certificate` needs no contract with a provider: the
+auditor signs the approved PDF on their own computer and uploads the result. The platform
+never sees the private key or the PIN.
+
+1. An administrator of the audit firm registers the number in the certificate of each
+   signer (page "Signing of reports"; never their own). Only a hash and a hint are kept.
+2. The signer asks to sign (identity confirmed again); the version waits
+   (`SIGNATURE_PENDING`). They download the approved PDF, sign it as PAdES with a time
+   stamp, and upload it. Only the person who asked can upload.
+3. **At once** the upload is refused when it is not the approved file, byte for byte, with
+   something added after it; when it has not exactly one signature; when anything besides
+   the signature was added or changed (every object of the document is compared); when the
+   picture of a visible signature covers text; or when the antivirus refuses it.
+4. **A worker** then validates it exactly like the signature of a remote provider: chain
+   to a qualified service of the EU trusted lists, status at the moment of signing,
+   revocation, qualified time stamp, the registered signer, and EU DSS independently. A
+   signature that is valid but not qualified fails (`not_qualified`).
+5. If a list or the validator does not answer, nothing is decided: the check is tried
+   again by the maintenance task.
+
+The certificate's own addresses are visited only after it was proven to come from a
+trusted list. The two new checks (`only_signature_added`, `stamp_clear_of_text`) apply to
+**every** provider: before them, a page changed by an update that was then signed would
+have been accepted (R154, closed).
+
+`GET …/versions/{vid}/signed-copy` returns the report with its signature inside, which
+anybody can check in any PDF reader. The version without it stays available.
+
+**NOT EXECUTED:** a real qualified certificate. All tests use a test certificate authority
+and test lists.

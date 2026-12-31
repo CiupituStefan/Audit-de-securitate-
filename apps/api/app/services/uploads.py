@@ -58,8 +58,13 @@ def sanitize_filename(name: str | None) -> str:
 
 
 async def read_validated_upload(file: UploadFile) -> ValidatedUpload:
+    return validated(file.filename, await file.read(get_settings().upload_max_bytes + 1))
+
+
+def validated(name: str | None, data: bytes, *, known: bytes = b"") -> ValidatedUpload:
+    """``data``: up to one byte more than allowed. ``known``: a document this platform made,
+    which the upload may start with; active content is looked for in what follows it."""
     limit = get_settings().upload_max_bytes
-    data = await file.read(limit + 1)
     if len(data) > limit:
         raise AppError(
             "upload.too_large",
@@ -69,13 +74,15 @@ async def read_validated_upload(file: UploadFile) -> ValidatedUpload:
     if not data:
         raise AppError("upload.empty", status.HTTP_422_UNPROCESSABLE_CONTENT)
 
-    filename = sanitize_filename(file.filename)
+    filename = sanitize_filename(name)
     ext = ("." + filename.rsplit(".", 1)[-1].lower()) if "." in filename else ""
     detected = next(((ct, exts) for sig, ct, exts in _SIGNATURES if data.startswith(sig)), None)
     if detected is None or ext not in detected[1]:
         raise AppError("upload.type_not_allowed", status.HTTP_415_UNSUPPORTED_MEDIA_TYPE)
     content_type = detected[0]
-    if content_type == "application/pdf" and _PDF_ACTIVE_CONTENT.search(data):
+    if content_type == "application/pdf" and _PDF_ACTIVE_CONTENT.search(
+        data, len(known) if known and data.startswith(known) else 0
+    ):
         raise AppError("upload.active_content", status.HTTP_422_UNPROCESSABLE_CONTENT)
     return ValidatedUpload(
         filename=filename,

@@ -69,6 +69,20 @@ class TrustedListLookup:
             if ids
             else []
         )
+        # Qualified time stamps: services in force now.
+        self.timestamp_services: list[TrustedListService] = (
+            list(
+                db.scalars(
+                    select(TrustedListService).where(
+                        TrustedListService.snapshot_id.in_(ids),
+                        TrustedListService.service_type == tsl.QTST,
+                        TrustedListService.status == tsl.GRANTED,
+                    )
+                ).all()
+            )
+            if ids
+            else []
+        )
         self.sources = [
             f"{s.territory} TL seq {s.sequence_number} sha256 {s.sha256} "
             f"(snapshot {s.id}, fetched {s.fetched_at.isoformat()})"
@@ -81,6 +95,9 @@ class TrustedListLookup:
             for b64 in svc.certificates:
                 out.append(base64.b64decode(b64))
         return out
+
+    def timestamp_certificates(self) -> list[bytes]:
+        return [base64.b64decode(c) for svc in self.timestamp_services for c in svc.certificates]
 
     def qualification(self, anchor_sha256: str, moment: datetime) -> dict[str, Any]:
         matches = [s for s in self.services if anchor_sha256 in s.certificate_sha256]

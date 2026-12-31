@@ -425,6 +425,18 @@ jobs:
           docker run --rm --entrypoint nmap cyberaudit-scanner --version | head -1
           docker run --rm cyberaudit-scanner version
 
+      # The installation for a real server (docs/LAUNCH.md), started, backed up, lost and
+      # restored on this throw-away machine.
+      - run: docker build -f infra/pilot/backup.Dockerfile -t cyberaudit-production-backup:local infra/pilot
+      - name: The production installation starts, is checked, and comes back from its backup
+        timeout-minutes: 40
+        run: |
+          docker tag cyberaudit-pilot-api cyberaudit-production-api:local
+          docker tag cyberaudit-web cyberaudit-production-web:local
+          docker tag cyberaudit-acme cyberaudit-production-acme:local
+          docker tag cyberaudit-scanner cyberaudit-production-scanner:local
+          infra/production/smoke_test.sh
+
   # Sprint 06.5 (R40): the images the pilot runs, built from scratch from this commit
   # (no cache, base images pinned by digest), with their image IDs, an SBOM (SPDX, syft)
   # and a vulnerability + secret scan (trivy). Gate: no secret in an image, no CRITICAL

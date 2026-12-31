@@ -44,8 +44,9 @@ x-api-env: &api-env
   CA_AGENT_GATEWAY_SECRET: ${CA_AGENT_GATEWAY_SECRET:-dev-insecure-change-me}
   # Feature flags (off by default). Greenbone stays off: the integration is INCOMPLETE.
   CA_ZAP_ENABLED: ${CA_ZAP_ENABLED:-false}
-  # Sprint 06: report signatures. No qualified provider is integrated (INCOMPLETE);
-  # "sandbox" is a test-only signer without legal effect, refused in staging/production.
+  # Report signatures: "own_certificate" = the auditor's own qualified certificate (needs
+  # CA_TRUST_LISTS_ENABLED and the DSS validator); "sandbox" = test only, without legal
+  # effect, refused in staging/production. A remote provider is INCOMPLETE.
   CA_REPORT_SIGNATURE_PROVIDER: ${CA_REPORT_SIGNATURE_PROVIDER:-disabled}
   # Sprint 13: requests to the companies' identity providers (docs/OPERATIONS.md §33).
   # Passed on since Sprint 23: until then what .env said here was ignored.

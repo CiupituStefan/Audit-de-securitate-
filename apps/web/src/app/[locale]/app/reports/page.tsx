@@ -3,6 +3,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { load } from "@/lib/audit-data";
 import type { ReportsDashboard } from "@/lib/reports";
 import { Alert } from "@/components/ui/alert";
+import { SignatureProviderNotice } from "@/components/reports/signature";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/app/reports">): Promise<Metadata> {
@@ -45,9 +46,7 @@ export default async function ReportsDashboardPage({ params }: PageProps<"/[loca
               </li>
             ))}
           </ul>
-          <Alert variant={res.data.signature.available ? "warning" : "info"} data-testid="signature-provider">
-            {res.data.signature.available ? t("signatureSandbox", { provider: res.data.signature.provider ?? "" }) : t("signatureUnavailable")}
-          </Alert>
+          <SignatureProviderNotice status={res.data.signature} />
         </>
       )}
     </div>

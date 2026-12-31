@@ -23,14 +23,15 @@ from __future__ import annotations
 import uuid
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Query, Request, Response, status
+from fastapi import APIRouter, File, Query, Request, Response, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import DB, Ctx, CurrentAuth
-from app.api.ratelimit import DownloadLimit, Limit, WriteLimit, enforce
+from app.api.ratelimit import DownloadLimit, Limit, UploadLimit, WriteLimit, enforce
+from app.core.config import get_settings
 from app.core.errors import AppError, not_found
 from app.core.rbac import Permission
 from app.core.reports import (
@@ -88,6 +89,7 @@ from app.services.reports import snapshot as snap
 from app.services.reports import templates as tpl
 from app.services.reports import workflow as wf
 from app.services.storage import StorageAccessDeniedError, StorageError, get_document_store
+from app.services.uploads import validated
 
 router = APIRouter(prefix="/audits/{audit_id}", tags=["reports"], dependencies=[WriteLimit])
 global_router = APIRouter(tags=["reports"])
@@ -238,9 +240,27 @@ def _allowed_actions(db: Session, access: AuditAccess, v: ReportVersion) -> list
         actions.append("return")
     if manage and s in (VersionStatus.APPROVED, VersionStatus.SIGNATURE_FAILED):
         actions.append("sign")
+    if manage and s == VersionStatus.SIGNATURE_PENDING:
+        row = _pending(db, v)
+        if row is not None and wf.signed_copy(db, row) is None:
+            actions.append("cancel_signature")
+            if (
+                row.provider == sig.OwnCertificateProvider.name
+                and row.requested_by_user_id == access.auth.user.id
+            ):
+                actions.append("upload_signed")
     if manage and s == VersionStatus.SIGNED:
         actions.append("publish")
     return actions
+
+
+def _pending(db: Session, v: ReportVersion) -> ReportSignature | None:
+    return db.scalar(
+        select(ReportSignature).where(
+            ReportSignature.version_id == v.id,
+            ReportSignature.status == SignatureStatus.PENDING,
+        )
+    )
 
 
 def _detail(db: Session, access: AuditAccess, report: Report, v: ReportVersion) -> VersionDetail:
@@ -793,12 +813,7 @@ def cancel_signature(
     report = _report(db, access, report_id)
     wf.lock_report(db, report.id)
     v = _locked(db, _version(db, access, report, version_id))
-    row = db.scalar(
-        select(ReportSignature).where(
-            ReportSignature.version_id == v.id,
-            ReportSignature.status == SignatureStatus.PENDING,
-        )
-    )
+    row = _pending(db, v)
     if row is None:
         raise AppError("report.signature_not_pending", status.HTTP_409_CONFLICT)
     row = wf.cancel_signature(db, row, auth.user)
@@ -814,6 +829,116 @@ def cancel_signature(
     db.commit()
     db.refresh(v)
     return _detail(db, access, report, v)
+
+
+@router.post(
+    "/reports/{report_id}/versions/{version_id}/signature/signed-copy",
+    response_model=VersionDetail,
+    dependencies=[UploadLimit],
+)
+def upload_signed_copy(
+    audit_id: uuid.UUID,
+    report_id: uuid.UUID,
+    version_id: uuid.UUID,
+    auth: CurrentAuth,
+    db: DB,
+    ctx: Ctx,
+    file: Annotated[UploadFile, File()],
+) -> VersionDetail:
+    """The approved PDF, signed by the person who asked to sign it, on their own computer
+    with their own qualified certificate. A file that is not that is refused at once; the
+    certificate is then checked by a worker."""
+    access = load_audit_access(db, auth, audit_id)
+    access.require(Permission.REPORT_MANAGE, db, ctx)
+    report = _report(db, access, report_id)
+    wf.lock_report(db, report.id)
+    v = _locked(db, _version(db, access, report, version_id))
+    row = _pending(db, v)
+    if row is None or row.provider != sig.OwnCertificateProvider.name:
+        raise AppError("report.signature_not_pending", status.HTTP_409_CONFLICT)
+    assert v.artifact_pdf_key is not None
+    approved = get_document_store().get(
+        v.organization_id, v.artifact_pdf_key, sha256=row.artifact_sha256
+    )
+    upload = validated(
+        file.filename, file.file.read(get_settings().upload_max_bytes + 1), known=approved
+    )
+    try:
+        wf.add_signed_copy(db, v, row, auth.user, upload.data)
+    except AppError as exc:
+        db.rollback()
+        _log(
+            db,
+            access,
+            ctx,
+            "report.signed_copy",
+            "report_version",
+            version_id,
+            {"reason": exc.code},
+            outcome="denied" if exc.status_code == status.HTTP_403_FORBIDDEN else "failure",
+        )
+        db.commit()
+        raise
+    _log(
+        db,
+        access,
+        ctx,
+        "report.signed_copy",
+        "report_version",
+        v.id,
+        {"sha256": upload.sha256},
+    )
+    db.commit()
+    wf.dispatch_signed_copy(db, row.id)
+    db.refresh(v)
+    return _detail(db, access, report, v)
+
+
+@router.get("/reports/{report_id}/versions/{version_id}/signed-copy", dependencies=[DownloadLimit])
+def download_signed_copy(
+    audit_id: uuid.UUID,
+    report_id: uuid.UUID,
+    version_id: uuid.UUID,
+    auth: CurrentAuth,
+    db: DB,
+    ctx: Ctx,
+) -> Response:
+    """The report with its signature inside: what the client keeps and can check anywhere."""
+    access = load_audit_access(db, auth, audit_id)
+    report = _report(db, access, report_id)
+    v = _version(db, access, report, version_id)
+    row = wf.signed_row(db, v)
+    if row is None or row.signed_document_key is None or row.signature_algorithm != "PAdES":
+        raise not_found()
+    try:
+        data = get_document_store().get(
+            v.organization_id, row.signed_document_key, sha256=row.signed_document_sha256
+        )
+    except (StorageAccessDeniedError, StorageError) as exc:
+        _log(
+            db,
+            access,
+            ctx,
+            "report.integrity_failure",
+            "report_version",
+            v.id,
+            {"error": type(exc).__name__, "format": "signed"},
+            outcome="failure",
+        )
+        db.commit()
+        raise AppError("report.artifact_unavailable", status.HTTP_409_CONFLICT) from None
+    _log(
+        db,
+        access,
+        ctx,
+        "report.download",
+        "report_version",
+        v.id,
+        {"format": "signed", "final": True},
+    )
+    db.commit()
+    filename = f"report-{report.kind.value}-v{v.number}-{v.language.value}-signed.pdf"
+    return _download(data, "application/pdf", filename, row.signed_document_sha256)
 
 
 @router.get("/reports/{report_id}/versions/{version_id}/verify", response_model=VerifyOut)

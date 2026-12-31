@@ -182,9 +182,19 @@ class TestPki:
             "crls": [base64.b64encode(self.crl_der).decode()],
         }
 
-    def sign_pdf(self, pdf: bytes, *, signer: Issued | None = None) -> bytes:
+    def sign_pdf(
+        self,
+        pdf: bytes,
+        *,
+        signer: Issued | None = None,
+        box: tuple[int, int, int, int] | None = None,
+        change: Any = None,
+    ) -> bytes:
+        """``box``: where a visible signature is drawn, on the first page. ``change``: called
+        with the writer before signing, to alter what is signed (attacks)."""
         from pyhanko.pdf_utils.incremental_writer import IncrementalPdfFileWriter
         from pyhanko.sign import signers
+        from pyhanko.sign.fields import SigFieldSpec
         from pyhanko.sign.timestamps.dummy_client import DummyTimeStamper
         from pyhanko_certvalidator.registry import SimpleCertificateStore
 
@@ -198,12 +208,15 @@ class TestPki:
         )
         stamper = DummyTimeStamper(tsa_cert=self.tsa.asn1, tsa_key=self.tsa.asn1_key)
         writer = IncrementalPdfFileWriter(io.BytesIO(pdf), strict=False)
+        if change is not None:
+            change(writer)
         out = io.BytesIO()
         signers.sign_pdf(
             writer,
             signers.PdfSignatureMetadata(field_name="Signature1", md_algorithm="sha256"),
             signer=simple,
             timestamper=stamper,
+            new_field_spec=SigFieldSpec("Signature1", box=box) if box else None,
             output=out,
         )
         return out.getvalue()

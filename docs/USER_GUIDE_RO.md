@@ -507,6 +507,27 @@ principali. Arată cine ce a făcut, când și cu ce rezultat.
 Administratorul platformei are aceeași pagină în „Administrare”, „Istoric”, doar pentru faptele
 administrative.
 
+## Semnarea și publicarea unui raport
+
+**O singură dată (administratorul firmei de audit).** În **Semnarea rapoartelor**, înregistrați numărul din certificatul
+calificat al fiecărui auditor care semnează (câmpul „serialNumber”, de exemplu `PNORO-…`). Certificatul unui
+administrator îl înregistrează alt administrator. Tot aici stabiliți cine are voie să semneze.
+
+**La fiecare raport:**
+
+1. După aprobare, apăsați **Solicită semnătura** și confirmați identitatea.
+2. Descărcați PDF-ul aprobat și semnați-l pe calculatorul dumneavoastră, în aplicația furnizorului de certificat
+   sau în Adobe Acrobat Reader: format PAdES, **cu marcă temporală**. Nu îl modificați și nu îl imprimați din nou.
+3. Încărcați fișierul semnat. Verificarea durează câteva minute.
+4. Apăsați **Publică pentru client**.
+
+Dacă fișierul este refuzat, pagina spune de ce: nu este raportul aprobat, are alte modificări, semnătura vizibilă
+acoperă text, certificatul nu este calificat sau nu este al dumneavoastră, lipsește marca temporală. Puteți renunța
+la cerere („Anulează cererea de semnare”) și începe din nou.
+
+**„Descarcă raportul semnat (PDF)”** dă fișierul cu semnătura în el. Pe acesta îl păstrează clientul: semnătura se
+verifică în orice cititor PDF. Certificatul și codul PIN nu ajung niciodată la platformă.
+
 ## Autentificarea cu contul companiei (SSO)
 
 ### Pentru toți utilizatorii

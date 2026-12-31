@@ -65,6 +65,7 @@ from app.models import (
     ReportVersionEvent,
     User,
 )
+from app.services.antivirus import ScanStatus, get_scanner
 from app.services.audit import record_event
 from app.services.reports import independent as independent_validator
 from app.services.reports import pdfa
@@ -603,6 +604,8 @@ def request_signature(
         provider = sig.get_provider()
     except sig.SignatureUnavailableError:
         raise _err("report.signature_unavailable") from None
+    if isinstance(provider, sig.OwnCertificateProvider) and not provider.anchors().roots:
+        raise _err("report.trusted_lists_missing")
     report = db.get(Report, v.report_id)
     assert report is not None
     policy = signing_policy(db, report.provider_organization_id)
@@ -713,6 +716,9 @@ def refresh_signature(
 ) -> ReportSignature:
     """After an authenticated callback or a poll: ask the provider, never the callback
     content, and complete when the provider reports a final state."""
+    if row.provider == sig.OwnCertificateProvider.name:
+        # Nobody to ask: either the signer still has to upload, or the check was interrupted.
+        return finish_signed_copy(db, row)
     provider = sig.get_provider()
     if row.provider != provider.name or row.external_ref is None:
         raise _err("report.signature_provider_changed")
@@ -828,6 +834,8 @@ def cancel_signature(db: Session, row: ReportSignature, actor: User) -> ReportSi
     returns to SIGNATURE_FAILED, from which a new request can be made."""
     if row.status != SignatureStatus.PENDING:
         raise _err("report.signature_not_pending")
+    if signed_copy(db, row) is not None:
+        raise _err("report.signed_copy_in_check")
     error = None
     if row.external_ref:
         try:
@@ -840,6 +848,102 @@ def cancel_signature(db: Session, row: ReportSignature, actor: User) -> ReportSi
     return complete_signature(
         db, row, None, error_code="cancelled", cancel=True, cancelled_by=actor.id
     )
+
+
+# --- the signer's own certificate: the signed copy is uploaded ---------------------------------
+
+
+def signed_copy(db: Session, row: ReportSignature) -> tuple[str, str] | None:
+    """Where the uploaded signed copy of a pending request is stored, with its hash."""
+    if row.provider != sig.OwnCertificateProvider.name:
+        return None
+    details = db.scalar(
+        select(ReportSignatureEvent.details).where(
+            ReportSignatureEvent.signature_id == row.id, ReportSignatureEvent.kind == "uploaded"
+        )
+    )
+    return (details["key"], details["sha256"]) if details else None
+
+
+def add_signed_copy(
+    db: Session, v: ReportVersion, row: ReportSignature, actor: User, data: bytes
+) -> None:
+    """Keep what the signer uploaded. A file that cannot be the signed report is refused here
+    and the request stays open; the certificate is judged afterwards by
+    ``finish_signed_copy``, with the same checks as for any other provider."""
+    if row.requested_by_user_id != actor.id:
+        raise _err("report.signed_copy_other_person", status.HTTP_403_FORBIDDEN)
+    if row.status != SignatureStatus.PENDING:
+        raise _err("report.signature_not_pending")
+    if signed_copy(db, row) is not None:
+        raise _err("report.signed_copy_in_check")
+    assert v.artifact_pdf_key is not None
+    store = get_document_store()
+    original = store.get(v.organization_id, v.artifact_pdf_key, sha256=row.artifact_sha256)
+    reason = sig.refusal(original, data)
+    if reason is not None:
+        raise _err(f"report.signed_copy_{reason}", status.HTTP_422_UNPROCESSABLE_CONTENT)
+    scan = get_scanner().scan(data)
+    if scan.status == ScanStatus.INFECTED:
+        raise _err("report.signed_copy_infected", status.HTTP_422_UNPROCESSABLE_CONTENT)
+    if scan.status != ScanStatus.CLEAN:
+        raise _err("report.signed_copy_not_scanned", status.HTTP_503_SERVICE_UNAVAILABLE)
+    digest = rnd.sha256_bytes(data)
+    key = new_key(v.organization_id, "reports", str(v.report_id), str(v.id), "signed")
+    store.put(v.organization_id, key, data)
+    row.attempts += 1
+    row.provider_status = "PROCESSING"
+    row.last_checked_at = utcnow()
+    _advance(row, "PROCESSING")
+    _sig_event(db, row, "uploaded", actor=actor.id, details={"key": key, "sha256": digest})
+    db.flush()
+
+
+def dispatch_signed_copy(db: Session, signature_id: uuid.UUID) -> None:
+    """After the upload is committed: checked by a worker (the validator can need minutes),
+    or right away in development and tests. A lost message is found by the maintenance."""
+    if get_settings().report_render_mode == "inline":
+        row = db.get(ReportSignature, signature_id)
+        assert row is not None
+        finish_signed_copy(db, row)
+        db.commit()
+        return
+    from app.worker import check_signed_copy
+
+    check_signed_copy.apply_async(args=[str(signature_id)])
+
+
+def finish_signed_copy(db: Session, row: ReportSignature) -> ReportSignature:
+    """Judge the uploaded copy and end the request. Does nothing while there is none."""
+    v = db.get(ReportVersion, row.version_id)
+    assert v is not None
+    lock_report(db, v.report_id)
+    row = _relock(db, row)
+    stored = signed_copy(db, row)
+    if row.status != SignatureStatus.PENDING or stored is None:
+        return row
+    data = get_document_store().get(v.organization_id, stored[0], sha256=stored[1])
+    row = complete_signature(db, row, data, stored=stored)
+    if row.status == SignatureStatus.PENDING:
+        return row
+    record_event(
+        db,
+        action="report.signature",
+        outcome="success" if row.status == SignatureStatus.SIGNED else "failure",
+        actor_user_id=row.requested_by_user_id,
+        organization_id=firm_of(db, row.version_id),
+        target_type="report_version",
+        target_id=row.version_id,
+        details={
+            "audit_id": str(v.audit_id),
+            "provider": row.provider,
+            "status": row.status.value,
+            "qualified": row.qualified,
+            "reason": row.error_code,
+        },
+    )
+    db.flush()
+    return row
 
 
 def _store_independent_reports(
@@ -870,6 +974,7 @@ def complete_signature(
     error_code: str | None = None,
     cancel: bool = False,
     cancelled_by: uuid.UUID | None = None,
+    stored: tuple[str, str] | None = None,
 ) -> ReportSignature:
     """Validate the signed document independently, store it, complete the request and
     move the version to SIGNED or SIGNATURE_FAILED.
@@ -879,6 +984,9 @@ def complete_signature(
     (2) the signing certificate's identifier matches the requester's signer profile and
     (3) for every provider except the sandbox, the independent DSS validation of
     exactly these bytes says TOTAL_PASSED. Qualified needs both validations to say so.
+    ``stored``: the document is already kept under this key, with this hash. A copy signed
+    with the signer's own certificate is accepted only if qualified: anything else could
+    never be published, and the request would have to be repeated.
     """
     v = db.scalar(select(ReportVersion).where(ReportVersion.id == row.version_id).with_for_update())
     assert v is not None and v.artifact_pdf_key is not None
@@ -887,6 +995,9 @@ def complete_signature(
     validation: dict[str, Any] = {"result": "FAILED", "error": error_code or "no_document"}
     independent: dict[str, Any] = {}
     store = get_document_store()
+    # Ended without a check (expired): the uploaded file stays named by its request.
+    stored = stored or signed_copy(db, row)
+    judged_at: datetime | None = None
     if signed_document is not None:
         original = store.get(v.organization_id, v.artifact_pdf_key, sha256=row.artifact_sha256)
         provider = sig.get_provider()
@@ -894,11 +1005,12 @@ def complete_signature(
             validation = provider.validate(original, signed_document)
         except Exception as exc:
             validation = {"result": "FAILED", "error": f"validation_error:{type(exc).__name__}"}
-        digest = rnd.sha256_bytes(signed_document)
-        key = new_key(v.organization_id, "reports", str(v.report_id), str(v.id), "signed")
-        store.put(v.organization_id, key, signed_document)
-        store.get(v.organization_id, key, sha256=digest)
-        row.signed_document_key, row.signed_document_sha256 = key, digest
+        if stored is None:
+            digest = rnd.sha256_bytes(signed_document)
+            key = new_key(v.organization_id, "reports", str(v.report_id), str(v.id), "signed")
+            store.put(v.organization_id, key, signed_document)
+            store.get(v.organization_id, key, sha256=digest)
+            stored = (key, digest)
         if validation.get("result") == "PASSED" and row.signer_profile_id is not None:
             profile = db.get(ReportSignerProfile, row.signer_profile_id)
             found = (validation.get("signer") or {}).get("identifier_sha256")
@@ -911,15 +1023,31 @@ def complete_signature(
                 validation["signer_profile_match"] = True
         if validation.get("result") == "PASSED" and row.provider != "sandbox":
             independent, reports = independent_validator.validate(signed_document)
+            if (
+                row.provider == sig.OwnCertificateProvider.name
+                and independent.get("subindication") == "VALIDATOR_UNAVAILABLE"
+            ):
+                # Not the signer's fault: tried again by the maintenance until it expires.
+                row.last_checked_at = utcnow()
+                _sig_event(db, row, "check_postponed", details={"error": independent.get("error")})
+                logger.error("signed copy %s not checked: validator unavailable", row.id)
+                return row
             independent["stored_reports"] = _store_independent_reports(v, reports)
-            row.independent_validated_at = utcnow()
+            judged_at = utcnow()
             if independent.get("indication") != "TOTAL_PASSED":
                 validation = dict(
                     validation,
                     result="FAILED",
                     error=f"independent_validation:{independent.get('indication')}",
                 )
+            elif row.provider == sig.OwnCertificateProvider.name and not (
+                validation.get("qualified") is True and independent.get("qualification") == "QESig"
+            ):
+                validation = dict(validation, result="FAILED", error="not_qualified")
     now = utcnow()
+    if stored is not None:
+        row.signed_document_key, row.signed_document_sha256 = stored
+    row.independent_validated_at = judged_at
     row.completed_at = now
     row.validation = validation
     row.independent_validation = independent
@@ -986,7 +1114,7 @@ def complete_signature(
     return row
 
 
-def _signed(db: Session, v: ReportVersion) -> ReportSignature | None:
+def signed_row(db: Session, v: ReportVersion) -> ReportSignature | None:
     return db.scalars(
         select(ReportSignature)
         .where(ReportSignature.version_id == v.id, ReportSignature.status == SignatureStatus.SIGNED)
@@ -1019,7 +1147,7 @@ def publish(db: Session, v: ReportVersion, actor: User) -> None:
     for exactly that document."""
     if v.status != VersionStatus.SIGNED:
         raise _err("report.invalid_transition", current=v.status.value, target="PUBLISHED")
-    row = _signed(db, v)
+    row = signed_row(db, v)
     if row is None:
         raise _err("report.publication_policy")
     check = revalidate(db, v, row)
@@ -1081,7 +1209,7 @@ def verify(db: Session, report: Report, v: ReportVersion) -> dict[str, Any]:
         rnd.sha256_bytes(art.pdf) == v.artifact_pdf_sha256
         and rnd.sha256_bytes(art.html) == v.artifact_html_sha256
     )
-    row = _signed(db, v)
+    row = signed_row(db, v)
     if row is not None:
         if row.signed_document_key is None:
             out["signature_ok"] = None  # Sprint 06 sandbox signature (hash only, not kept)

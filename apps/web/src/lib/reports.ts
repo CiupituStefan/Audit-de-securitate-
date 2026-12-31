@@ -34,7 +34,7 @@ export const COMPLIANCE_STATUSES = [
 ] as const;
 export type ComplianceStatus = (typeof COMPLIANCE_STATUSES)[number];
 
-export type ReportAction = "edit" | "decide" | "submit" | "complete_review" | "return" | "approve" | "sign" | "publish";
+export type ReportAction = "edit" | "decide" | "submit" | "complete_review" | "return" | "approve" | "sign" | "upload_signed" | "cancel_signature" | "publish";
 
 export interface UserRefLite {
   id: string;
@@ -137,9 +137,36 @@ export interface Signature {
   policy: string | null;
   provider_status: string | null;
   /** The platform's own validation of the signed document (never the provider's word). */
-  validation: { result?: string; qualified?: boolean; checks?: Record<string, string>; reason?: string };
+  validation: { result?: string; qualified?: boolean; checks?: Record<string, boolean | string | null>; reason?: string };
   validated_at: string | null;
   signed_document_sha256: string | null;
+  stage: string | null;
+}
+
+/** The auditor signs on their own computer and uploads the signed copy. */
+export const OWN_CERTIFICATE = "own_certificate";
+
+const SIGNATURE_ERRORS = ["signer_mismatch", "not_qualified", "validation_failed", "expired_pending", "cancelled", "no_trusted_list", "provider_error"] as const;
+export type SignatureError = (typeof SIGNATURE_ERRORS)[number] | "independent_validation";
+
+/** The error of a failed signature that has a text for people, if any. */
+export function signatureError(code: string | null): SignatureError | null {
+  if (code?.startsWith("independent_validation:")) return "independent_validation";
+  return SIGNATURE_ERRORS.find((e) => e === code) ?? null;
+}
+
+const SIGNATURE_CHECKS = ["only_signature_added", "stamp_clear_of_text", "intact", "covers_whole_file", "chain_trusted_and_not_revoked", "revocation_source_present", "timestamp_trusted"] as const;
+export type SignatureCheck = (typeof SIGNATURE_CHECKS)[number];
+
+/** What the platform's own validation found wrong. */
+export function failedChecks(s: Signature): SignatureCheck[] {
+  const checks = s.validation?.checks;
+  return checks && s.status === "FAILED" ? SIGNATURE_CHECKS.filter((c) => checks[c] === false) : [];
+}
+
+/** The signature whose file (the PDF with the signature inside) can be downloaded. */
+export function signedCopy(signatures: Signature[]): Signature | null {
+  return signatures.find((s) => s.status === "SIGNED" && s.signature_algorithm === "PAdES") ?? null;
 }
 
 export interface VersionDetail extends VersionSummary {

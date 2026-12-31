@@ -16,7 +16,7 @@
 #   CA_BACKUP_DEST             directory receiving backup sets (mounted, off-host)
 #   CA_BACKUP_PASSPHRASE_FILE  file with the encryption passphrase (>= 32 characters)
 #   CA_BACKUP_RETENTION_DAYS   delete sets older than this (default 35)
-#   CA_BACKUP_S3_ENDPOINT/_BUCKET/_ACCESS_KEY/_SECRET_KEY
+#   CA_BACKUP_S3_ENDPOINT/_REGION/_BUCKET/_ACCESS_KEY/_SECRET_KEY
 #                              optional: hot copy of the documents bucket with a
 #                              read-only identity (objects stay encrypted by the app)
 #   CA_BACKUP_VAULT_TOKEN_FILE optional: Vault token of the backup AppRole; adds a Raft
@@ -27,7 +27,7 @@
 #                              point-in-time recovery with the archived WAL
 #                              (wal_ship.py); CA_BACKUP_REPLICATION_URL: a separate
 #                              login with REPLICATION only (cyberaudit_basebackup)
-#   CA_ARCHIVE_S3_ENDPOINT/_BUCKET/_ACCESS_KEY/_SECRET_KEY
+#   CA_ARCHIVE_S3_ENDPOINT/_REGION/_BUCKET/_ACCESS_KEY/_SECRET_KEY
 #                              optional: write-only copy of the set to the WORM archive
 #                              (separate infrastructure, Object Lock COMPLIANCE)
 set -Eeuo pipefail

@@ -489,6 +489,27 @@ shows who did what, when and with what result.
 The platform administrator has the same page under "Administration", "History", for administrative
 events only.
 
+## Signing and publishing a report
+
+**Once (administrator of the audit firm).** Under **Signing of reports**, register the number in the qualified certificate
+of each auditor who signs (the field "serialNumber", for example `PNORO-…`). Another administrator registers
+the certificate of an administrator. Here you also choose who may sign.
+
+**For each report:**
+
+1. After the approval, press **Request signature** and confirm your identity.
+2. Download the approved PDF and sign it on your own computer, in the application of your certificate provider
+   or in Adobe Acrobat Reader: PAdES format, **with a time stamp**. Do not change it or print it again.
+3. Upload the signed file. The check takes a few minutes.
+4. Press **Publish to client**.
+
+If the file is refused, the page says why: it is not the approved report, it has other changes, the visible
+signature covers text, the certificate is not qualified or not yours, the time stamp is missing. You can
+withdraw the request ("Cancel the request to sign") and start again.
+
+**"Download the signed report (PDF)"** gives the file with the signature inside. This is the one the client keeps: the
+signature can be checked in any PDF reader. Your certificate and PIN never reach the platform.
+
 ## Signing in with the company account (SSO)
 
 ### For everybody

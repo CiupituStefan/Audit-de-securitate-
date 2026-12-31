@@ -7,6 +7,7 @@ import { reportBase, type Report, type ReportsDashboard } from "@/lib/reports";
 import { AuditHeader } from "@/components/audits/audit-header";
 import { CreateReportForm, VersionStatusBadge } from "@/components/reports/report-actions";
 import { Alert } from "@/components/ui/alert";
+import { SignatureProviderNotice } from "@/components/reports/signature";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/app/audits/[auditId]/reports">): Promise<Metadata> {
@@ -45,9 +46,7 @@ export default async function AuditReportsPage({ params }: PageProps<"/[locale]/
         </nav>
       ) : null}
       {isProvider && signature ? (
-        <Alert variant={signature.available ? "warning" : "info"} data-testid="signature-provider">
-          {signature.available ? t("signatureSandbox", { provider: signature.provider ?? "" }) : t("signatureUnavailable")}
-        </Alert>
+        <SignatureProviderNotice status={signature} />
       ) : null}
       {isProvider && audit.permissions.manage_reports ? (
         <Card>

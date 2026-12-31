@@ -11,7 +11,7 @@ import { completeMfa } from "./mfa";
 test.describe.serial("accessibility", () => {
   for (const lang of ["ro", "en"]) {
     test(`public and sign-in pages (${lang})`, async ({ page }) => {
-      for (const path of ["", "/login", "/login?sso=failed", "/forgot-password", "/reset-password", "/accept-invitation", "/unknown"]) {
+      for (const path of ["", "/contact", "/privacy", "/terms", "/cookies", "/login", "/login?sso=failed", "/forgot-password", "/reset-password", "/accept-invitation", "/unknown"]) {
         await page.goto(`/${lang}${path}`);
         await page.waitForLoadState("networkidle");
         await expectAccessible(page);

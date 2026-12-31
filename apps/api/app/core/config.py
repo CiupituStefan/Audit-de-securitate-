@@ -262,9 +262,13 @@ class Settings(BaseSettings):
     zap_enabled: bool = False
     # Greenbone/OpenVAS is INCOMPLETE (integration boundary only): enabling it is refused.
     greenbone_enabled: bool = False
-    # Sprint 06: report signatures. No qualified (eIDAS) provider is integrated; "sandbox"
-    # is a test-only Ed25519 signer without legal effect, refused in staging/production.
-    report_signature_provider: Literal["disabled", "sandbox", "remote_qes"] = "disabled"
+    # Report signatures. "own_certificate": the auditor signs the approved PDF on their own
+    # computer with their own qualified certificate and uploads the signed copy; it needs
+    # the EU trusted lists and the DSS validator. "sandbox" is a test-only Ed25519 signer
+    # without legal effect, refused outside tests. "remote_qes" is not integrated.
+    report_signature_provider: Literal["disabled", "sandbox", "own_certificate", "remote_qes"] = (
+        "disabled"
+    )
     # Sprint 06.1 (R24): a remote qualified signature service (QTSP). No contract or
     # credentials exist yet: "remote_qes" is refused until every setting below is set,
     # and real integration is INCOMPLETE. Trust anchors are certificates the operator
@@ -507,6 +511,13 @@ class Settings(BaseSettings):
             raise ValueError("CA_DISPOSAL_MODE=inline is for development and tests only")
         if self.environment not in ("development", "test") and self.data_export_mode != "worker":
             raise ValueError("CA_DATA_EXPORT_MODE=inline is for development and tests only")
+        if self.report_signature_provider == "own_certificate" and not (
+            self.trust_lists_enabled or self.environment in ("development", "test")
+        ):
+            raise ValueError(
+                "CA_REPORT_SIGNATURE_PROVIDER=own_certificate needs CA_TRUST_LISTS_ENABLED=true: "
+                "without the EU trusted lists no certificate can be recognised as qualified"
+            )
         if self.report_signature_provider == "remote_qes" and not (
             self.report_qes_base_url.startswith("https://")
             and self.report_qes_client_id

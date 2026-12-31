@@ -693,6 +693,24 @@ def db_integrity_watchdog() -> dict[str, Any]:
     return result.as_dict()
 
 
+@celery_app.task(name="app.worker.check_signed_copy")  # type: ignore[untyped-decorator]
+def check_signed_copy(signature_id: str) -> str:
+    """Judge the signed report that its signer uploaded. Repeating it does nothing."""
+    import uuid
+
+    from app.db.session import get_sessionmaker
+    from app.models import ReportSignature
+    from app.services.reports.workflow import finish_signed_copy
+
+    with get_sessionmaker()() as db:
+        row = db.get(ReportSignature, uuid.UUID(signature_id))
+        if row is None:
+            return "gone"
+        row = finish_signed_copy(db, row)
+        db.commit()
+        return row.status.value
+
+
 @celery_app.task(name="app.worker.report_signature_maintenance")  # type: ignore[untyped-decorator]
 def report_signature_maintenance() -> dict[str, int]:
     from app.db.session import get_sessionmaker

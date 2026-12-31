@@ -24,6 +24,7 @@ apps/
   web/        Next.js 16 (App Router) + React 19 + TypeScript + Tailwind v4 + next-intl
 docs/         API and database documentation
 .github/      CI (lint, types, unit/integration tests, e2e, Docker builds)
+infra/production/   One real server: install, check, restore (docs/LAUNCH.md)
 infra/edge/   Edge reverse proxy config (nginx) — the only public entry point in dev
 docker-compose.yml   Local development stack
 ```

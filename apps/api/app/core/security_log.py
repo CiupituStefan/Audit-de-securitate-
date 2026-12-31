@@ -402,6 +402,7 @@ _add(
         "signature_ok artifact_profile pdfa_status",
         "report.integrity_failure": "audit_id error",
         "report.signature": "audit_id provider qualified status reason",
+        "report.signed_copy": "audit_id reason sha256",
         "report.signature_cancel": "audit_id signature_id stage",
         "report.signature_callback": "state status reason",
         "report.signature_provider_error": "provider kind error",

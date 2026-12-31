@@ -5,6 +5,7 @@ import { listMemberships } from "@/lib/compliance";
 import { libraryMemberships } from "@/lib/library";
 import { retentionMemberships } from "@/lib/retention";
 import { logMemberships } from "@/lib/security-log";
+import { signingMemberships } from "@/lib/signing";
 import { ssoMemberships } from "@/lib/sso";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
@@ -71,6 +72,7 @@ export default async function AppLayout({ children, params }: LayoutProps<"/[loc
     ...(user.memberships.length > 0 ? [{ href: "/app/ownership", label: "ownership" } as const] : []),
     // Sprint 13: single sign-on (the organisation's administrators; the API re-checks).
     ...(ssoMemberships(user.memberships).length > 0 ? [{ href: "/app/sso", label: "sso" } as const] : []),
+    ...(signingMemberships(user.memberships).length > 0 ? [{ href: "/app/signing", label: "signing" } as const] : []),
     ...(user.memberships.some((m) => MEMBERS_READ_ROLES.includes(m.role)) ? [{ href: "/app/members", label: "members" } as const] : []),
     { href: "/app/notifications", label: "notifications" },
     // UI hint only: every /admin endpoint re-checks is_platform_admin server-side.

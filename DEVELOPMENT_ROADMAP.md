@@ -166,13 +166,18 @@ The key of the stored files can be replaced while people work, every file moved,
 out. Every file is compared with its SHA-256 at least once in 30 days, and administrators are told of a
 missing or damaged one. The application does not start without a key that files need. Closes R141–R144.
 
+### Launch preparation (see docs/LAUNCH.md)
+Auditors sign reports with their own qualified certificate, without a provider contract. Public pages
+Contact, Privacy, Terms and Cookies (a draft until a lawyer approves them). The installation of one real
+server, with a command that checks it before the first users. Not yet done on a real server.
+
 ### Remaining work (not started unless stated)
-- **Needs an external resource** (cannot be completed in the repository): a real QTSP
-  (R24), real Entra ID, Google Workspace and Okta tenants for SSO (R75), an SMTP provider and domain (R32, R36, and R137 with it), real phones and security keys (R139), a second host (R8, R39), the Vault
+- **Needs an external resource** (cannot be completed in the repository): a real qualified certificate, or a contract with
+  a QTSP (R24), real Entra ID, Google Workspace and Okta tenants for SSO (R75), an SMTP provider and domain (R32, R36, and R137 with it), real phones and security keys (R139), a second host (R8, R39), the Vault
   custody ceremony (stages C–H), independent archive account (R38).
 - **Needs a product decision:** read access after a team suspension (R50); review of
   the starter questionnaire by a qualified person (R55); review of the starter risk methodology (R57) and of the example retention periods (R69).
-- **Not started:** AI document analysis (Phase 7); sending the log to a SIEM by itself (a checked file can be downloaded since Sprint 20); legal pages; Greenbone
+- **Not started:** AI document analysis (Phase 7); sending the log to a SIEM by itself (a checked file can be downloaded since Sprint 20); Greenbone
   integration (INCOMPLETE since Sprint 04); agent auto-update.
 
 ### Phase 2 — Identity, administration, notifications (remaining)

@@ -4,6 +4,28 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased] — Launch preparation
+
+### Added
+- Reports signed with the auditor's own qualified certificate (`own_certificate`): registered by an
+  administrator, signed on the auditor's computer, validated as strictly as a provider's signature.
+- Page "Signing of reports" for administrators of audit firms: who signs, with which certificate.
+- Download of the report with its signature inside.
+- Public pages Contact, Privacy, Terms, Cookies in Romanian and English, marked as a draft until approved.
+- `infra/production/`: one real server, with secrets, public certificate, backups to a locked archive and
+  restoration; started, lost and restored in CI. Guide: `docs/LAUNCH.md`.
+- Command `launch-check`: asks every service the platform needs before the first users.
+
+### Changed
+- The archive and journal tools accept the region of the storage.
+- The first page no longer says that the platform is in development.
+
+### Fixed
+- A page changed before signing was accepted as the approved report (R154).
+- A published report could be downloaded only without its signature (R155).
+- About 24 error messages of reports, signing and compliance were shown as codes.
+- The agent gateway passed on an address written by the executor (R156).
+
 ## [0.23.0] — 2026-12-31 — Sprint 23: stored files that stay readable, and a new key for them
 
 ### Added
