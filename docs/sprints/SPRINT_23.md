@@ -95,6 +95,7 @@ Statuses used: PASS / FAIL / INCOMPLETE / NOT EXECUTED / NOT IMPLEMENTED.
 |---|---|---|
 | 52990287223 | `5d6abea` (the repairs) | **PASS**, every job, E2E included |
 | 53001358640 | `38d220b` (everything) | **FAIL**: 3 of the new tests expected a database in which the application had never been started; in CI another test starts it for real before them. The tests were repaired, the application was right. The other jobs passed; E2E did not start |
+| 53006132747 | `ad744f6` (the tests repaired) | **PASS**, every job: API 1361 passed, 81 skipped; concurrency 68/68; E2E 164/164. The optional publishing of images was skipped, as always |
 
 ## 5. Still open
 
