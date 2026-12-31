@@ -29,6 +29,10 @@ async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
 
         with get_sessionmaker()() as db:
             assert_administrators_can_enter(db)
+    # Sprint 23: never without a key that stored files need.
+    from app.services.stored_files.keys import check_at_start
+
+    check_at_start("api")
     yield
 
 

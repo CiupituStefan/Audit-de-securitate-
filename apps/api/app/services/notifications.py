@@ -165,11 +165,15 @@ def preferences_for(db: Session, user_id: uuid.UUID) -> dict[NotificationKind, t
     return prefs
 
 
+# Kinds with a sentence for each thing that may have happened.
+WITH_CHANGE = (NotificationKind.PLATFORM_ADMIN_CHANGED, NotificationKind.STORED_FILES_PROBLEM)
+
+
 def render_notification(kind: NotificationKind, locale: str, params: dict[str, Any]) -> str:
     lang = normalize_locale(locale) or "ro"
     if params.get("by") == "platform_admin":  # an organisation is not told which one
         params = {**params, "name": t("notification.by_platform_admin", lang)}
-    if kind == NotificationKind.PLATFORM_ADMIN_CHANGED and "change" in params:
+    if kind in WITH_CHANGE and "change" in params:
         return t(f"notification.{kind.value}.{params['change']}", lang, **params)
     return t(f"notification.{kind.value}", lang, **params)
 

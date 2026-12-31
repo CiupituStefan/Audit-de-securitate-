@@ -324,6 +324,78 @@ def crypto_keys(*, replace: bool) -> None:
     print("OK: every value uses the current key")
 
 
+def storage_keys(
+    *, replace: bool, leave_damaged: bool = False, list_problems: bool = False
+) -> None:
+    """Sprint 23: move the stored files to the current storage key, or only say which key each
+    needs. Prints counts and names of keys, never a key or a file name. Run as the migrator;
+    exit 1 while an earlier key is needed or a file has a problem, 2 when the storage does not
+    answer."""
+    from botocore.exceptions import BotoCoreError, ClientError
+
+    from app.db.session import get_engine
+    from app.services.storage import StorageError, get_document_store
+    from app.services.stored_files import reencrypt as files
+
+    engine = get_engine()
+    try:
+        store = get_document_store()
+        active = store.keyring.active_id
+        if replace:
+            done = files.reencrypt(
+                engine,
+                store,
+                leave_damaged=leave_damaged,
+                progress=lambda n: print(f"... {n} files") if n % 500 == 0 else None,
+            )
+            print(f"{done.moved} files encrypted again with the key {active}")
+            if done.gone:
+                print(f"{done.gone} moved or disposed of meanwhile by the application")
+            print("--- after the run")
+            report = done
+        else:
+            report = files.status(engine, store)
+    except files.NotStartedError:
+        sys.exit(
+            "PROBLEM: the application was not started with the current key yet. Restart the "
+            "API and the workers with it first, or they cannot open the files moved to it."
+        )
+    except (ClientError, BotoCoreError, StorageError, OSError) as exc:
+        code = getattr(exc, "response", {}).get("Error", {}).get("Code") or str(exc)[:200]
+        print(f"PROBLEM: the storage did not answer ({type(exc).__name__}: {code})")
+        print("Nothing was lost; run the command again.")
+        sys.exit(2)
+    except KeyboardInterrupt:
+        print("Stopped. Nothing was lost; run the command again to go on.")
+        sys.exit(130)
+    print(f"{report.files} stored files")
+    for name, n in sorted(report.by_key.items(), key=lambda i: (i[0] != active, i[0])):
+        label = "without the name of a key" if name == files.UNREADABLE else f"key {name}"
+        print(f"  {label}{' (current)' if name == active else ''}: {n}")
+    for kind, found in sorted(report.problems.items()):
+        print(f"  {kind}: {len(found)}")
+        if list_problems:
+            for f in found:
+                print(f"    {f.source} {f.storage_key}")
+    old = report.older
+    if old.by_key:
+        until = f", the last locked until {old.locked_until:%Y-%m-%d}" if old.locked_until else ""
+        held = f", {old.held} under a legal hold of the storage" if old.held else ""
+        print(f"  versions of before still in the bucket: {old.by_key.total()}{until}{held}")
+        for name, n in sorted(old.by_key.items()):
+            print(f"    key {name}: {n}")
+    left = report.earlier(active)
+    if leave_damaged:
+        left -= report.damaged_under
+    if left or report.problems.get("refused"):
+        print("PROBLEM: do not remove the earlier keys yet")
+        sys.exit(1)
+    print(f"OK: no stored file needs a key other than {active}")
+    if report.problems:
+        print("PROBLEM: some files are missing or damaged (see --problems)")
+        sys.exit(1)
+
+
 def _platform_roles() -> list[str]:
     from app.db.roles import roles_from_settings
 
@@ -580,6 +652,15 @@ def main(argv: list[str] | None = None) -> None:
     bver.add_argument("--expected-revision")
     sub.add_parser("crypto-status")
     sub.add_parser("crypto-reencrypt")
+    status = sub.add_parser("storage-status")
+    again = sub.add_parser("storage-reencrypt")
+    again.add_argument(
+        "--leave-damaged",
+        action="store_true",
+        help="count a key that only damaged files still have as not needed",
+    )
+    for p in (status, again):
+        p.add_argument("--problems", action="store_true", help="list the place of each")
     sub.add_parser("exports-erase")
     sub.add_parser("db-integrity-baseline")
     sub.add_parser("db-integrity-check")
@@ -625,6 +706,10 @@ def main(argv: list[str] | None = None) -> None:
         backup_verify(args.expected_revision)
     elif args.command in ("crypto-status", "crypto-reencrypt"):
         crypto_keys(replace=args.command == "crypto-reencrypt")
+    elif args.command == "storage-status":
+        storage_keys(replace=False, list_problems=args.problems)
+    elif args.command == "storage-reencrypt":
+        storage_keys(replace=True, leave_damaged=args.leave_damaged, list_problems=args.problems)
     elif args.command == "exports-erase":
         exports_erase()
     elif args.command == "db-integrity-baseline":

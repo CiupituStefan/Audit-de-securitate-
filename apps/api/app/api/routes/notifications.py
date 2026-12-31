@@ -35,6 +35,7 @@ PLATFORM_KINDS = (
     NotificationKind.PERSON_REMOVAL_BLOCKED,
     NotificationKind.PLATFORM_ADMIN_PROPOSED,
     NotificationKind.PLATFORM_ADMIN_CHANGED,
+    NotificationKind.STORED_FILES_PROBLEM,
 )
 # About the person's own account (Sprint 21); no organisation is involved.
 OWN_KINDS = (NotificationKind.RECOVERY_CODES_LOW, NotificationKind.PLATFORM_ADMIN_OFFERED)

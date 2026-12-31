@@ -156,6 +156,8 @@ class Settings(BaseSettings):
     # with Object Lock enabled.
     s3_object_lock: bool = False
     document_retention_days: int = Field(default=3650, ge=1, le=36500)
+    # Sprint 23: every stored file is read and compared with its SHA-256 within so many days.
+    stored_file_check_days: int = Field(default=30, ge=3, le=365)
 
     # Sprint 03 — antivirus (ClamAV clamd over TCP).
     av_backend: Literal["clamd", "disabled"] = "clamd"

@@ -4,8 +4,8 @@ After a restore (database dump + object storage copy) every stored object the da
 refers to is read back through the normal storage layer (decryption with the keyring,
 tenant prefix check) and its SHA-256 compared with the value recorded in the database:
 authorisation documents, technical evidence, report artefacts (HTML/PDF of every
-version) and signed report documents. A signed or published report whose bytes do not
-match is reported as such: it is never "repaired".
+version), signed report documents and every other stored file. A signed or published
+report whose bytes do not match is reported as such: it is never "repaired".
 
 The report contains counts and the keys that failed; never document content.
 """
@@ -13,61 +13,14 @@ The report contains counts and the keys that failed; never document content.
 from __future__ import annotations
 
 import hashlib
-import uuid
 from dataclasses import dataclass, field
 from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.services.storage import DocumentStore, StorageError, StorageMissingError
-
-# (label, query returning key, sha256, protected). "protected" objects (signed,
-# published, approved artefacts) must exist: a missing one is a failure, not a warning.
-SOURCES: list[tuple[str, str]] = [
-    (
-        "authorization_documents",
-        "SELECT storage_key, sha256, true FROM authorization_documents WHERE purged_at IS NULL",
-    ),
-    (
-        "technical_evidence",
-        "SELECT storage_key, sha256, true FROM technical_evidence WHERE purged_at IS NULL",
-    ),
-    # Sprint 12: every table of stored files. A file without a clean scan may still move
-    # out of quarantine or be deleted as infected while the backup runs.
-    (
-        "operation_files",
-        "SELECT storage_key, sha256, scan_status::text = 'clean' FROM operation_files "
-        "WHERE purged_at IS NULL",
-    ),
-    (
-        "library_document_versions",
-        "SELECT storage_key, sha256, scan_status::text = 'clean' "
-        "FROM library_document_versions WHERE purged_at IS NULL",
-    ),
-    (
-        "vulnerability_documents",
-        "SELECT storage_key, sha256, scan_status::text = 'clean' FROM vulnerability_documents "
-        "WHERE purged_at IS NULL",
-    ),
-    (
-        "report_pdf",
-        "SELECT artifact_pdf_key, artifact_pdf_sha256, status::text NOT IN "
-        "('DRAFT', 'AUDITOR_REVIEW', 'REVIEWER_APPROVAL', 'SUPERSEDED') "
-        "FROM report_versions WHERE artifact_pdf_key IS NOT NULL",
-    ),
-    (
-        "report_html",
-        "SELECT artifact_html_key, artifact_html_sha256, status::text NOT IN "
-        "('DRAFT', 'AUDITOR_REVIEW', 'REVIEWER_APPROVAL', 'SUPERSEDED') "
-        "FROM report_versions WHERE artifact_html_key IS NOT NULL",
-    ),
-    (
-        "signed_reports",
-        "SELECT signed_document_key, signed_document_sha256, true FROM report_signatures "
-        "WHERE signed_document_key IS NOT NULL",
-    ),
-]
+from app.services.storage import DocumentStore, StorageMissingError
+from app.services.stored_files.sources import SOURCES, files
 
 
 @dataclass
@@ -107,13 +60,6 @@ class VerifyReport:
         }
 
 
-def _org(key: str) -> uuid.UUID:
-    parts = key.split("/")
-    if len(parts) < 3 or parts[0] != "org":
-        raise StorageError("key without organisation prefix")
-    return uuid.UUID(parts[1])
-
-
 def verify(db: Session, store: DocumentStore, *, expected_revision: str | None) -> VerifyReport:
     report = VerifyReport()
     revision = db.scalar(text("SELECT version_num FROM alembic_version"))
@@ -127,26 +73,27 @@ def verify(db: Session, store: DocumentStore, *, expected_revision: str | None) 
         "ok": expected_revision is None or revision == expected_revision,
         "rows": counts,
     }
-    for label, sql in SOURCES:
+    for source in SOURCES:
         res = SourceResult()
-        for key, sha256, protected in db.execute(text(sql)):
+        for file in files(db, source):
+            key = file.storage_key
             res.checked += 1
             try:
-                data = store.get(_org(key), key)
+                data = store.get(file.tenant, key)
             except StorageMissingError:
                 data = None
             except Exception as exc:  # decryption / backend errors
                 res.mismatch.append(f"{key}: {type(exc).__name__}")
                 continue
             if data is None:
-                if protected:
+                if file.protected:
                     res.missing_protected.append(key)
                 else:
                     res.missing_other += 1
                 continue
-            if hashlib.sha256(data).hexdigest() == sha256:
+            if hashlib.sha256(data).hexdigest() == file.sha256:
                 res.ok += 1
             else:
                 res.mismatch.append(f"{key}: sha256 mismatch")
-        report.sources[label] = res
+        report.sources[source.name] = res
     return report

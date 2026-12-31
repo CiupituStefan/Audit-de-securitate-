@@ -283,6 +283,8 @@ class NotificationKind(StrEnum):
     PLATFORM_ADMIN_PROPOSED = "platform_admin_proposed"  # the others: one has to decide
     PLATFORM_ADMIN_OFFERED = "platform_admin_offered"  # to the person, to accept
     PLATFORM_ADMIN_CHANGED = "platform_admin_changed"  # somebody has the right, or no longer
+    # Sprint 23 — stored files, to the platform administrators.
+    STORED_FILES_PROBLEM = "stored_files_problem"  # missing or damaged, or the check stopped
 
 
 class DomainVerificationStatus(StrEnum):

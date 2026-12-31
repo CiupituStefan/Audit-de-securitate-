@@ -28,7 +28,9 @@ import logging
 import os
 import struct
 import uuid
-from datetime import datetime
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
+from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal, Protocol
@@ -42,6 +44,8 @@ logger = logging.getLogger("cyberaudit.storage")
 
 Area = Literal["quarantine", "documents", "evidence", "reports", "exports"]
 MAGIC = b"CAE1"
+# Enough of an object to know the name of its key and to unwrap its data key.
+HEAD_BYTES = 512
 
 
 class StorageError(Exception):
@@ -72,6 +76,20 @@ class EraseError(StorageError):
     """The content could not be removed for good (every version of the object)."""
 
 
+class UnknownKeyError(StorageIntegrityError):
+    """The object names a key that the application does not have."""
+
+
+@dataclass(frozen=True)
+class OlderVersion:
+    """What an object was before: still in the bucket, readable with the key it names."""
+
+    key: str
+    version_id: str
+    locked_until: datetime | None = None
+    held: bool = False  # under a legal hold of the storage service
+
+
 # ---------------------------------------------------------------------------
 # Backends (opaque bytes)
 # ---------------------------------------------------------------------------
@@ -81,6 +99,30 @@ class Backend(Protocol):
     def put(self, key: str, data: bytes, *, retain_until: datetime | None) -> None: ...
 
     def get(self, key: str) -> bytes: ...
+
+    def head(self, key: str) -> bytes:
+        """The first ``HEAD_BYTES`` of the object."""
+        ...
+
+    def replace(self, key: str, data: bytes, *, check: Callable[[bytes], None]) -> None:
+        """New bytes in place of the old, under the same protection. ``check`` gets what
+        the store gives back and raises when it is not right: then the old bytes stay.
+        Nobody else may write the object meanwhile."""
+        ...
+
+    def older_versions(self, key: str | None = None) -> Iterator[OlderVersion]:
+        """Of one object, or of all."""
+        ...
+
+    def head_of(self, version: OlderVersion) -> bytes: ...
+
+    def with_lock(self, version: OlderVersion) -> OlderVersion:
+        """The version with what keeps it, as far as the identity may see it."""
+        ...
+
+    def remove_older(self, key: str) -> list[OlderVersion]:
+        """Removes every version but the current one; returns those that stay."""
+        ...
 
     def delete(self, key: str) -> None: ...
 
@@ -116,6 +158,36 @@ class LocalStorage:
             raise StorageMissingError("no such object") from None
         except PermissionError:
             raise StorageRefusedError("the store refused the object") from None
+
+    def head(self, key: str) -> bytes:
+        return self.get(key)[:HEAD_BYTES]
+
+    def replace(self, key: str, data: bytes, *, check: Callable[[bytes], None]) -> None:
+        path = self._path(key)
+        # The same name every time: what an interrupted run left is written over.
+        fresh = path.with_name(path.name + ".new")
+        try:
+            with fresh.open("wb") as fh:
+                os.chmod(fresh, 0o600)
+                fh.write(data)
+                fh.flush()
+                os.fsync(fh.fileno())
+            check(fresh.read_bytes())
+            os.replace(fresh, path)
+        finally:
+            fresh.unlink(missing_ok=True)
+
+    def older_versions(self, key: str | None = None) -> Iterator[OlderVersion]:
+        return iter(())
+
+    def head_of(self, version: OlderVersion) -> bytes:
+        raise StorageMissingError("no such object")
+
+    def with_lock(self, version: OlderVersion) -> OlderVersion:
+        return version
+
+    def remove_older(self, key: str) -> list[OlderVersion]:
+        return []
 
     def delete(self, key: str) -> None:
         self._path(key).unlink(missing_ok=True)
@@ -162,6 +234,7 @@ class S3Storage:
             **credentials,
         )
         self._bucket_ready = not settings.s3_manage_bucket
+        self._keeps_versions: bool | None = None  # asked once, for work on many objects
 
     def _ensure_bucket(self) -> None:
         """Create and lock down the bucket (only when CA_S3_MANAGE_BUCKET=true)."""
@@ -195,6 +268,15 @@ class S3Storage:
         self._bucket_ready = True
 
     def put(self, key: str, data: bytes, *, retain_until: datetime | None) -> None:
+        protection: dict[str, Any] = {}
+        if self.settings.s3_object_lock and retain_until is not None:
+            protection = {
+                "ObjectLockMode": "COMPLIANCE",
+                "ObjectLockRetainUntilDate": retain_until,
+            }
+        self._put(key, data, protection)
+
+    def _put(self, key: str, data: bytes, protection: dict[str, Any]) -> str | None:
         self._ensure_bucket()
         kwargs: dict[str, Any] = {
             "Bucket": self.bucket,
@@ -210,21 +292,121 @@ class S3Storage:
             kwargs["ServerSideEncryption"] = sse
             if sse == "aws:kms" and self.settings.s3_kms_key_id:
                 kwargs["SSEKMSKeyId"] = self.settings.s3_kms_key_id
-        if self.settings.s3_object_lock and retain_until is not None:
-            kwargs["ObjectLockMode"] = "COMPLIANCE"
-            kwargs["ObjectLockRetainUntilDate"] = retain_until
-        self.client.put_object(**kwargs)
+        version: str | None = self.client.put_object(**kwargs, **protection).get("VersionId")
+        return version
 
     def get(self, key: str) -> bytes:
+        return self._get(key)
+
+    def _get(self, key: str, **which: str) -> bytes:
         from botocore.exceptions import ClientError
 
         try:
-            obj = self.client.get_object(Bucket=self.bucket, Key=key)
+            obj = self.client.get_object(Bucket=self.bucket, Key=key, **which)
         except ClientError as exc:
             _about_the_object(exc)
             raise
         body: bytes = obj["Body"].read()
         return body
+
+    def head(self, key: str) -> bytes:
+        return self._get(key, Range=f"bytes=0-{HEAD_BYTES - 1}")
+
+    def _protection(self, key: str) -> dict[str, Any]:
+        """How long the object is locked and whether it is held, as a new version needs it.
+        Asked for by itself: the answer to a plain request leaves it out without a word when
+        the identity may not see it, and the new version would be protected less."""
+        from botocore.exceptions import ClientError
+
+        if not self.settings.s3_object_lock:
+            return {}
+
+        def ask(what: Callable[..., Any], field: str) -> dict[str, Any]:
+            try:
+                reply: dict[str, Any] = what(Bucket=self.bucket, Key=key).get(field) or {}
+            except ClientError as exc:
+                code = exc.response.get("Error", {}).get("Code")
+                if code in (
+                    "NoSuchObjectLockConfiguration",
+                    "ObjectLockConfigurationNotFoundError",
+                ):
+                    return {}
+                _about_the_object(exc)
+                raise
+            return reply
+
+        out: dict[str, Any] = {}
+        lock = ask(self.client.get_object_retention, "Retention")
+        until = lock.get("RetainUntilDate")
+        if until is not None and until > datetime.now(UTC):
+            out = {"ObjectLockMode": lock["Mode"], "ObjectLockRetainUntilDate": until}
+        if ask(self.client.get_object_legal_hold, "LegalHold").get("Status") == "ON":
+            out["ObjectLockLegalHoldStatus"] = "ON"
+        return out
+
+    def replace(self, key: str, data: bytes, *, check: Callable[[bytes], None]) -> None:
+        """Without versions the new bytes take the place of the old at once: if they cannot
+        be read back, the old are put back from memory. With versions the old one is there
+        until :meth:`remove_older`."""
+        from botocore.exceptions import BotoCoreError, ClientError
+
+        before = self.get(key)
+        protection = self._protection(key)
+        version = self._put(key, data, protection)
+        try:
+            check(self._get(key, **({"VersionId": version} if version else {})))
+        except Exception:
+            try:
+                if version is None:
+                    raise EraseError("no versions")
+                self.client.delete_object(Bucket=self.bucket, Key=key, VersionId=version)
+                if self.get(key) != before:
+                    raise EraseError("the new version is still there")
+            except (ClientError, BotoCoreError, StorageError):
+                self._put(key, before, protection)
+            raise
+
+    def older_versions(self, key: str | None = None) -> Iterator[OlderVersion]:
+        if self._keeps_versions is None:
+            self._keeps_versions = self._versioned()
+        if not self._keeps_versions:
+            return
+        for page in self.client.get_paginator("list_object_versions").paginate(
+            Bucket=self.bucket, Prefix=key or "org/"
+        ):
+            for v in page.get("Versions", []):
+                if not v["IsLatest"] and key in (None, v["Key"]):
+                    yield OlderVersion(v["Key"], v["VersionId"])
+
+    def head_of(self, version: OlderVersion) -> bytes:
+        return self._get(
+            version.key, VersionId=version.version_id, Range=f"bytes=0-{HEAD_BYTES - 1}"
+        )
+
+    def with_lock(self, version: OlderVersion) -> OlderVersion:
+        reply = self.client.head_object(
+            Bucket=self.bucket, Key=version.key, VersionId=version.version_id
+        )
+        return OlderVersion(
+            version.key,
+            version.version_id,
+            reply.get("ObjectLockRetainUntilDate"),
+            reply.get("ObjectLockLegalHoldStatus") == "ON",
+        )
+
+    def remove_older(self, key: str) -> list[OlderVersion]:
+        from botocore.exceptions import ClientError
+
+        left = []
+        for version in list(self.older_versions(key)):
+            try:
+                self.client.delete_object(Bucket=self.bucket, Key=key, VersionId=version.version_id)
+            except ClientError as exc:  # locked, held, or not allowed: it stays and is counted
+                logger.info(
+                    "an older version stays (%s)", exc.response.get("Error", {}).get("Code")
+                )
+                left.append(self.with_lock(version))
+        return left
 
     def _content_versions(self, key: str) -> list[str]:
         """Version ids of this exact key that still hold content (no delete markers)."""
@@ -325,6 +507,29 @@ class Keyring:
         keys |= {kid: _decode_key(raw) for kid, raw in previous.items()}
         return cls(settings.storage_encryption_key_id, keys)
 
+    @staticmethod
+    def name_in(blob: bytes) -> str | None:
+        """The name of the key an object was encrypted with, as the object says it."""
+        if not blob.startswith(MAGIC) or len(blob) < 6:
+            return None
+        name = blob[5 : 5 + blob[4]]
+        return name.decode("ascii") if name.isascii() and len(name) == blob[4] else None
+
+    def _data_key(self, blob: bytes, aad: bytes) -> tuple[bytes, int]:
+        pos = 5 + blob[4]
+        kek = self.keys.get(blob[5:pos].decode())
+        if kek is None:
+            raise UnknownKeyError("unknown storage key id")
+        return AESGCM(kek).decrypt(blob[pos : pos + 12], blob[pos + 12 : pos + 60], aad), pos + 60
+
+    def opens(self, head: bytes, aad: bytes) -> bool:
+        """Whether the key the object names is here and is the right one, from the first
+        bytes of the object. It says nothing about the content."""
+        try:
+            return head.startswith(MAGIC) and bool(self._data_key(head, aad))
+        except (UnknownKeyError, InvalidTag, IndexError, ValueError):
+            return False
+
     def encrypt(self, plaintext: bytes, aad: bytes) -> bytes:
         kid = self.active_id.encode()
         dek = AESGCM.generate_key(bit_length=256)
@@ -337,16 +542,8 @@ class Keyring:
         if not blob.startswith(MAGIC):
             raise StorageIntegrityError("object is not an encrypted document")
         try:
-            kid_len = blob[4]
-            kid = blob[5 : 5 + kid_len].decode()
-            pos = 5 + kid_len
-            n1, wrapped = blob[pos : pos + 12], blob[pos + 12 : pos + 60]
-            n2, body = blob[pos + 60 : pos + 72], blob[pos + 72 :]
-            kek = self.keys[kid]
-            dek = AESGCM(kek).decrypt(n1, wrapped, aad)
-            return AESGCM(dek).decrypt(n2, body, aad)
-        except KeyError:
-            raise StorageIntegrityError("unknown storage key id") from None
+            dek, pos = self._data_key(blob, aad)
+            return AESGCM(dek).decrypt(blob[pos : pos + 12], blob[pos + 12 :], aad)
         except (InvalidTag, IndexError, ValueError):
             raise StorageIntegrityError("object failed authentication") from None
 
@@ -394,10 +591,29 @@ class DocumentStore:
 
     def get(self, organization_id: uuid.UUID, key: str, *, sha256: str | None = None) -> bytes:
         self._check(organization_id, key)
-        data = self.keyring.decrypt(self.backend.get(key), key.encode())
+        return self.opened(self.backend.get(key), key, sha256=sha256)
+
+    def opened(self, blob: bytes, key: str, *, sha256: str | None = None) -> bytes:
+        """The content of an object that was read from ``key``."""
+        data = self.keyring.decrypt(blob, key.encode())
         if sha256 is not None and hashlib.sha256(data).hexdigest() != sha256:
             raise StorageIntegrityError("checksum mismatch")
         return data
+
+    def reencrypt(self, organization_id: uuid.UUID, key: str, *, sha256: str) -> None:
+        """The same content under the current key and a data key of its own, in the same
+        place (Sprint 23). Whatever goes wrong, what was there stays readable. The caller
+        holds the record of the file, so that nobody moves or disposes of it meanwhile."""
+        data = self.get(organization_id, key, sha256=sha256)
+
+        def check(blob: bytes) -> None:
+            if (
+                self.keyring.name_in(blob) != self.keyring.active_id
+                or self.keyring.decrypt(blob, key.encode()) != data
+            ):
+                raise StorageIntegrityError("the new object is not what was written")
+
+        self.backend.replace(key, self.keyring.encrypt(data, key.encode()), check=check)
 
     def move(
         self,

@@ -87,3 +87,31 @@ class AdminUserOut(ApiModel):
     mfa_enabled: bool
     created_at: datetime
     memberships: list[AdminMembershipOut]
+
+
+class StoredFilesKeyOut(ApiModel):
+    """How many files were found with a key, by its name."""
+
+    name: str
+    files: int
+    current: bool
+
+
+class StoredFilesProblemOut(ApiModel):
+    source: str
+    result: str
+    count: int
+    since: datetime
+
+
+class StoredFilesOut(ApiModel):
+    """Sprint 23: numbers only, no file and no client."""
+
+    total: int
+    never_checked: int
+    late: int
+    days: int
+    oldest_check_at: datetime | None
+    last_check_at: datetime | None
+    keys: list[StoredFilesKeyOut]
+    problems: list[StoredFilesProblemOut]

@@ -338,6 +338,8 @@ COLUMNS: dict[str, dict[Held, str]] = {
     "sso_active_domains": {N: "domain"},
     "sso_events": _EVENT,
     # --- the platform itself
+    "stored_file_checks": {N: "storage_key source key_name result"},
+    "storage_keys": {N: "name"},
     "db_integrity_baselines": {N: "digest objects recorded_by schema_revision"},
 }
 

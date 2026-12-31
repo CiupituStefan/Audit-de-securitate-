@@ -504,6 +504,8 @@ _add(
         "vuln.document_upload": "audit_id match_id filename size_bytes sha256",
         "document.scan": "audit_id result owner_kind owner_id match_id",
         "document.integrity_failure": "audit_id error",
+        # What the regular check found: recorded for whoever the file belongs to.
+        "file.check": "result kind audit_id filename",
         "document.purge": "audit_id reason",
     },
 )
@@ -595,6 +597,7 @@ _add(
         "email.webhook_rejected": "bytes",
         "email.suppressed": "reason source kind status recipient_domain",
         "encryption.reencrypted": "",
+        "storage.reencrypted": "key moved older_versions missing damaged no_key refused",
         "db.integrity_drift": "",
         "trust.list_sync": "reason sequence_number snapshot_id sha256 signer_sha256",
         "vuln.feed_sync_requested": "mode cve_id",

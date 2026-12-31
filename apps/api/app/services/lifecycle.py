@@ -102,6 +102,11 @@ def purge_expired_documents(db: Session, now: datetime | None = None) -> int:
     for doc, authorization, audit in rows:
         if held.covers(audit) or not _policy_allows(db, audit, now):
             continue
+        # Whoever encrypts it again (Sprint 23) holds the record while the object is
+        # written: without waiting here, a deleted file could come back.
+        db.refresh(doc, with_for_update=True)
+        if doc.purged_at is not None:
+            continue
         # Never purge the evidence of an authorization that is still in force.
         if (
             authorization.status == AuthorizationStatus.APPROVED

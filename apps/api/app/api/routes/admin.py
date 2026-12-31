@@ -44,6 +44,7 @@ from app.schemas.admin import (
     LinkRevoke,
     MfaResetRequest,
     OrganizationImpactOut,
+    StoredFilesOut,
     UserDeactivate,
     UserImpactOut,
 )
@@ -62,6 +63,7 @@ from app.services import audits as audit_svc
 from app.services.audit import record_event
 from app.services.security_log import reading
 from app.services.sessions import revoke_all_sessions
+from app.services.stored_files import checks
 from app.services.users import lock_user
 
 logger = logging.getLogger("cyberaudit.admin")
@@ -615,6 +617,17 @@ def reset_user_mfa(
     notifications.notify_mfa_changed(user, "mfa_reset")
     db.refresh(user)
     return _user_out(user)
+
+
+# ---------------------------------------------------------------------------
+# Stored files
+# ---------------------------------------------------------------------------
+
+
+@router.get("/stored-files", response_model=StoredFilesOut)
+def stored_files(auth: PlatformAdmin, db: DB) -> StoredFilesOut:
+    """How many there are, with which key, and what the regular check found (Sprint 23)."""
+    return StoredFilesOut.model_validate(checks.overview(db))
 
 
 # ---------------------------------------------------------------------------

@@ -106,6 +106,7 @@ TABLE_CLASSES: dict[str, str] = {
     "person_removal_events": APPEND_ONLY,
     # state machines guarded by triggers: updated, never deleted
     "report_versions": NO_DELETE,
+    "storage_keys": NO_DELETE,  # Sprint 23: names of keys, marked when no file needs them
     "report_signatures": NO_DELETE,
     "report_render_jobs": NO_DELETE,
     "report_signer_profiles": NO_DELETE,  # revoked once, never deleted (trigger)
@@ -216,6 +217,8 @@ TABLE_CLASSES: dict[str, str] = {
     "user_sessions": DML,
     "user_tokens": DML,
     "users": DML,
+    # Sprint 23: the last check of each stored file, removed with the file.
+    "stored_file_checks": DML,
     "vulnerabilities": DML,
     "vulnerability_cpe_ranges": DML,
     "vulnerability_cvss_metrics": DML,

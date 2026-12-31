@@ -1178,6 +1178,8 @@ TABLES_LEFT_OUT: dict[str, str] = {
     "email_suppressions": PERSONAL,
     "feed_sync_runs": TECHNICAL,
     "mfa_recovery_codes": SECRET,
+    "storage_keys": SECRET,
+    "stored_file_checks": TECHNICAL,
     "user_key_challenges": SECRET,
     "user_keys": SECRET,
     "notification_preferences": PERSONAL,

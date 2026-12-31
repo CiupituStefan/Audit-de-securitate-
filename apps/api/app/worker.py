@@ -108,6 +108,11 @@ celery_app.conf.update(
             "task": "app.worker.sso_daily",
             "schedule": crontab(hour=5, minute=13),
         },
+        # Sprint 23: a part of the stored files, compared with their SHA-256.
+        "stored-files-check": {
+            "task": "app.worker.stored_files_check",
+            "schedule": crontab(hour=1, minute=19),
+        },
         "client-risks-daily": {
             "task": "app.worker.client_risks_daily",
             "schedule": crontab(hour=5, minute=29),
@@ -133,6 +138,17 @@ def _setup_logging(**_: Any) -> None:
     from app.core.logs import configure_logging
 
     configure_logging("worker")
+
+
+@signals.worker_init.connect  # type: ignore[untyped-decorator]
+def _worker_starts(**_: Any) -> None:
+    """Sprint 23: like the API, no work without a key that stored files need."""
+    from app.services.stored_files.keys import check_at_start
+
+    try:
+        check_at_start("worker")
+    except Exception as exc:  # Celery only logs what a signal raises, and goes on
+        raise SystemExit(str(exc)) from exc
 
 
 @signals.before_task_publish.connect  # type: ignore[untyped-decorator]
@@ -315,6 +331,18 @@ def client_fixes_daily() -> int:
 
     with get_sessionmaker()() as db:
         return remind(db, date.today())
+
+
+@celery_app.task(name="app.worker.stored_files_check")  # type: ignore[untyped-decorator]
+def stored_files_check() -> dict[str, Any]:
+    from app.db.session import get_sessionmaker
+    from app.services.storage import get_document_store
+    from app.services.stored_files.checks import run
+
+    with get_sessionmaker()() as db:
+        done = run(db, get_document_store()).as_dict()
+    logger.info("stored files checked", extra=done)
+    return done
 
 
 @celery_app.task(name="app.worker.rescan_quarantined")  # type: ignore[untyped-decorator]

@@ -122,6 +122,7 @@ from app.models.sso import (
     SsoEvent,
     SsoIdentity,
 )
+from app.models.stored_file import StorageKey, StoredFileCheck
 from app.models.technical import (
     Agent,
     AgentLogReceipt,
@@ -287,6 +288,8 @@ __all__ = [
     "SsoConnection",
     "SsoEvent",
     "SsoIdentity",
+    "StorageKey",
+    "StoredFileCheck",
     "TechnicalEvidence",
     "TechnicalFinding",
     "TechnicalTask",
