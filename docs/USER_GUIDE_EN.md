@@ -582,7 +582,7 @@ Each user sees only the dashboards of their role, computed by the server:
 
 ## Known limitations
 
-- Only the person can change their e-mail address, not an administrator. Two accounts of one person cannot be joined. Signing in with a security key does not exist yet.
+- Only the person can change their e-mail address, not an administrator. Two accounts of one person cannot be joined.
 - The log is not sent by itself to a monitoring system, does not record every page opened, and its events are never deleted.
 - Removing a person is not a complete erasure: reports, the log, texts and files keep the name
   where it is written.

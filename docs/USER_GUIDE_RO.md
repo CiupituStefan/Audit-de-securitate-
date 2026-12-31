@@ -600,7 +600,7 @@ Fiecare utilizator vede doar panourile rolului său, calculate de server:
 
 ## Limitări cunoscute
 
-- Adresa de e-mail o poate schimba doar persoana, nu și un administrator. Două conturi ale aceleiași persoane nu pot fi unite. Nu există încă autentificare cu cheie de securitate.
+- Adresa de e-mail o poate schimba doar persoana, nu și un administrator. Două conturi ale aceleiași persoane nu pot fi unite.
 - Jurnalul nu se trimite singur către un sistem de monitorizare, nu înregistrează fiecare pagină deschisă, iar evenimentele nu se șterg niciodată.
 - Eliminarea unei persoane nu este o ștergere completă: rapoartele, jurnalul, textele și fișierele
   păstrează numele acolo unde este scris.
