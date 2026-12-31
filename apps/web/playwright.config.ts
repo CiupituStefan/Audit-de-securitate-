@@ -10,6 +10,7 @@ import { A11Y_ADMIN_EMAIL,
   ACCOUNT_ADMIN_EMAIL,
   ACCOUNT_ADMIN2_EMAIL,
   KEYS_ADMIN_EMAIL,
+  FILES_ADMIN_EMAIL,
   MAIL_PORT,
   MAILBOX, AGENT_GATEWAY_SECRET, API_PORT, CLIENT_FIX_ADMIN_EMAIL, CLIENT_RISK_ADMIN_EMAIL, COMPLIANCE_ADMIN_EMAIL, EXPORT_ADMIN_EMAIL, LOG_ADMIN_EMAIL, PEOPLE_ADMIN_EMAIL, PEOPLE_ADMIN2_EMAIL, CONTEST_ADMIN_EMAIL, CSP_LOG, DOC_ADMIN_EMAIL, E2E_PASSWORD, INTEL_ADMIN_EMAIL, REPORTS_ADMIN_EMAIL, OPS_ADMIN_EMAIL, FLOW_ADMIN_EMAIL, PLATFORM_ADMIN_EMAIL, QST_ADMIN_EMAIL, RETENTION_ADMIN_EMAIL, RISK_ADMIN_EMAIL, SSO_ADMIN_EMAIL, IDP_CLIENT_ID, IDP_CLIENT_SECRET, IDP_ISSUER, IDP_PORT, TECH_ADMIN_EMAIL, VULN_ADMIN_EMAIL, WEB_PORT } from "./tests/e2e/constants";
 
@@ -124,6 +125,7 @@ export default defineConfig({
         `uv run python -m app.cli create-platform-admin --email ${ACCOUNT_ADMIN_EMAIL} --name "E2E Account Admin" && ` +
         `uv run python -m app.cli create-platform-admin --email ${ACCOUNT_ADMIN2_EMAIL} --name "E2E Second Account Admin" && ` +
         `uv run python -m app.cli create-platform-admin --email ${KEYS_ADMIN_EMAIL} --name "E2E Keys Admin" && ` +
+        `uv run python -m app.cli create-platform-admin --email ${FILES_ADMIN_EMAIL} --name "E2E Files Admin" && ` +
         `uv run python -m app.cli create-platform-admin --email ${A11Y_ADMIN_EMAIL} --name "E2E Accessibility Admin" && ` +
         // Sprint 05: real NVD / CISA KEV records (versioned fixtures, see tests/fixtures/vuln/README.md)
         // imported offline exactly like an air-gapped installation; no feed is contacted.

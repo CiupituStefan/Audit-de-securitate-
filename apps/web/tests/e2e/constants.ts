@@ -54,6 +54,8 @@ export const ACCOUNT_ADMIN2_EMAIL = "platform.account2@e2e.example.com";
 /** Sprint 21: every message of the platform, one JSON object a line (apps/api/tests/fake_smtp.py). */
 export const MAIL_PORT = 9425;
 export const MAILBOX = join(tmpdir(), "cyberaudit-e2e-mail.jsonl");
+/** Sprint 23: administrator of the stored-files suite (independent MFA enrolment). */
+export const FILES_ADMIN_EMAIL = "platform.files@e2e.example.com";
 /** Sprint 15: administrator of the accessibility suite (independent MFA enrolment). */
 export const A11Y_ADMIN_EMAIL = "platform.a11y@e2e.example.com";
 /** Sprint 15: the API's log, read at the end for policy violations, and the page of the deliberate one. */

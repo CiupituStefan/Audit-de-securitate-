@@ -913,7 +913,8 @@
       "recovery_codes_low": "Few recovery codes left",
       "platform_admin_proposed": "Platform administrator proposed",
       "platform_admin_offered": "Offer to administer the platform",
-      "platform_admin_changed": "Change of platform administrators"
+      "platform_admin_changed": "Change of platform administrators",
+      "stored_files_problem": "Problem with stored files"
     },
     "preferences": "Notifications",
     "event": "Event",
@@ -992,7 +993,8 @@
       "users": "Users",
       "history": "History",
       "people": "People's data",
-      "administrators": "Administrators"
+      "administrators": "Administrators",
+      "storedFiles": "Stored files"
     },
     "organizations": "Organizations",
     "name": "Name",
@@ -4781,5 +4783,55 @@
     "offerUntil": "You can answer until {date}. Until you accept, you have no new right.",
     "accept": "Accept the role",
     "decline": "Decline"
+  },
+  "StoredFiles": {
+    "title": "Stored files",
+    "subtitle": "Whether the files of the platform are still whole, and which keys they are encrypted with. Numbers only: no names of files or clients.",
+    "back": "Back to administration",
+    "loadError": "The data could not be loaded.",
+    "states": {
+      "problems": "{count, plural, one {One file has a problem} other {# files have a problem}}. See below.",
+      "late": "{count, plural, one {One file was not checked} other {# files were not checked}} for more than {days} days. The nightly check may not be running.",
+      "waiting": "No problem so far. {count, plural, one {One file waits} other {# files wait}} for the first check.",
+      "empty": "There are no stored files.",
+      "fine": "All stored files were found whole at their last check."
+    },
+    "problems": "Problems",
+    "problemsHelp": "Nothing is repaired or deleted by itself. Whoever administers the server finds the place of these files with the command storage-status --problems and can put them back from a backup. Each organisation sees its own files in its security log.",
+    "kinds": {
+      "authorization_documents": "Signed authorisations",
+      "technical_evidence": "Technical evidence",
+      "operation_files": "Files of requests, questionnaires, contestations and conversations",
+      "library_document_versions": "Library documents",
+      "vulnerability_documents": "Documents of vulnerabilities",
+      "report_pdf": "Reports (PDF)",
+      "report_html": "Reports (HTML)",
+      "signed_reports": "Signed reports",
+      "signature_validations": "Validations of signatures",
+      "draft_pdf": "Draft reports (PDF)",
+      "draft_html": "Draft reports (HTML)",
+      "data_export_parts": "Copies of clients' data"
+    },
+    "results": {
+      "missing": "{count, plural, one {one file is missing} other {# files are missing}}",
+      "damaged": "{count, plural, one {one damaged file} other {# damaged files}}",
+      "no_key": "{count, plural, one {one file needs} other {# files need}} a key the application does not have",
+      "refused": "{count, plural, one {one file} other {# files}} refused by the storage"
+    },
+    "since": "Since {when}",
+    "check": "Regular check",
+    "total": "Stored files",
+    "neverChecked": "Not checked yet",
+    "late": "Not checked for more than {days} days",
+    "oldest": "Oldest check",
+    "last": "Last check",
+    "never": "never",
+    "checkHelp": "Every night a part of the files is read and compared with the SHA-256 fingerprint in the database, so that each is checked at least once in {days} days.",
+    "keys": "Keys",
+    "keyName": "Name of the key",
+    "keyFiles": "Files, at their last check",
+    "current": "current key",
+    "keysHelp": "New files use the current key. A key is changed only from the server's command line.",
+    "keysEarlier": "{count, plural, one {One file still had} other {# files still had}} an earlier key at the last check. Do not remove earlier keys until the command storage-status confirms it."
   }
 }

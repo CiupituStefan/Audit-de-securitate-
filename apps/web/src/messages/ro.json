@@ -913,7 +913,8 @@
       "recovery_codes_low": "Coduri de recuperare pe terminate",
       "platform_admin_proposed": "Administrator al platformei propus",
       "platform_admin_offered": "Propunere de a administra platforma",
-      "platform_admin_changed": "Schimbare a administratorilor platformei"
+      "platform_admin_changed": "Schimbare a administratorilor platformei",
+      "stored_files_problem": "Problemă la fișierele stocate"
     },
     "preferences": "Notificări",
     "event": "Eveniment",
@@ -992,7 +993,8 @@
       "users": "Utilizatori",
       "history": "Istoric",
       "people": "Datele persoanelor",
-      "administrators": "Administratori"
+      "administrators": "Administratori",
+      "storedFiles": "Fișiere stocate"
     },
     "organizations": "Organizații",
     "name": "Nume",
@@ -4781,5 +4783,55 @@
     "offerUntil": "Puteți răspunde până la {date}. Până nu acceptați, nu aveți niciun drept nou.",
     "accept": "Acceptă rolul",
     "decline": "Refuză"
+  },
+  "StoredFiles": {
+    "title": "Fișiere stocate",
+    "subtitle": "Dacă fișierele platformei sunt încă întregi și cu ce chei sunt criptate. Doar numere: fără nume de fișiere sau de clienți.",
+    "back": "Înapoi la administrare",
+    "loadError": "Datele nu au putut fi încărcate.",
+    "states": {
+      "problems": "{count, plural, one {Un fișier are o problemă} few {# fișiere au o problemă} other {# de fișiere au o problemă}}. Vedeți mai jos.",
+      "late": "{count, plural, one {Un fișier nu a fost verificat} few {# fișiere nu au fost verificate} other {# de fișiere nu au fost verificate}} de peste {days} de zile. Poate că verificarea de noapte nu rulează.",
+      "waiting": "Nicio problemă până acum. {count, plural, one {Un fișier așteaptă} few {# fișiere așteaptă} other {# de fișiere așteaptă}} prima verificare.",
+      "empty": "Nu există fișiere stocate.",
+      "fine": "Toate fișierele stocate au fost găsite întregi la ultima verificare."
+    },
+    "problems": "Probleme",
+    "problemsHelp": "Nimic nu se repară sau șterge automat. Cine administrează serverul află locul fișierelor cu comanda storage-status --problems și le poate pune înapoi dintr-o copie de siguranță. Fiecare organizație vede fișierele ei în jurnalul de securitate.",
+    "kinds": {
+      "authorization_documents": "Autorizații semnate",
+      "technical_evidence": "Dovezi tehnice",
+      "operation_files": "Fișiere din cereri, chestionare, contestații și conversații",
+      "library_document_versions": "Documente din bibliotecă",
+      "vulnerability_documents": "Documente la vulnerabilități",
+      "report_pdf": "Rapoarte (PDF)",
+      "report_html": "Rapoarte (HTML)",
+      "signed_reports": "Rapoarte semnate",
+      "signature_validations": "Validări ale semnăturilor",
+      "draft_pdf": "Ciorne de rapoarte (PDF)",
+      "draft_html": "Ciorne de rapoarte (HTML)",
+      "data_export_parts": "Copii ale datelor clienților"
+    },
+    "results": {
+      "missing": "{count, plural, one {un fișier lipsește} few {# fișiere lipsesc} other {# de fișiere lipsesc}}",
+      "damaged": "{count, plural, one {un fișier deteriorat} few {# fișiere deteriorate} other {# de fișiere deteriorate}}",
+      "no_key": "{count, plural, one {un fișier are nevoie} few {# fișiere au nevoie} other {# de fișiere au nevoie}} de o cheie pe care aplicația nu o are",
+      "refused": "{count, plural, one {un fișier refuzat} few {# fișiere refuzate} other {# de fișiere refuzate}} de stocare"
+    },
+    "since": "Din {when}",
+    "check": "Verificarea periodică",
+    "total": "Fișiere stocate",
+    "neverChecked": "Neverificate încă",
+    "late": "Neverificate de peste {days} de zile",
+    "oldest": "Cea mai veche verificare",
+    "last": "Ultima verificare",
+    "never": "niciodată",
+    "checkHelp": "În fiecare noapte, o parte din fișiere este citită și comparată cu amprenta SHA-256 din baza de date, astfel încât fiecare să fie verificat cel puțin o dată la {days} de zile.",
+    "keys": "Chei",
+    "keyName": "Numele cheii",
+    "keyFiles": "Fișiere, la ultima lor verificare",
+    "current": "cheia curentă",
+    "keysHelp": "Fișierele noi folosesc cheia curentă. O cheie se schimbă doar din linia de comandă a serverului.",
+    "keysEarlier": "{count, plural, one {Un fișier avea} few {# fișiere aveau} other {# de fișiere aveau}} încă o cheie anterioară la ultima verificare. Nu scoateți cheile anterioare până când comanda storage-status nu confirmă."
   }
 }
