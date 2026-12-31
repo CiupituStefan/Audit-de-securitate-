@@ -208,7 +208,7 @@ class Browser:
     # Answers that are not data: a form's choices, or a file.
     LISTED_AT = {"/risks": "/risk-register"}  # noqa: RUF012
     LISTED_BY_ORGANISATION = ("/library/documents",)
-    FILES = ("/download", "/render", "/record", "/export")
+    FILES = ("/download", "/render", "/signed-copy", "/record", "/export")
 
     def __init__(self, s: LoggedIn, org: uuid.UUID) -> None:
         self.s, self.org = s, org

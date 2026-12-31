@@ -24,6 +24,7 @@ from app.models import (
     AuthorizationDocument,
     LibraryDocumentVersion,
     OperationFile,
+    ReportSignature,
     ReportVersion,
     VulnerabilityDocument,
 )
@@ -216,6 +217,16 @@ def _queries(org: uuid.UUID) -> dict[str, tuple[Any, Any]]:
             select(rep.id, rep.artifact_html_key, rep.artifact_html_sha256).where(
                 rep.organization_id == org
             ),
+        ),
+        "report_signed": (
+            ReportSignature.id,
+            select(
+                ReportSignature.id,
+                ReportSignature.signed_document_key,
+                ReportSignature.signed_document_sha256,
+            )
+            .join(rep, rep.id == ReportSignature.version_id)
+            .where(rep.organization_id == org),
         ),
     }
 

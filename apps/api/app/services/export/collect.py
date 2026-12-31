@@ -391,6 +391,19 @@ def _reports(s: Source) -> Iterator[Record]:
                     }
                     s.file(f"report_{fmt}", item, folder)
                     row["files"].append(item)
+                for signature in row["signatures"]:
+                    if (signature["status"], signature["signature_algorithm"]) == (
+                        "SIGNED",
+                        "PAdES",
+                    ):
+                        item = {
+                            "id": signature["id"],
+                            "filename": f"{r['kind']}-v{v['number']}-{v['language']}-signed.pdf",
+                            "sha256": signature["signed_document_sha256"],
+                            "size_bytes": None,
+                        }
+                        s.file("report_signed", item, folder)
+                        row["files"].append(item)
                 yield {**_of(a, row), **about}
 
 
@@ -924,6 +937,7 @@ SECTIONS: tuple[Section, ...] = (
             f"{_A}/reports/{{report_id}}/versions",
             f"{_A}/reports/{{report_id}}/versions/{{version_id}}",
             f"{_A}/reports/{{report_id}}/versions/{{version_id}}/render",
+            f"{_A}/reports/{{report_id}}/versions/{{version_id}}/signed-copy",
         ),
         (
             "reports",

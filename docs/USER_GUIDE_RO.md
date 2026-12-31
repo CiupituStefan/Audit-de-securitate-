@@ -625,7 +625,7 @@ Fiecare utilizator vede doar panourile rolului său, calculate de server:
 - Jurnalul nu se trimite singur către un sistem de monitorizare, nu înregistrează fiecare pagină deschisă, iar evenimentele nu se șterg niciodată.
 - Eliminarea unei persoane nu este o ștergere completă: rapoartele, jurnalul, textele și fișierele
   păstrează numele acolo unde este scris.
-- Copia datelor este numai pentru organizația client; firma de audit nu are una. O copie nu poate fi importată înapoi în platformă. Forma semnată a unui raport nu este inclusă, ci doar datele semnăturii.
+- Copia datelor este numai pentru organizația client; firma de audit nu are una. O copie nu poate fi importată înapoi în platformă. Un raport publicat este inclus și cu semnătura în el (fișierul care se termină în `-signed.pdf`).
 - Nu există calendar extern și nici notificări push.
 - Șabloanele de chestionare nu pot fi importate sau exportate; răspunsurile nu sunt punctate.
 - Organizația client nu poate adăuga singură probleme de remediat, fără un audit, și nu poate porni scanări. O problemă se închide doar când o echipă de audit verifică remedierea.

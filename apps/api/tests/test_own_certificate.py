@@ -28,6 +28,7 @@ from app.services.reports import workflow as wf
 from app.services.storage import get_document_store
 from tests import pki
 from tests.conftest import API
+from tests.test_data_export import export_of
 from tests.test_report_signature_qes import (  # noqa: F401
     FakeDss,
     _anchors,
@@ -230,6 +231,10 @@ def test_from_the_approved_report_to_the_client(
     assert got.status_code == 200 and got.content == signed
     assert "-signed.pdf" in got.headers["content-disposition"]
     assert rep.e.lead.get(f"{base}/verify").json()["signature_ok"] is True
+    # So does the copy of all their data.
+    archive = export_of(db, rep.e.client_admin, rep.e.client)
+    kept = [f for f in archive.files.values() if f["kind"] == "report_signed"]
+    assert len(kept) == 1 and archive.entries[kept[0]["path"]] == signed
     kinds = set(
         db.scalars(select(AuditEvent.action).where(AuditEvent.target_id == base.rsplit("/", 1)[1]))
     )

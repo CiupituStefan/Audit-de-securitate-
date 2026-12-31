@@ -75,9 +75,10 @@ ISO 8601.
   of a single sign-on connection;
 - what the client's pages do not show: internal conversations and tasks, findings nobody
   confirmed yet, unpublished reports, evidence files, storage locations;
-- data of any other client, also when the person who asks belongs to both;
-- the signed form of a report: it has no page for the client yet. The details of the signature
-  are in `reports`.
+- data of any other client, also when the person who asks belongs to both.
+
+A published report signed with a certificate (PAdES) is included three times: as PDF, as HTML,
+and with its signature inside (`…-signed.pdf`), which any PDF reader can check.
 
 A published report can itself mention a finding that was not confirmed; it is included as it
 was published.

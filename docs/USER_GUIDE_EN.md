@@ -607,7 +607,7 @@ Each user sees only the dashboards of their role, computed by the server:
 - The log is not sent by itself to a monitoring system, does not record every page opened, and its events are never deleted.
 - Removing a person is not a complete erasure: reports, the log, texts and files keep the name
   where it is written.
-- The copy of the data is for the client organisation only; the audit firm has none. A copy cannot be imported back into the platform. The signed form of a report is not included, only the details of the signature.
+- The copy of the data is for the client organisation only; the audit firm has none. A copy cannot be imported back into the platform. A published report is included with its signature inside (the file ending in `-signed.pdf`).
 - There is no external calendar and no push notifications.
 - Questionnaire templates cannot be imported or exported; answers are not scored.
 - The client organisation cannot add problems to fix by itself, without an audit, nor start scans. A problem is closed only when an audit team verifies the fix.

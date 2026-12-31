@@ -567,8 +567,10 @@ never sees the private key or the PIN.
    to a qualified service of the EU trusted lists, status at the moment of signing,
    revocation, qualified time stamp, the registered signer, and EU DSS independently. A
    signature that is valid but not qualified fails (`not_qualified`).
-5. If a list or the validator does not answer, nothing is decided: the check is tried
-   again by the maintenance task.
+5. If the independent validator does not run, nothing is decided: the check is tried again
+   by the maintenance task. If the trusted lists have expired or the revocation service of
+   the certificate does not answer, the signature fails; after a new request the same
+   signed file can be uploaded again.
 
 The certificate's own addresses are visited only after it was proven to come from a
 trusted list. The two new checks (`only_signature_added`, `stamp_clear_of_text`) apply to
