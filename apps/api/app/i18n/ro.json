@@ -1105,7 +1105,7 @@
   "launch.storage_local": "Fișierele trebuie păstrate într-un spațiu de stocare extern (S3)",
   "launch.storage": "Fișierele se scriu și se citesc",
   "launch.storage_private": "Fișierele nu se pot citi fără drept de acces",
-  "launch.storage_versions": "Spațiul de stocare păstrează versiunile anterioare (activați „versioning”)",
+  "launch.storage_versions": "Spațiul de stocare păstrează versiunile anterioare ale fișierelor („versioning”)",
   "launch.storage_erase": "Un fișier se poate șterge definitiv",
   "launch.antivirus": "Antivirusul recunoaște fișierul de test",
   "launch.antivirus_fresh": "Semnăturile antivirusului sunt recente",

@@ -109,7 +109,7 @@ lines --mail-to someone@example.com
 for x in "The platform runs in production mode" "The database has the structure" "In the database the application has only" \
          "The protection rules in the database" "The work queue answers" "The background process answers" \
          "Files are written and read" "Files cannot be read without access" "The storage keeps earlier versions" \
-         "A file can be erased for good" "The antivirus recognises" "The antivirus signatures are recent" \
+         "A file can be erased for good" "The antivirus recognises" \
          "The mail server accepts the sign-in" "The test message was handed over" "The check of the reports" \
          "The independent check of signatures" "Reports are signed with a qualified certificate" \
          "The platform has at least two administrators"; do expect PASS "$x"; done
@@ -118,9 +118,9 @@ for x in "The sender has a real address" "The public address exists" "The EU tru
 say "the public edge"
 web() { curl -sk --resolve $D:443:127.0.0.1 --resolve $D:80:127.0.0.1 "$@"; }
 [ "$(web -o /dev/null -w '%{http_code} %{redirect_url}' http://$D/ro)" = "301 https://$D/ro" ]
-web -D - -o /dev/null https://$D/ro | grep -qi '^strict-transport-security: max-age=63072000'
+web -D /tmp/headers.txt -o /dev/null https://$D/ro; grep -qi '^strict-transport-security: max-age=63072000' /tmp/headers.txt
 web https://$D/ro/contact > /tmp/contact.html; grep -q "Smoke Test SRL" /tmp/contact.html; ! grep -q 'data-testid="operator-missing"' /tmp/contact.html
-web https://$D/ro/privacy | grep -q 'data-testid="legal-draft"'
+web https://$D/ro/privacy > /tmp/privacy.html; grep -q 'data-testid="legal-draft"' /tmp/privacy.html
 for port in 5432 6379 8000 3000 3310; do ! (exec 3<> /dev/tcp/127.0.0.1/$port) 2> /dev/null || { echo "port $port is open"; exit 1; }; done
 
 say "the gateway of the scanners"
@@ -157,7 +157,7 @@ for _ in $(seq 30); do b2=$(./restore.sh 2> /dev/null | tail -1) || true; [ "$b2
 buckets lose
 
 say "restore $set"
-./restore.sh | grep -qx "$set"
+./restore.sh > /tmp/sets.txt; grep -qx "$set" /tmp/sets.txt
 ./restore.sh "$set"
 if ./restore.sh "$set" > /tmp/again.txt 2>&1; then echo "restored over data"; exit 1; fi
 grep -q "refusing to overwrite" /tmp/again.txt
@@ -169,7 +169,8 @@ from app.services.storage import get_backend
 assert get_backend().get("organizations/smoke/file") == b"kept"'
 for i in $(seq 30); do lines > /dev/null || true; expect PASS "The antivirus recognises" > /dev/null && break; sleep 10; done
 lines
-for x in "The database has the structure" "The protection rules in the database" "In the database the application has only" "The platform has at least two administrators" "Files are written"; do expect PASS "$x"; done
+# The signatures: downloaded after the first start, loaded at the latest by the next one.
+for x in "The antivirus signatures are recent" "The database has the structure" "The protection rules in the database" "In the database the application has only" "The platform has at least two administrators" "Files are written"; do expect PASS "$x"; done
 docker compose exec -T wal-shipper printenv CA_WAL_PREFIX | grep -q '^wal-20'
 journal
 say "PASS"

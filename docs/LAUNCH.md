@@ -91,6 +91,9 @@ infra/production/check.sh --mail-to adresa@firma.ro
 - `FAIL` – platforma nu se deschide așa;
 - `TODO` – funcționează, dar mai este ceva de făcut de o persoană.
 
+Imediat după prima pornire, linia despre semnăturile antivirusului poate fi `FAIL`: semnăturile noi se încarcă
+singure în cel mult 10 minute.
+
 Prima copie se face noaptea, la 02:00 UTC. Pentru una imediată:
 
 ```bash

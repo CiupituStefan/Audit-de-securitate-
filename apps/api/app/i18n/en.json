@@ -1105,7 +1105,7 @@
   "launch.storage_local": "Files must be kept in an external storage (S3)",
   "launch.storage": "Files are written and read",
   "launch.storage_private": "Files cannot be read without access",
-  "launch.storage_versions": "The storage keeps earlier versions (turn on versioning)",
+  "launch.storage_versions": "The storage keeps earlier versions of files",
   "launch.storage_erase": "A file can be erased for good",
   "launch.antivirus": "The antivirus recognises the test file",
   "launch.antivirus_fresh": "The antivirus signatures are recent",
