@@ -1,0 +1,14 @@
+// A free demonstration in GitHub Codespaces (docs/DEMO.md): invented data only.
+{
+  "name": "CYBERAUDIT PRO (demo)",
+  "image": "mcr.microsoft.com/devcontainers/universal:6",
+  "hostRequirements": { "cpus": 4, "memory": "16gb" },
+  "postStartCommand": "bash .devcontainer/start.sh",
+  "postAttachCommand": "cat ~/cyberaudit-demo.txt",
+  "forwardPorts": [3000, 8025],
+  "portsAttributes": {
+    "3000": { "label": "CYBERAUDIT PRO", "onAutoForward": "openBrowserOnce" },
+    "8025": { "label": "E-mailuri de test", "onAutoForward": "silent" }
+  },
+  "otherPortsAttributes": { "onAutoForward": "ignore" }
+}

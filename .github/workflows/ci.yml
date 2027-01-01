@@ -376,6 +376,27 @@ jobs:
       - run: npm run test:e2e
         working-directory: apps/web
 
+  # The free demonstration in GitHub Codespaces (docs/DEMO.md), started for real here.
+  demo:
+    name: Demonstration starts
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      # The repository uses SHA-256 object ids, which actions/checkout@v4 cannot fetch by
+      # commit ("couldn't find remote ref <sha>"). A plain clone detects the object format.
+      - name: Checkout (SHA-256 repository)
+        working-directory: ${{ github.workspace }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git clone --quiet --no-checkout "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+          git remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" \
+            fetch --quiet --depth 1 origin "$GITHUB_REF"
+          git checkout --quiet --detach FETCH_HEAD
+          git log -1 --format='checked out %H'
+      - run: .devcontainer/test.sh
+
   docker:
     name: Docker images build
     runs-on: ubuntu-latest

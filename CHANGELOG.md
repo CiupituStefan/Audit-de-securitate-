@@ -15,6 +15,7 @@ All notable changes to this project are documented here. The format follows
 - `infra/production/`: one real server, with secrets, public certificate, backups to a locked archive and
   restoration; started, lost and restored in CI. Guide: `docs/LAUNCH.md`.
 - Command `launch-check`: asks every service the platform needs before the first users.
+- A free demonstration in GitHub Codespaces, for invented data only: `docs/DEMO.md`; started in CI.
 
 ### Changed
 - The archive and journal tools accept the region of the storage.

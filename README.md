@@ -29,6 +29,10 @@ infra/edge/   Edge reverse proxy config (nginx) — the only public entry point 
 docker-compose.yml   Local development stack
 ```
 
+## Free demonstration (no server)
+
+GitHub Codespaces starts the whole platform with invented data: [docs/DEMO.md](docs/DEMO.md).
+
 ## Quick start (Docker)
 
 ```bash
