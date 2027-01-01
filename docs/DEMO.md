@@ -16,6 +16,31 @@ Platforma întreagă, pornită într-un calculator temporar al GitHub, fără ca
 
 E-mailurile trimise de platformă nu pleacă nicăieri: se citesc la a doua adresă din listă.
 
+## Audituri de prezentare
+
+Cu demonstrația pornită, în terminal:
+
+```bash
+git pull
+```
+
+```bash
+bash .devcontainer/showcase.sh
+```
+
+Comanda încarcă două audituri **inventate**, vizibile în contul de auditor și în cel de client:
+
+| Audit | Ce se poate arăta |
+|---|---|
+| Audit de securitate NIS2 și ISO 27001 (finalizat) | echipă, sarcini, documente primite, chestionar revizuit, o problemă critică remediată și reverificată, una în lucru, conformitate, patru riscuri (unul acceptat), raport executiv și raport tehnic publicate |
+| Evaluarea portalului pentru clienți (în desfășurare) | sarcini pentru auditor, o solicitare și un chestionar care așteaptă răspunsul clientului, discuții, ședințe |
+
+- Numele, serverele și documentele sunt inventate. Numai înregistrările CVE sunt reale și publice.
+- Rapoartele au o **semnătură de test, fără valoare legală**; platforma o arată ca atare.
+- Colegii inventați (Elena, Vlad, Ioana, Radu) au parole aleatorii, care nu se păstrează: nu se intră cu ei.
+- Conturile și auditurile voastre nu sunt modificate. A doua rulare nu schimbă nimic. Dacă încărcarea se
+  întrerupe, rulați din nou: auditurile rămase la jumătate apar ca anulate.
+
 ## Cine poate intra
 
 Adresa este privată: o deschide doar contul GitHub care a creat demonstrația. Pentru o prezentare, în fila
@@ -32,5 +57,5 @@ rămâne privat: acolo sunt linkurile de resetare a parolelor.
 - Scanările tehnice, semnarea calificată și copiile de siguranță nu sunt pornite aici.
 - Antivirusul își descarcă semnăturile la prima pornire; până atunci fișierele încărcate așteaptă.
 
-Pornirea, autentificarea prin adresa publică și repornirea sunt verificate în CI
+Pornirea, autentificarea prin adresa publică, repornirea și auditurile de prezentare sunt verificate în CI
 (`.devcontainer/test.sh`). Trecerea prin adresa reală a GitHub nu poate fi verificată acolo.

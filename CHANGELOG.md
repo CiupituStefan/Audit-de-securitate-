@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased] — Launch preparation
 
 ### Added
+- Two invented presentation audits for the free demonstration, loaded with one command
+  (`.devcontainer/showcase.sh`, docs/DEMO.md).
 - Reports signed with the auditor's own qualified certificate (`own_certificate`): registered by an
   administrator, signed on the auditor's computer, validated as strictly as a provider's signature.
 - Page "Signing of reports" for administrators of audit firms: who signs, with which certificate.
