@@ -12,7 +12,7 @@ import urllib.request
 
 BASE = os.environ.get("DEMO_BASE", "http://localhost:3000")
 ORIGIN = os.environ.get("DEMO_ORIGIN", "http://localhost:3000")
-FINISHED, OPEN = "Audit de securitate NIS2 și ISO 27001", "Evaluarea portalului pentru clienți"
+COMPLETE, OPEN = "Audit de securitate NIS2 și ISO 27001", "Evaluarea portalului pentru clienți"
 
 
 def account(email: str):  # type: ignore[no-untyped-def]
@@ -44,18 +44,21 @@ for who in ("lead.auditor@provider.example.com", "client.admin@acme.example.com"
     call = account(who)
     audits = call("audits")["items"]
     assert {a["title"]: a["status"] for a in audits} == {
-        FINISHED: "COMPLETED",
+        COMPLETE: "REVIEW",
         OPEN: "IN_PROGRESS",
     }, audits
     ids = {a["title"]: a["id"] for a in audits}
-    assert len(call(f"audits/{ids[FINISHED]}/risk-register")["risks"]) == 4
+    assert len(call(f"audits/{ids[COMPLETE]}/risk-register")["risks"]) == 4
     assert len(call(f"audits/{ids[OPEN]}/requests")["items"]) == 2
-    reports = call(f"audits/{ids[FINISHED]}/reports")
-    assert {r["kind"] for r in reports} == {"executive", "technical"}, reports
+    reports = call(f"audits/{ids[COMPLETE]}/reports")
+    if who.startswith("client"):
+        assert reports == [], reports  # approved, but not signed: not for the client yet
+    else:
+        assert {r["kind"] for r in reports} == {"executive", "technical"}, reports
     for report in reports:
-        base = f"audits/{ids[FINISHED]}/reports/{report['id']}/versions"
+        base = f"audits/{ids[COMPLETE]}/reports/{report['id']}/versions"
         (version,) = call(base)
-        assert version["status"] == "PUBLISHED", version
+        assert version["status"] == "APPROVED", version
         content = call(f"{base}/{version['id']}/render?format=pdf", raw=True)
         assert content.startswith(b"%PDF"), content[:80]
-    print(f"{who}: sees both audits, the risks and both published reports")
+    print(f"{who}: sees both audits, the risks and {len(reports)} approved reports")

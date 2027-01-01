@@ -25,8 +25,8 @@ docker compose stop > /dev/null 2>&1
 [ "$before" = "$(sha256sum .env ~/cyberaudit-demo.txt)" ]
 [ "$(login https://demo-ci-3000.app.github.dev admin@example.com)" = 200 ]
 for _ in $(seq 40); do [ "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q clamav)")" = healthy ] && break; sleep 10; done
-# The presentation audits: the two people of the demonstration see them, the client can
-# download the published report, and a second run changes nothing.
+# The presentation audits: the two people of the demonstration see them, the auditor
+# can open the approved reports, and a second run changes nothing.
 started=$SECONDS; .devcontainer/showcase.sh; echo "presentation: $((SECONDS - started)) s"
 .devcontainer/showcase.sh | grep 'nu s-a schimbat nimic'
 git status --porcelain | { ! grep . ; }

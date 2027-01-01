@@ -46,7 +46,7 @@ x-api-env: &api-env
   CA_ZAP_ENABLED: ${CA_ZAP_ENABLED:-false}
   # Report signatures: "own_certificate" = the auditor's own qualified certificate (needs
   # CA_TRUST_LISTS_ENABLED and the DSS validator); "sandbox" = test only, without legal
-  # effect, refused in staging/production. A remote provider is INCOMPLETE.
+  # effect, refused outside CA_ENVIRONMENT=test. A remote provider is INCOMPLETE.
   CA_REPORT_SIGNATURE_PROVIDER: ${CA_REPORT_SIGNATURE_PROVIDER:-disabled}
   # Sprint 13: requests to the companies' identity providers (docs/OPERATIONS.md §33).
   # Passed on since Sprint 23: until then what .env said here was ignored.

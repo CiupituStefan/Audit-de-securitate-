@@ -7,9 +7,6 @@ cd "$(dirname "$0")/.."
 [ -e .env ] || { echo "Demonstrația nu a pornit încă." >&2; exit 1; }
 
 echo "Pregătesc auditurile de prezentare (câteva minute):"
-# A report reaches the client only signed. This signature is a test one, without legal
-# effect, and the platform shows it as such; the application refuses it in production.
-grep -q '^CA_REPORT_SIGNATURE_PROVIDER=' .env || echo 'CA_REPORT_SIGNATURE_PROVIDER=sandbox' >> .env
 docker compose up -d --wait --wait-timeout 900 edge worker beat mailpit
 
 # Public records of NVD, CISA KEV and FIRST EPSS kept with the tests: real, but few.

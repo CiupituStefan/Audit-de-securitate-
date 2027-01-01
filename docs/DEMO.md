@@ -32,11 +32,12 @@ Comanda încarcă două audituri **inventate**, vizibile în contul de auditor �
 
 | Audit | Ce se poate arăta |
 |---|---|
-| Audit de securitate NIS2 și ISO 27001 (finalizat) | echipă, sarcini, documente primite, chestionar revizuit, o problemă critică remediată și reverificată, una în lucru, conformitate, patru riscuri (unul acceptat), raport executiv și raport tehnic publicate |
+| Audit de securitate NIS2 și ISO 27001 (în revizie) | echipă, sarcini, documente primite, chestionar revizuit, o problemă critică remediată și reverificată, una în lucru, conformitate, patru riscuri (unul acceptat), raport executiv și raport tehnic aprobate de un evaluator independent |
 | Evaluarea portalului pentru clienți (în desfășurare) | sarcini pentru auditor, o solicitare și un chestionar care așteaptă răspunsul clientului, discuții, ședințe |
 
 - Numele, serverele și documentele sunt inventate. Numai înregistrările CVE sunt reale și publice.
-- Rapoartele au o **semnătură de test, fără valoare legală**; platforma o arată ca atare.
+- Rapoartele se văd și se descarcă (PDF) **numai din contul de auditor**. Clientul le primește după semnarea cu un
+  certificat calificat real, pe care demonstrația nu îl are. Semnătura de test este interzisă în afara testelor.
 - Colegii inventați (Elena, Vlad, Ioana, Radu) au parole aleatorii, care nu se păstrează: nu se intră cu ei.
 - Conturile și auditurile voastre nu sunt modificate. A doua rulare nu schimbă nimic. Dacă încărcarea se
   întrerupe, rulați din nou: auditurile rămase la jumătate apar ca anulate.

@@ -456,8 +456,8 @@ conversation(
     (radu, "Le pregătim până mâine."),
 )
 
-# --- the finished audit ----------------------------------------------------------------
-say("auditul terminat: domeniu, autorizare, echipă")
+# --- the complete audit ----------------------------------------------------------------
+say("auditul complet: domeniu, autorizare, echipă")
 A = audit(
     FIRST,
     -40,
@@ -847,7 +847,7 @@ ioana.post(
     note="Acceptat până la retragerea serverului.",
 )
 
-say("rapoartele: revizie, aprobare independentă, semnătură de test, publicare")
+say("rapoartele: revizie și aprobare independentă")
 for status in ("EVIDENCE_COLLECTION", "REVIEW"):
     elena.post(f"{a}/transitions", to_status=status)
 for kind in ("executive", "technical"):
@@ -879,15 +879,8 @@ for kind in ("executive", "technical"):
     elena.post(f"{vp}/transition", action="complete_review")
     ioana.post(f"{vp}/transition", action="approve", note="Revizuit independent.")
 
-    def approved(path: str = vp) -> dict | None:  # type: ignore[type-arg]
-        seen = elena.get(path)
-        return seen if seen["status"] == "APPROVED" else None
-
-    done = wait("crearea raportului PDF", approved)
-    elena.post(f"{vp}/signature", document_sha256=done["artifact_pdf_sha256"])
-    wait("semnătura de test", lambda path=vp: elena.get(path)["status"] == "SIGNED", 3)
-    elena.post(f"{vp}/transition", action="publish")
+    # It stops here: a report reaches the client only signed, and the demonstration has no
+    # certificate. The test signature is for the test suite only (R26).
+    wait("crearea raportului PDF", lambda path=vp: elena.get(path)["status"] == "APPROVED")
 elena.call("PATCH", b, {"title": SECOND})
-ioana.post(f"{a}/transitions", to_status="COMPLETED")
-
-print("Gata: un audit terminat, cu rapoarte publicate, și unul în lucru.")
+print("Gata: un audit cu rapoartele aprobate și unul în lucru.")
