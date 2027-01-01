@@ -25,6 +25,8 @@ rămâne privat: acolo sunt linkurile de resetare a parolelor.
 ## Limite
 
 - GitHub oferă un număr de ore gratuite pe lună; fără card, la terminarea lor demonstrația doar se oprește.
+- Alegeți mașina cu 2 procesoare (este de ajuns: platforma folosește aproximativ 2 GB de memorie). Cu 4 procesoare
+  orele gratuite se consumă de două ori mai repede.
 - Se oprește singură când nu este folosită. Datele rămân; la redeschidere pornește din nou.
 - GitHub șterge un codespace nefolosit mult timp, cu tot cu datele lui.
 - Scanările tehnice, semnarea calificată și copiile de siguranță nu sunt pornite aici.

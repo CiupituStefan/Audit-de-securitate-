@@ -2,7 +2,7 @@
 {
   "name": "CYBERAUDIT PRO (demo)",
   "image": "mcr.microsoft.com/devcontainers/universal:6",
-  "hostRequirements": { "cpus": 4, "memory": "16gb" },
+  "hostRequirements": { "cpus": 2, "memory": "8gb" },
   "postStartCommand": "bash .devcontainer/start.sh",
   "postAttachCommand": "cat ~/cyberaudit-demo.txt",
   "forwardPorts": [3000, 8025],

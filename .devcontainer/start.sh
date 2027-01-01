@@ -33,7 +33,10 @@ ENV
   mv .env.new .env
 fi
 
-[ -n "$(docker images -q cyberaudit-api:local)" ] && [ -n "$(docker images -q cyberaudit-web:local)" ] || docker compose build
+if [ -z "$(docker images -q cyberaudit-api:local)" ] || [ -z "$(docker images -q cyberaudit-web:local)" ]; then
+  docker compose build
+  docker builder prune -af > /dev/null   # the free space of the codespace is small
+fi
 docker compose up -d --wait --wait-timeout 900 edge worker beat mailpit
 
 if [ ! -e "$notes" ]; then
